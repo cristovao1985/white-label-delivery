@@ -210,6 +210,18 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 | POST | `/api/couriers/:id/payments` | `{ from, to, storeId?, adjustmentCents?, notes? }` registra o pagamento |
 | DELETE | `/api/courier-payments/:id` | Estorna o pagamento |
 
+## Relatórios de vendas
+
+- **Faixa "Hoje" no quadro de Pedidos**: pedidos, faturamento, ticket médio e cancelados do dia. Atualiza junto com o quadro.
+- **Painel → Relatórios**: gráfico de faturamento ou pedidos por dia (7, 30, 90 dias ou mês atual), comparação com o período
+  anterior e divisão por origem (catálogo, balcão, iFood…) e por tipo (entrega, retirada, no local).
+- **Dia de operação**: no fuso da loja; se a loja fecha depois da meia-noite (ex.: 18:00–02:00), o dia só vira no último
+  fechamento (no máximo 06:00). Um pedido às 00:30 conta para a noite anterior.
+- Faturamento = pedidos em andamento + concluídos (com taxa de entrega). Cancelados aparecem à parte.
+- Só dono e gerente veem faturamento; para atendente a faixa não aparece.
+
+Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?from=AAAA-MM-DD&to=AAAA-MM-DD` (até 1 ano).
+
 ## Próximos módulos
 
 1. Gestão de usuários da equipe (atendente, cozinha, gerente)

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { TodayStrip } from '@/components/reports/today-strip';
 import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
 import { Alert } from '@/components/ui';
@@ -186,6 +187,8 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
         </button>
         <span className="hidden text-zinc-400 lg:inline">Arraste os cards entre as colunas ou use o botão de cada pedido.</span>
       </div>
+
+      <TodayStrip storeId={storeId} refreshKey={orders} />
 
       {error && <Alert>{error}</Alert>}
 

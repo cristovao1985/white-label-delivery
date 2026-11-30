@@ -8,6 +8,7 @@ import { BrandProvider, useBrand } from '@/lib/brand';
 
 const NAV = [
   { href: '/painel/pedidos', label: 'Pedidos' },
+  { href: '/painel/relatorios', label: 'Relatórios' },
   { href: '/painel/cardapio', label: 'Cardápio' },
   { href: '/painel/entregadores', label: 'Entregadores' },
   { href: '/painel', label: 'Lojas' },
