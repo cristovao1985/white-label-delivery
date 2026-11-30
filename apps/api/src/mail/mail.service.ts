@@ -53,7 +53,12 @@ export class MailService implements OnModuleInit {
       this.logger.warn(`SMTP não configurado. E-mail para ${msg.to} — ${msg.subject}\n${msg.text}`);
       return;
     }
-    await this.transporter.sendMail({ from: this.from, ...msg });
+    const info = await this.transporter.sendMail({ from: this.from, ...msg });
+    // resposta do servidor SMTP: ajuda a saber se o e-mail foi aceito ou recusado
+    const rejected = (info.rejected ?? []).length;
+    const line = `E-mail "${msg.subject}" para ${msg.to}: ${rejected ? 'RECUSADO' : 'aceito'} pelo servidor (${info.response ?? 'sem resposta'})`;
+    if (rejected) this.logger.error(line);
+    else this.logger.log(line);
   }
 }
 
