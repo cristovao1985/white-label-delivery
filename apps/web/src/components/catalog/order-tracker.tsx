@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Check } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
@@ -153,9 +152,10 @@ export function OrderTracker({
             Falar com a loja
           </a>
         )}
-        <Link href={`${base}/${order.storeSlug}`} className="flex-1 rounded-xl bg-brand py-3 text-center text-sm font-medium text-brand-contrast">
+        {/* link comum (recarrega): sempre abre o cardápio do zero, no topo, com preços e horários atualizados */}
+        <a href={`${base}/${order.storeSlug}`} className="flex-1 rounded-xl bg-brand py-3 text-center text-sm font-medium text-brand-contrast">
           Fazer outro pedido
-        </Link>
+        </a>
       </div>
     </div>
   );

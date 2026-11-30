@@ -147,11 +147,26 @@ export function MenuEditor({ storeId }: { storeId: string }) {
 
       {view === 'produtos' && (
         <>
+          {/* nova categoria: no topo, antes dos produtos */}
+          <form onSubmit={addCategory} className="flex gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-zinc-200">
+            <Input
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value)}
+              placeholder={menu.categories.length ? 'Nova categoria, ex.: Sobremesas' : 'Primeira categoria, ex.: Pizzas'}
+              className="flex-1"
+              aria-label="Nome da nova categoria"
+            />
+            <Button disabled={!newCategory.trim()}>+ Categoria</Button>
+          </form>
+
           {menu.categories.map((c, ci) => (
             <Card key={c.id}>
               <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className={`text-base font-semibold ${c.isActive ? '' : 'text-zinc-400'}`}>{c.name}</h3>
                 {!c.isActive && <Badge>Oculta no catálogo</Badge>}
+                <Button className="py-1 text-xs" onClick={() => setProductModal({ categoryId: c.id })}>
+                  + Produto
+                </Button>
                 <span className="ml-auto flex items-center gap-1 text-sm text-zinc-400">
                   <Switch label={c.isActive ? 'Ocultar categoria' : 'Mostrar categoria'} checked={c.isActive} onChange={(v) => patchCategory(c, { isActive: v })} />
                   <button aria-label="Subir categoria" onClick={() => moveCategory(ci, -1)} className="px-1.5 hover:text-zinc-800">
@@ -209,23 +224,17 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                   </li>
                 ))}
               </ul>
-              <button onClick={() => setProductModal({ categoryId: c.id })} className="mt-2 text-sm font-medium text-brand hover:underline">
-                + Adicionar produto
-              </button>
+              {c.products.length === 0 && (
+                <button
+                  onClick={() => setProductModal({ categoryId: c.id })}
+                  className="w-full rounded-lg border border-dashed border-zinc-300 py-4 text-sm text-zinc-500 hover:border-brand hover:text-zinc-800"
+                >
+                  Nenhum produto nesta categoria. Clique para adicionar o primeiro.
+                </button>
+              )}
             </Card>
           ))}
 
-          <form onSubmit={addCategory} className="flex gap-2">
-            <Input
-              value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
-              placeholder={menu.categories.length ? 'Nova categoria, ex.: Sobremesas' : 'Primeira categoria, ex.: Pizzas'}
-              className="flex-1"
-            />
-            <Button variant="ghost" disabled={!newCategory.trim()}>
-              Adicionar categoria
-            </Button>
-          </form>
         </>
       )}
 

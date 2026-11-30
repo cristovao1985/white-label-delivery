@@ -1,3 +1,6 @@
+# nome fixo: o banco não muda se a pasta for movida ou renomeada
+name: delivery-white-label
+
 services:
   postgres:
     image: postgis/postgis:16-3.4

@@ -42,11 +42,12 @@ export function DispatchModal({
     api<CouriersNow>(`/stores/${storeId}/couriers/now`)
       .then((d) => {
         setData(d);
-        // sugestão: o primeiro entregador livre
-        setCourierId(d.couriers.find((c) => c.status === 'available')?.id ?? d.couriers[0]?.id ?? NO_COURIER);
+        // corrigir: começa no entregador atual; senão, sugere o primeiro livre
+        const current = mode === 'assign' ? d.couriers.find((c) => c.name === order.courierName) : undefined;
+        setCourierId(current?.id ?? d.couriers.find((c) => c.status === 'available')?.id ?? d.couriers[0]?.id ?? NO_COURIER);
       })
       .catch((e) => setError(e.message));
-  }, [storeId]);
+  }, [storeId, mode, order.courierName]);
 
   async function dispatch() {
     setSaving(true);

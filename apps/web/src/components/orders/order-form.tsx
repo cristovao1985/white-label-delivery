@@ -45,6 +45,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState<Product | null>(null);
   const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState(''); // '' = todas
 
   const [channel, setChannel] = useState<OrderChannel>(order?.channel ?? 'counter');
   const [externalId, setExternalId] = useState(order?.externalDisplayId ?? '');
@@ -120,9 +121,10 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const products = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (menu?.categories ?? [])
+      .filter((c) => term || !categoryId || c.id === categoryId) // busca procura em todas as categorias
       .map((c) => ({ ...c, products: c.products.filter((p) => !term || p.name.toLowerCase().includes(term)) }))
       .filter((c) => c.products.length);
-  }, [menu, search]);
+  }, [menu, search, categoryId]);
 
   function addProduct(p: Product) {
     if (p.optionGroupIds.length) return setPicking(p);
@@ -193,18 +195,33 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   return (
     <div className="grid gap-4 pb-28 lg:grid-cols-[1fr_420px] lg:pb-0">
       {/* -------------------------------------------------- produtos */}
-      <section className="flex min-w-0 flex-col gap-3">
+      {/* computador: coluna fixa com rolagem própria (rolar o pedido não move os produtos) */}
+      <section className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start">
         <Input placeholder="Buscar produto…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <div className="flex flex-col gap-4 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto lg:pr-1">
+        {(menu?.categories.length ?? 0) > 1 && (
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+            {[{ id: '', name: 'Todas' }, ...(menu?.categories ?? [])].map((c) => (
+              <button
+                key={c.id || 'all'}
+                type="button"
+                onClick={() => setCategoryId(c.id)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs ${categoryId === c.id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50'}`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex max-h-[45dvh] min-h-0 flex-col gap-3 overflow-y-auto rounded-xl pr-1 [scrollbar-width:thin] lg:max-h-none lg:flex-1">
           {products.map((c) => (
             <div key={c.id}>
-              <h3 className="mb-2 text-sm font-semibold text-zinc-500">{c.name}</h3>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.name}</h3>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
                 {c.products.map((p) => (
                   <li key={p.id}>
                     <button
                       onClick={() => addProduct(p)}
-                      className="flex h-full w-full flex-col rounded-xl bg-white p-3 text-left text-sm shadow-sm ring-1 ring-zinc-200 hover:ring-brand"
+                      className="flex h-full w-full flex-col rounded-lg bg-white px-2.5 py-2 text-left text-sm shadow-sm ring-1 ring-zinc-200 hover:ring-brand"
                     >
                       <span className="font-medium leading-tight">{p.name}</span>
                       <span className="mt-auto pt-1 text-zinc-600">
