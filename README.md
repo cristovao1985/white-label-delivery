@@ -172,7 +172,8 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
   as entregas ficam marcadas como pagas e não entram no próximo acerto; diária já paga não é cobrada de novo no mesmo dia.
   Pagamentos podem ser **estornados** (as entregas voltam a pendentes). Entrega paga não pode ser reaberta nem trocar de entregador
   sem estornar antes. Exporta CSV com a situação de cada entrega.
-  O valor do entregador é gravado no despacho (`delivery_orders.courier_fee_cents`), então mudar a regra depois não altera acertos passados.
+  O valor de cada entrega fica em `delivery_orders.courier_fee_cents`. Enquanto a entrega **não foi paga**, ele acompanha a regra atual
+  do entregador e a taxa atual do pedido (mudou a regra ou editou a taxa, recalcula). Depois de **paga**, o valor fica congelado.
 
 | Método | Rota | Descrição |
 |---|---|---|
