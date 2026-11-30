@@ -108,16 +108,24 @@ export const VEHICLE_LABEL: Record<Vehicle, string> = {
   on_foot: 'A pé',
 };
 
-export const PAY_LABEL: Record<PayType, string> = {
+/** Regra mostrada na tela. "full_fee" = % da taxa com 100% (o entregador fica com a taxa toda). */
+export type PayRule = 'full_fee' | PayType;
+export const FULL_FEE = 10_000; // 100% (percentual guardado ×100)
+
+export const PAY_LABEL: Record<PayRule, string> = {
+  full_fee: 'Fica com a taxa de entrega (100%)',
   fixed_per_delivery: 'Valor fixo por entrega',
-  percent_of_fee: '% da taxa de entrega',
+  percent_of_fee: 'Parte da taxa de entrega (%)',
   daily: 'Diária',
 };
+
+export const ruleOf = (payType: PayType, payValue: number): PayRule =>
+  payType === 'percent_of_fee' && payValue === FULL_FEE ? 'full_fee' : payType;
 
 /** "R$ 6,00 por entrega", "80% da taxa", "R$ 80,00 por dia" */
 export function describePay(payType: PayType | null, payValue: number | null) {
   if (!payType || payValue == null) return '—';
   if (payType === 'fixed_per_delivery') return `${formatBRL(payValue)} por entrega`;
-  if (payType === 'percent_of_fee') return `${(payValue / 100).toLocaleString('pt-BR')}% da taxa`;
+  if (payType === 'percent_of_fee') return payValue === FULL_FEE ? 'fica com a taxa de entrega' : `${(payValue / 100).toLocaleString('pt-BR')}% da taxa`;
   return `${formatBRL(payValue)} por dia`;
 }

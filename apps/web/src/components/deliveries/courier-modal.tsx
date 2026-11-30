@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Field, Input, Modal, Select } from '@/components/ui';
 import { api, centsToInput, parseBRL, type StoreSummary } from '@/lib/api';
-import { PAY_LABEL, VEHICLE_LABEL, type Courier, type PayType, type Vehicle } from '@/lib/deliveries';
+import { FULL_FEE, PAY_LABEL, VEHICLE_LABEL, ruleOf, type Courier, type PayRule, type Vehicle } from '@/lib/deliveries';
 import { formatPhone } from '@/lib/orders';
 
 export function CourierModal({
@@ -23,7 +23,8 @@ export function CourierModal({
     document: courier?.document ?? '',
     vehicle: courier?.vehicle ?? ('motorcycle' as Vehicle),
     vehiclePlate: courier?.vehiclePlate ?? '',
-    payType: courier?.payType ?? ('fixed_per_delivery' as PayType),
+    // padrão para novos entregadores: fica com a taxa de entrega (costume da região)
+    payRule: courier ? ruleOf(courier.payType, courier.payValue) : ('full_fee' as PayRule),
     // percentual é guardado ×100 (8000 = 80%); valores em dinheiro, em centavos
     payValue: courier
       ? courier.payType === 'percent_of_fee'
@@ -40,9 +41,15 @@ export function CourierModal({
 
   async function save() {
     setError('');
+    const payType = form.payRule === 'full_fee' ? 'percent_of_fee' : form.payRule;
     const payValue =
-      form.payType === 'percent_of_fee' ? Math.round(Number(form.payValue.replace(',', '.')) * 100) || 0 : parseBRL(form.payValue);
-    if (form.payType === 'percent_of_fee' && payValue > 10000) return setError('O percentual não pode passar de 100%');
+      form.payRule === 'full_fee'
+        ? FULL_FEE
+        : form.payRule === 'percent_of_fee'
+          ? Math.round(Number(form.payValue.replace(',', '.')) * 100) || 0
+          : parseBRL(form.payValue);
+    if (form.payRule === 'percent_of_fee' && payValue > FULL_FEE) return setError('O percentual não pode passar de 100%');
+    if (form.payRule !== 'full_fee' && payValue <= 0) return setError('Informe o valor do pagamento');
     if (!form.allStores && !form.storeIds.length) return setError('Escolha pelo menos uma loja');
     const body = {
       name: form.name.trim(),
@@ -50,7 +57,7 @@ export function CourierModal({
       document: form.document.trim() || null,
       vehicle: form.vehicle,
       vehiclePlate: form.vehiclePlate.trim().toUpperCase() || null,
-      payType: form.payType,
+      payType,
       payValue,
       isActive: form.isActive,
       storeIds: form.allStores ? [] : form.storeIds,
@@ -111,26 +118,32 @@ export function CourierModal({
           <legend className="px-1 text-sm font-medium">Pagamento</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Forma">
-              <Select value={form.payType} onChange={(e) => set('payType', e.target.value as PayType)}>
-                {(Object.keys(PAY_LABEL) as PayType[]).map((p) => (
+              <Select value={form.payRule} onChange={(e) => set('payRule', e.target.value as PayRule)}>
+                {(Object.keys(PAY_LABEL) as PayRule[]).map((p) => (
                   <option key={p} value={p}>
                     {PAY_LABEL[p]}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field
-              label={form.payType === 'percent_of_fee' ? 'Percentual (%)' : form.payType === 'daily' ? 'Valor da diária (R$)' : 'Valor por entrega (R$)'}
-              hint={
-                form.payType === 'percent_of_fee'
-                  ? 'da taxa de entrega cobrada do cliente'
-                  : form.payType === 'daily'
-                    ? 'pago por dia em que fez entregas'
-                    : 'pago por pedido entregue'
-              }
-            >
-              <Input inputMode="decimal" value={form.payValue} onChange={(e) => set('payValue', e.target.value)} placeholder="0,00" />
-            </Field>
+            {form.payRule === 'full_fee' ? (
+              <p className="self-end pb-2 text-xs text-zinc-500">
+                Recebe exatamente a taxa de entrega cobrada em cada pedido que entregar. Entrega grátis = R$ 0,00 para o entregador.
+              </p>
+            ) : (
+              <Field
+                label={form.payRule === 'percent_of_fee' ? 'Percentual (%)' : form.payRule === 'daily' ? 'Valor da diária (R$)' : 'Valor por entrega (R$)'}
+                hint={
+                  form.payRule === 'percent_of_fee'
+                    ? 'da taxa de entrega cobrada do cliente'
+                    : form.payRule === 'daily'
+                      ? 'pago por dia em que fez entregas'
+                      : 'pago por pedido entregue'
+                }
+              >
+                <Input inputMode="decimal" value={form.payValue} onChange={(e) => set('payValue', e.target.value)} placeholder="0,00" />
+              </Field>
+            )}
           </div>
         </fieldset>
 

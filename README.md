@@ -157,7 +157,7 @@ Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido 
 Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 
 - **Cadastro**: nome, celular, veículo, placa, lojas em que trabalha (vazio = todas) e forma de pagamento:
-  valor fixo por entrega, % da taxa de entrega ou diária.
+  **fica com a taxa de entrega** (100%, padrão para novos entregadores), valor fixo por entrega, parte da taxa (%) ou diária.
 - **Despacho pelo kanban**: ao mandar um pedido de entrega para a coluna **Entrega** (botão ou arrastar), abre
   "Quem vai levar?": escolhe o entregador (mostra quem está livre ou em rota) e marca outros pedidos para ir na mesma rota.
   Também dá para despachar sem entregador definido (motoboy de aplicativo). O card mostra o entregador; no detalhe dá para trocar.

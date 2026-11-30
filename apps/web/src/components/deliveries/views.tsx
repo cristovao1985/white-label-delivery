@@ -170,7 +170,7 @@ export function ListView({ stores }: { stores: StoreSummary[] }) {
                   {c.vehiclePlate ? ` ${c.vehiclePlate}` : ''}
                 </div>
               </div>
-              <div className="text-zinc-600">{describePay(c.payType, c.payValue)}</div>
+              <div className="text-zinc-600 first-letter:uppercase">{describePay(c.payType, c.payValue)}</div>
               {stores.length > 1 && <div className="text-xs text-zinc-500">{c.storeIds.length ? c.storeIds.map(storeName).join(', ') : 'Todas as lojas'}</div>}
               {!c.isActive && <Badge>Inativo</Badge>}
               <Button variant="ghost" className="py-1" onClick={() => setEditing(c)}>
