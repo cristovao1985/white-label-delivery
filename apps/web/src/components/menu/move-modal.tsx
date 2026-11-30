@@ -35,11 +35,14 @@ export function MoveModal({
   onClose: () => void;
   onMoved: () => void;
 }) {
-  const others = categories.filter((c) => c.id !== currentCategoryId);
+  const from = categories.find((c) => c.id === currentCategoryId);
+  // categorias do mesmo tipo primeiro: mover um refrigerante não deve sugerir a categoria de pizza
+  const others = categories
+    .filter((c) => c.id !== currentCategoryId)
+    .sort((a, b) => Number(a.kind !== from?.kind) - Number(b.kind !== from?.kind));
   const [target, setTarget] = useState(others[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const from = categories.find((c) => c.id === currentCategoryId);
   const to = categories.find((c) => c.id === target);
   const blocked = to?.kind === 'pizza' && !(to.sizes?.length);
 
