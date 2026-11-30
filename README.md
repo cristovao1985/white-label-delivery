@@ -90,6 +90,16 @@ Para quem vende o mesmo item em vários tamanhos: em vez de um produto por sabor
 Rotas: `PUT /api/categories/:id/sizes`, `PUT /api/categories/:id/flavors`, `PUT /api/categories/:id/option-groups`,
 `PUT /api/categories/:id/option-prices`. No carrinho, um item de pizza vai como `{ pizza: { categoryId, sizeId, flavorIds }, options }`.
 
+### Mover produto de categoria
+
+Botão **Mover** em cada produto e em cada sabor (ou o campo Categoria em Editar). Pedidos antigos não mudam.
+- comum → comum: só troca a categoria;
+- comum → com tamanhos: vira sabor com o preço atual (promoção, se houver) em todos os tamanhos; os complementos
+  do produto saem, porque valem os da categoria;
+- com tamanhos → com tamanhos: os preços passam pelo nome do tamanho ("Grande" → "Grande"); sem nenhum igual,
+  o menor preço vale para todos;
+- com tamanhos → comum: fica o menor preço e os preços por tamanho são apagados.
+
 ### Regras do cardápio
 
 - Grupo de complementos: `minSelect = 0` é opcional; `minSelect ≥ 1` é obrigatório. `maxSelect` limita o total de escolhas.

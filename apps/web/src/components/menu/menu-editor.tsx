@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Alert, Badge, Button, Card, Input, Switch } from '@/components/ui';
 import { api, describeGroupRule, formatBRL, type Category, type Menu, type OptionGroup, type Product } from '@/lib/api';
 import { OptionGroupModal } from './option-group-modal';
+import { MoveModal } from './move-modal';
 import { PizzaEditor } from './pizza-editor';
 import { sizedLabels } from '@/lib/sized';
 import { ProductModal } from './product-modal';
@@ -23,6 +24,8 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   const [view, setView] = useState<'produtos' | 'complementos'>('produtos');
   const [error, setError] = useState('');
   const [productModal, setProductModal] = useState<ProductModalState>(null);
+  /** produto ou sabor sendo movido para outra categoria */
+  const [moving, setMoving] = useState<{ id: string; name: string; categoryId: string } | null>(null);
   const [groupModal, setGroupModal] = useState<GroupModalState>(null);
   const [newCategory, setNewCategory] = useState('');
   /** "+ Sabor" no cabeçalho: avisa o editor da categoria de pizza para criar uma linha */
@@ -234,7 +237,13 @@ export function MenuEditor({ storeId }: { storeId: string }) {
               </header>
 
               {c.kind === 'pizza' ? (
-                <PizzaEditor category={c} optionGroups={menu.optionGroups} onChanged={reload} addSignal={addFlavor[c.id] ?? 0} />
+                <PizzaEditor
+                  category={c}
+                  optionGroups={menu.optionGroups}
+                  onChanged={reload}
+                  addSignal={addFlavor[c.id] ?? 0}
+                  onMove={(p) => setMoving({ ...p, categoryId: c.id })}
+                />
               ) : (
                 <>
                   <ul className="divide-y divide-zinc-100">
@@ -265,6 +274,13 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                             <span className="font-medium">{formatBRL(p.priceCents)}</span>
                           )}
                         </span>
+                        <button
+                          onClick={() => setMoving({ id: p.id, name: p.name, categoryId: c.id })}
+                          className="shrink-0 text-xs text-zinc-500 hover:text-brand hover:underline"
+                          title="Mover para outra categoria"
+                        >
+                          Mover
+                        </button>
                         <Switch
                           label={p.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'}
                           checked={p.isAvailable}
@@ -346,6 +362,20 @@ export function MenuEditor({ storeId }: { storeId: string }) {
             </div>
           )}
         </div>
+      )}
+
+      {moving && (
+        <MoveModal
+          productId={moving.id}
+          productName={moving.name}
+          currentCategoryId={moving.categoryId}
+          categories={menu.categories}
+          onClose={() => setMoving(null)}
+          onMoved={() => {
+            setMoving(null);
+            reload();
+          }}
+        />
       )}
 
       {productModal && (

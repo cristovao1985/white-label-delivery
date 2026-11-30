@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { ImageField } from './image-field';
+import { moveHint } from './move-modal';
 import { api, centsToInput, describeGroupRule, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
 
 export function ProductModal({
@@ -146,6 +147,11 @@ export function ProductModal({
                 </option>
               ))}
             </Select>
+            {product && moveHint(categories.find((c) => c.id === product.categoryId), categories.find((c) => c.id === form.categoryId)) && (
+              <span className="text-xs text-amber-800">
+                {moveHint(categories.find((c) => c.id === product.categoryId), categories.find((c) => c.id === form.categoryId))}
+              </span>
+            )}
           </Field>
           <Field label="Preço (R$)">
             <Input inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => set('price', e.target.value)} />

@@ -193,10 +193,15 @@ export class MenuService {
       );
 
       const patch: typeof data & { sortOrder?: number } = { ...data };
+      /** virou sabor de categoria com tamanhos: complementos passam a ser os da categoria */
+      let toSized = false;
       if (data.categoryId && data.categoryId !== current.categoryId) {
         await this.assertCategoryInStore(trx, data.categoryId, current.storeId);
         // ao mudar de categoria, vai para o fim da nova
         patch.sortOrder = await this.nextSortOrder(trx, 'products', current.storeId, data.categoryId);
+        const converted = await this.convertForCategory(trx, user, id, current.categoryId, data.categoryId);
+        Object.assign(patch, converted.prices);
+        toSized = converted.toSized;
       }
 
       const product = Object.keys(patch).length
@@ -204,7 +209,7 @@ export class MenuService {
         : await trx.selectFrom('products').select(PRODUCT_COLUMNS).where('id', '=', id).executeTakeFirstOrThrow();
 
       const groupIds =
-        optionGroupIds !== undefined
+        optionGroupIds !== undefined && !toSized
           ? await this.setProductGroups(trx, user, id, current.storeId, optionGroupIds)
           : (
               await trx
@@ -217,6 +222,51 @@ export class MenuService {
 
       return { ...product, optionGroupIds: groupIds };
     });
+  }
+
+  /**
+   * Produto trocando de categoria. Se o tipo muda, converte os preços:
+   * - comum → com tamanhos: o preço atual vale para todos os tamanhos (ajuste depois na tabela);
+   *   os complementos do produto saem, porque valem os da categoria;
+   * - com tamanhos → com tamanhos: preços passam pelo nome do tamanho ("Grande" → "Grande");
+   *   sem nenhum tamanho igual, o menor preço vale para todos;
+   * - com tamanhos → comum: fica o menor preço ("a partir de").
+   */
+  private async convertForCategory(trx: Trx, user: AuthUser, productId: string, fromId: string, toId: string) {
+    const cats = await trx.selectFrom('categories').select(['id', 'kind']).where('id', 'in', [fromId, toId]).execute();
+    const from = cats.find((c) => c.id === fromId)?.kind ?? 'standard';
+    const to = cats.find((c) => c.id === toId)?.kind ?? 'standard';
+    if (to === 'standard') {
+      if (from === 'pizza') await trx.deleteFrom('productSizePrices').where('productId', '=', productId).execute();
+      return { prices: {}, toSized: false };
+    }
+
+    const sizes = await trx.selectFrom('categorySizes').select(['id', 'name']).where('categoryId', '=', toId).execute();
+    if (!sizes.length) throw new BadRequestException('Cadastre os tamanhos da categoria de destino antes de mover o produto para ela');
+    const product = await trx.selectFrom('products').select(['priceCents', 'promoPriceCents']).where('id', '=', productId).executeTakeFirstOrThrow();
+    const fallback = product.promoPriceCents ?? product.priceCents;
+
+    let prices = sizes.map((s) => ({ sizeId: s.id, priceCents: fallback }));
+    if (from === 'pizza') {
+      const old = await trx
+        .selectFrom('productSizePrices as psp')
+        .innerJoin('categorySizes as cs', 'cs.id', 'psp.sizeId')
+        .select(['cs.name', 'psp.priceCents'])
+        .where('psp.productId', '=', productId)
+        .execute();
+      const byName = new Map(old.map((o) => [o.name.trim().toLowerCase(), o.priceCents]));
+      const matched = sizes.filter((s) => byName.has(s.name.trim().toLowerCase())).map((s) => ({ sizeId: s.id, priceCents: byName.get(s.name.trim().toLowerCase())! }));
+      if (matched.length) prices = matched;
+      await trx.deleteFrom('productSizePrices').where('productId', '=', productId).execute();
+    } else {
+      await trx.deleteFrom('productOptionGroups').where('productId', '=', productId).execute();
+    }
+    await trx
+      .insertInto('productSizePrices')
+      .values(prices.map((p) => ({ tenantId: user.tenantId, productId, ...p })))
+      .execute();
+    // "a partir de" no catálogo = menor preço; promoção não existe em sabor
+    return { prices: { priceCents: Math.min(...prices.map((p) => p.priceCents)), promoPriceCents: null }, toSized: true };
   }
 
   async deleteProduct(user: AuthUser, id: string) {

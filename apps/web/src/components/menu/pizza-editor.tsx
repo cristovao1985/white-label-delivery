@@ -45,12 +45,15 @@ export function PizzaEditor({
   optionGroups,
   onChanged,
   addSignal = 0,
+  onMove,
 }: {
   category: Category;
   optionGroups: OptionGroup[];
   onChanged: () => Promise<unknown> | void;
   /** muda quando o botão "+ Sabor" do cabeçalho da categoria é clicado */
   addSignal?: number;
+  /** abre a janela de mover o sabor para outra categoria */
+  onMove?: (p: { id: string; name: string }) => void;
 }) {
   const sizes: PizzaSize[] = useMemo(() => category.sizes ?? [], [category.sizes]);
   const L = sizedLabels(category);
@@ -242,7 +245,7 @@ export function PizzaEditor({
                   <th className="w-12 px-2 py-2 text-center font-medium" title="Disponível">
                     Disp.
                   </th>
-                  <th className="w-8" />
+                  <th className="w-20" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
@@ -298,7 +301,17 @@ export function PizzaEditor({
                     <td className="px-2 text-center">
                       <Switch label={r.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={r.isAvailable} onChange={(v) => update(r.key, { isAvailable: v })} />
                     </td>
-                    <td className="pr-2 text-center">
+                    <td className="whitespace-nowrap pr-2 text-right">
+                      {r.id && onMove && (
+                        <button
+                          onClick={() => onMove({ id: r.id!, name: r.name })}
+                          disabled={dirty}
+                          title={dirty ? 'Salve a tabela antes de mover' : 'Mover para outra categoria'}
+                          className="px-1 text-xs text-zinc-500 hover:text-brand hover:underline disabled:opacity-40 disabled:hover:no-underline"
+                        >
+                          Mover
+                        </button>
+                      )}
                       <button onClick={() => removeRow(r)} aria-label={`Excluir ${r.name || 'linha'}`} className="px-1 text-lg text-zinc-400 hover:text-red-600">
                         ×
                       </button>
