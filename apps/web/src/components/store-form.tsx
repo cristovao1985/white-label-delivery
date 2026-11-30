@@ -28,6 +28,7 @@ const EMPTY: StorePayload = {
   pickupTimeMin: 15,
   pickupTimeMax: 30,
   minOrderCents: 0,
+  pizzaPricing: 'highest',
 };
 
 export function StoreForm({
@@ -194,6 +195,16 @@ export function StoreForm({
             </Field>
             <Field label="Pedido mínimo (R$)">
               <Input inputMode="decimal" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} placeholder="0,00" />
+            </Field>
+            <Field label="Pizza com mais de um sabor" className="sm:col-span-5" hint="Vale para as categorias do tipo pizza (meio a meio)">
+              <select
+                value={form.pizzaPricing ?? 'highest'}
+                onChange={(e) => set('pizzaPricing', e.target.value as 'highest' | 'average')}
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="highest">Cobrar pelo sabor mais caro</option>
+                <option value="average">Cobrar pela média dos sabores</option>
+              </select>
             </Field>
           </div>
         </div>

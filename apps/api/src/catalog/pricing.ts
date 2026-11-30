@@ -1,6 +1,10 @@
 /**
  * Validação e precificação do carrinho. Função pura (sem banco) para ser fácil de testar.
  * O preço SEMPRE é calculado aqui no servidor; o valor que vem do navegador nunca é usado.
+ *
+ * Dois tipos de item:
+ * - produto comum: { productId, options }
+ * - pizza montada: { pizza: { categoryId, sizeId, flavorIds }, options } (meio a meio, bordas da categoria)
  */
 
 export interface PricingProduct {
@@ -19,18 +23,52 @@ export interface PricingGroup {
   name: string;
   minSelect: number;
   maxSelect: number;
-  options: { id: string; name: string; priceCents: number; maxQuantity: number; isAvailable: boolean }[];
+  options: {
+    id: string;
+    name: string;
+    priceCents: number;
+    maxQuantity: number;
+    isAvailable: boolean;
+    /** preço da opção por tamanho de pizza (ex.: borda mais cara na grande) */
+    sizePrices?: Record<string, number>;
+  }[];
+}
+
+export interface PricingPizzaCategory {
+  id: string;
+  name: string;
+  isActive: boolean;
+  sizes: Map<string, { id: string; name: string; maxFlavors: number }>;
+  flavors: Map<string, { id: string; name: string; isAvailable: boolean; showInCatalog: boolean; prices: Record<string, number> }>;
+  /** bordas/adicionais da categoria inteira */
+  groupIds: string[];
+}
+
+export interface PricingData {
+  products: Map<string, PricingProduct>;
+  groups: Map<string, PricingGroup>;
+  pizzas: Map<string, PricingPizzaCategory>;
+  /** pizza com mais de um sabor: pelo sabor mais caro ou pela média */
+  pizzaPricing: 'highest' | 'average';
+}
+
+export interface PizzaPick {
+  categoryId: string;
+  sizeId: string;
+  flavorIds: string[];
 }
 
 export interface CartItemInput {
-  productId: string;
+  productId?: string | null;
+  pizza?: PizzaPick | null;
   quantity: number;
   notes?: string | null;
   options: { optionId: string; quantity: number }[];
 }
 
 export interface PricedOption {
-  optionId: string;
+  /** null para as linhas de sabor da pizza */
+  optionId: string | null;
   groupName: string;
   name: string;
   unitPriceCents: number;
@@ -38,22 +76,14 @@ export interface PricedOption {
 }
 
 export interface PricedItem {
-  productId: string;
+  productId: string | null;
+  pizza: PizzaPick | null;
   name: string;
   quantity: number;
   notes: string | null;
   unitPriceCents: number;
   totalCents: number;
   options: PricedOption[];
-}
-
-export class CartError extends Error {
-  constructor(
-    message: string,
-    public itemIndex?: number,
-  ) {
-    super(message);
-  }
 }
 
 export interface PricingRules {
@@ -65,62 +95,126 @@ export interface PricingRules {
 
 const CATALOG_RULES: PricingRules = { enforceAvailability: true, enforceSellable: true };
 
-export function priceCart(
-  items: CartItemInput[],
-  products: Map<string, PricingProduct>,
+export class CartError extends Error {
+  constructor(
+    message: string,
+    public itemIndex?: number,
+  ) {
+    super(message);
+  }
+}
+
+const FRACTION = ['', '', '½', '⅓', '¼'];
+
+/** Nome do item de pizza: "Pizza Grande" (categoria "Pizzas") ou "Esfiha Grande" etc. */
+export function pizzaItemName(categoryName: string, sizeName: string) {
+  return /pizza/i.test(categoryName) ? `Pizza ${sizeName}` : `${categoryName} ${sizeName}`;
+}
+
+/** Escolhas dos grupos de complementos: valida mínimo/máximo e devolve as opções com preço. */
+function priceOptions(
+  index: number,
+  label: string,
+  groupIds: string[],
+  selected: CartItemInput['options'],
   groups: Map<string, PricingGroup>,
-  rules: PricingRules = CATALOG_RULES,
-): { items: PricedItem[]; subtotalCents: number } {
+  rules: PricingRules,
+  sizeId?: string,
+): PricedOption[] {
+  const chosenByGroup = new Map<string, PricedOption[]>();
+  const seen = new Set<string>();
+  for (const sel of selected) {
+    if (seen.has(sel.optionId)) throw new CartError(`Opção repetida em "${label}"`, index);
+    seen.add(sel.optionId);
+
+    const group = groupIds.map((gid) => groups.get(gid)).find((g) => g?.options.some((o) => o.id === sel.optionId));
+    const option = group?.options.find((o) => o.id === sel.optionId);
+    if (!group || !option) throw new CartError(`Uma opção de "${label}" não existe mais`, index);
+    if (rules.enforceAvailability && !option.isAvailable) throw new CartError(`"${option.name}" está indisponível`, index);
+    if (sel.quantity < 1 || sel.quantity > option.maxQuantity) throw new CartError(`Quantidade inválida para "${option.name}"`, index);
+    const price = sizeId && option.sizePrices?.[sizeId] !== undefined ? option.sizePrices[sizeId] : option.priceCents;
+    const list = chosenByGroup.get(group.id) ?? [];
+    list.push({ optionId: option.id, groupName: group.name, name: option.name, unitPriceCents: price, quantity: sel.quantity });
+    chosenByGroup.set(group.id, list);
+  }
+
+  for (const gid of groupIds) {
+    const group = groups.get(gid);
+    if (!group) continue;
+    const total = (chosenByGroup.get(gid) ?? []).reduce((n, o) => n + o.quantity, 0);
+    if (total < group.minSelect) {
+      throw new CartError(
+        group.minSelect === 1 ? `Escolha uma opção em "${group.name}" (${label})` : `Escolha pelo menos ${group.minSelect} em "${group.name}" (${label})`,
+        index,
+      );
+    }
+    if (total > group.maxSelect) throw new CartError(`Escolha no máximo ${group.maxSelect} em "${group.name}" (${label})`, index);
+  }
+  return groupIds.flatMap((gid) => chosenByGroup.get(gid) ?? []);
+}
+
+export function priceCart(items: CartItemInput[], data: PricingData, rules: PricingRules = CATALOG_RULES): { items: PricedItem[]; subtotalCents: number } {
   if (!items.length) throw new CartError('O carrinho está vazio');
 
-  const priced = items.map((item, index) => {
-    const product = products.get(item.productId);
-    if (!product || (rules.enforceSellable && !product.isSellable)) {
-      throw new CartError('Um produto do carrinho não está mais no cardápio', index);
+  const priced = items.map((item, index): PricedItem => {
+    // ---------------------------------------------------------- pizza montada
+    if (item.pizza) {
+      const { categoryId, sizeId, flavorIds } = item.pizza;
+      const cat = data.pizzas.get(categoryId);
+      if (!cat || (rules.enforceSellable && !cat.isActive)) throw new CartError('Esta pizza não está mais no cardápio', index);
+      const size = cat.sizes.get(sizeId);
+      if (!size) throw new CartError('Tamanho de pizza inválido', index);
+      const unique = [...new Set(flavorIds)];
+      if (unique.length === 0) throw new CartError(`Escolha pelo menos um sabor (${size.name})`, index);
+      if (unique.length !== flavorIds.length) throw new CartError('Sabor repetido na mesma pizza', index);
+      if (unique.length > size.maxFlavors) {
+        throw new CartError(`A pizza ${size.name} aceita até ${size.maxFlavors} sabor(es)`, index);
+      }
+      const flavors = unique.map((fid) => {
+        const f = cat.flavors.get(fid);
+        if (!f || (rules.enforceSellable && !f.showInCatalog)) throw new CartError('Um sabor escolhido não está mais no cardápio', index);
+        if (rules.enforceAvailability && !f.isAvailable) throw new CartError(`O sabor "${f.name}" está esgotado`, index);
+        const price = f.prices[sizeId];
+        if (price === undefined) throw new CartError(`O sabor "${f.name}" não é vendido no tamanho ${size.name}`, index);
+        return { ...f, price };
+      });
+      const prices = flavors.map((f) => f.price);
+      const base = data.pizzaPricing === 'average' ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : Math.max(...prices);
+
+      const name = pizzaItemName(cat.name, size.name);
+      const extras = priceOptions(index, name, cat.groupIds, item.options, data.groups, rules, sizeId);
+      const flavorLines: PricedOption[] = flavors.map((f) => ({
+        optionId: null,
+        groupName: 'Sabor',
+        name: flavors.length > 1 ? `${FRACTION[flavors.length]} ${f.name}` : f.name,
+        unitPriceCents: 0,
+        quantity: 1,
+      }));
+      const unitPriceCents = base + extras.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
+      return {
+        productId: null,
+        pizza: { categoryId, sizeId, flavorIds: unique },
+        name,
+        quantity: item.quantity,
+        notes: item.notes?.trim() || null,
+        unitPriceCents,
+        totalCents: unitPriceCents * item.quantity,
+        options: [...flavorLines, ...extras],
+      };
     }
+
+    // --------------------------------------------------------- produto comum
+    if (!item.productId) throw new CartError('Item inválido no carrinho', index);
+    const product = data.products.get(item.productId);
+    if (!product || (rules.enforceSellable && !product.isSellable)) throw new CartError('Um produto do carrinho não está mais no cardápio', index);
     if (rules.enforceAvailability && !product.isAvailable) throw new CartError(`"${product.name}" está esgotado`, index);
 
-    // agrupa as escolhas por grupo do produto
-    const chosenByGroup = new Map<string, PricedOption[]>();
-    const seen = new Set<string>();
-    for (const sel of item.options) {
-      if (seen.has(sel.optionId)) throw new CartError(`Opção repetida em "${product.name}"`, index);
-      seen.add(sel.optionId);
-
-      const group = product.groupIds.map((gid) => groups.get(gid)).find((g) => g?.options.some((o) => o.id === sel.optionId));
-      const option = group?.options.find((o) => o.id === sel.optionId);
-      if (!group || !option) throw new CartError(`Uma opção de "${product.name}" não existe mais`, index);
-      if (rules.enforceAvailability && !option.isAvailable) throw new CartError(`"${option.name}" está indisponível`, index);
-      if (sel.quantity < 1 || sel.quantity > option.maxQuantity) {
-        throw new CartError(`Quantidade inválida para "${option.name}"`, index);
-      }
-      const list = chosenByGroup.get(group.id) ?? [];
-      list.push({ optionId: option.id, groupName: group.name, name: option.name, unitPriceCents: option.priceCents, quantity: sel.quantity });
-      chosenByGroup.set(group.id, list);
-    }
-
-    // regras de mínimo/máximo de cada grupo do produto
-    for (const gid of product.groupIds) {
-      const group = groups.get(gid);
-      if (!group) continue;
-      const total = (chosenByGroup.get(gid) ?? []).reduce((n, o) => n + o.quantity, 0);
-      if (total < group.minSelect) {
-        throw new CartError(
-          group.minSelect === 1
-            ? `Escolha uma opção em "${group.name}" (${product.name})`
-            : `Escolha pelo menos ${group.minSelect} em "${group.name}" (${product.name})`,
-          index,
-        );
-      }
-      if (total > group.maxSelect) throw new CartError(`Escolha no máximo ${group.maxSelect} em "${group.name}" (${product.name})`, index);
-    }
-
-    // opções na ordem dos grupos do produto
-    const options = product.groupIds.flatMap((gid) => chosenByGroup.get(gid) ?? []);
+    const options = priceOptions(index, product.name, product.groupIds, item.options, data.groups, rules);
     const base = product.promoPriceCents ?? product.priceCents;
     const unitPriceCents = base + options.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
     return {
       productId: product.id,
+      pizza: null,
       name: product.name,
       quantity: item.quantity,
       notes: item.notes?.trim() || null,

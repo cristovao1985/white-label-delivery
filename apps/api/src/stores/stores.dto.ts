@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsBoolean,
+  IsIn,
   IsInt,
   IsISO8601,
   IsLatitude,
@@ -45,6 +46,8 @@ export class CreateStoreDto {
   @IsOptional() @IsInt() @Min(0) @Max(600) pickupTimeMin?: number;
   @IsOptional() @IsInt() @Min(0) @Max(600) pickupTimeMax?: number;
   @IsOptional() @IsInt() @Min(0) minOrderCents?: number;
+  /** pizza com mais de um sabor: cobra pelo sabor mais caro (highest) ou pela média (average) */
+  @IsOptional() @IsIn(['highest', 'average']) pizzaPricing?: 'highest' | 'average';
 }
 
 export class UpdateStoreDto extends PartialType(CreateStoreDto) {

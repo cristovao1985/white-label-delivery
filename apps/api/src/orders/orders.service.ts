@@ -257,10 +257,10 @@ export class OrdersService {
     dto: ManualOrderDto,
   ) {
     // preços sempre recalculados pelo cardápio; o gestor pode vender item esgotado ou fora do catálogo
-    const { products, groups } = await loadPricingData(trx, storeId, dto.items.map((i) => i.productId));
+    const pricingData = await loadPricingData(trx, storeId, dto.items);
     let cart: ReturnType<typeof priceCart>;
     try {
-      cart = priceCart(dto.items, products, groups, { enforceAvailability: false, enforceSellable: false });
+      cart = priceCart(dto.items, pricingData, { enforceAvailability: false, enforceSellable: false });
     } catch (e) {
       if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
       throw e;
@@ -369,7 +369,7 @@ export class OrdersService {
     const ids = orders.map((o) => o.id);
     const items = await trx
       .selectFrom('orderItems')
-      .select(['id', 'orderId', 'productId', 'name', 'quantity', 'unitPriceCents', 'totalCents', 'notes'])
+      .select(['id', 'orderId', 'productId', 'pizza', 'name', 'quantity', 'unitPriceCents', 'totalCents', 'notes'])
       .where('orderId', 'in', ids)
       .orderBy('id')
       .execute();

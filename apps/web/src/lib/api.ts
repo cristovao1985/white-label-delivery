@@ -89,6 +89,7 @@ export interface Store extends StoreSummary {
   pickupTimeMin: number;
   pickupTimeMax: number;
   minOrderCents: number;
+  pizzaPricing?: PizzaPricing;
   isOpenNow: boolean;
   openingHours: OpeningHour[];
   specialHours: SpecialHour[];
@@ -132,7 +133,19 @@ export interface Product {
   isAvailable: boolean;
   sortOrder: number;
   optionGroupIds: string[];
+  /** só em categoria de pizza: { sizeId: centavos } */
+  sizePrices?: Record<string, number>;
 }
+
+export interface PizzaSize {
+  id: string;
+  name: string;
+  slices: number | null;
+  maxFlavors: number;
+  sortOrder?: number;
+}
+
+export type PizzaPricing = 'highest' | 'average';
 
 export interface Category {
   id: string;
@@ -140,7 +153,12 @@ export interface Category {
   description: string | null;
   sortOrder: number;
   isActive: boolean;
+  kind: 'standard' | 'pizza';
   products: Product[];
+  /** só em categoria de pizza */
+  sizes?: PizzaSize[];
+  categoryGroupIds?: string[];
+  optionSizePrices?: Record<string, Record<string, number>>;
 }
 
 export interface MenuOption {
@@ -164,6 +182,7 @@ export interface OptionGroup {
 export interface Menu {
   categories: Category[];
   optionGroups: OptionGroup[];
+  pizzaPricing: PizzaPricing;
 }
 
 /** "Obrigatório · escolha 1", "Opcional · até 3" */

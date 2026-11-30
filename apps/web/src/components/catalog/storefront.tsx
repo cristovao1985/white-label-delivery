@@ -7,6 +7,7 @@ import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { CartSheet } from './cart-sheet';
+import { PizzaSheet } from './pizza-sheet';
 import { ProductSheet } from './product-sheet';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -15,6 +16,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const { branding, store, categories, optionGroups } = menu;
   const cart = useCart(tenantKey, store.slug);
   const [selected, setSelected] = useState<PublicProduct | null>(null);
+  const [pizza, setPizza] = useState<{ categoryId: string; sizeId?: string; flavorId?: string } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
@@ -161,6 +163,60 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-16 pb-6">
             <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
             {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
+            {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && (
+              <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {c.sizes!.map((sz) => {
+                  const from = Math.min(...c.products.map((p) => p.sizePrices?.[sz.id]).filter((x): x is number => x !== undefined));
+                  if (!Number.isFinite(from)) return null;
+                  return (
+                    <button
+                      key={sz.id}
+                      onClick={() => setPizza({ categoryId: c.id, sizeId: sz.id })}
+                      className="rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand"
+                    >
+                      <span className="block font-semibold">Pizza {sz.name}</span>
+                      <span className="block text-xs text-zinc-500">
+                        {sz.slices ? `${sz.slices} fatias · ` : ''}
+                        {sz.maxFlavors > 1 ? `até ${sz.maxFlavors} sabores` : '1 sabor'}
+                      </span>
+                      <span className="mt-1 block text-sm">
+                        <span className="text-zinc-500">a partir de </span>
+                        <span className="font-semibold">{formatBRL(from)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {c.kind === 'pizza' && (
+              <ul className="divide-y divide-zinc-100 rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200">
+                {c.products.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      onClick={() => setPizza({ categoryId: c.id, flavorId: p.id })}
+                      disabled={!p.isAvailable}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{p.name}</span>
+                        {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}
+                        {!p.isAvailable && <span className="text-xs font-medium text-red-600">Esgotado</span>}
+                      </span>
+                      <span className="shrink-0 text-right text-xs text-zinc-600">
+                        {(c.sizes ?? [])
+                          .filter((sz) => p.sizePrices?.[sz.id] !== undefined)
+                          .map((sz) => (
+                            <span key={sz.id} className="block">
+                              {sz.name.charAt(0)} {formatBRL(p.sizePrices![sz.id])}
+                            </span>
+                          ))}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {c.kind !== 'pizza' && (
             <ul className="grid gap-3 sm:grid-cols-2">
               {c.products.map((p) => (
                 <li key={p.id}>
@@ -195,6 +251,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                 </li>
               ))}
             </ul>
+            )}
           </section>
         ))}
         {visible.length === 0 && (
@@ -235,6 +292,28 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           }}
         />
       )}
+
+      {pizza && (() => {
+        const cat = categories.find((x) => x.id === pizza.categoryId);
+        if (!cat) return null;
+        return (
+          <PizzaSheet
+            category={{ ...cat, sizes: cat.sizes ?? [] }}
+            groups={optionGroups}
+            pricing={store.pizzaPricing}
+            initialSizeId={pizza.sizeId}
+            initialFlavorId={pizza.flavorId}
+            canOrder={canOrder}
+            onClose={() => setPizza(null)}
+            onAdd={(line) => {
+              cart.add(line);
+              setPizza(null);
+              setToast(`${line.quantity}x ${line.name} na sacola`);
+              setTimeout(() => setToast(''), 2000);
+            }}
+          />
+        );
+      })()}
 
       {cartOpen && <CartSheet menu={menu} cart={cart} tenantKey={tenantKey} base={base} onClose={() => setCartOpen(false)} />}
     </>

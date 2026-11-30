@@ -10,9 +10,20 @@ export interface CartLineOption {
   quantity: number;
 }
 
+export interface PizzaPick {
+  categoryId: string;
+  sizeId: string;
+  flavorIds: string[];
+}
+
 export interface CartLine {
   key: string;
+  /** produto comum (vazio quando é pizza montada) */
   productId: string;
+  /** pizza montada: tamanho + sabores */
+  pizza?: PizzaPick;
+  /** nomes dos sabores para exibir ("½ Calabresa") */
+  flavorNames?: string[];
   name: string;
   imageUrl: string | null;
   /** preço base + complementos, por unidade (só para exibição; o servidor recalcula) */
@@ -67,11 +78,11 @@ export function useCart(tenant: string, store: string) {
   const add = useCallback(
     (line: Omit<CartLine, 'key'>) => {
       // mesmo produto com as mesmas escolhas e observação: soma a quantidade
-      const signature = JSON.stringify([line.productId, line.options.map((o) => [o.optionId, o.quantity]), line.notes.trim()]);
+      const sig = (l: Omit<CartLine, 'key'>) =>
+        JSON.stringify([l.productId, l.pizza ?? null, l.options.map((o) => [o.optionId, o.quantity]), l.notes.trim()]);
+      const signature = sig(line);
       const current = read(storageKey);
-      const existing = current.find(
-        (l) => JSON.stringify([l.productId, l.options.map((o) => [o.optionId, o.quantity]), l.notes.trim()]) === signature,
-      );
+      const existing = current.find((l) => sig(l) === signature);
       write(
         storageKey,
         existing

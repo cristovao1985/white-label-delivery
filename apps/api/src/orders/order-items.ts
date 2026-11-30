@@ -10,6 +10,7 @@ export async function insertOrderItems(trx: Trx, tenantId: string, orderId: stri
         tenantId,
         orderId,
         productId: item.productId,
+        pizza: item.pizza ? JSON.stringify(item.pizza) : null,
         name: item.name,
         unitPriceCents: item.unitPriceCents,
         quantity: item.quantity,

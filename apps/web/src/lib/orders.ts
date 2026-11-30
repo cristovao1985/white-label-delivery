@@ -46,6 +46,7 @@ export interface BoardOrder {
   items: {
     id: string;
     productId: string | null;
+    pizza: { categoryId: string; sizeId: string; flavorIds: string[] } | null;
     name: string;
     quantity: number;
     unitPriceCents: number;

@@ -3,8 +3,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import {
   CreateCategoryDto,
+  CategoryGroupsDto,
   CreateProductDto,
   ReorderDto,
+  SaveFlavorsDto,
+  SaveOptionSizePricesDto,
+  SaveSizesDto,
   SaveOptionGroupDto,
   UpdateCategoryDto,
   UpdateProductDto,
@@ -56,6 +60,31 @@ export class MenuController {
   @HttpCode(204)
   reorderProducts(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ReorderDto) {
     return this.menu.reorderProducts(user, id, dto.ids);
+  }
+
+  // ------------------------------------------------------------------ pizza
+  @Put('categories/:id/sizes')
+  @Roles('owner', 'manager')
+  saveSizes(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SaveSizesDto) {
+    return this.menu.saveSizes(user, id, dto);
+  }
+
+  @Put('categories/:id/flavors')
+  @Roles('owner', 'manager')
+  saveFlavors(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SaveFlavorsDto) {
+    return this.menu.saveFlavors(user, id, dto);
+  }
+
+  @Put('categories/:id/option-groups')
+  @Roles('owner', 'manager')
+  setCategoryGroups(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: CategoryGroupsDto) {
+    return this.menu.setCategoryGroups(user, id, dto.groupIds);
+  }
+
+  @Put('categories/:id/option-prices')
+  @Roles('owner', 'manager')
+  saveOptionSizePrices(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SaveOptionSizePricesDto) {
+    return this.menu.saveOptionSizePrices(user, id, dto);
   }
 
   // --------------------------------------------------------------- produtos

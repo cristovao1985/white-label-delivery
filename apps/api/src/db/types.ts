@@ -13,6 +13,8 @@ export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S[], I[], U[]>
   : T[];
 
+export type CategoryKind = "pizza" | "standard";
+
 export type CourierPayType = "daily" | "fixed_per_delivery" | "percent_of_fee";
 
 export type DeliveryStatus = "assigned" | "delivered" | "failed" | "on_route" | "waiting";
@@ -43,6 +45,8 @@ export type OrderType = "delivery" | "dine_in" | "pickup";
 
 export type PaymentMethod = "cash" | "credit_card" | "debit_card" | "marketplace" | "online" | "pix" | "voucher";
 
+export type PizzaPricing = "average" | "highest";
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "attendant" | "kitchen" | "manager" | "owner";
@@ -53,9 +57,27 @@ export interface Categories {
   description: string | null;
   id: Generated<string>;
   isActive: Generated<boolean>;
+  kind: Generated<CategoryKind>;
   name: string;
   sortOrder: Generated<number>;
   storeId: string;
+  tenantId: string;
+}
+
+export interface CategoryOptionGroups {
+  categoryId: string;
+  groupId: string;
+  sortOrder: Generated<number>;
+  tenantId: string;
+}
+
+export interface CategorySizes {
+  categoryId: string;
+  id: Generated<string>;
+  maxFlavors: Generated<number>;
+  name: string;
+  slices: number | null;
+  sortOrder: Generated<number>;
   tenantId: string;
 }
 
@@ -213,6 +235,13 @@ export interface Options {
   tenantId: string;
 }
 
+export interface OptionSizePrices {
+  optionId: string;
+  priceCents: number;
+  sizeId: string;
+  tenantId: string;
+}
+
 export interface OrderItemOptions {
   groupName: string;
   id: Generated<string>;
@@ -230,6 +259,7 @@ export interface OrderItems {
   name: string;
   notes: string | null;
   orderId: string;
+  pizza: Json | null;
   productId: string | null;
   quantity: number;
   tenantId: string;
@@ -313,6 +343,13 @@ export interface Products {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface ProductSizePrices {
+  priceCents: number;
+  productId: string;
+  sizeId: string;
+  tenantId: string;
+}
+
 export interface SchemaMigrations {
   appliedAt: Generated<Timestamp>;
   name: string;
@@ -364,6 +401,7 @@ export interface Stores {
   phone: string | null;
   pickupTimeMax: Generated<number>;
   pickupTimeMin: Generated<number>;
+  pizzaPricing: Generated<PizzaPricing>;
   slug: string;
   state: string;
   street: string;
@@ -422,6 +460,8 @@ export interface Users {
 
 export interface DB {
   categories: Categories;
+  categoryOptionGroups: CategoryOptionGroups;
+  categorySizes: CategorySizes;
   courierPayments: CourierPayments;
   couriers: Couriers;
   courierStores: CourierStores;
@@ -435,12 +475,14 @@ export interface DB {
   integrationEvents: IntegrationEvents;
   optionGroups: OptionGroups;
   options: Options;
+  optionSizePrices: OptionSizePrices;
   orderItemOptions: OrderItemOptions;
   orderItems: OrderItems;
   orders: Orders;
   orderStatusHistory: OrderStatusHistory;
   productOptionGroups: ProductOptionGroups;
   products: Products;
+  productSizePrices: ProductSizePrices;
   schemaMigrations: SchemaMigrations;
   storeIntegrations: StoreIntegrations;
   storeOpeningHours: StoreOpeningHours;

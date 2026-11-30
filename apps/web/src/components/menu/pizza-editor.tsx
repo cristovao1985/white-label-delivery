@@ -1,0 +1,642 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Alert, Badge, Button, Input, Modal, Switch, Textarea } from '@/components/ui';
+import { api, centsToInput, formatBRL, parseBRL, type Category, type OptionGroup, type PizzaSize } from '@/lib/api';
+
+interface SizeRow {
+  key: string;
+  id?: string;
+  name: string;
+  slices: string;
+  maxFlavors: number;
+}
+
+interface FlavorRow {
+  key: string;
+  id?: string;
+  name: string;
+  description: string;
+  isAvailable: boolean;
+  /** sizeId -> "59,90" (vazio = não vende nesse tamanho) */
+  prices: Record<string, string>;
+}
+
+let seq = 0;
+const k = () => `n${seq++}`;
+
+const DEFAULT_SIZES: Omit<SizeRow, 'key'>[] = [
+  { name: 'Pequena', slices: '4', maxFlavors: 1 },
+  { name: 'Média', slices: '6', maxFlavors: 2 },
+  { name: 'Grande', slices: '8', maxFlavors: 2 },
+];
+
+const toRows = (c: Category): FlavorRow[] =>
+  c.products.map((p) => ({
+    key: p.id,
+    id: p.id,
+    name: p.name,
+    description: p.description ?? '',
+    isAvailable: p.isAvailable,
+    prices: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePrices?.[s.id] !== undefined ? centsToInput(p.sizePrices[s.id]) : ''])),
+  }));
+
+/** Editor de categoria do tipo pizza: tamanhos, tabela de sabores × preços, bordas por tamanho. */
+export function PizzaEditor({ category, optionGroups, onChanged }: { category: Category; optionGroups: OptionGroup[]; onChanged: () => Promise<unknown> | void }) {
+  const sizes: PizzaSize[] = useMemo(() => category.sizes ?? [], [category.sizes]);
+  const [editingSizes, setEditingSizes] = useState(sizes.length === 0);
+  const [rows, setRows] = useState<FlavorRow[]>(() => toRows(category));
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [filter, setFilter] = useState('');
+
+  // recarregou o cardápio (ex.: tamanhos mudaram): reconstrói a tabela se não houver edição pendente
+  const [prevCategory, setPrevCategory] = useState(category);
+  if (category !== prevCategory) {
+    setPrevCategory(category);
+    if (!dirty) setRows(toRows(category));
+  }
+
+  const update = (key: string, patch: Partial<FlavorRow>) => {
+    setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+    setDirty(true);
+    setOk('');
+  };
+  const setPrice = (key: string, sizeId: string, value: string) =>
+    setRows((r) => {
+      setDirty(true);
+      setOk('');
+      return r.map((x) => (x.key === key ? { ...x, prices: { ...x.prices, [sizeId]: value } } : x));
+    });
+
+  function addRow() {
+    setRows((r) => [...r, { key: k(), name: '', description: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])) }]);
+    setDirty(true);
+  }
+
+  async function removeRow(row: FlavorRow) {
+    if (!row.id) {
+      setRows((r) => r.filter((x) => x.key !== row.key));
+      return;
+    }
+    if (!confirm(`Excluir o sabor "${row.name}"? Pedidos antigos continuam com o nome registrado.`)) return;
+    try {
+      await api(`/products/${row.id}`, { method: 'DELETE' });
+      setRows((r) => r.filter((x) => x.key !== row.key));
+      await onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  function adjust() {
+    const v = prompt('Reajustar todos os preços em quantos %? (ex.: 10 para aumentar, -5 para reduzir)');
+    if (!v) return;
+    const pct = Number(v.replace(',', '.'));
+    if (!Number.isFinite(pct)) return;
+    setRows((r) =>
+      r.map((x) => ({
+        ...x,
+        prices: Object.fromEntries(Object.entries(x.prices).map(([sid, p]) => [sid, p ? centsToInput(Math.round(parseBRL(p) * (1 + pct / 100))) : ''])),
+      })),
+    );
+    setDirty(true);
+    setOk(`Preços reajustados em ${pct}%. Confira e clique em Salvar tabela.`);
+  }
+
+  async function save() {
+    setError('');
+    setOk('');
+    const filled = rows.filter((r) => r.name.trim());
+    const bad = filled.find((r) => !Object.values(r.prices).some((p) => p.trim()));
+    if (bad) return setError(`Informe o preço de pelo menos um tamanho para "${bad.name}"`);
+    setSaving(true);
+    try {
+      await api(`/categories/${category.id}/flavors`, {
+        method: 'PUT',
+        json: {
+          flavors: filled.map((r) => ({
+            ...(r.id ? { id: r.id } : {}),
+            name: r.name.trim(),
+            description: r.description.trim() || null,
+            isAvailable: r.isAvailable,
+            prices: Object.fromEntries(sizes.map((s) => [s.id, r.prices[s.id]?.trim() ? parseBRL(r.prices[s.id]) : null])),
+          })),
+        },
+      });
+      setDirty(false);
+      await onChanged();
+      setOk(`${filled.length} sabor(es) salvos.`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const term = filter.trim().toLowerCase();
+  const visible = term ? rows.filter((r) => r.name.toLowerCase().includes(term)) : rows;
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* ------------------------------------------------------------ tamanhos */}
+      <section>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h4 className="text-sm font-semibold text-zinc-700">Tamanhos</h4>
+          {!editingSizes &&
+            sizes.map((s) => (
+              <Badge key={s.id}>
+                {s.name}
+                {s.slices ? ` · ${s.slices} fatias` : ''} · {s.maxFlavors > 1 ? `até ${s.maxFlavors} sabores` : '1 sabor'}
+              </Badge>
+            ))}
+          {!editingSizes && (
+            <button onClick={() => setEditingSizes(true)} className="text-xs font-medium text-brand hover:underline">
+              Editar tamanhos
+            </button>
+          )}
+        </div>
+        {editingSizes && (
+          <SizesEditor
+            categoryId={category.id}
+            sizes={sizes}
+            onCancel={sizes.length ? () => setEditingSizes(false) : undefined}
+            onSaved={async () => {
+              setEditingSizes(false);
+              setDirty(false);
+              await onChanged();
+            }}
+          />
+        )}
+      </section>
+
+      {/* --------------------------------------------------- tabela de sabores */}
+      {sizes.length > 0 && (
+        <section>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-semibold text-zinc-700">Sabores e preços ({rows.filter((r) => r.name.trim()).length})</h4>
+            <Input placeholder="Filtrar sabor…" value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto w-40 py-1 text-xs" />
+            <Button variant="ghost" className="py-1 text-xs" onClick={() => setPasting(true)}>
+              Colar do Excel
+            </Button>
+            <Button variant="ghost" className="py-1 text-xs" onClick={adjust} disabled={!rows.length}>
+              Reajustar %
+            </Button>
+          </div>
+          <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-200">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Sabor</th>
+                  {sizes.map((s) => (
+                    <th key={s.id} className="w-28 px-2 py-2 font-medium">
+                      {s.name} (R$)
+                    </th>
+                  ))}
+                  <th className="w-12 px-2 py-2 text-center font-medium" title="Disponível">
+                    Disp.
+                  </th>
+                  <th className="w-8" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {visible.map((r) => (
+                  <tr key={r.key} className={r.isAvailable ? '' : 'bg-zinc-50 text-zinc-400'}>
+                    <td className="px-3 py-1.5">
+                      <input
+                        value={r.name}
+                        onChange={(e) => update(r.key, { name: e.target.value })}
+                        placeholder="Nome do sabor"
+                        className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
+                      />
+                      <input
+                        value={r.description}
+                        onChange={(e) => update(r.key, { description: e.target.value })}
+                        placeholder="Ingredientes (opcional)"
+                        className="w-full rounded border-0 bg-transparent p-1 text-xs text-zinc-500 outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
+                      />
+                    </td>
+                    {sizes.map((s) => (
+                      <td key={s.id} className="px-2 py-1.5">
+                        <input
+                          inputMode="decimal"
+                          value={r.prices[s.id] ?? ''}
+                          onChange={(e) => setPrice(r.key, s.id, e.target.value)}
+                          placeholder="—"
+                          className="w-full rounded-md border border-zinc-200 px-2 py-1 text-right tabular-nums outline-none focus:border-brand"
+                        />
+                      </td>
+                    ))}
+                    <td className="px-2 text-center">
+                      <Switch label={r.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={r.isAvailable} onChange={(v) => update(r.key, { isAvailable: v })} />
+                    </td>
+                    <td className="pr-2 text-center">
+                      <button onClick={() => removeRow(r)} aria-label={`Excluir ${r.name || 'linha'}`} className="px-1 text-lg text-zinc-400 hover:text-red-600">
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={sizes.length + 3} className="px-3 py-6 text-center text-zinc-500">
+                      Nenhum sabor ainda. Use <strong>+ Sabor</strong> ou <strong>Colar do Excel</strong> para cadastrar vários de uma vez.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">Preço vazio = o sabor não é vendido nesse tamanho.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button variant="ghost" onClick={addRow}>
+              + Sabor
+            </Button>
+            <Button onClick={save} disabled={saving || !dirty}>
+              {saving ? 'Salvando…' : 'Salvar tabela'}
+            </Button>
+            {dirty && <span className="text-xs text-amber-700">Alterações não salvas</span>}
+            {ok && <span className="text-xs text-emerald-700">{ok}</span>}
+          </div>
+          {error && (
+            <div className="mt-2">
+              <Alert>{error}</Alert>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ---------------------------------------------- bordas e adicionais */}
+      {sizes.length > 0 && <CategoryGroups category={category} sizes={sizes} optionGroups={optionGroups} onChanged={onChanged} />}
+
+      {pasting && (
+        <PasteModal
+          sizes={sizes}
+          onClose={() => setPasting(false)}
+          onApply={(parsed) => {
+            setRows((current) => {
+              const next = [...current];
+              for (const p of parsed) {
+                const existing = next.find((r) => r.name.trim().toLowerCase() === p.name.toLowerCase());
+                if (existing) Object.assign(existing, { prices: { ...existing.prices, ...p.prices } });
+                else next.push({ key: k(), name: p.name, description: p.description, isAvailable: true, prices: p.prices });
+              }
+              return next.map((r) => ({ ...r }));
+            });
+            setDirty(true);
+            setPasting(false);
+            setOk(`${parsed.length} linha(s) colada(s). Confira e clique em Salvar tabela.`);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ tamanhos
+
+function SizesEditor({ categoryId, sizes, onCancel, onSaved }: { categoryId: string; sizes: PizzaSize[]; onCancel?: () => void; onSaved: () => void }) {
+  const [rows, setRows] = useState<SizeRow[]>(() =>
+    sizes.length ? sizes.map((s) => ({ key: s.id, id: s.id, name: s.name, slices: s.slices ? String(s.slices) : '', maxFlavors: s.maxFlavors })) : [],
+  );
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const set = (key: string, patch: Partial<SizeRow>) => setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+
+  async function save() {
+    setError('');
+    const filled = rows.filter((r) => r.name.trim());
+    if (!filled.length) return setError('Cadastre pelo menos um tamanho');
+    const removed = sizes.filter((s) => !filled.some((r) => r.id === s.id));
+    if (removed.length && !confirm(`Remover ${removed.map((s) => s.name).join(', ')}? Os preços desse tamanho serão apagados.`)) return;
+    setSaving(true);
+    try {
+      await api(`/categories/${categoryId}/sizes`, {
+        method: 'PUT',
+        json: {
+          sizes: filled.map((r) => ({ ...(r.id ? { id: r.id } : {}), name: r.name.trim(), slices: r.slices ? Number(r.slices) : null, maxFlavors: r.maxFlavors })),
+        },
+      });
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl bg-zinc-50 p-3">
+      {rows.length === 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-600">
+          Comece pelos tamanhos que a pizzaria vende.
+          <Button variant="ghost" className="py-1 text-xs" onClick={() => setRows(DEFAULT_SIZES.map((s) => ({ ...s, key: k() })))}>
+            Usar Pequena, Média e Grande
+          </Button>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <table className="mb-2 w-full text-sm">
+          <thead className="text-left text-xs text-zinc-500">
+            <tr>
+              <th className="pb-1 font-medium">Tamanho</th>
+              <th className="w-24 pb-1 font-medium">Fatias</th>
+              <th className="w-36 pb-1 font-medium">Sabores por pizza</th>
+              <th className="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="py-1 pr-2">
+                  <Input value={r.name} onChange={(e) => set(r.key, { name: e.target.value })} placeholder="ex.: Grande" className="w-full py-1" />
+                </td>
+                <td className="py-1 pr-2">
+                  <Input type="number" min={1} value={r.slices} onChange={(e) => set(r.key, { slices: e.target.value })} className="w-full py-1" />
+                </td>
+                <td className="py-1 pr-2">
+                  <select
+                    value={r.maxFlavors}
+                    onChange={(e) => set(r.key, { maxFlavors: Number(e.target.value) })}
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-sm"
+                  >
+                    <option value={1}>1 sabor</option>
+                    <option value={2}>até 2 (meio a meio)</option>
+                    <option value={3}>até 3</option>
+                    <option value={4}>até 4</option>
+                  </select>
+                </td>
+                <td>
+                  <button onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))} aria-label="Remover tamanho" className="px-1 text-lg text-zinc-400 hover:text-red-600">
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="ghost" className="py-1 text-xs" onClick={() => setRows((r) => [...r, { key: k(), name: '', slices: '', maxFlavors: 1 }])}>
+          + Tamanho
+        </Button>
+        <Button className="py-1 text-xs" onClick={save} disabled={saving}>
+          {saving ? 'Salvando…' : 'Salvar tamanhos'}
+        </Button>
+        {onCancel && (
+          <Button variant="ghost" className="py-1 text-xs" onClick={onCancel}>
+            Cancelar
+          </Button>
+        )}
+      </div>
+      {error && (
+        <div className="mt-2">
+          <Alert>{error}</Alert>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ colar do Excel
+
+function PasteModal({
+  sizes,
+  onClose,
+  onApply,
+}: {
+  sizes: PizzaSize[];
+  onClose: () => void;
+  onApply: (rows: { name: string; description: string; prices: Record<string, string> }[]) => void;
+}) {
+  const [text, setText] = useState('');
+  const parsed = useMemo(
+    () =>
+      text
+        .split(/\r?\n/)
+        .map((l) => l.split(/\t|;/).map((c) => c.trim()))
+        .filter((c) => c[0])
+        .map((cells) => {
+          const [name, ...rest] = cells;
+          // descrição opcional: se a 2ª coluna não for número, é a descrição
+          const hasDescription = rest.length > sizes.length || (rest[0] && !/^[\d.,R$\s]+$/.test(rest[0]));
+          const description = hasDescription ? rest.shift() ?? '' : '';
+          return {
+            name,
+            description,
+            prices: Object.fromEntries(sizes.map((s, i) => [s.id, rest[i] ? centsToInput(parseBRL(rest[i])) : ''])),
+          };
+        }),
+    [text, sizes],
+  );
+
+  return (
+    <Modal
+      title="Colar sabores do Excel"
+      wide
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={() => onApply(parsed)} disabled={!parsed.length}>
+            Adicionar {parsed.length || ''} sabor(es) à tabela
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm">
+        <p className="text-zinc-600">
+          Copie as linhas da sua planilha e cole abaixo: <strong>uma linha por sabor</strong>, com o nome na primeira coluna e os preços nas
+          seguintes, na ordem <strong>{sizes.map((s) => s.name).join(', ')}</strong>. Uma coluna de ingredientes logo depois do nome é opcional.
+          Sabor com o mesmo nome de um já cadastrado tem os preços atualizados.
+        </p>
+        <Textarea
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="min-h-40 font-mono text-xs"
+          placeholder={`Calabresa\t39,90\t49,90\t59,90\nMussarela\t37,90\t47,90\t57,90\nPortuguesa\tPresunto, ovo, cebola\t42,90\t52,90\t62,90`}
+        />
+        {parsed.length > 0 && (
+          <div className="max-h-56 overflow-auto rounded-lg ring-1 ring-zinc-200">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-zinc-50 text-left text-zinc-500">
+                <tr>
+                  <th className="px-2 py-1">Sabor</th>
+                  {sizes.map((s) => (
+                    <th key={s.id} className="px-2 py-1 text-right">
+                      {s.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {parsed.map((p, i) => (
+                  <tr key={i}>
+                    <td className="px-2 py-1">
+                      {p.name}
+                      {p.description && <span className="block text-zinc-400">{p.description}</span>}
+                    </td>
+                    {sizes.map((s) => (
+                      <td key={s.id} className="px-2 py-1 text-right tabular-nums">
+                        {p.prices[s.id] ? formatBRL(parseBRL(p.prices[s.id])) : '—'}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------- bordas e adicionais
+
+function CategoryGroups({
+  category,
+  sizes,
+  optionGroups,
+  onChanged,
+}: {
+  category: Category;
+  sizes: PizzaSize[];
+  optionGroups: OptionGroup[];
+  onChanged: () => Promise<unknown> | void;
+}) {
+  const [selected, setSelected] = useState<string[]>(category.categoryGroupIds ?? []);
+  const [prices, setPrices] = useState<Record<string, Record<string, string>>>(() =>
+    Object.fromEntries(
+      Object.entries(category.optionSizePrices ?? {}).map(([oid, bySize]) => [oid, Object.fromEntries(Object.entries(bySize).map(([sid, c]) => [sid, centsToInput(c)]))]),
+    ),
+  );
+  const [msg, setMsg] = useState({ error: '', ok: '' });
+  const [saving, setSaving] = useState(false);
+
+  const linked = optionGroups.filter((g) => (category.categoryGroupIds ?? []).includes(g.id));
+  const groupsChanged = JSON.stringify([...selected].sort()) !== JSON.stringify([...(category.categoryGroupIds ?? [])].sort());
+
+  async function saveGroups() {
+    setSaving(true);
+    setMsg({ error: '', ok: '' });
+    try {
+      await api(`/categories/${category.id}/option-groups`, { method: 'PUT', json: { groupIds: selected } });
+      await onChanged();
+      setMsg({ error: '', ok: 'Complementos da categoria salvos.' });
+    } catch (e) {
+      setMsg({ error: (e as Error).message, ok: '' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function savePrices() {
+    setSaving(true);
+    setMsg({ error: '', ok: '' });
+    try {
+      const list = linked.flatMap((g) =>
+        g.options.flatMap((o) =>
+          sizes.map((s) => {
+            const v = prices[o.id]?.[s.id]?.trim();
+            return { optionId: o.id, sizeId: s.id, priceCents: v ? parseBRL(v) : null };
+          }),
+        ),
+      );
+      await api(`/categories/${category.id}/option-prices`, { method: 'PUT', json: { prices: list } });
+      await onChanged();
+      setMsg({ error: '', ok: 'Preços por tamanho salvos.' });
+    } catch (e) {
+      setMsg({ error: (e as Error).message, ok: '' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section>
+      <h4 className="mb-1 text-sm font-semibold text-zinc-700">Bordas e adicionais</h4>
+      <p className="mb-2 text-xs text-zinc-500">Valem para todos os sabores desta categoria. Crie os grupos (ex.: Borda) na aba Complementos.</p>
+      {optionGroups.length === 0 ? (
+        <p className="text-sm text-zinc-400">Nenhum grupo de complementos cadastrado.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          {optionGroups.map((g) => (
+            <label key={g.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={selected.includes(g.id)}
+                onChange={(e) => setSelected((s) => (e.target.checked ? [...s, g.id] : s.filter((x) => x !== g.id)))}
+                className="h-4 w-4 accent-[var(--brand-primary)]"
+              />
+              {g.name}
+            </label>
+          ))}
+          {groupsChanged && (
+            <Button className="py-1 text-xs" onClick={saveGroups} disabled={saving}>
+              Salvar complementos
+            </Button>
+          )}
+        </div>
+      )}
+
+      {linked.length > 0 && (
+        <div className="mt-3 overflow-x-auto rounded-xl ring-1 ring-zinc-200">
+          <table className="w-full min-w-[460px] text-sm">
+            <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
+              <tr>
+                <th className="px-3 py-2 font-medium">Opção</th>
+                {sizes.map((s) => (
+                  <th key={s.id} className="w-28 px-2 py-2 font-medium">
+                    {s.name} (R$)
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {linked.flatMap((g) =>
+                g.options.map((o) => (
+                  <tr key={o.id}>
+                    <td className="px-3 py-1.5">
+                      {o.name}
+                      <span className="block text-xs text-zinc-400">
+                        {g.name} · padrão {formatBRL(o.priceCents)}
+                      </span>
+                    </td>
+                    {sizes.map((s) => (
+                      <td key={s.id} className="px-2 py-1.5">
+                        <input
+                          inputMode="decimal"
+                          value={prices[o.id]?.[s.id] ?? ''}
+                          onChange={(e) => setPrices((p) => ({ ...p, [o.id]: { ...p[o.id], [s.id]: e.target.value } }))}
+                          placeholder={centsToInput(o.priceCents)}
+                          className="w-full rounded-md border border-zinc-200 px-2 py-1 text-right tabular-nums outline-none focus:border-brand"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+          <div className="flex items-center gap-2 border-t border-zinc-100 p-2">
+            <Button className="py-1 text-xs" onClick={savePrices} disabled={saving}>
+              Salvar preços por tamanho
+            </Button>
+            <span className="text-xs text-zinc-500">Vazio = usa o preço padrão da opção.</span>
+          </div>
+        </div>
+      )}
+      {(msg.error || msg.ok) && (
+        <div className="mt-2">
+          <Alert kind={msg.error ? 'error' : 'success'}>{msg.error || msg.ok}</Alert>
+        </div>
+      )}
+    </section>
+  );
+}

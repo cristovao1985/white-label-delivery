@@ -27,6 +27,7 @@ const PUBLIC_STORE_COLUMNS = [
   'pickupTimeMax',
   'minOrderCents',
   'isPaused',
+  'pizzaPricing',
 ] as const;
 
 const onlyDigits = (s: string) => s.replace(/\D/g, '');
@@ -127,7 +128,7 @@ export class CatalogService {
         this.hours(trx, [store.id]),
         trx
           .selectFrom('categories')
-          .select(['id', 'name', 'description'])
+          .select(['id', 'name', 'description', 'kind'])
           .where('storeId', '=', store.id)
           .where('isActive', '=', true)
           .orderBy('sortOrder')
@@ -165,6 +166,33 @@ export class CatalogService {
           : Promise.resolve([]),
       ]);
 
+      // extras das categorias de pizza: tamanhos, preço por tamanho, bordas da categoria
+      const pizzaIds = categories.filter((c) => c.kind === 'pizza').map((c) => c.id);
+      const [sizes, sizePrices, catGroups, optionSizePrices] = pizzaIds.length
+        ? await Promise.all([
+            trx
+              .selectFrom('categorySizes')
+              .select(['id', 'categoryId', 'name', 'slices', 'maxFlavors'])
+              .where('categoryId', 'in', pizzaIds)
+              .orderBy('sortOrder')
+              .execute(),
+            trx
+              .selectFrom('productSizePrices as psp')
+              .innerJoin('categorySizes as s', 's.id', 'psp.sizeId')
+              .select(['psp.productId', 'psp.sizeId', 'psp.priceCents'])
+              .where('s.categoryId', 'in', pizzaIds)
+              .execute(),
+            trx.selectFrom('categoryOptionGroups').select(['categoryId', 'groupId']).where('categoryId', 'in', pizzaIds).orderBy('sortOrder').execute(),
+            trx
+              .selectFrom('optionSizePrices as osp')
+              .innerJoin('categorySizes as s', 's.id', 'osp.sizeId')
+              .select(['osp.optionId', 'osp.sizeId', 'osp.priceCents'])
+              .where('s.categoryId', 'in', pizzaIds)
+              .execute(),
+          ])
+        : [[], [], [], []];
+      const pricesOf = (productId: string) => Object.fromEntries(sizePrices.filter((x) => x.productId === productId).map((x) => [x.sizeId, x.priceCents]));
+
       const { id, ...publicStore } = store;
       return {
         tenantSlug: tenant.slug,
@@ -182,12 +210,26 @@ export class CatalogService {
               .map(({ categoryId: _c, ...p }) => ({
                 ...p,
                 optionGroupIds: links.filter((l) => l.productId === p.id).map((l) => l.groupId),
-              })),
+                ...(c.kind === 'pizza' ? { sizePrices: pricesOf(p.id) } : {}),
+              }))
+              // sabor de pizza sem preço em nenhum tamanho não aparece
+              .filter((p) => c.kind !== 'pizza' || Object.keys(p.sizePrices ?? {}).length > 0),
+            ...(c.kind === 'pizza'
+              ? {
+                  sizes: sizes.filter((x) => x.categoryId === c.id).map(({ categoryId: _x, ...x }) => x),
+                  categoryGroupIds: catGroups.filter((g) => g.categoryId === c.id).map((g) => g.groupId),
+                }
+              : {}),
           }))
           .filter((c) => c.products.length > 0),
         optionGroups: groups.map((g) => ({
           ...g,
-          options: options.filter((o) => o.groupId === g.id).map(({ groupId: _g, ...o }) => o),
+          options: options
+            .filter((o) => o.groupId === g.id)
+            .map(({ groupId: _g, ...o }) => ({
+              ...o,
+              sizePrices: Object.fromEntries(optionSizePrices.filter((x) => x.optionId === o.id).map((x) => [x.sizeId, x.priceCents])),
+            })),
         })),
         neighborhoods,
       };
@@ -208,10 +250,10 @@ export class CatalogService {
       if (!accepts) throw new UnprocessableEntityException('A loja não aceita esta modalidade de pedido');
 
       // 2. carrinho: preços e regras de complementos calculados aqui
-      const { products, groups } = await loadPricingData(trx, store.id, dto.items.map((i) => i.productId));
+      const pricingData = await loadPricingData(trx, store.id, dto.items);
       let cart: ReturnType<typeof priceCart>;
       try {
-        cart = priceCart(dto.items, products, groups);
+        cart = priceCart(dto.items, pricingData);
       } catch (e) {
         if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
         throw e;

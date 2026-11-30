@@ -113,7 +113,7 @@ export function CartSheet({
         ...(changeForCents !== undefined ? { changeForCents } : {}),
         ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
         items: cart.lines.map((l) => ({
-          productId: l.productId,
+          ...(l.pizza ? { pizza: l.pizza } : { productId: l.productId }),
           quantity: l.quantity,
           ...(l.notes.trim() ? { notes: l.notes.trim() } : {}),
           options: l.options.map((o) => ({ optionId: o.optionId, quantity: o.quantity })),
@@ -168,6 +168,11 @@ export function CartSheet({
               <li key={l.key} className="flex gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{l.name}</div>
+                  {l.flavorNames?.map((n) => (
+                    <div key={n} className="text-sm text-zinc-600">
+                      {n}
+                    </div>
+                  ))}
                   {l.options.map((o) => (
                     <div key={o.optionId} className="text-sm text-zinc-500">
                       {o.quantity > 1 && `${o.quantity}x `}

@@ -66,6 +66,22 @@ Abra http://localhost:3000/cadastro para criar o primeiro negócio.
 
 Papéis: `owner` e `manager` editam configurações; `attendant` e `kitchen` só consultam (e podem pausar a loja e marcar produtos esgotados).
 
+### Categoria do tipo Pizza (tamanhos e meio a meio)
+
+Para pizzarias: em vez de um produto por sabor e por tamanho, crie a categoria com o tipo **Pizza (tamanhos e meio a meio)**.
+
+1. **Tamanhos** definidos uma vez na categoria: nome, fatias e quantos sabores aceita (1 a 4). Botão "Usar Pequena, Média e Grande".
+2. **Tabela de sabores**: cada linha é um sabor, cada coluna o preço em um tamanho (vazio = não vende nesse tamanho).
+   **Colar do Excel**: cole as linhas da planilha (nome, [ingredientes], preço de cada tamanho) e todos entram de uma vez;
+   sabor com o mesmo nome tem o preço atualizado. **Reajustar %** muda todos os preços de uma vez.
+3. **Bordas e adicionais** valem para a categoria inteira, com preço por tamanho (vazio = preço padrão da opção).
+4. **Meio a meio**: o cliente escolhe o tamanho e até N sabores. A loja escolhe a regra em Lojas → Dados → Operação:
+   **pelo sabor mais caro** (padrão) ou **pela média dos sabores**. O cálculo é sempre feito na API.
+5. Na cozinha e na comanda o item aparece como "Pizza Grande · ½ Calabresa · ½ Camarão · Catupiry".
+
+Rotas: `PUT /api/categories/:id/sizes`, `PUT /api/categories/:id/flavors`, `PUT /api/categories/:id/option-groups`,
+`PUT /api/categories/:id/option-prices`. No carrinho, um item de pizza vai como `{ pizza: { categoryId, sizeId, flavorIds }, options }`.
+
 ### Regras do cardápio
 
 - Grupo de complementos: `minSelect = 0` é opcional; `minSelect ≥ 1` é obrigatório. `maxSelect` limita o total de escolhas.

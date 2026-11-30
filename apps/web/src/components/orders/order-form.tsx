@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
@@ -27,6 +28,20 @@ interface FormLine extends CartLine {
   missing?: boolean;
 }
 
+/** Preço atual de uma pizza montada pelo cardápio (mesma regra da API). */
+function pizzaLinePrice(menu: Menu, pizza: { categoryId: string; sizeId: string; flavorIds: string[] }, options: { optionId: string; quantity: number }[]) {
+  const cat = menu.categories.find((c) => c.id === pizza.categoryId);
+  if (!cat?.sizes?.some((s) => s.id === pizza.sizeId)) return null;
+  const prices = pizza.flavorIds.map((id) => cat.products.find((p) => p.id === id)?.sizePrices?.[pizza.sizeId]);
+  if (prices.some((p) => p === undefined)) return null;
+  const opts = menu.optionGroups.flatMap((g) => g.options);
+  const extra = options.reduce(
+    (n, o) => n + (cat.optionSizePrices?.[o.optionId]?.[pizza.sizeId] ?? opts.find((x) => x.id === o.optionId)?.priceCents ?? 0) * o.quantity,
+    0,
+  );
+  return pizzaBasePrice(prices as number[], menu.pizzaPricing) + extra;
+}
+
 /** Preço atual de uma linha pelo cardápio (o servidor recalcula do mesmo jeito). */
 function linePrice(menu: Menu, productId: string, options: { optionId: string; quantity: number }[]) {
   const product = menu.categories.flatMap((c) => c.products).find((p) => p.id === productId);
@@ -44,6 +59,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState<Product | null>(null);
+  const [pizzaPick, setPizzaPick] = useState<{ categoryId: string; sizeId?: string; flavorId?: string } | null>(null);
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState(''); // '' = todas
 
@@ -75,13 +91,14 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
     (order?.items ?? []).map((i) => ({
       key: i.id,
       productId: i.productId ?? '',
+      ...(i.pizza ? { pizza: i.pizza, flavorNames: i.options.filter((o) => !o.optionId).map((o) => o.name) } : {}),
       name: i.name,
       imageUrl: null,
       unitPriceCents: i.unitPriceCents,
       quantity: i.quantity,
       notes: i.notes ?? '',
-      missing: !i.productId,
-      options: i.options.map((o) => ({ optionId: o.optionId ?? '', groupName: o.groupName, name: o.name, priceCents: o.unitPriceCents, quantity: o.quantity })),
+      missing: !i.productId && !i.pizza,
+      options: i.options.filter((o) => o.optionId).map((o) => ({ optionId: o.optionId ?? '', groupName: o.groupName, name: o.name, priceCents: o.unitPriceCents, quantity: o.quantity })),
     })),
   );
 
@@ -94,7 +111,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
         // reprecifica pelo cardápio atual e marca produtos removidos
         setLines((ls) =>
           ls.map((l) => {
-            const price = l.productId ? linePrice(m, l.productId, l.options) : null;
+            const price = l.pizza ? pizzaLinePrice(m, l.pizza, l.options) : l.productId ? linePrice(m, l.productId, l.options) : null;
             return price == null ? { ...l, missing: true } : { ...l, unitPriceCents: price };
           }),
         );
@@ -171,7 +188,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
       isPaid,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       items: lines.map((l) => ({
-        productId: l.productId,
+        ...(l.pizza ? { pizza: l.pizza } : { productId: l.productId }),
         quantity: l.quantity,
         ...(l.notes.trim() ? { notes: l.notes.trim() } : {}),
         options: l.options.map((o) => ({ optionId: o.optionId, quantity: o.quantity })),
@@ -216,16 +233,30 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           {products.map((c) => (
             <div key={c.id}>
               <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.name}</h3>
+              {c.kind === 'pizza' && (
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {(c.sizes ?? []).map((sz) => (
+                    <button
+                      key={sz.id}
+                      onClick={() => setPizzaPick({ categoryId: c.id, sizeId: sz.id })}
+                      className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-contrast hover:opacity-90"
+                    >
+                      Pizza {sz.name}
+                      <span className="block text-xs font-normal opacity-80">{sz.maxFlavors > 1 ? `até ${sz.maxFlavors} sabores` : '1 sabor'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
                 {c.products.map((p) => (
                   <li key={p.id}>
                     <button
-                      onClick={() => addProduct(p)}
+                      onClick={() => (c.kind === 'pizza' ? setPizzaPick({ categoryId: c.id, flavorId: p.id }) : addProduct(p))}
                       className="flex h-full w-full flex-col rounded-lg bg-white px-2.5 py-2 text-left text-sm shadow-sm ring-1 ring-zinc-200 hover:ring-brand"
                     >
                       <span className="font-medium leading-tight">{p.name}</span>
                       <span className="mt-auto pt-1 text-zinc-600">
-                        {p.optionGroupIds.length > 0 && <span className="text-xs text-zinc-400">a partir de </span>}
+                        {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
                         {formatBRL(p.promoPriceCents ?? p.priceCents)}
                       </span>
                       {!p.isAvailable && <span className="text-xs font-medium text-red-600">Esgotado</span>}
@@ -249,6 +280,11 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                 <div className="min-w-0 flex-1">
                   <div className={`font-medium ${l.missing ? 'text-red-600 line-through' : ''}`}>{l.name}</div>
                   {l.missing && <div className="text-xs text-red-600">Não está mais no cardápio: remova este item</div>}
+                  {l.flavorNames?.map((n) => (
+                    <div key={n} className="text-xs text-zinc-700">
+                      {n}
+                    </div>
+                  ))}
                   {l.options.map((o) => (
                     <div key={o.optionId} className="text-xs text-zinc-500">
                       {o.quantity > 1 && `${o.quantity}x `}
@@ -442,6 +478,30 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           </div>
         </div>
       </section>
+
+      {pizzaPick && (() => {
+        const cat = menu.categories.find((x) => x.id === pizzaPick.categoryId);
+        if (!cat) return null;
+        return (
+          <PizzaSheet
+            category={{ ...cat, sizes: cat.sizes ?? [] }}
+            groups={menu.optionGroups.map((g) => ({
+              ...g,
+              options: g.options.map((o) => ({ ...o, sizePrices: cat.optionSizePrices?.[o.id] })),
+            }))}
+            pricing={menu.pizzaPricing}
+            initialSizeId={pizzaPick.sizeId}
+            initialFlavorId={pizzaPick.flavorId}
+            canOrder
+            allowUnavailable
+            onClose={() => setPizzaPick(null)}
+            onAdd={(line) => {
+              setLines((ls) => [...ls, { ...line, key: crypto.randomUUID() }]);
+              setPizzaPick(null);
+            }}
+          />
+        );
+      })()}
 
       {picking && (
         <ProductSheet

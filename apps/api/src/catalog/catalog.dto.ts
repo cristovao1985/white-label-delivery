@@ -21,8 +21,17 @@ export class CartOptionDto {
   @IsInt() @Min(1) @Max(99) quantity: number;
 }
 
+export class PizzaPickDto {
+  @IsUUID() categoryId: string;
+  @IsUUID() sizeId: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @IsUUID('all', { each: true }) flavorIds: string[];
+}
+
 export class CartItemDto {
-  @IsUUID() productId: string;
+  /** produto comum… */
+  @IsOptional() @IsUUID() productId?: string;
+  /** …ou pizza montada (tamanho + sabores) */
+  @IsOptional() @ValidateNested() @Type(() => PizzaPickDto) pizza?: PizzaPickDto;
   @IsInt() @Min(1) @Max(99) quantity: number;
   @IsOptional() @IsString() @MaxLength(200) notes?: string;
   @IsArray() @ValidateNested({ each: true }) @Type(() => CartOptionDto) @ArrayMaxSize(100) options: CartOptionDto[];

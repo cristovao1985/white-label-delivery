@@ -45,6 +45,8 @@ export interface PublicProduct {
   serves: number | null;
   isAvailable: boolean;
   optionGroupIds: string[];
+  /** só em categoria de pizza: { sizeId: centavos } */
+  sizePrices?: Record<string, number>;
 }
 
 export interface PublicOptionGroup {
@@ -52,7 +54,16 @@ export interface PublicOptionGroup {
   name: string;
   minSelect: number;
   maxSelect: number;
-  options: { id: string; name: string; description: string | null; priceCents: number; maxQuantity: number; isAvailable: boolean }[];
+  options: {
+    id: string;
+    name: string;
+    description: string | null;
+    priceCents: number;
+    maxQuantity: number;
+    isAvailable: boolean;
+    /** preço por tamanho de pizza (borda mais cara na grande etc.) */
+    sizePrices?: Record<string, number>;
+  }[];
 }
 
 export interface PublicNeighborhood {
@@ -67,8 +78,16 @@ export interface PublicNeighborhood {
 export interface PublicMenu {
   tenantSlug: string;
   branding: PublicBranding;
-  store: PublicStoreSummary & { timezone: string; openingHours: OpeningHour[] };
-  categories: { id: string; name: string; description: string | null; products: PublicProduct[] }[];
+  store: PublicStoreSummary & { timezone: string; openingHours: OpeningHour[]; pizzaPricing: 'highest' | 'average' };
+  categories: {
+    id: string;
+    name: string;
+    description: string | null;
+    kind: 'standard' | 'pizza';
+    products: PublicProduct[];
+    sizes?: { id: string; name: string; slices: number | null; maxFlavors: number }[];
+    categoryGroupIds?: string[];
+  }[];
   optionGroups: PublicOptionGroup[];
   neighborhoods: PublicNeighborhood[];
 }

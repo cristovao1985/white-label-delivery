@@ -4,11 +4,13 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
-  IsUrl,
   IsUUID,
+  IsUrl,
   Max,
   MaxLength,
   Min,
@@ -22,6 +24,8 @@ export class CreateCategoryDto {
   @IsString() @MinLength(1) @MaxLength(80) name: string;
   @IsOptional() @IsString() @MaxLength(300) description?: string | null;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** pizza: tamanhos na categoria, preço do sabor por tamanho, meio a meio */
+  @IsOptional() @IsIn(['standard', 'pizza']) kind?: 'standard' | 'pizza';
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}
@@ -71,4 +75,45 @@ export class SaveOptionGroupDto {
   @Type(() => OptionDto)
   @ArrayMaxSize(200)
   options: OptionDto[];
+}
+
+// ------------------------------------------------------------------ pizza
+
+export class SizeDto {
+  @IsOptional() @IsUUID() id?: string;
+  @IsString() @MinLength(1) @MaxLength(40) name: string;
+  @IsOptional() @IsInt() @Min(1) @Max(64) slices?: number | null;
+  @IsInt() @Min(1) @Max(4) maxFlavors: number;
+}
+
+export class SaveSizesDto {
+  @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => SizeDto) sizes: SizeDto[];
+}
+
+export class FlavorDto {
+  /** sem id = sabor novo */
+  @IsOptional() @IsUUID() id?: string;
+  @IsString() @MinLength(1) @MaxLength(120) name: string;
+  @IsOptional() @IsString() @MaxLength(1000) description?: string | null;
+  @IsOptional() @IsBoolean() isAvailable?: boolean;
+  /** { sizeId: centavos | null } — null ou ausente = não vende nesse tamanho */
+  @IsObject() prices: Record<string, number | null>;
+}
+
+export class SaveFlavorsDto {
+  @IsArray() @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => FlavorDto) flavors: FlavorDto[];
+}
+
+export class CategoryGroupsDto {
+  @IsArray() @IsUUID('all', { each: true }) @ArrayMaxSize(20) groupIds: string[];
+}
+
+export class OptionSizePriceDto {
+  @IsUUID() optionId: string;
+  @IsUUID() sizeId: string;
+  @IsOptional() @IsInt() @Min(0) priceCents?: number | null;
+}
+
+export class SaveOptionSizePricesDto {
+  @IsArray() @ArrayMaxSize(1000) @ValidateNested({ each: true }) @Type(() => OptionSizePriceDto) prices: OptionSizePriceDto[];
 }
