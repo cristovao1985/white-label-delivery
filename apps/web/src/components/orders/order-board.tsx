@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DispatchModal } from '@/components/deliveries/dispatch-modal';
+import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
 import { Alert } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -30,7 +30,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<{ id: string; cancel?: boolean } | null>(null);
-  const [dispatching, setDispatching] = useState<BoardOrder | null>(null);
+  const [dispatching, setDispatching] = useState<{ order: BoardOrder; mode: DispatchMode } | null>(null);
   const [dragOver, setDragOver] = useState<OrderStatus | null>(null);
   const [dragFrom, setDragFrom] = useState<OrderStatus | null>(null);
   const [soundOn, setSoundOn] = useState(true);
@@ -132,7 +132,12 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     }
     // pedido de entrega saindo da cozinha: pergunta quem vai levar
     if (to === 'dispatch' && order.type === 'delivery' && (order.status === 'placed' || order.status === 'preparing')) {
-      setDispatching(order);
+      setDispatching({ order, mode: 'dispatch' });
+      return;
+    }
+    // pedido de entrega concluído sem ter sido despachado: pergunta quem entregou
+    if (to === 'completed' && order.type === 'delivery' && !order.courierName) {
+      setDispatching({ order, mode: 'complete' });
       return;
     }
     setError('');
@@ -276,10 +281,11 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       {dispatching && (
         <DispatchModal
           storeId={storeId}
-          order={dispatching}
+          order={dispatching.order}
+          mode={dispatching.mode}
           candidates={orders.filter(
             (o) =>
-              o.id !== dispatching.id &&
+              o.id !== dispatching.order.id &&
               o.type === 'delivery' &&
               (o.status === 'preparing' || (o.status === 'dispatch' && !o.courierName)),
           )}
@@ -298,7 +304,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           storeName={storeName}
           startWithCancel={detail.cancel}
           onClose={() => setDetail(null)}
-          onDispatch={(o) => setDispatching(o)}
+          onDispatch={(o) => setDispatching({ order: o, mode: o.status === 'completed' ? 'assign' : 'dispatch' })}
           onChanged={(o) => setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null)}
         />
       )}

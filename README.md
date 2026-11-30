@@ -161,19 +161,29 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 - **Despacho pelo kanban**: ao mandar um pedido de entrega para a coluna **Entrega** (botão ou arrastar), abre
   "Quem vai levar?": escolhe o entregador (mostra quem está livre ou em rota) e marca outros pedidos para ir na mesma rota.
   Também dá para despachar sem entregador definido (motoboy de aplicativo). O card mostra o entregador; no detalhe dá para trocar.
+- **Quem entregou?**: todo pedido de entrega concluído fica vinculado a um entregador. Se o pedido for concluído sem ter
+  passado pelo despacho (botão "Entregue" ou arrastando para Concluído), o sistema pergunta quem entregou. No detalhe do pedido
+  concluído dá para **corrigir** o entregador (enquanto a entrega não tiver sido paga).
 - **Rota acompanha o kanban**: pedido marcado como entregue fecha a parada (e a rota, quando todas forem entregues);
   voltar para Fazendo ou cancelar tira o pedido da rota, sem pagar o entregador.
 - **Agora**: entregadores livres e em rota, paradas com valor a cobrar e troco a levar, entregas do dia. Atualiza em tempo real.
-- **Acerto**: por período e loja, entregas por entregador, taxas cobradas dos clientes e quanto pagar; exporta CSV.
+- **Acerto e pagamento**: atalhos Hoje, Ontem, Últimos 7 dias, Este mês e Mês passado. Para cada entregador mostra o que está
+  **pendente** e o que já foi **pago**. O botão **Pagar** registra o pagamento do período (com bônus ou desconto e observação):
+  as entregas ficam marcadas como pagas e não entram no próximo acerto; diária já paga não é cobrada de novo no mesmo dia.
+  Pagamentos podem ser **estornados** (as entregas voltam a pendentes). Entrega paga não pode ser reaberta nem trocar de entregador
+  sem estornar antes. Exporta CSV com a situação de cada entrega.
   O valor do entregador é gravado no despacho (`delivery_orders.courier_fee_cents`), então mudar a regra depois não altera acertos passados.
 
 | Método | Rota | Descrição |
 |---|---|---|
 | GET / POST / PATCH | `/api/couriers[/:id]` | Entregadores |
 | GET | `/api/stores/:id/couriers/now` | Situação atual dos entregadores da loja |
-| POST | `/api/stores/:id/deliveries` | `{ courierId | null, orderIds }` cria a rota e move os pedidos para Entrega |
+| POST | `/api/stores/:id/deliveries` | `{ courierId | null, orderIds, complete? }` cria a rota e move os pedidos para Entrega (ou Concluído) |
 | DELETE | `/api/orders/:id/delivery` | Tira o pedido da rota |
-| GET | `/api/couriers/report?from=&to=&storeId=` | Acerto do período |
+| PUT | `/api/orders/:id/courier` | Define/troca o entregador (em pedido concluído, corrige quem entregou) |
+| GET | `/api/couriers/report?from=&to=&storeId=` | Acerto do período: pendente, pago e pagamentos |
+| POST | `/api/couriers/:id/payments` | `{ from, to, storeId?, adjustmentCents?, notes? }` registra o pagamento |
+| DELETE | `/api/courier-payments/:id` | Estorna o pagamento |
 
 ## Próximos módulos
 

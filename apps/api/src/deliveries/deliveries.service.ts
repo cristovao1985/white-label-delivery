@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
-import { CreateCourierDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
+import { CreateCourierDto, CreatePaymentDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
 import { removeFromRoute } from './delivery-sync';
 
 const COURIER_COLUMNS = ['id', 'name', 'phone', 'document', 'vehicle', 'vehiclePlate', 'payType', 'payValue', 'isActive', 'createdAt'] as const;
@@ -14,6 +14,9 @@ function feeForOrder(courier: { payType: string; payValue: number } | null, deli
   if (courier.payType === 'percent_of_fee') return Math.round((deliveryFeeCents * courier.payValue) / 10_000);
   return 0; // diária: paga por dia trabalhado, no acerto
 }
+
+/** Dia (YYYY-MM-DD) da entrega no fuso da loja. */
+const deliveredDay = sql<string>`to_char(dor.delivered_at AT TIME ZONE s.timezone, 'YYYY-MM-DD')`;
 
 @Injectable()
 export class DeliveriesService {
@@ -97,23 +100,27 @@ export class DeliveriesService {
       .orderBy('c.name');
   }
 
+  private async findCourier(trx: Trx, storeId: string, courierId: string | null | undefined) {
+    if (!courierId) return null;
+    const courier = await this.availableCouriers(trx, storeId).where('c.id', '=', courierId).executeTakeFirst();
+    if (!courier) throw new BadRequestException('Entregador inativo ou não atende esta loja');
+    return courier;
+  }
+
   // ---------------------------------------------------------------- despacho
 
   /**
    * Cria uma rota: um entregador leva um ou mais pedidos de entrega.
-   * Os pedidos vão para a coluna "Entrega" e saem de qualquer rota anterior ainda não entregue.
+   * - normal: os pedidos vão para "Entrega";
+   * - complete=true ("Quem entregou?"): a rota já nasce entregue e os pedidos vão para "Concluído".
+   * Os pedidos saem de qualquer rota anterior ainda não entregue.
    */
   dispatch(user: AuthUser, storeId: string, dto: DispatchDto) {
     const orderIds = [...new Set(dto.orderIds)];
     return this.database.withTenant(user, async (trx) => {
       const store = await trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst();
       if (!store) throw new NotFoundException('Loja não encontrada');
-
-      let courier: { id: string; payType: string; payValue: number } | null = null;
-      if (dto.courierId) {
-        courier = (await this.availableCouriers(trx, storeId).where('c.id', '=', dto.courierId).executeTakeFirst()) ?? null;
-        if (!courier) throw new BadRequestException('Entregador inativo ou não atende esta loja');
-      }
+      const courier = await this.findCourier(trx, storeId, dto.courierId);
 
       const orders = await trx
         .selectFrom('orders')
@@ -131,47 +138,124 @@ export class DeliveriesService {
       // tira de rotas anteriores ainda não entregues (troca de entregador)
       for (const id of orderIds) await removeFromRoute(trx, id);
 
-      const fees = new Map(orders.map((o) => [o.id, feeForOrder(courier, o.deliveryFeeCents)]));
-      const delivery = await trx
-        .insertInto('deliveries')
-        .values({
-          tenantId: user.tenantId,
-          storeId,
-          courierId: courier?.id ?? null,
-          status: 'on_route',
-          assignedAt: sql<Date>`now()`,
-          departedAt: sql<Date>`now()`,
-          courierFeeCents: [...fees.values()].reduce((a, b) => a + b, 0),
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      await trx
-        .insertInto('deliveryOrders')
-        .values(
-          orderIds.map((orderId, i) => ({
-            tenantId: user.tenantId,
-            deliveryId: delivery.id,
-            orderId,
-            stopSequence: i + 1,
-            courierFeeCents: fees.get(orderId) ?? 0,
-          })),
-        )
-        .execute();
+      const deliveryId = await this.createRoute(trx, user, storeId, courier, orders, dto.complete ?? false);
 
-      // pedidos vão para "Entrega" (o trigger registra horário, histórico e avisa o kanban)
-      const toMove = orders.filter((o) => o.status !== 'dispatch').map((o) => o.id);
-      if (toMove.length) {
+      if (dto.complete) {
+        // já entregue: conclui (o trigger registra horário, histórico e avisa o kanban)
         await trx
           .updateTable('orders')
-          .set({ status: 'dispatch', preparingAt: sql<Date>`coalesce(preparing_at, now())` })
-          .where('id', 'in', toMove)
+          .set({
+            status: 'completed',
+            preparingAt: sql<Date>`coalesce(preparing_at, now())`,
+            dispatchedAt: sql<Date>`coalesce(dispatched_at, now())`,
+          })
+          .where('id', 'in', orderIds)
           .execute();
+      } else {
+        const toMove = orders.filter((o) => o.status !== 'dispatch').map((o) => o.id);
+        if (toMove.length) {
+          await trx
+            .updateTable('orders')
+            .set({ status: 'dispatch', preparingAt: sql<Date>`coalesce(preparing_at, now())` })
+            .where('id', 'in', toMove)
+            .execute();
+        }
+        // pedido que já estava em "Entrega" só trocou de entregador: avisa o kanban mesmo assim
+        const already = orders.filter((o) => o.status === 'dispatch').map((o) => o.id);
+        if (already.length) await trx.updateTable('orders').set({ updatedAt: sql<Date>`now()` }).where('id', 'in', already).execute();
       }
-      // pedido que já estava em "Entrega" só trocou de entregador: avisa o kanban mesmo assim
-      const already = orders.filter((o) => o.status === 'dispatch').map((o) => o.id);
-      if (already.length) await trx.updateTable('orders').set({ updatedAt: sql<Date>`now()` }).where('id', 'in', already).execute();
 
-      return { deliveryId: delivery.id, courierId: courier?.id ?? null, orders: orderIds.length };
+      return { deliveryId, courierId: courier?.id ?? null, orders: orderIds.length };
+    });
+  }
+
+  private async createRoute(
+    trx: Trx,
+    user: AuthUser,
+    storeId: string,
+    courier: { id: string; payType: string; payValue: number } | null,
+    orders: { id: string; deliveryFeeCents: number }[],
+    delivered: boolean,
+    times?: { departedAt: Date | null; deliveredAt: Date | null },
+  ) {
+    const fees = new Map(orders.map((o) => [o.id, feeForOrder(courier, o.deliveryFeeCents)]));
+    const now = sql<Date>`now()`;
+    const delivery = await trx
+      .insertInto('deliveries')
+      .values({
+        tenantId: user.tenantId,
+        storeId,
+        courierId: courier?.id ?? null,
+        status: delivered ? 'delivered' : 'on_route',
+        assignedAt: times?.departedAt ?? now,
+        departedAt: times?.departedAt ?? now,
+        finishedAt: delivered ? (times?.deliveredAt ?? now) : null,
+        courierFeeCents: [...fees.values()].reduce((a, b) => a + b, 0),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('deliveryOrders')
+      .values(
+        orders.map((o, i) => ({
+          tenantId: user.tenantId,
+          deliveryId: delivery.id,
+          orderId: o.id,
+          stopSequence: i + 1,
+          courierFeeCents: fees.get(o.id) ?? 0,
+          deliveredAt: delivered ? (times?.deliveredAt ?? now) : null,
+        })),
+      )
+      .execute();
+    return delivery.id;
+  }
+
+  /**
+   * Define ou troca o entregador de um pedido de entrega.
+   * - em andamento: igual ao despacho (vai para "Entrega" com esse entregador);
+   * - já concluído: corrige quem entregou (se ainda não foi pago ao entregador).
+   */
+  assignCourier(user: AuthUser, orderId: string, courierId: string | null | undefined) {
+    return this.database.withTenant(user, async (trx) => {
+      const order = await trx
+        .selectFrom('orders')
+        .select(['id', 'storeId', 'number', 'type', 'status', 'deliveryFeeCents', 'dispatchedAt', 'completedAt'])
+        .where('id', '=', orderId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!order) throw new NotFoundException('Pedido não encontrado');
+      if (order.type !== 'delivery') throw new BadRequestException('O pedido não é de entrega');
+      if (order.status === 'cancelled') throw new BadRequestException('Pedido cancelado');
+
+      if (order.status !== 'completed') {
+        return { redirect: 'dispatch' as const, storeId: order.storeId };
+      }
+
+      const paid = await trx.selectFrom('deliveryOrders').select('paymentId').where('orderId', '=', orderId).where('paymentId', 'is not', null).executeTakeFirst();
+      if (paid) throw new BadRequestException('Esta entrega já foi paga ao entregador. Estorne o pagamento antes de trocar.');
+
+      const courier = await this.findCourier(trx, order.storeId, courierId);
+      // apaga o vínculo antigo (inclusive o já entregue) e as rotas que ficarem vazias
+      const old = await trx.deleteFrom('deliveryOrders').where('orderId', '=', orderId).returning('deliveryId').execute();
+      if (old.length) {
+        await trx
+          .deleteFrom('deliveries')
+          .where(
+            'id',
+            'in',
+            old.map((o) => o.deliveryId),
+          )
+          .where((eb) => eb.not(eb.exists(eb.selectFrom('deliveryOrders as x').select('x.orderId').whereRef('x.deliveryId', '=', 'deliveries.id'))))
+          .execute();
+        await sql`UPDATE deliveries d SET courier_fee_cents = COALESCE((SELECT sum(courier_fee_cents) FROM delivery_orders x WHERE x.delivery_id = d.id), 0)
+                  WHERE d.id = ANY(${old.map((o) => o.deliveryId)}::uuid[])`.execute(trx);
+      }
+      await this.createRoute(trx, user, order.storeId, courier, [order], true, {
+        departedAt: order.dispatchedAt,
+        deliveredAt: order.completedAt,
+      });
+      await trx.updateTable('orders').set({ updatedAt: sql<Date>`now()` }).where('id', '=', orderId).execute();
+      return { redirect: null, storeId: order.storeId };
     });
   }
 
@@ -258,7 +342,6 @@ export class DeliveriesService {
             today: { deliveries: Number(t?.count ?? 0), feeCents: Number(t?.fees ?? 0) },
           };
         }),
-        // rotas despachadas sem entregador definido
         unassignedRoutes: routesOf(null),
       };
     });
@@ -266,41 +349,68 @@ export class DeliveriesService {
 
   // ------------------------------------------------------------------ acerto
 
+  /** Entregas concluídas no período (datas no fuso de cada loja). */
+  private deliveredInPeriod(trx: Trx, from: string, to: string, storeId?: string) {
+    let q = trx
+      .selectFrom('deliveryOrders as dor')
+      .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+      .innerJoin('orders as o', 'o.id', 'dor.orderId')
+      .innerJoin('stores as s', 's.id', 'd.storeId')
+      .leftJoin('couriers as c', 'c.id', 'd.courierId')
+      .select([
+        'dor.deliveryId',
+        'dor.orderId',
+        'dor.paymentId',
+        'dor.courierFeeCents',
+        'dor.deliveredAt',
+        'd.courierId',
+        'd.departedAt',
+        'c.name as courierName',
+        'c.payType',
+        'c.payValue',
+        's.name as storeName',
+        'o.number',
+        'o.customerName',
+        'o.deliveryAddress',
+        'o.deliveryFeeCents',
+        'o.totalCents',
+        deliveredDay.as('day'),
+      ])
+      .where('dor.deliveredAt', 'is not', null)
+      .where('o.status', '=', 'completed')
+      .where(sql<boolean>`(dor.delivered_at AT TIME ZONE s.timezone)::date BETWEEN ${from}::date AND ${to}::date`)
+      .orderBy('dor.deliveredAt');
+    if (storeId) q = q.where('d.storeId', '=', storeId);
+    return q;
+  }
+
+  /** Dias já pagos como diária, por entregador. */
+  private async paidDays(trx: Trx, courierIds: string[]) {
+    if (!courierIds.length) return new Map<string, Set<string>>();
+    const rows = await trx
+      .selectFrom('courierPayments')
+      .select(['courierId', sql<string[]>`array(select to_char(x, 'YYYY-MM-DD') from unnest(days) x)`.as('days')])
+      .where('courierId', 'in', courierIds)
+      .execute();
+    const map = new Map<string, Set<string>>();
+    for (const r of rows) {
+      const set = map.get(r.courierId) ?? new Set<string>();
+      r.days.forEach((d) => set.add(d));
+      map.set(r.courierId, set);
+    }
+    return map;
+  }
+
   /**
-   * Acerto por entregador num período (datas no fuso de cada loja):
-   * pedidos entregues, taxa de entrega cobrada dos clientes e quanto pagar.
+   * Acerto por entregador no período: quanto está pendente e quanto já foi pago,
+   * com as entregas de cada um e os pagamentos registrados.
    */
   report(user: AuthUser, q: ReportQueryDto) {
     if (q.from > q.to) throw new BadRequestException('A data inicial é depois da final');
     return this.database.withTenant(user, async (trx) => {
-      let query = trx
-        .selectFrom('deliveryOrders as dor')
-        .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
-        .innerJoin('orders as o', 'o.id', 'dor.orderId')
-        .innerJoin('stores as s', 's.id', 'd.storeId')
-        .leftJoin('couriers as c', 'c.id', 'd.courierId')
-        .select([
-          'd.courierId',
-          'c.name as courierName',
-          'c.payType',
-          'c.payValue',
-          's.name as storeName',
-          'o.id as orderId',
-          'o.number',
-          'o.customerName',
-          'o.deliveryAddress',
-          'o.deliveryFeeCents',
-          'o.totalCents',
-          'd.departedAt',
-          'dor.deliveredAt',
-          'dor.courierFeeCents',
-          sql<string>`to_char(dor.delivered_at AT TIME ZONE s.timezone, 'YYYY-MM-DD')`.as('day'),
-        ])
-        .where('dor.deliveredAt', 'is not', null)
-        .where(sql<boolean>`(dor.delivered_at AT TIME ZONE s.timezone)::date BETWEEN ${q.from}::date AND ${q.to}::date`)
-        .orderBy('dor.deliveredAt');
-      if (q.storeId) query = query.where('d.storeId', '=', q.storeId);
-      const rows = await query.execute();
+      const rows = await this.deliveredInPeriod(trx, q.from, q.to, q.storeId).execute();
+      const courierIds = [...new Set(rows.map((r) => r.courierId).filter((x): x is string => !!x))];
+      const paidDaysBy = await this.paidDays(trx, courierIds);
 
       const byCourier = new Map<string, typeof rows>();
       for (const r of rows) {
@@ -310,32 +420,131 @@ export class DeliveriesService {
 
       const couriers = [...byCourier.entries()].map(([key, list]) => {
         const first = list[0];
-        const days = [...new Set(list.map((r) => r.day))].sort();
-        const perDelivery = list.reduce((n, r) => n + r.courierFeeCents, 0);
-        const dailyTotal = first.payType === 'daily' ? days.length * (first.payValue ?? 0) : 0;
+        const pending = list.filter((r) => !r.paymentId);
+        const paid = list.filter((r) => r.paymentId);
+        const alreadyPaidDays = paidDaysBy.get(key) ?? new Set<string>();
+        const pendingDays = first.payType === 'daily' ? [...new Set(pending.map((r) => r.day))].filter((d) => !alreadyPaidDays.has(d)).sort() : [];
+        const pendingDaily = pendingDays.length * (first.payValue ?? 0);
         return {
           courierId: key === 'none' ? null : key,
           courierName: first.courierName ?? 'Sem entregador definido',
           payType: first.payType,
           payValue: first.payValue,
           deliveries: list.length,
-          daysWorked: days.length,
+          daysWorked: new Set(list.map((r) => r.day)).size,
           customerFeesCents: list.reduce((n, r) => n + r.deliveryFeeCents, 0),
-          toPayCents: perDelivery + dailyTotal,
-          lines: list.map(({ courierId: _c, courierName: _n, payType: _t, payValue: _v, ...l }) => l),
+          pending: {
+            deliveries: pending.length,
+            feesCents: pending.reduce((n, r) => n + r.courierFeeCents, 0),
+            days: pendingDays,
+            dailyCents: pendingDaily,
+            totalCents: pending.reduce((n, r) => n + r.courierFeeCents, 0) + pendingDaily,
+          },
+          paid: { deliveries: paid.length },
+          lines: list.map(({ courierId: _c, courierName: _n, payType: _t, payValue: _v, ...l }) => ({ ...l, paid: !!l.paymentId })),
         };
       });
-      couriers.sort((a, b) => b.deliveries - a.deliveries);
+      couriers.sort((a, b) => b.pending.totalCents - a.pending.totalCents || b.deliveries - a.deliveries);
+
+      // pagamentos cujo período cruza o filtro
+      let pq = trx
+        .selectFrom('courierPayments as p')
+        .innerJoin('couriers as c', 'c.id', 'p.courierId')
+        .leftJoin('users as u', 'u.id', 'p.paidBy')
+        .select([
+          'p.id',
+          'p.courierId',
+          'c.name as courierName',
+          sql<string>`to_char(p.period_start, 'YYYY-MM-DD')`.as('periodStart'),
+          sql<string>`to_char(p.period_end, 'YYYY-MM-DD')`.as('periodEnd'),
+          'p.deliveries',
+          'p.deliveryFeesCents',
+          'p.dailyCents',
+          'p.adjustmentCents',
+          'p.totalCents',
+          'p.notes',
+          'p.paidAt',
+          'u.name as paidByName',
+        ])
+        .where(sql<boolean>`p.period_start <= ${q.to}::date AND p.period_end >= ${q.from}::date`)
+        .orderBy('p.paidAt', 'desc');
+      if (q.storeId) pq = pq.where((eb) => eb.or([eb('p.storeId', '=', q.storeId!), eb('p.storeId', 'is', null)]));
+      const payments = await pq.execute();
+
       return {
         from: q.from,
         to: q.to,
         totals: {
           deliveries: rows.length,
           customerFeesCents: couriers.reduce((n, c) => n + c.customerFeesCents, 0),
-          toPayCents: couriers.reduce((n, c) => n + c.toPayCents, 0),
+          pendingCents: couriers.filter((c) => c.courierId).reduce((n, c) => n + c.pending.totalCents, 0),
+          paidCents: payments.reduce((n, p) => n + p.totalCents, 0),
         },
         couriers,
+        payments,
       };
     });
+  }
+
+  /**
+   * Registra o pagamento de um entregador: tudo que estiver pendente no período
+   * (entregas não pagas + diárias ainda não pagas) + ajuste. As entregas ficam marcadas como pagas.
+   */
+  createPayment(user: AuthUser, courierId: string, dto: CreatePaymentDto) {
+    if (dto.from > dto.to) throw new BadRequestException('A data inicial é depois da final');
+    return this.database.withTenant(user, async (trx) => {
+      const courier = await trx.selectFrom('couriers').select(['id', 'payType', 'payValue']).where('id', '=', courierId).forUpdate().executeTakeFirst();
+      if (!courier) throw new NotFoundException('Entregador não encontrado');
+
+      const pending = (await this.deliveredInPeriod(trx, dto.from, dto.to, dto.storeId).where('d.courierId', '=', courierId).execute()).filter(
+        (r) => !r.paymentId,
+      );
+      const paidDays = (await this.paidDays(trx, [courierId])).get(courierId) ?? new Set<string>();
+      const days = courier.payType === 'daily' ? [...new Set(pending.map((r) => r.day))].filter((d) => !paidDays.has(d)).sort() : [];
+      const feesCents = pending.reduce((n, r) => n + r.courierFeeCents, 0);
+      const dailyCents = days.length * courier.payValue;
+      const adjustmentCents = dto.adjustmentCents ?? 0;
+      const totalCents = feesCents + dailyCents + adjustmentCents;
+
+      if (!pending.length && !adjustmentCents) throw new BadRequestException('Nada pendente para este entregador no período');
+      if (totalCents < 0) throw new BadRequestException('O desconto é maior que o valor a pagar');
+
+      const payment = await trx
+        .insertInto('courierPayments')
+        .values({
+          tenantId: user.tenantId,
+          courierId,
+          storeId: dto.storeId ?? null,
+          periodStart: dto.from,
+          periodEnd: dto.to,
+          deliveries: pending.length,
+          deliveryFeesCents: feesCents,
+          dailyCents,
+          adjustmentCents,
+          totalCents,
+          days: sql<string[]>`${days}::date[]`,
+          notes: dto.notes?.trim() || null,
+          paidBy: user.userId,
+        })
+        .returning(['id', 'totalCents'])
+        .executeTakeFirstOrThrow();
+
+      for (const r of pending) {
+        await trx
+          .updateTable('deliveryOrders')
+          .set({ paymentId: payment.id })
+          .where('deliveryId', '=', r.deliveryId)
+          .where('orderId', '=', r.orderId)
+          .where('paymentId', 'is', null)
+          .execute();
+      }
+      return { id: payment.id, deliveries: pending.length, feesCents, dailyCents, adjustmentCents, totalCents: payment.totalCents, days };
+    });
+  }
+
+  /** Estorna um pagamento: as entregas voltam a ficar pendentes. */
+  async deletePayment(user: AuthUser, id: string) {
+    const res = await this.database.withTenant(user, (trx) => trx.deleteFrom('courierPayments').where('id', '=', id).executeTakeFirst());
+    if (!res.numDeletedRows) throw new NotFoundException('Pagamento não encontrado');
   }
 }

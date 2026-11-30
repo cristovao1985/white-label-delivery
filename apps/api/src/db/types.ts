@@ -5,6 +5,14 @@
 
 import type { ColumnType } from "kysely";
 
+export type ArrayType<T> = ArrayTypeImpl<T> extends (infer U)[]
+  ? U[]
+  : ArrayTypeImpl<T>;
+
+export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S[], I[], U[]>
+  : T[];
+
 export type CourierPayType = "daily" | "fixed_per_delivery" | "percent_of_fee";
 
 export type DeliveryStatus = "assigned" | "delivered" | "failed" | "on_route" | "waiting";
@@ -49,6 +57,24 @@ export interface Categories {
   sortOrder: Generated<number>;
   storeId: string;
   tenantId: string;
+}
+
+export interface CourierPayments {
+  adjustmentCents: Generated<number>;
+  courierId: string;
+  dailyCents: Generated<number>;
+  days: Generated<ArrayType<Timestamp>>;
+  deliveries: Generated<number>;
+  deliveryFeesCents: Generated<number>;
+  id: Generated<string>;
+  notes: string | null;
+  paidAt: Generated<Timestamp>;
+  paidBy: string | null;
+  periodEnd: Timestamp;
+  periodStart: Timestamp;
+  storeId: string | null;
+  tenantId: string;
+  totalCents: number;
 }
 
 export interface Couriers {
@@ -128,6 +154,7 @@ export interface DeliveryOrders {
   deliveredAt: Timestamp | null;
   deliveryId: string;
   orderId: string;
+  paymentId: string | null;
   stopSequence: Generated<number>;
   tenantId: string;
 }
@@ -395,6 +422,7 @@ export interface Users {
 
 export interface DB {
   categories: Categories;
+  courierPayments: CourierPayments;
   couriers: Couriers;
   courierStores: CourierStores;
   customerAddresses: CustomerAddresses;

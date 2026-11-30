@@ -51,10 +51,41 @@ export interface CouriersNow {
   unassignedRoutes: Route[];
 }
 
+export interface ReportLine {
+  orderId: string;
+  number: number;
+  storeName: string;
+  customerName: string;
+  deliveryAddress: { neighborhood: string } | null;
+  deliveryFeeCents: number;
+  totalCents: number;
+  departedAt: string;
+  deliveredAt: string;
+  courierFeeCents: number;
+  day: string;
+  paid: boolean;
+}
+
+export interface CourierPayment {
+  id: string;
+  courierId: string;
+  courierName: string;
+  periodStart: string;
+  periodEnd: string;
+  deliveries: number;
+  deliveryFeesCents: number;
+  dailyCents: number;
+  adjustmentCents: number;
+  totalCents: number;
+  notes: string | null;
+  paidAt: string;
+  paidByName: string | null;
+}
+
 export interface CourierReport {
   from: string;
   to: string;
-  totals: { deliveries: number; customerFeesCents: number; toPayCents: number };
+  totals: { deliveries: number; customerFeesCents: number; pendingCents: number; paidCents: number };
   couriers: {
     courierId: string | null;
     courierName: string;
@@ -63,21 +94,11 @@ export interface CourierReport {
     deliveries: number;
     daysWorked: number;
     customerFeesCents: number;
-    toPayCents: number;
-    lines: {
-      orderId: string;
-      number: number;
-      storeName: string;
-      customerName: string;
-      deliveryAddress: { neighborhood: string } | null;
-      deliveryFeeCents: number;
-      totalCents: number;
-      departedAt: string;
-      deliveredAt: string;
-      courierFeeCents: number;
-      day: string;
-    }[];
+    pending: { deliveries: number; feesCents: number; days: string[]; dailyCents: number; totalCents: number };
+    paid: { deliveries: number };
+    lines: ReportLine[];
   }[];
+  payments: CourierPayment[];
 }
 
 export const VEHICLE_LABEL: Record<Vehicle, string> = {

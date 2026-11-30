@@ -13,15 +13,20 @@ const NO_COURIER = 'none';
  * "Quem vai levar?": escolhe o entregador e, opcionalmente, junta outros pedidos
  * de entrega na mesma rota. Os pedidos vão para a coluna "Entrega".
  */
+export type DispatchMode = 'dispatch' | 'complete' | 'assign';
+
 export function DispatchModal({
   storeId,
   order,
   candidates,
+  mode = 'dispatch',
   onClose,
   onDone,
 }: {
   storeId: string;
   order: BoardOrder;
+  /** dispatch: saiu para entrega · complete: já foi entregue ("Quem entregou?") · assign: corrigir entregador */
+  mode?: DispatchMode;
   /** outros pedidos de entrega que podem ir junto */
   candidates: BoardOrder[];
   onClose: () => void;
@@ -47,10 +52,15 @@ export function DispatchModal({
     setSaving(true);
     setError('');
     try {
-      await api(`/stores/${storeId}/deliveries`, {
-        method: 'POST',
-        json: { courierId: courierId === NO_COURIER ? null : courierId, orderIds: [order.id, ...extra] },
-      });
+      const chosen = courierId === NO_COURIER ? null : courierId;
+      if (mode === 'assign') {
+        await api(`/orders/${order.id}/courier`, { method: 'PUT', json: { courierId: chosen } });
+      } else {
+        await api(`/stores/${storeId}/deliveries`, {
+          method: 'POST',
+          json: { courierId: chosen, orderIds: [order.id, ...extra], ...(mode === 'complete' ? { complete: true } : {}) },
+        });
+      }
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -62,7 +72,7 @@ export function DispatchModal({
 
   return (
     <Modal
-      title={`Quem vai levar o #${order.number}?`}
+      title={mode === 'dispatch' ? `Quem vai levar o #${order.number}?` : mode === 'complete' ? `Quem entregou o #${order.number}?` : `Entregador do #${order.number}`}
       onClose={onClose}
       footer={
         <>
@@ -70,7 +80,17 @@ export function DispatchModal({
             Cancelar
           </Button>
           <Button onClick={dispatch} disabled={saving || !data || !courierId}>
-            {saving ? 'Enviando…' : count > 1 ? `Despachar ${count} pedidos` : 'Despachar'}
+            {saving
+              ? 'Salvando…'
+              : mode === 'complete'
+                ? count > 1
+                  ? `Concluir ${count} pedidos`
+                  : 'Concluir entrega'
+                : mode === 'assign'
+                  ? 'Salvar'
+                  : count > 1
+                    ? `Despachar ${count} pedidos`
+                    : 'Despachar'}
           </Button>
         </>
       }
@@ -107,9 +127,14 @@ export function DispatchModal({
             </div>
           </section>
 
-          {candidates.length > 0 && (
+          {mode === 'complete' && (
+            <p className="-mt-2 rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-600">
+              Este pedido não passou pelo despacho. Informe quem entregou para a entrega entrar no acerto do entregador.
+            </p>
+          )}
+          {mode !== 'assign' && candidates.length > 0 && (
             <section>
-              <h3 className="mb-2 font-medium">Levar junto na mesma rota</h3>
+              <h3 className="mb-2 font-medium">{mode === 'complete' ? 'Entregou junto' : 'Levar junto na mesma rota'}</h3>
               <div className="flex flex-col gap-2">
                 {candidates.map((o) => (
                   <label key={o.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 px-3 py-2 hover:bg-zinc-50">

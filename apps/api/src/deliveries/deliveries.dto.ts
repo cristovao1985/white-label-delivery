@@ -44,6 +44,21 @@ export class DispatchDto {
   /** null = despachar sem entregador definido (ex.: motoboy de aplicativo) */
   @IsOptional() @IsUUID() courierId?: string | null;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @IsUUID('all', { each: true }) orderIds: string[];
+  /** já entregue: cria a rota e conclui os pedidos na hora ("Quem entregou?") */
+  @IsOptional() @IsBoolean() complete?: boolean;
+}
+
+export class AssignCourierDto {
+  @IsOptional() @IsUUID() courierId?: string | null;
+}
+
+export class CreatePaymentDto {
+  @IsISO8601({ strict: true }) from: string;
+  @IsISO8601({ strict: true }) to: string;
+  @IsOptional() @IsUUID() storeId?: string;
+  /** bônus (+) ou desconto (-), em centavos */
+  @IsOptional() @IsInt() @Min(-1_000_000) @Max(1_000_000) adjustmentCents?: number;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
 }
 
 export class ReportQueryDto {

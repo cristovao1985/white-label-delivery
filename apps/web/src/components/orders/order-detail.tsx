@@ -213,11 +213,11 @@ export function OrderDetailModal({
             {order.estimatedDeliveryAt && <p className="mt-1 text-xs text-zinc-500">Prometido até {clock(order.estimatedDeliveryAt)}</p>}
             {order.type === 'delivery' && (
               <p className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="text-zinc-500">Entregador:</span>
-                <span className="font-medium">{order.courierName ?? 'ainda não saiu'}</span>
-                {onDispatch && (order.status === 'preparing' || order.status === 'dispatch') && (
+                <span className="text-zinc-500">{order.status === 'completed' ? 'Entregue por:' : 'Entregador:'}</span>
+                <span className="font-medium">{order.courierName ?? (order.status === 'completed' ? 'não informado' : 'ainda não saiu')}</span>
+                {onDispatch && order.status !== 'placed' && order.status !== 'cancelled' && (
                   <button onClick={() => onDispatch(order)} className="text-xs font-medium text-brand hover:underline">
-                    {order.courierName ? 'Trocar' : 'Definir'}
+                    {order.status === 'completed' ? (order.courierName ? 'Corrigir' : 'Informar') : order.courierName ? 'Trocar' : 'Definir'}
                   </button>
                 )}
               </p>

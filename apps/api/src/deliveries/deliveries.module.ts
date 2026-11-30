@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
-import { CreateCourierDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
+import { AssignCourierDto, CreateCourierDto, CreatePaymentDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
 import { DeliveriesService } from './deliveries.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -41,6 +41,15 @@ export class DeliveriesController {
     return this.deliveries.dispatch(user, storeId, dto);
   }
 
+  /** Define/troca o entregador; num pedido concluído, corrige quem entregou. */
+  @Put('orders/:id/courier')
+  @Roles('owner', 'manager', 'attendant')
+  async assign(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: AssignCourierDto) {
+    const r = await this.deliveries.assignCourier(user, id, dto.courierId);
+    if (r.redirect === 'dispatch') return this.deliveries.dispatch(user, r.storeId, { courierId: dto.courierId ?? null, orderIds: [id] });
+    return { ok: true };
+  }
+
   @Delete('orders/:id/delivery')
   @Roles('owner', 'manager', 'attendant')
   @HttpCode(204)
@@ -48,7 +57,20 @@ export class DeliveriesController {
     return this.deliveries.unassign(user, id);
   }
 
-  // acerto
+  // acerto e pagamentos
+  @Post('couriers/:id/payments')
+  @Roles('owner', 'manager')
+  pay(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: CreatePaymentDto) {
+    return this.deliveries.createPayment(user, id, dto);
+  }
+
+  @Delete('courier-payments/:id')
+  @Roles('owner', 'manager')
+  @HttpCode(204)
+  unpay(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
+    return this.deliveries.deletePayment(user, id);
+  }
+
   @Get('couriers/report')
   @Roles('owner', 'manager')
   report(@CurrentUser() user: AuthUser, @Query() q: ReportQueryDto) {

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { Trx } from '../db/database.service';
 import type { OrderStatus } from '../db/types';
@@ -14,6 +15,8 @@ export async function syncDeliveryOnStatus(trx: Trx, orderId: string, from: Orde
     return;
   }
   if (from === 'completed' && to === 'dispatch') {
+    const paid = await trx.selectFrom('deliveryOrders').select('paymentId').where('orderId', '=', orderId).where('paymentId', 'is not', null).executeTakeFirst();
+    if (paid) throw new BadRequestException('Esta entrega já foi paga ao entregador. Estorne o pagamento antes de reabrir o pedido.');
     // desfez o "entregue": reabre a parada e a rota
     const rows = await trx
       .updateTable('deliveryOrders')

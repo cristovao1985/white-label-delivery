@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Bike, Check, MessageCircle } from '@/components/icons';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
-import { VEHICLE_LABEL, describePay, type Courier, type CourierReport, type CouriersNow, type Route } from '@/lib/deliveries';
-import { PAYMENT_LABEL, clock, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
+import { VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
+import { PAYMENT_LABEL, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
 import { CourierModal } from './courier-modal';
-
-const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 // ====================================================================== agora
 
@@ -133,169 +131,7 @@ function RouteStops({ route }: { route: Route }) {
   );
 }
 
-// ===================================================================== acerto
-
-export function ReportView({ stores }: { stores: StoreSummary[] }) {
-  const [from, setFrom] = useState(todayISO);
-  const [to, setTo] = useState(todayISO);
-  const [storeId, setStoreId] = useState('');
-  const [report, setReport] = useState<CourierReport | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  const [error, setError] = useState('');
-
-  const load = useCallback(() => {
-    const q = new URLSearchParams({ from, to, ...(storeId ? { storeId } : {}) });
-    api<CourierReport>(`/couriers/report?${q}`)
-      .then((r) => {
-        setReport(r);
-        setError('');
-      })
-      .catch((e) => setError(e.message));
-  }, [from, to, storeId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  function exportCsv() {
-    if (!report) return;
-    const rows = [['Entregador', 'Data', 'Loja', 'Pedido', 'Cliente', 'Bairro', 'Saída', 'Entregue', 'Taxa cobrada', 'Valor entregador']];
-    for (const c of report.couriers) {
-      for (const l of c.lines) {
-        rows.push([
-          c.courierName,
-          l.day,
-          l.storeName,
-          `#${l.number}`,
-          l.customerName,
-          l.deliveryAddress?.neighborhood ?? '',
-          clock(l.departedAt),
-          clock(l.deliveredAt),
-          (l.deliveryFeeCents / 100).toFixed(2).replace('.', ','),
-          (l.courierFeeCents / 100).toFixed(2).replace('.', ','),
-        ]);
-      }
-      if (c.payType === 'daily') rows.push([c.courierName, '', '', '', `Diárias (${c.daysWorked})`, '', '', '', '', ((c.payValue ?? 0) * c.daysWorked / 100).toFixed(2).replace('.', ',')]);
-    }
-    const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `acerto-entregadores-${from}-a-${to}.csv` });
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="De">
-            <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-          </Field>
-          <Field label="Até">
-            <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-          </Field>
-          {stores.length > 1 && (
-            <Field label="Loja">
-              <Select value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-                <option value="">Todas</option>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-          <Button variant="ghost" onClick={exportCsv} disabled={!report?.couriers.length} className="ml-auto">
-            Exportar planilha (CSV)
-          </Button>
-        </div>
-      </Card>
-      <Alert>{error}</Alert>
-      {report && (
-        <>
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label="Entregas" value={String(report.totals.deliveries)} />
-            <Stat label="Taxas cobradas" value={formatBRL(report.totals.customerFeesCents)} />
-            <Stat label="A pagar aos entregadores" value={formatBRL(report.totals.toPayCents)} strong />
-          </div>
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
-                <thead className="text-left text-zinc-500">
-                  <tr>
-                    <th className="py-2 font-medium">Entregador</th>
-                    <th className="font-medium">Regra</th>
-                    <th className="text-right font-medium">Entregas</th>
-                    <th className="text-right font-medium">Dias</th>
-                    <th className="text-right font-medium">Taxas</th>
-                    <th className="text-right font-medium">A pagar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {report.couriers.map((c) => {
-                    const key = c.courierId ?? 'none';
-                    return (
-                      <FragmentRows key={key}>
-                        <tr className="cursor-pointer hover:bg-zinc-50" onClick={() => setOpen(open === key ? null : key)}>
-                          <td className="py-2 font-medium">
-                            {open === key ? '▾' : '▸'} {c.courierName}
-                          </td>
-                          <td className="text-zinc-600">{describePay(c.payType, c.payValue)}</td>
-                          <td className="text-right">{c.deliveries}</td>
-                          <td className="text-right">{c.daysWorked}</td>
-                          <td className="text-right">{formatBRL(c.customerFeesCents)}</td>
-                          <td className="text-right font-semibold">{formatBRL(c.toPayCents)}</td>
-                        </tr>
-                        {open === key &&
-                          c.lines.map((l) => (
-                            <tr key={l.orderId} className="bg-zinc-50 text-xs text-zinc-600">
-                              <td className="py-1.5 pl-5">
-                                {l.day.split('-').reverse().slice(0, 2).join('/')} · #{l.number} {l.customerName}
-                              </td>
-                              <td>{l.deliveryAddress?.neighborhood}</td>
-                              <td className="text-right" colSpan={2}>
-                                {clock(l.departedAt)} → {clock(l.deliveredAt)}
-                              </td>
-                              <td className="text-right">{formatBRL(l.deliveryFeeCents)}</td>
-                              <td className="text-right">{formatBRL(l.courierFeeCents)}</td>
-                            </tr>
-                          ))}
-                      </FragmentRows>
-                    );
-                  })}
-                  {report.couriers.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-zinc-400">
-                        Nenhuma entrega concluída no período.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-3 text-xs text-zinc-500">
-              Conta só pedidos entregues. Pedidos cancelados ou que voltaram para a cozinha não entram. Diária: valor × dias com pelo menos uma entrega.
-            </p>
-          </Card>
-        </>
-      )}
-    </div>
-  );
-}
-
-function FragmentRows({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
-}
-
-function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-zinc-200">
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className={`text-lg ${strong ? 'font-semibold' : ''}`}>{value}</div>
-    </div>
-  );
-}
+export { ReportView } from './report-view';
 
 // =================================================================== cadastro
 
