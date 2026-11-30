@@ -152,10 +152,33 @@ Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido 
   o botão mostra "Toque na tela para liberar o som" e o som é liberado no primeiro toque ou clique em qualquer lugar.
 - No celular, o quadro mostra uma coluna por vez (abas no topo) e o detalhe do pedido abre em tela cheia.
 
+## Entregadores e entregas
+
+Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
+
+- **Cadastro**: nome, celular, veículo, placa, lojas em que trabalha (vazio = todas) e forma de pagamento:
+  valor fixo por entrega, % da taxa de entrega ou diária.
+- **Despacho pelo kanban**: ao mandar um pedido de entrega para a coluna **Entrega** (botão ou arrastar), abre
+  "Quem vai levar?": escolhe o entregador (mostra quem está livre ou em rota) e marca outros pedidos para ir na mesma rota.
+  Também dá para despachar sem entregador definido (motoboy de aplicativo). O card mostra o entregador; no detalhe dá para trocar.
+- **Rota acompanha o kanban**: pedido marcado como entregue fecha a parada (e a rota, quando todas forem entregues);
+  voltar para Fazendo ou cancelar tira o pedido da rota, sem pagar o entregador.
+- **Agora**: entregadores livres e em rota, paradas com valor a cobrar e troco a levar, entregas do dia. Atualiza em tempo real.
+- **Acerto**: por período e loja, entregas por entregador, taxas cobradas dos clientes e quanto pagar; exporta CSV.
+  O valor do entregador é gravado no despacho (`delivery_orders.courier_fee_cents`), então mudar a regra depois não altera acertos passados.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET / POST / PATCH | `/api/couriers[/:id]` | Entregadores |
+| GET | `/api/stores/:id/couriers/now` | Situação atual dos entregadores da loja |
+| POST | `/api/stores/:id/deliveries` | `{ courierId | null, orderIds }` cria a rota e move os pedidos para Entrega |
+| DELETE | `/api/orders/:id/delivery` | Tira o pedido da rota |
+| GET | `/api/couriers/report?from=&to=&storeId=` | Acerto do período |
+
 ## Próximos módulos
 
-1. Entregadores e gerenciamento de entregas
+1. Gestão de usuários da equipe (atendente, cozinha, gerente)
 2. Upload de imagens (logo, capa, fotos de produtos)
 3. Proteções do catálogo público: limite de pedidos por IP/telefone, captcha opcional
 4. Integração iFood no kanban
-5. Gestão de usuários da equipe (atendente, cozinha) e notificações
+5. Preparar para produção (deploy com Docker/HTTPS, cookie seguro, backups) e notificações

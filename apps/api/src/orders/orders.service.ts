@@ -1,12 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { sql } from 'kysely';
+import { sql, type ExpressionBuilder } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
-import type { OrderStatus } from '../db/types';
+import type { DB, OrderStatus } from '../db/types';
 import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
 import { ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
+import { removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 
 /**
  * Movimentos permitidos no kanban:
@@ -30,6 +31,18 @@ const LABELS: Record<OrderStatus, string> = {
   completed: 'Concluído',
   cancelled: 'Cancelado',
 };
+
+/** Entregador da rota mais recente do pedido (null se ainda não saiu). */
+const courierOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
+  eb
+    .selectFrom('deliveryOrders as dor')
+    .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+    .leftJoin('couriers as c', 'c.id', 'd.courierId')
+    .select(sql<string>`coalesce(c.name, 'Sem entregador definido')`.as('n'))
+    .whereRef('dor.orderId', '=', 'o.id')
+    .orderBy('d.createdAt', 'desc')
+    .limit(1)
+    .as('courierName');
 
 const CARD_COLUMNS = [
   'o.id',
@@ -75,6 +88,7 @@ export class OrdersService {
       const orders = await trx
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
+        .select(courierOf)
         .where('o.storeId', '=', storeId)
         .where((eb) =>
           eb.or([
@@ -93,6 +107,7 @@ export class OrdersService {
       const order = await trx
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
+        .select(courierOf)
         .select('o.storeId')
         .where('o.id', '=', id)
         .executeTakeFirst();
@@ -146,6 +161,7 @@ export class OrdersService {
         })
         .where('id', '=', id)
         .execute();
+      await syncDeliveryOnStatus(trx, id, order.status, status);
     });
     return this.get(user, id);
   }
@@ -223,6 +239,7 @@ export class OrdersService {
         })
         .where('id', '=', id)
         .execute();
+      if (dto.type !== 'delivery') await removeFromRoute(trx, id);
       await trx.deleteFrom('orderItems').where('orderId', '=', id).execute(); // opções caem junto (cascade)
       await insertOrderItems(trx, user.tenantId, id, fields.items);
     });

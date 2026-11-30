@@ -27,12 +27,15 @@ export function OrderDetailModal({
   onClose,
   onChanged,
   startWithCancel,
+  onDispatch,
 }: {
   orderId: string;
   storeName: string;
   onClose: () => void;
   onChanged: (o: BoardOrder) => void;
   startWithCancel?: boolean;
+  /** abrir "Quem vai levar?" para este pedido */
+  onDispatch?: (o: BoardOrder) => void;
 }) {
   const router = useRouter();
   const [order, setOrder] = useState<Detail | null>(null);
@@ -208,6 +211,17 @@ export function OrderDetailModal({
               <p className="text-zinc-600">Cliente retira no balcão</p>
             )}
             {order.estimatedDeliveryAt && <p className="mt-1 text-xs text-zinc-500">Prometido até {clock(order.estimatedDeliveryAt)}</p>}
+            {order.type === 'delivery' && (
+              <p className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-zinc-500">Entregador:</span>
+                <span className="font-medium">{order.courierName ?? 'ainda não saiu'}</span>
+                {onDispatch && (order.status === 'preparing' || order.status === 'dispatch') && (
+                  <button onClick={() => onDispatch(order)} className="text-xs font-medium text-brand hover:underline">
+                    {order.courierName ? 'Trocar' : 'Definir'}
+                  </button>
+                )}
+              </p>
+            )}
           </div>
         </section>
 

@@ -1,0 +1,64 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ListView, NowView, ReportView } from '@/components/deliveries/views';
+import { Alert, Select } from '@/components/ui';
+import { api, type StoreSummary } from '@/lib/api';
+
+const TABS = [
+  { id: 'agora', label: 'Agora' },
+  { id: 'acerto', label: 'Acerto' },
+  { id: 'cadastro', label: 'Cadastro' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
+export default function CouriersPage() {
+  const [stores, setStores] = useState<StoreSummary[] | null>(null);
+  const [storeId, setStoreId] = useState('');
+  const [tab, setTab] = useState<Tab>('agora');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api<StoreSummary[]>('/stores')
+      .then((list) => {
+        const active = list.filter((s) => s.isActive);
+        setStores(active);
+        setStoreId(active[0]?.id ?? '');
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <Alert>{error}</Alert>;
+  if (!stores) return <p className="text-zinc-500">Carregando…</p>;
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-4">
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-semibold md:text-2xl">Entregadores</h1>
+        {tab === 'agora' && stores.length > 1 && (
+          <Select value={storeId} onChange={(e) => setStoreId(e.target.value)} className="w-48" aria-label="Loja">
+            {stores.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </header>
+      <nav className="flex gap-1 border-b border-zinc-200">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t.id ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === 'agora' && storeId && <NowView key={storeId} storeId={storeId} />}
+      {tab === 'acerto' && <ReportView stores={stores} />}
+      {tab === 'cadastro' && <ListView stores={stores} />}
+    </div>
+  );
+}

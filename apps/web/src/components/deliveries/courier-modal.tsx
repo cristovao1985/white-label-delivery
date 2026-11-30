@@ -1,0 +1,161 @@
+'use client';
+
+import { useState } from 'react';
+import { Alert, Button, Checkbox, Field, Input, Modal, Select } from '@/components/ui';
+import { api, centsToInput, parseBRL, type StoreSummary } from '@/lib/api';
+import { PAY_LABEL, VEHICLE_LABEL, type Courier, type PayType, type Vehicle } from '@/lib/deliveries';
+import { formatPhone } from '@/lib/orders';
+
+export function CourierModal({
+  courier,
+  stores,
+  onClose,
+  onSaved,
+}: {
+  courier?: Courier;
+  stores: StoreSummary[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState({
+    name: courier?.name ?? '',
+    phone: formatPhone(courier?.phone ?? ''),
+    document: courier?.document ?? '',
+    vehicle: courier?.vehicle ?? ('motorcycle' as Vehicle),
+    vehiclePlate: courier?.vehiclePlate ?? '',
+    payType: courier?.payType ?? ('fixed_per_delivery' as PayType),
+    // percentual é guardado ×100 (8000 = 80%); valores em dinheiro, em centavos
+    payValue: courier
+      ? courier.payType === 'percent_of_fee'
+        ? String(courier.payValue / 100)
+        : centsToInput(courier.payValue)
+      : '',
+    isActive: courier?.isActive ?? true,
+    allStores: !courier || courier.storeIds.length === 0,
+    storeIds: courier?.storeIds ?? [],
+  });
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  async function save() {
+    setError('');
+    const payValue =
+      form.payType === 'percent_of_fee' ? Math.round(Number(form.payValue.replace(',', '.')) * 100) || 0 : parseBRL(form.payValue);
+    if (form.payType === 'percent_of_fee' && payValue > 10000) return setError('O percentual não pode passar de 100%');
+    if (!form.allStores && !form.storeIds.length) return setError('Escolha pelo menos uma loja');
+    const body = {
+      name: form.name.trim(),
+      phone: form.phone,
+      document: form.document.trim() || null,
+      vehicle: form.vehicle,
+      vehiclePlate: form.vehiclePlate.trim().toUpperCase() || null,
+      payType: form.payType,
+      payValue,
+      isActive: form.isActive,
+      storeIds: form.allStores ? [] : form.storeIds,
+    };
+    setSaving(true);
+    try {
+      if (courier) await api(`/couriers/${courier.id}`, { method: 'PATCH', json: body });
+      else await api('/couriers', { method: 'POST', json: body });
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={courier ? 'Editar entregador' : 'Novo entregador'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={save} disabled={saving || form.name.trim().length < 2}>
+            {saving ? 'Salvando…' : 'Salvar'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Nome">
+            <Input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} />
+          </Field>
+          <Field label="Celular / WhatsApp">
+            <Input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="(11) 90000-0000" />
+          </Field>
+          <Field label="Veículo">
+            <Select value={form.vehicle} onChange={(e) => set('vehicle', e.target.value as Vehicle)}>
+              {(Object.keys(VEHICLE_LABEL) as Vehicle[]).map((v) => (
+                <option key={v} value={v}>
+                  {VEHICLE_LABEL[v]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Placa (opcional)">
+            <Input value={form.vehiclePlate} onChange={(e) => set('vehiclePlate', e.target.value)} maxLength={10} />
+          </Field>
+          <Field label="CPF / CNPJ (opcional)">
+            <Input value={form.document} onChange={(e) => set('document', e.target.value)} maxLength={20} />
+          </Field>
+        </div>
+
+        <fieldset className="rounded-xl border border-zinc-200 p-4">
+          <legend className="px-1 text-sm font-medium">Pagamento</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Forma">
+              <Select value={form.payType} onChange={(e) => set('payType', e.target.value as PayType)}>
+                {(Object.keys(PAY_LABEL) as PayType[]).map((p) => (
+                  <option key={p} value={p}>
+                    {PAY_LABEL[p]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label={form.payType === 'percent_of_fee' ? 'Percentual (%)' : form.payType === 'daily' ? 'Valor da diária (R$)' : 'Valor por entrega (R$)'}
+              hint={
+                form.payType === 'percent_of_fee'
+                  ? 'da taxa de entrega cobrada do cliente'
+                  : form.payType === 'daily'
+                    ? 'pago por dia em que fez entregas'
+                    : 'pago por pedido entregue'
+              }
+            >
+              <Input inputMode="decimal" value={form.payValue} onChange={(e) => set('payValue', e.target.value)} placeholder="0,00" />
+            </Field>
+          </div>
+        </fieldset>
+
+        {stores.length > 1 && (
+          <fieldset className="rounded-xl border border-zinc-200 p-4">
+            <legend className="px-1 text-sm font-medium">Lojas</legend>
+            <Checkbox label="Atende todas as lojas" checked={form.allStores} onChange={(e) => set('allStores', e.target.checked)} />
+            {!form.allStores && (
+              <div className="mt-3 flex flex-wrap gap-4">
+                {stores.map((s) => (
+                  <Checkbox
+                    key={s.id}
+                    label={s.name}
+                    checked={form.storeIds.includes(s.id)}
+                    onChange={(e) => set('storeIds', e.target.checked ? [...form.storeIds, s.id] : form.storeIds.filter((x) => x !== s.id))}
+                  />
+                ))}
+              </div>
+            )}
+          </fieldset>
+        )}
+
+        <Checkbox label="Ativo (aparece para despachar pedidos)" checked={form.isActive} onChange={(e) => set('isActive', e.target.checked)} />
+        <Alert>{error}</Alert>
+      </div>
+    </Modal>
+  );
+}

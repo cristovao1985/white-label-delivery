@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DispatchModal } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
 import { Alert } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -29,6 +30,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<{ id: string; cancel?: boolean } | null>(null);
+  const [dispatching, setDispatching] = useState<BoardOrder | null>(null);
   const [dragOver, setDragOver] = useState<OrderStatus | null>(null);
   const [dragFrom, setDragFrom] = useState<OrderStatus | null>(null);
   const [soundOn, setSoundOn] = useState(true);
@@ -126,6 +128,11 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     }
     if (to === 'cancelled') {
       setDetail({ id: order.id, cancel: true });
+      return;
+    }
+    // pedido de entrega saindo da cozinha: pergunta quem vai levar
+    if (to === 'dispatch' && order.type === 'delivery' && (order.status === 'placed' || order.status === 'preparing')) {
+      setDispatching(order);
       return;
     }
     setError('');
@@ -266,12 +273,32 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
         </div>
       )}
 
+      {dispatching && (
+        <DispatchModal
+          storeId={storeId}
+          order={dispatching}
+          candidates={orders.filter(
+            (o) =>
+              o.id !== dispatching.id &&
+              o.type === 'delivery' &&
+              (o.status === 'preparing' || (o.status === 'dispatch' && !o.courierName)),
+          )}
+          onClose={() => setDispatching(null)}
+          onDone={() => {
+            setDispatching(null);
+            setDetail(null);
+            load();
+          }}
+        />
+      )}
+
       {detail && (
         <OrderDetailModal
           orderId={detail.id}
           storeName={storeName}
           startWithCancel={detail.cancel}
           onClose={() => setDetail(null)}
+          onDispatch={(o) => setDispatching(o)}
           onChanged={(o) => setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null)}
         />
       )}

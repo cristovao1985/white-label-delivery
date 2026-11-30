@@ -41,6 +41,8 @@ export interface BoardOrder {
   estimatedReadyAt: string | null;
   estimatedDeliveryAt: string | null;
   updatedAt: string;
+  /** entregador da rota (null = ainda não saiu ou não é entrega) */
+  courierName: string | null;
   items: {
     id: string;
     productId: string | null;

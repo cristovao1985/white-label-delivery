@@ -1,6 +1,6 @@
 'use client';
 
-import { ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
+import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
 import { CHANNEL, NEXT, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, type BoardOrder } from '@/lib/orders';
 
@@ -82,6 +82,12 @@ export function OrderCard({
           </div>
         )}
         {order.type === 'dine_in' && order.tableLabel && <div className="text-xs text-zinc-500">Mesa/comanda {order.tableLabel}</div>}
+        {order.courierName && (
+          <div className="flex items-center gap-1 text-xs font-medium text-zinc-700">
+            <Bike aria-hidden strokeWidth={1.75} className={ICON + ' h-3.5 w-3.5'} />
+            {order.courierName}
+          </div>
+        )}
         <ul className="text-xs text-zinc-700">
           {order.items.slice(0, 3).map((i) => (
             <li key={i.id} className="truncate">

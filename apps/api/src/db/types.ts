@@ -124,6 +124,7 @@ export interface DeliveryNeighborhoods {
 }
 
 export interface DeliveryOrders {
+  courierFeeCents: Generated<number>;
   deliveredAt: Timestamp | null;
   deliveryId: string;
   orderId: string;
