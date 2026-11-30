@@ -247,6 +247,8 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
   exista ou não a conta, e há limite por IP e por e-mail. Ao salvar a nova senha, a pessoa já entra no painel.
 - **E-mail por SMTP** (qualquer provedor): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
   e `APP_URL` (endereço do painel usado no link). **Sem SMTP_HOST, o link aparece no log da API** (desenvolvimento).
+  O `.env` só é lido quando a API sobe: **depois de mudar o SMTP, reinicie a API**. No início, o log mostra
+  `SMTP pronto` ou o motivo da falha de conexão.
 - **Alterar senha** no menu do painel (pede a senha atual). Bloqueado no modo suporte.
 - **Redefinir senha** na plataforma (aba Clientes): senha provisória nova para o dono, para quem perdeu o acesso ao e-mail.
   Fica no histórico de acessos.

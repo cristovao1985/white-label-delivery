@@ -1,4 +1,4 @@
-import { Global, Injectable, Logger, Module } from '@nestjs/common';
+import { Global, Injectable, Logger, Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, type Transporter } from 'nodemailer';
 
@@ -14,7 +14,7 @@ export interface MailMessage {
  * Sem SMTP_HOST configurado (desenvolvimento), o e-mail não sai: o conteúdo vai para o log da API.
  */
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleInit {
   private readonly logger = new Logger('Mail');
   private readonly transporter: Transporter | null;
   private readonly from: string;
@@ -34,6 +34,18 @@ export class MailService {
 
   get configured() {
     return !!this.transporter;
+  }
+
+  /** Ao subir a API: diz no log se o e-mail vai sair de verdade (o .env só é lido na inicialização). */
+  async onModuleInit() {
+    if (!this.transporter) {
+      this.logger.warn('SMTP não configurado: e-mails vão só para o log (defina SMTP_HOST no .env e reinicie a API)');
+      return;
+    }
+    this.transporter
+      .verify()
+      .then(() => this.logger.log(`SMTP pronto (${this.from})`))
+      .catch((e: Error) => this.logger.error(`SMTP não conectou: ${e.message}`));
   }
 
   async send(msg: MailMessage) {
