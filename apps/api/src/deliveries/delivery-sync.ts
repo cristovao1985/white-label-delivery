@@ -93,6 +93,31 @@ async function closeRoutes(trx: Trx, deliveryIds: string[]) {
     .execute();
 }
 
+/**
+ * Recalcula o valor do entregador nas entregas AINDA NÃO PAGAS, pela regra atual
+ * do entregador e pela taxa de entrega atual do pedido. Entregas pagas não mudam.
+ * Use quando mudar a regra de pagamento de um entregador ou a taxa de um pedido.
+ */
+export async function refreshPendingCourierFees(trx: Trx, filter: { courierId?: string; orderId?: string }) {
+  const updated = await sql<{ deliveryId: string }>`
+    UPDATE delivery_orders dor
+       SET courier_fee_cents = CASE c.pay_type
+             WHEN 'fixed_per_delivery' THEN c.pay_value
+             WHEN 'percent_of_fee'     THEN round(o.delivery_fee_cents * c.pay_value / 10000.0)::int
+             ELSE 0
+           END
+      FROM deliveries d
+      JOIN couriers c ON c.id = d.courier_id
+      JOIN orders o ON true
+     WHERE d.id = dor.delivery_id
+       AND o.id = dor.order_id
+       AND dor.payment_id IS NULL
+       AND (${filter.courierId ?? null}::uuid IS NULL OR d.courier_id = ${filter.courierId ?? null}::uuid)
+       AND (${filter.orderId ?? null}::uuid IS NULL OR dor.order_id = ${filter.orderId ?? null}::uuid)
+    RETURNING dor.delivery_id AS "deliveryId"`.execute(trx);
+  await recalcRouteFees(trx, [...new Set(updated.rows.map((r) => r.deliveryId))]);
+}
+
 async function recalcRouteFees(trx: Trx, deliveryIds: string[]) {
   if (!deliveryIds.length) return;
   await sql`

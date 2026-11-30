@@ -19,6 +19,8 @@ import {
 
 export const VEHICLES = ['motorcycle', 'bicycle', 'car', 'on_foot'] as const;
 export const PAY_TYPES = ['fixed_per_delivery', 'percent_of_fee', 'daily'] as const;
+/** 'full_fee' = apelido de percent_of_fee 100% ("fica com a taxa de entrega") */
+export const PAY_TYPES_INPUT = [...PAY_TYPES, 'full_fee'] as const;
 
 export class CreateCourierDto {
   @IsString() @MinLength(2) @MaxLength(80) name: string;
@@ -31,7 +33,7 @@ export class CreateCourierDto {
    * percent_of_fee:     payValue = % da taxa de entrega × 100 (ex.: 8000 = 80%)
    * daily:              payValue = centavos por dia trabalhado
    */
-  @IsIn(PAY_TYPES) payType: (typeof PAY_TYPES)[number];
+  @IsIn(PAY_TYPES_INPUT, { message: 'Forma de pagamento inválida' }) payType: (typeof PAY_TYPES_INPUT)[number];
   @IsInt() @Min(0) @Max(10_000_00) payValue: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
   /** Lojas em que trabalha. Vazio = atende todas as lojas. */

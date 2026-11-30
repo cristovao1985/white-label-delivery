@@ -7,7 +7,7 @@ import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
 import { ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
-import { removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
+import { refreshPendingCourierFees, removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 
 /**
  * Movimentos permitidos no kanban:
@@ -240,6 +240,8 @@ export class OrdersService {
         .where('id', '=', id)
         .execute();
       if (dto.type !== 'delivery') await removeFromRoute(trx, id);
+      // a taxa de entrega pode ter mudado: atualiza o valor do entregador (se ainda não foi pago)
+      else await refreshPendingCourierFees(trx, { orderId: id });
       await trx.deleteFrom('orderItems').where('orderId', '=', id).execute(); // opções caem junto (cascade)
       await insertOrderItems(trx, user.tenantId, id, fields.items);
     });

@@ -3,7 +3,17 @@ import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import { CreateCourierDto, CreatePaymentDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
-import { removeFromRoute } from './delivery-sync';
+import { refreshPendingCourierFees, removeFromRoute } from './delivery-sync';
+
+/** "Fica com a taxa de entrega" = % da taxa com 100%. Aceita o apelido vindo de telas antigas. */
+function normalizePay<T extends { payType?: string; payValue?: number }>(dto: T): Omit<T, 'payType'> & { payType: Exclude<T['payType'], 'full_fee'> } {
+  type Out = Omit<T, 'payType'> & { payType: Exclude<T['payType'], 'full_fee'> };
+  if (dto.payType === 'full_fee') return { ...dto, payType: 'percent_of_fee', payValue: 10_000 } as unknown as Out;
+  if (dto.payType === 'percent_of_fee' && dto.payValue !== undefined && dto.payValue > 10_000) {
+    throw new BadRequestException('O percentual não pode passar de 100%');
+  }
+  return dto as unknown as Out;
+}
 
 const COURIER_COLUMNS = ['id', 'name', 'phone', 'document', 'vehicle', 'vehiclePlate', 'payType', 'payValue', 'isActive', 'createdAt'] as const;
 
@@ -35,7 +45,7 @@ export class DeliveriesService {
   }
 
   createCourier(user: AuthUser, dto: CreateCourierDto) {
-    const { storeIds, ...data } = dto;
+    const { storeIds, ...data } = normalizePay(dto);
     return this.database.withTenant(user, async (trx) => {
       const c = await trx
         .insertInto('couriers')
@@ -48,7 +58,7 @@ export class DeliveriesService {
   }
 
   updateCourier(user: AuthUser, id: string, dto: UpdateCourierDto) {
-    const { storeIds, ...data } = dto;
+    const { storeIds, ...data } = normalizePay(dto);
     return this.database.withTenant(user, async (trx) => {
       if (Object.keys(data).length) {
         const res = await trx
@@ -57,6 +67,8 @@ export class DeliveriesService {
           .where('id', '=', id)
           .executeTakeFirst();
         if (!res.numUpdatedRows) throw new NotFoundException('Entregador não encontrado');
+        // mudou a forma de pagamento: entregas ainda não pagas passam a seguir a regra nova
+        if (data.payType !== undefined || data.payValue !== undefined) await refreshPendingCourierFees(trx, { courierId: id });
       }
       if (storeIds) await this.setStores(trx, user, id, storeIds);
       return this.getCourier(trx, id);
