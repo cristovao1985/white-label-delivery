@@ -228,7 +228,7 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 
 ## Relatórios de vendas
 
-- **Faixa "Hoje" no quadro de Pedidos**: pedidos, faturamento, ticket médio e cancelados do dia. Atualiza junto com o quadro.
+- O quadro de Pedidos não mostra totalizadores; os números ficam em **Relatórios**.
 - **Painel → Relatórios**: gráfico de faturamento ou pedidos por dia (7, 30, 90 dias ou mês atual), comparação com o período
   anterior e divisão por origem (catálogo, balcão, iFood…) e por tipo (entrega, retirada, no local).
 - **Dia de operação**: no fuso da loja; se a loja fecha depois da meia-noite (ex.: 18:00–02:00), o dia só vira no último
