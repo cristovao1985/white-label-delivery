@@ -40,6 +40,10 @@ export class ApproveRequestDto {
   @Transform(trim) @IsEmail() ownerEmail: string;
 }
 
+export class SupportAccessDto {
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(300) reason?: string;
+}
+
 export class UpdateTenantDto {
   @IsBoolean() isActive: boolean;
 }

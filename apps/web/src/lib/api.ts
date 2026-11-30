@@ -1,5 +1,6 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'dwl.token';
+const SUPPORT_KEY = 'dwl.support';
 
 export class ApiError extends Error {
   constructor(
@@ -19,6 +20,27 @@ export const auth = {
   },
   clear() {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(SUPPORT_KEY);
+  },
+  /**
+   * Sessão de suporte (administrador da plataforma no painel do cliente)?
+   * Lê o próprio token (campo imp); o nome do cliente fica salvo ao abrir pelo /plataforma.
+   */
+  get support(): { tenantName: string; expiresAt: number } | null {
+    const token = this.token;
+    if (!token) return null;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!payload.imp) return null;
+      const info = JSON.parse(localStorage.getItem(SUPPORT_KEY) ?? '{}');
+      return { tenantName: info.tenantName ?? 'cliente', expiresAt: payload.exp * 1000 };
+    } catch {
+      return null;
+    }
+  },
+  setSupport(token: string, tenantName: string) {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(SUPPORT_KEY, JSON.stringify({ tenantName }));
   },
 };
 

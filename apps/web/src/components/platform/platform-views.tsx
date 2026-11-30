@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Switch, Textarea } from '@/components/ui';
+import { auth } from '@/lib/api';
 import { STATUS_LABEL, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
 const STATUS_TONE: Record<RequestStatus, 'amber' | 'brand' | 'emerald' | 'zinc'> = { new: 'amber', contacted: 'brand', approved: 'emerald', rejected: 'zinc' };
@@ -236,6 +237,25 @@ export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] |
   const [error, setError] = useState('');
   if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
 
+  /** Abre o painel do cliente em outra aba, como suporte (sessão de 2 horas, registrada). */
+  async function support(t: PlatformTenant) {
+    const reason = prompt(`Entrar no painel de ${t.name} como suporte.
+
+Motivo (opcional, fica registrado):`);
+    if (reason === null) return;
+    setError('');
+    try {
+      const r = await platformApi<{ accessToken: string; tenantName: string }>(`/platform/tenants/${t.id}/support-access`, {
+        method: 'POST',
+        json: { reason: reason.trim() || undefined },
+      });
+      auth.setSupport(r.accessToken, r.tenantName);
+      window.open('/painel', '_blank');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   async function toggle(t: PlatformTenant, isActive: boolean) {
     if (!isActive && !confirm(`Desativar ${t.name}? O painel e o catálogo deixam de funcionar até reativar.`)) return;
     setError('');
@@ -251,7 +271,7 @@ export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] |
     <div className="flex flex-col gap-3">
       {error && <Alert>{error}</Alert>}
       <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-zinc-200">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
             <tr>
               <th className="px-4 py-2 font-medium">Cliente</th>
@@ -259,6 +279,7 @@ export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] |
               <th className="px-4 py-2 font-medium">Cidade</th>
               <th className="px-4 py-2 font-medium">Desde</th>
               <th className="px-4 py-2 text-center font-medium">Ativo</th>
+              <th className="px-4 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
@@ -282,6 +303,11 @@ export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] |
                 <td className="px-4 py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
                 <td className="px-4 py-2.5 text-center">
                   <Switch label={t.isActive ? 'Desativar cliente' : 'Reativar cliente'} checked={t.isActive} onChange={(v) => toggle(t, v)} />
+                </td>
+                <td className="px-4 py-2.5 text-right">
+                  <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => support(t)}>
+                    Acessar painel
+                  </Button>
                 </td>
               </tr>
             ))}

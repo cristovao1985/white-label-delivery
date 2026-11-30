@@ -14,6 +14,9 @@ function temporaryPassword() {
   return Array.from(randomBytes(12), (b) => chars[b % chars.length]).join('');
 }
 
+/** Duração da sessão de suporte no painel do cliente. */
+const SUPPORT_HOURS = 2;
+
 const REQUEST_COLUMNS = [
   'id',
   'businessName',
@@ -138,6 +141,36 @@ export class PlatformService {
       .leftJoin('signupRequests as r', 'r.tenantId', 't.id')
       .select(['t.id', 't.name', 't.slug', 't.customDomain', 't.isActive', 't.createdAt', 'r.contactName', 'r.phone', 'r.city', 'r.state', 'r.segment'])
       .orderBy('t.createdAt', 'desc')
+      .execute();
+  }
+
+  /**
+   * Acesso de suporte: sessão de 2 horas no painel do cliente, como o dono, marcada com o administrador (imp).
+   * Fica registrada em platform_access_log. O painel mostra o aviso de "modo suporte".
+   */
+  async supportAccess(adminId: string, tenantId: string, reason?: string) {
+    const tenant = await this.database.db.selectFrom('tenants').select(['id', 'name', 'slug']).where('id', '=', tenantId).executeTakeFirst();
+    if (!tenant) throw new NotFoundException('Cliente não encontrado');
+    // usa o usuário dono para que o que for feito (ex.: pedido lançado) aponte para um usuário do cliente
+    const owner = await this.database.withTenant({ tenantId }, (trx) =>
+      trx.selectFrom('users').select('id').where('role', '=', 'owner').where('isActive', '=', true).orderBy('createdAt').executeTakeFirst(),
+    );
+    if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
+    const expiresAt = new Date(Date.now() + SUPPORT_HOURS * 3600_000);
+    await this.database.db.insertInto('platformAccessLog').values({ adminId, tenantId, reason: reason || null, expiresAt }).execute();
+    const accessToken = await this.jwt.signAsync({ sub: owner.id, tid: tenantId, role: 'owner', imp: adminId }, { expiresIn: `${SUPPORT_HOURS}h` });
+    return { accessToken, tenantName: tenant.name, slug: tenant.slug, expiresAt };
+  }
+
+  /** Últimos acessos de suporte ao cliente. */
+  accessLog(tenantId: string) {
+    return this.database.db
+      .selectFrom('platformAccessLog as l')
+      .innerJoin('platformAdmins as a', 'a.id', 'l.adminId')
+      .select(['l.id', 'l.reason', 'l.createdAt', 'l.expiresAt', 'a.name as adminName'])
+      .where('l.tenantId', '=', tenantId)
+      .orderBy('l.createdAt', 'desc')
+      .limit(20)
       .execute();
   }
 

@@ -254,6 +254,9 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
 - **Marketplace**: só lojas com **Aparecer no marketplace** ligado (Lojas → Dados → Operação), de clientes ativos.
   A leitura entre clientes acontece só nas funções `marketplace_cities()` e `marketplace_stores()` do banco
   (SECURITY DEFINER), que devolvem dados públicos; a API continua sem acesso direto a dados de outro cliente.
+- **Acessar painel** (aba Clientes): o administrador entra no painel do cliente para ajudar na configuração, como o dono,
+  numa sessão de 2 horas com a faixa amarela **Modo suporte**. Cada acesso fica em `platform_access_log`
+  (admin, cliente, motivo opcional, horário). A sessão de suporte não abre a área da plataforma.
 - **Administradores** ficam em `platform_admins` e entram com token próprio (escopo `platform`), que não vale no painel do lojista, e vice-versa.
 - Nome e cor da plataforma: `NEXT_PUBLIC_PLATFORM_NAME` e `NEXT_PUBLIC_PLATFORM_COLOR` (web).
 

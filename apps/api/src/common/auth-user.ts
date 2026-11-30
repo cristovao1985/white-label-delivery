@@ -6,6 +6,8 @@ export interface AuthUser {
   userId: string;
   tenantId: string;
   role: UserRole;
+  /** acesso de suporte: id do administrador da plataforma que está usando o painel */
+  supportAdminId?: string;
 }
 
 export const CurrentUser = createParamDecorator(

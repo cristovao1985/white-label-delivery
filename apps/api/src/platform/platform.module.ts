@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -76,6 +76,19 @@ export class PlatformController {
   @UseGuards(PlatformAuthGuard)
   tenants() {
     return this.platform.listTenants();
+  }
+
+  /** Entra no painel do cliente para ajudar (sessão de 2 horas, registrada). */
+  @Post('tenants/:id/support-access')
+  @UseGuards(PlatformAuthGuard)
+  supportAccess(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: SupportAccessDto) {
+    return this.platform.supportAccess(admin.adminId, id, dto.reason);
+  }
+
+  @Get('tenants/:id/access-log')
+  @UseGuards(PlatformAuthGuard)
+  accessLog(@Param('id', Uuid) id: string) {
+    return this.platform.accessLog(id);
   }
 
   @Patch('tenants/:id')

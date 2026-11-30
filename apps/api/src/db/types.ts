@@ -321,6 +321,15 @@ export interface OrderStatusHistory {
   toStatus: OrderStatus;
 }
 
+export interface PlatformAccessLog {
+  adminId: string;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  reason: string | null;
+  tenantId: string;
+}
+
 export interface PlatformAdmins {
   createdAt: Generated<Timestamp>;
   email: string;
@@ -514,6 +523,7 @@ export interface DB {
   orderItems: OrderItems;
   orders: Orders;
   orderStatusHistory: OrderStatusHistory;
+  platformAccessLog: PlatformAccessLog;
   platformAdmins: PlatformAdmins;
   productOptionGroups: ProductOptionGroups;
   products: Products;

@@ -94,13 +94,15 @@ export class StoresService {
   async update(user: AuthUser, id: string, dto: UpdateStoreDto) {
     const { latitude, longitude, ...rest } = dto;
     const hasLocation = latitude !== undefined && longitude !== undefined;
+    // a validação pode deixar campos com undefined: só entra o que veio de fato
+    const patch = Object.fromEntries(
+      Object.entries({ ...rest, ...(hasLocation ? { location: point(latitude, longitude) } : {}) }).filter(([, v]) => v !== undefined),
+    ) as typeof rest;
     const updated = await this.database.withTenant(user, (trx) =>
-      trx
-        .updateTable('stores')
-        .set({ ...rest, ...(hasLocation ? { location: point(latitude, longitude) } : {}) })
-        .where('id', '=', id)
-        .returning(['id'])
-        .executeTakeFirst(),
+      // nada para mudar: só confere se a loja existe (UPDATE sem SET é erro de SQL)
+      Object.keys(patch).length
+        ? trx.updateTable('stores').set(patch).where('id', '=', id).returning(['id']).executeTakeFirst()
+        : trx.selectFrom('stores').select('id').where('id', '=', id).executeTakeFirst(),
     );
     if (!updated) throw new NotFoundException('Loja não encontrada');
     return this.get(user, id);

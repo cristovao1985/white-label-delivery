@@ -27,6 +27,38 @@ function Logo({ size = 'h-10 w-10' }: { size?: string }) {
   );
 }
 
+/** Faixa do modo suporte: deixa claro que é a equipe da plataforma mexendo no painel do cliente. */
+function SupportBanner() {
+  const router = useRouter();
+  // lido só no navegador (o servidor não tem o token)
+  const support = useSyncExternalStore(
+    () => () => {},
+    () => JSON.stringify(auth.support),
+    () => 'null',
+  );
+  const info = JSON.parse(support) as { tenantName: string; expiresAt: number } | null;
+  if (!info) return null;
+  const until = new Date(info.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="sticky top-0 z-50 flex flex-wrap items-center gap-x-3 gap-y-1 bg-amber-400 px-4 py-2 text-sm text-amber-950">
+      <strong>Modo suporte</strong>
+      <span>
+        Você está no painel de <strong>{info.tenantName}</strong> como equipe da plataforma, até {until}. Tudo o que salvar vale para o cliente.
+      </span>
+      <button
+        onClick={() => {
+          auth.clear();
+          window.close(); // aberto em outra aba pelo /plataforma
+          router.replace('/plataforma');
+        }}
+        className="ml-auto rounded-lg bg-amber-950 px-3 py-1 text-xs font-medium text-white hover:bg-amber-900"
+      >
+        Sair do modo suporte
+      </button>
+    </div>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const { branding } = useBrand();
   const pathname = usePathname();
@@ -63,44 +95,47 @@ function Shell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      {/* celular: barra no topo + menu deslizante */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 bg-brand-secondary px-4 py-3 text-white md:hidden">
-        <button onClick={() => setMenuOpen(true)} aria-label="Abrir menu" className="-ml-1 rounded-lg p-1.5 text-2xl leading-none hover:bg-white/10">
-          ☰
-        </button>
-        <Logo size="h-8 w-8" />
-        <span className="truncate font-semibold">{branding?.displayName ?? ''}</span>
-      </header>
-      {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" onClick={() => setMenuOpen(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <aside
-            className="absolute inset-y-0 left-0 flex w-64 flex-col bg-brand-secondary p-4 text-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-6 flex items-center gap-3">
-              <Logo />
-              <span className="flex-1 font-semibold leading-tight">{branding?.displayName ?? ''}</span>
-              <button onClick={() => setMenuOpen(false)} aria-label="Fechar menu" className="text-2xl leading-none text-white/70">
-                ×
-              </button>
-            </div>
-            {nav}
-          </aside>
-        </div>
-      )}
+    <>
+      <SupportBanner />
+      <div className="flex min-h-screen flex-col md:flex-row">
+        {/* celular: barra no topo + menu deslizante */}
+        <header className="sticky top-0 z-30 flex items-center gap-3 bg-brand-secondary px-4 py-3 text-white md:hidden">
+          <button onClick={() => setMenuOpen(true)} aria-label="Abrir menu" className="-ml-1 rounded-lg p-1.5 text-2xl leading-none hover:bg-white/10">
+            ☰
+          </button>
+          <Logo size="h-8 w-8" />
+          <span className="truncate font-semibold">{branding?.displayName ?? ''}</span>
+        </header>
+        {menuOpen && (
+          <div className="fixed inset-0 z-40 md:hidden" onClick={() => setMenuOpen(false)}>
+            <div className="absolute inset-0 bg-black/40" />
+            <aside
+              className="absolute inset-y-0 left-0 flex w-64 flex-col bg-brand-secondary p-4 text-white shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-6 flex items-center gap-3">
+                <Logo />
+                <span className="flex-1 font-semibold leading-tight">{branding?.displayName ?? ''}</span>
+                <button onClick={() => setMenuOpen(false)} aria-label="Fechar menu" className="text-2xl leading-none text-white/70">
+                  ×
+                </button>
+              </div>
+              {nav}
+            </aside>
+          </div>
+        )}
 
-      {/* computador: menu fixo à esquerda */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-brand-secondary p-4 text-white md:flex">
-        <div className="mb-8 flex items-center gap-3">
-          <Logo />
-          <span className="font-semibold leading-tight">{branding?.displayName ?? ''}</span>
-        </div>
-        {nav}
-      </aside>
-      <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
-    </div>
+        {/* computador: menu fixo à esquerda */}
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-brand-secondary p-4 text-white md:flex">
+          <div className="mb-8 flex items-center gap-3">
+            <Logo />
+            <span className="font-semibold leading-tight">{branding?.displayName ?? ''}</span>
+          </div>
+          {nav}
+        </aside>
+        <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+      </div>
+    </>
   );
 }
 
