@@ -197,6 +197,10 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                       disabled={!p.isAvailable}
                       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50"
                     >
+                      {p.imageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                      )}
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{p.name}</span>
                         {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}

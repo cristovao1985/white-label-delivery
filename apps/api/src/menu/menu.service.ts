@@ -325,6 +325,7 @@ export class MenuService {
           if (!sizeIds.has(sid)) throw new BadRequestException('Tamanho inválido na tabela de preços');
           if (price != null && (!Number.isInteger(price) || price < 0)) throw new BadRequestException(`Preço inválido em "${f.name}"`);
         }
+        if (f.imageUrl && !/^https?:\/\/\S+$/i.test(f.imageUrl.trim())) throw new BadRequestException(`Link da foto inválido em "${f.name}"`);
         const valid = Object.values(f.prices).filter((p): p is number => p != null);
         if (!valid.length) throw new BadRequestException(`Informe o preço de pelo menos um tamanho para "${f.name}"`);
         const base = Math.min(...valid); // "a partir de" no catálogo
@@ -336,6 +337,7 @@ export class MenuService {
             .set({
               name: f.name.trim(),
               ...(f.description !== undefined ? { description: f.description?.trim() || null } : {}),
+              ...(f.imageUrl !== undefined ? { imageUrl: f.imageUrl?.trim() || null } : {}),
               ...(f.isAvailable !== undefined ? { isAvailable: f.isAvailable } : {}),
               priceCents: base,
             })
@@ -352,6 +354,7 @@ export class MenuService {
               categoryId,
               name: f.name.trim(),
               description: f.description?.trim() || null,
+              imageUrl: f.imageUrl?.trim() || null,
               priceCents: base,
               isAvailable: f.isAvailable ?? true,
               sortOrder: sortOrder++,

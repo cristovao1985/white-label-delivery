@@ -17,6 +17,7 @@ interface FlavorRow {
   id?: string;
   name: string;
   description: string;
+  imageUrl: string;
   isAvailable: boolean;
   /** sizeId -> "59,90" (vazio = não vende nesse tamanho) */
   prices: Record<string, string>;
@@ -37,6 +38,7 @@ const toRows = (c: Category): FlavorRow[] =>
     id: p.id,
     name: p.name,
     description: p.description ?? '',
+    imageUrl: p.imageUrl ?? '',
     isAvailable: p.isAvailable,
     prices: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePrices?.[s.id] !== undefined ? centsToInput(p.sizePrices[s.id]) : ''])),
   }));
@@ -86,7 +88,7 @@ export function PizzaEditor({
 
   function addRow() {
     const key = k();
-    setRows((r) => [...r, { key, name: '', description: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])) }]);
+    setRows((r) => [...r, { key, name: '', description: '', imageUrl: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])) }]);
     setFilter(''); // o filtro esconderia a linha nova (ainda sem nome)
     setFocusKey(key);
     setDirty(true);
@@ -146,6 +148,7 @@ export function PizzaEditor({
             ...(r.id ? { id: r.id } : {}),
             name: r.name.trim(),
             description: r.description.trim() || null,
+            imageUrl: r.imageUrl.trim() || null,
             isAvailable: r.isAvailable,
             prices: Object.fromEntries(sizes.map((s) => [s.id, r.prices[s.id]?.trim() ? parseBRL(r.prices[s.id]) : null])),
           })),
@@ -217,6 +220,7 @@ export function PizzaEditor({
             <table className="w-full min-w-[520px] text-sm">
               <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
                 <tr>
+                  <th className="w-14 px-2 py-2 font-medium">Foto</th>
                   <th className="px-3 py-2 font-medium">Sabor</th>
                   {sizes.map((s) => (
                     <th key={s.id} className="w-28 px-2 py-2 font-medium">
@@ -232,6 +236,24 @@ export function PizzaEditor({
               <tbody className="divide-y divide-zinc-100">
                 {visible.map((r) => (
                   <tr key={r.key} className={r.isAvailable ? '' : 'bg-zinc-50 text-zinc-400'}>
+                    <td className="px-2 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = prompt(`Link da foto de "${r.name || 'sabor'}" (deixe vazio para tirar a foto)`, r.imageUrl);
+                          if (url !== null) update(r.key, { imageUrl: url.trim() });
+                        }}
+                        title={r.imageUrl ? 'Trocar foto' : 'Adicionar foto'}
+                        className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-[10px] text-zinc-400 ring-1 ring-zinc-200 hover:ring-brand"
+                      >
+                        {r.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={r.imageUrl} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          '+ foto'
+                        )}
+                      </button>
+                    </td>
                     <td className="px-3 py-1.5">
                       <input
                         autoFocus={r.key === focusKey}
@@ -276,7 +298,7 @@ export function PizzaEditor({
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={sizes.length + 3} className="px-3 py-6 text-center text-zinc-500">
+                    <td colSpan={sizes.length + 4} className="px-3 py-6 text-center text-zinc-500">
                       Nenhum sabor ainda. Use <strong>+ Sabor</strong> ou <strong>Colar do Excel</strong> para cadastrar vários de uma vez.
                     </td>
                   </tr>
@@ -316,7 +338,7 @@ export function PizzaEditor({
               for (const p of parsed) {
                 const existing = next.find((r) => r.name.trim().toLowerCase() === p.name.toLowerCase());
                 if (existing) Object.assign(existing, { prices: { ...existing.prices, ...p.prices } });
-                else next.push({ key: k(), name: p.name, description: p.description, isAvailable: true, prices: p.prices });
+                else next.push({ key: k(), name: p.name, description: p.description, imageUrl: '', isAvailable: true, prices: p.prices });
               }
               return next.map((r) => ({ ...r }));
             });

@@ -11,7 +11,14 @@ export interface PizzaCategoryData {
   id: string;
   name: string;
   sizes: { id: string; name: string; slices: number | null; maxFlavors: number }[];
-  products: { id: string; name: string; description: string | null; isAvailable: boolean; sizePrices?: Record<string, number> }[];
+  products: {
+    id: string;
+    name: string;
+    description: string | null;
+    imageUrl?: string | null;
+    isAvailable: boolean;
+    sizePrices?: Record<string, number>;
+  }[];
   categoryGroupIds?: string[];
 }
 
@@ -136,6 +143,21 @@ export function PizzaSheet({
 
   return (
     <Sheet onClose={onClose} label={`Monte sua pizza · ${category.name}`}>
+      {/* foto dos sabores escolhidos (meio a meio: lado a lado) */}
+      {flavors.some((f) => f.imageUrl) && (
+        <div className={`grid aspect-video w-full gap-0.5 bg-zinc-100 ${flavors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {flavors.slice(0, 2).map((f) =>
+            f.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={f.id} src={f.imageUrl} alt={f.name} className="h-full w-full object-cover" />
+            ) : (
+              <div key={f.id} className="flex items-center justify-center text-sm text-zinc-400">
+                {f.name}
+              </div>
+            ),
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-1 p-5 pb-3">
         <h2 className="text-xl font-semibold">Monte sua pizza</h2>
         <p className="text-sm text-zinc-500">
@@ -202,6 +224,10 @@ export function PizzaSheet({
                   >
                     {selected && <Check aria-hidden strokeWidth={3} className="h-3.5 w-3.5" />}
                   </span>
+                  {p.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm">{p.name}</span>
                     {p.description && <span className="block truncate text-xs text-zinc-500">{p.description}</span>}

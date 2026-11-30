@@ -95,6 +95,8 @@ export class FlavorDto {
   @IsOptional() @IsUUID() id?: string;
   @IsString() @MinLength(1) @MaxLength(120) name: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string | null;
+  /** link da foto do sabor (vazio/null = sem foto) */
+  @IsOptional() @IsString() @MaxLength(2000) imageUrl?: string | null;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
   /** { sizeId: centavos | null } — null ou ausente = não vende nesse tamanho */
   @IsObject() prices: Record<string, number | null>;
