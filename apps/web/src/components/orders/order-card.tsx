@@ -1,7 +1,7 @@
 'use client';
 
 import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
-import { formatBRL } from '@/lib/api';
+import { formatBRL, optionLabel } from '@/lib/api';
 import { CHANNEL, NEXT, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
@@ -92,7 +92,7 @@ export function OrderCard({
           {order.items.slice(0, 3).map((i) => (
             <li key={i.id} className="truncate">
               <span className="font-medium">{i.quantity}x</span> {i.name}
-              {i.options.length > 0 && <span className="text-zinc-500"> · {i.options.map((o) => o.name).join(', ')}</span>}
+              {i.options.length > 0 && <span className="text-zinc-500"> · {i.options.map(optionLabel).join(', ')}</span>}
             </li>
           ))}
           {order.items.length > 3 && <li className="text-zinc-400">+ {order.items.length - 3} item(ns)</li>}

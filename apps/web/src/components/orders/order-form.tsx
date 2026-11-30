@@ -6,7 +6,7 @@ import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
-import { api, centsToInput, formatBRL, parseBRL, type Menu, type Neighborhood, type Product } from '@/lib/api';
+import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product } from '@/lib/api';
 import type { CartLine } from '@/lib/cart';
 import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
@@ -288,7 +288,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                   {l.options.map((o) => (
                     <div key={o.optionId} className="text-xs text-zinc-500">
                       {o.quantity > 1 && `${o.quantity}x `}
-                      {o.name}
+                      {optionLabel(o)}
                     </div>
                   ))}
                   <input

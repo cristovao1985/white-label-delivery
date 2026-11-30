@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ICON, OrderTypeIcon, StickyNote } from '@/components/icons';
 import { Alert, Button, Modal } from '@/components/ui';
-import { api, formatBRL } from '@/lib/api';
+import { api, formatBRL, optionLabel } from '@/lib/api';
 import {
   ALLOWED,
   CHANNEL,
@@ -321,7 +321,7 @@ export function printOrder(o: BoardOrder, storeName: string) {
   const items = o.items
     .map(
       (i) => `<div class="row"><b>${i.quantity}x ${esc(i.name)}</b><span>${money(i.totalCents)}</span></div>
-        ${i.options.map((op) => `<div class="opt">- ${op.quantity > 1 ? `${op.quantity}x ` : ''}${esc(op.name)}</div>`).join('')}
+        ${i.options.map((op) => `<div class="opt">- ${op.quantity > 1 ? `${op.quantity}x ` : ''}${esc(optionLabel(op))}</div>`).join('')}
         ${i.notes ? `<div class="note">OBS: ${esc(i.notes)}</div>` : ''}`,
     )
     .join('');

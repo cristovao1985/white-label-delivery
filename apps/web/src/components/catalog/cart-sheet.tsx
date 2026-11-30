@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { formatBRL, parseBRL } from '@/lib/api';
+import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { savedCustomer, type useCart } from '@/lib/cart';
 import { PUBLIC_API_URL, type PublicMenu } from '@/lib/catalog';
 import { Stepper } from './product-sheet';
@@ -176,7 +176,7 @@ export function CartSheet({
                   {l.options.map((o) => (
                     <div key={o.optionId} className="text-sm text-zinc-500">
                       {o.quantity > 1 && `${o.quantity}x `}
-                      {o.name}
+                      {optionLabel(o)}
                     </div>
                   ))}
                   {l.notes && <div className="text-sm italic text-zinc-500">“{l.notes}”</div>}

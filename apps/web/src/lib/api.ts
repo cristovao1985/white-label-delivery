@@ -192,6 +192,13 @@ export function describeGroupRule(g: Pick<OptionGroup, 'minSelect' | 'maxSelect'
   return `Obrigatório · de ${g.minSelect} a ${g.maxSelect}`;
 }
 
+/**
+ * Rótulo de uma escolha do item: "Tipo da massa: Média", "Borda: Catupiry".
+ * Sabores de pizza aparecem só pelo nome ("½ Calabresa").
+ * Evita confusão quando opções têm o mesmo nome de um tamanho (massa Média × pizza Média).
+ */
+export const optionLabel = (o: { groupName: string; name: string }) => (o.groupName === 'Sabor' ? o.name : `${o.groupName}: ${o.name}`);
+
 // --------------------------------------------------------------- dinheiro
 
 export const formatBRL = (cents: number) =>

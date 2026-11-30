@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Check } from '@/components/icons';
-import { formatBRL } from '@/lib/api';
+import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
 
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
@@ -105,7 +105,7 @@ export function OrderTracker({
                 {it.options.map((o, j) => (
                   <div key={j} className="text-zinc-500">
                     {o.quantity > 1 && `${o.quantity}x `}
-                    {o.name}
+                    {optionLabel(o)}
                   </div>
                 ))}
                 {it.notes && <div className="italic text-zinc-500">“{it.notes}”</div>}
