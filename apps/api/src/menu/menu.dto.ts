@@ -26,6 +26,10 @@ export class CreateCategoryDto {
   @IsOptional() @IsBoolean() isActive?: boolean;
   /** pizza: tamanhos na categoria, preço do sabor por tamanho, meio a meio */
   @IsOptional() @IsIn(['standard', 'pizza']) kind?: 'standard' | 'pizza';
+  /** tamanhos e sabores: nome do item ("Pizza", "Açaí") — vazio = automático */
+  @IsOptional() @IsString() @MaxLength(40) itemLabel?: string | null;
+  /** como chamar as escolhas da tabela */
+  @IsOptional() @IsIn(['Sabor', 'Produto', 'Opção']) choiceLabel?: 'Sabor' | 'Produto' | 'Opção';
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, Input, Switch } from '@/components/ui';
 import { api, describeGroupRule, formatBRL, type Category, type Menu, type OptionGroup, type Product } from '@/lib/api';
 import { OptionGroupModal } from './option-group-modal';
 import { PizzaEditor } from './pizza-editor';
+import { sizedLabels } from '@/lib/sized';
 import { ProductModal } from './product-modal';
 
 type ProductModalState = { product?: Product; categoryId: string } | null;
@@ -191,7 +192,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
               className="rounded-lg border border-zinc-300 bg-white px-2 text-sm"
             >
               <option value="standard">Produtos comuns</option>
-              <option value="pizza">Pizza (tamanhos e meio a meio)</option>
+              <option value="pizza">Com tamanhos e sabores (pizza, açaí, sorvete, bebidas…)</option>
             </select>
             <Button disabled={!newCategory.trim()}>+ Categoria</Button>
           </form>
@@ -200,11 +201,11 @@ export function MenuEditor({ storeId }: { storeId: string }) {
             <Card key={c.id}>
               <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className={`text-base font-semibold ${c.isActive ? '' : 'text-zinc-400'}`}>{c.name}</h3>
-                {c.kind === 'pizza' && <Badge tone="brand">Pizza</Badge>}
+                {c.kind === 'pizza' && <Badge tone="brand">{sizedLabels(c).item} · tamanhos</Badge>}
                 {!c.isActive && <Badge>Oculta no catálogo</Badge>}
                 {c.kind === 'pizza' ? (
                   <Button className="py-1 text-xs" onClick={() => setAddFlavor((a) => ({ ...a, [c.id]: (a[c.id] ?? 0) + 1 }))}>
-                    + Sabor
+                    + {sizedLabels(c).one}
                   </Button>
                 ) : (
                   <Button className="py-1 text-xs" onClick={() => setProductModal({ categoryId: c.id })}>

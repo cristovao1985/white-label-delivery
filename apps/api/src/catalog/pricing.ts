@@ -37,6 +37,10 @@ export interface PricingGroup {
 export interface PricingPizzaCategory {
   id: string;
   name: string;
+  /** "Pizza", "Açaí"… (vazio = automático) */
+  itemLabel?: string | null;
+  /** Sabor, Produto ou Opção */
+  choiceLabel?: string;
   isActive: boolean;
   sizes: Map<string, { id: string; name: string; maxFlavors: number }>;
   flavors: Map<string, { id: string; name: string; isAvailable: boolean; showInCatalog: boolean; prices: Record<string, number> }>;
@@ -106,9 +110,13 @@ export class CartError extends Error {
 
 const FRACTION = ['', '', '½', '⅓', '¼'];
 
-/** Nome do item de pizza: "Pizza Grande" (categoria "Pizzas") ou "Esfiha Grande" etc. */
-export function pizzaItemName(categoryName: string, sizeName: string) {
-  return /pizza/i.test(categoryName) ? `Pizza ${sizeName}` : `${categoryName} ${sizeName}`;
+/** Nome do item montado ("Pizza Grande", "Açaí 500 ml"): usa o nome do item da categoria, se houver. */
+export function itemLabelOf(categoryName: string, itemLabel?: string | null) {
+  return itemLabel?.trim() || (/pizza/i.test(categoryName) ? 'Pizza' : categoryName);
+}
+
+export function pizzaItemName(categoryName: string, sizeName: string, itemLabel?: string | null) {
+  return `${itemLabelOf(categoryName, itemLabel)} ${sizeName}`;
 }
 
 /** Escolhas dos grupos de complementos: valida mínimo/máximo e devolve as opções com preço. */
@@ -161,27 +169,30 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
     if (item.pizza) {
       const { categoryId, sizeId, flavorIds } = item.pizza;
       const cat = data.pizzas.get(categoryId);
-      if (!cat || (rules.enforceSellable && !cat.isActive)) throw new CartError('Esta pizza não está mais no cardápio', index);
+      if (!cat || (rules.enforceSellable && !cat.isActive)) throw new CartError('Este item não está mais no cardápio', index);
+      const choice = (cat.choiceLabel ?? 'Sabor').toLowerCase();
+      const label = itemLabelOf(cat.name, cat.itemLabel);
       const size = cat.sizes.get(sizeId);
-      if (!size) throw new CartError('Tamanho de pizza inválido', index);
+      if (!size) throw new CartError('Tamanho inválido', index);
       const unique = [...new Set(flavorIds)];
-      if (unique.length === 0) throw new CartError(`Escolha pelo menos um sabor (${size.name})`, index);
-      if (unique.length !== flavorIds.length) throw new CartError('Sabor repetido na mesma pizza', index);
+      if (unique.length === 0) throw new CartError(`Escolha pelo menos um(a) ${choice} (${label} ${size.name})`, index);
+      if (unique.length !== flavorIds.length) throw new CartError(`${cat.choiceLabel ?? 'Sabor'} repetido no mesmo item`, index);
       if (unique.length > size.maxFlavors) {
-        throw new CartError(`A pizza ${size.name} aceita até ${size.maxFlavors} sabor(es)`, index);
+        const plural = ({ sabor: 'sabores', produto: 'produtos', opção: 'opções' } as Record<string, string>)[choice] ?? `${choice}s`;
+        throw new CartError(`${label} ${size.name} aceita ${size.maxFlavors > 1 ? `até ${size.maxFlavors} ${plural}` : `só 1 ${choice}`}`, index);
       }
       const flavors = unique.map((fid) => {
         const f = cat.flavors.get(fid);
-        if (!f || (rules.enforceSellable && !f.showInCatalog)) throw new CartError('Um sabor escolhido não está mais no cardápio', index);
-        if (rules.enforceAvailability && !f.isAvailable) throw new CartError(`O sabor "${f.name}" está esgotado`, index);
+        if (!f || (rules.enforceSellable && !f.showInCatalog)) throw new CartError('Uma escolha não está mais no cardápio', index);
+        if (rules.enforceAvailability && !f.isAvailable) throw new CartError(`"${f.name}" está esgotado`, index);
         const price = f.prices[sizeId];
-        if (price === undefined) throw new CartError(`O sabor "${f.name}" não é vendido no tamanho ${size.name}`, index);
+        if (price === undefined) throw new CartError(`"${f.name}" não é vendido no tamanho ${size.name}`, index);
         return { ...f, price };
       });
       const prices = flavors.map((f) => f.price);
       const base = data.pizzaPricing === 'average' ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : Math.max(...prices);
 
-      const name = pizzaItemName(cat.name, size.name);
+      const name = pizzaItemName(cat.name, size.name, cat.itemLabel);
       const extras = priceOptions(index, name, cat.groupIds, item.options, data.groups, rules, sizeId);
       const flavorLines: PricedOption[] = flavors.map((f) => ({
         optionId: null,

@@ -196,7 +196,7 @@ export function StoreForm({
             <Field label="Pedido mínimo (R$)">
               <Input inputMode="decimal" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} placeholder="0,00" />
             </Field>
-            <Field label="Pizza com mais de um sabor" className="sm:col-span-5" hint="Vale para as categorias do tipo pizza (meio a meio)">
+            <Field label="Item com mais de um sabor (meio a meio)" className="sm:col-span-5" hint="Vale para as categorias com tamanhos e sabores: pizza, sorvete…">
               <select
                 value={form.pizzaPricing ?? 'highest'}
                 onChange={(e) => set('pizzaPricing', e.target.value as 'highest' | 'average')}

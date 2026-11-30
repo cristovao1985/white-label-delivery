@@ -8,6 +8,7 @@ import { useCart } from '@/lib/cart';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
+import { sizedLabels } from '@/lib/sized';
 import { ProductSheet } from './product-sheet';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -174,10 +175,11 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                       onClick={() => setPizza({ categoryId: c.id, sizeId: sz.id })}
                       className="rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand"
                     >
-                      <span className="block font-semibold">Pizza {sz.name}</span>
+                      <span className="block font-semibold">
+                        {sizedLabels(c).item} {sz.name}
+                      </span>
                       <span className="block text-xs text-zinc-500">
-                        {sz.slices ? `${sz.slices} fatias · ` : ''}
-                        {sz.maxFlavors > 1 ? `até ${sz.maxFlavors} sabores` : '1 sabor'}
+                        {[sz.slices ? `${sz.slices} fatias` : '', sizedLabels(c).mixes ? sizedLabels(c).count(sz.maxFlavors) : ''].filter(Boolean).join(' · ')}
                       </span>
                       <span className="mt-1 block text-sm">
                         <span className="text-zinc-500">a partir de </span>
@@ -211,7 +213,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                           .filter((sz) => p.sizePrices?.[sz.id] !== undefined)
                           .map((sz) => (
                             <span key={sz.id} className="block">
-                              {sz.name.charAt(0)} {formatBRL(p.sizePrices![sz.id])}
+                              <span className="text-zinc-400">{sz.name}</span> {formatBRL(p.sizePrices![sz.id])}
                             </span>
                           ))}
                       </span>

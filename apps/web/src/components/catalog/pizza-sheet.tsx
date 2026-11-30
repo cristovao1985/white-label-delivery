@@ -4,12 +4,15 @@ import { useMemo, useState } from 'react';
 import { Check } from '@/components/icons';
 import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
+import { sizedLabels } from '@/lib/sized';
 import { Stepper } from './product-sheet';
 import { Sheet } from './sheet';
 
 export interface PizzaCategoryData {
   id: string;
   name: string;
+  itemLabel?: string | null;
+  choiceLabel?: string;
   sizes: { id: string; name: string; slices: number | null; maxFlavors: number }[];
   products: {
     id: string;
@@ -31,9 +34,6 @@ export interface PizzaGroupData {
 }
 
 const FRACTION = ['', '', '½', '⅓', '¼'];
-
-/** Nome igual ao que a API grava: "Pizza Grande" */
-const itemName = (categoryName: string, sizeName: string) => (/pizza/i.test(categoryName) ? `Pizza ${sizeName}` : `${categoryName} ${sizeName}`);
 
 /** Preço da pizza: sabor mais caro ou média dos sabores, no tamanho escolhido. */
 export function pizzaBasePrice(prices: number[], pricing: 'highest' | 'average') {
@@ -64,6 +64,9 @@ export function PizzaSheet({
   onAdd: (line: Omit<CartLine, 'key'>) => void;
 }) {
   const sizes = category.sizes;
+  const L = sizedLabels(category);
+  const one = L.one.toLowerCase();
+  const many = L.many.toLowerCase();
   const firstSizeFor = (flavorId?: string) =>
     sizes.find((s) => (flavorId ? category.products.find((p) => p.id === flavorId)?.sizePrices?.[s.id] !== undefined : true))?.id ?? sizes[0]?.id;
   const [sizeId, setSizeId] = useState(initialSizeId ?? firstSizeFor(initialFlavorId) ?? '');
@@ -132,7 +135,7 @@ export function PizzaSheet({
       productId: '',
       pizza: { categoryId: category.id, sizeId, flavorIds },
       flavorNames: flavors.map((f) => (flavors.length > 1 ? `${FRACTION[flavors.length]} ${f.name}` : f.name)),
-      name: itemName(category.name, size?.name ?? ''),
+      name: `${L.item} ${size?.name ?? ''}`, // igual ao que a API grava: "Pizza Grande", "Açaí 500 ml"
       imageUrl: null,
       unitPriceCents: unit,
       quantity,
@@ -142,7 +145,7 @@ export function PizzaSheet({
   }
 
   return (
-    <Sheet onClose={onClose} label={`Monte sua pizza · ${category.name}`}>
+    <Sheet onClose={onClose} label={`${L.build} · ${category.name}`}>
       {/* foto dos sabores escolhidos (meio a meio: lado a lado) */}
       {flavors.some((f) => f.imageUrl) && (
         <div className={`grid aspect-video w-full gap-0.5 bg-zinc-100 ${flavors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -159,11 +162,11 @@ export function PizzaSheet({
         </div>
       )}
       <div className="flex flex-col gap-1 p-5 pb-3">
-        <h2 className="text-xl font-semibold">Monte sua pizza</h2>
+        <h2 className="text-xl font-semibold">{L.build}</h2>
         <p className="text-sm text-zinc-500">
           {category.name}
-          {max > 1 && ` · até ${max} sabores no tamanho ${size?.name}`}
-          {max > 1 && (pricing === 'average' ? ' · cobra a média dos sabores' : ' · cobra pelo sabor mais caro')}
+          {max > 1 && ` · ${L.count(max)} no tamanho ${size?.name}`}
+          {max > 1 && (pricing === 'average' ? ` · cobra a média dos(as) ${many}` : ` · cobra pelo(a) ${one} mais caro(a)`)}
         </p>
       </div>
 
@@ -180,8 +183,9 @@ export function PizzaSheet({
             >
               {s.name}
               <span className="block text-xs font-normal text-zinc-500">
-                {s.slices ? `${s.slices} fatias · ` : ''}
-                {s.maxFlavors > 1 ? `até ${s.maxFlavors} sabores` : '1 sabor'}
+                {s.slices ? `${s.slices} fatias` : ''}
+                {s.slices && L.mixes ? ' · ' : ''}
+                {L.mixes ? L.count(s.maxFlavors) : ''}
               </span>
             </button>
           ))}
@@ -192,14 +196,14 @@ export function PizzaSheet({
       <section className="border-t border-zinc-100">
         <header className={`flex items-center justify-between gap-3 px-5 py-3 ${showErrors && !flavors.length ? 'bg-red-50' : 'bg-zinc-50'}`}>
           <div>
-            <h3 className="font-medium">2. {max > 1 ? `Sabores (${flavorIds.length}/${max})` : 'Sabor'}</h3>
+            <h3 className="font-medium">2. {max > 1 ? `${L.many} (${flavorIds.length}/${max})` : L.one}</h3>
             <p className="text-xs text-zinc-500">{max > 1 ? `Escolha de 1 a ${max}` : 'Escolha 1'}</p>
           </div>
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar sabor"
+            placeholder={`Buscar ${one}`}
             className="w-36 rounded-full border border-zinc-300 bg-white px-3 py-1 text-sm outline-none focus:border-brand"
           />
         </header>
@@ -300,14 +304,14 @@ export function PizzaSheet({
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value.slice(0, 200))}
-            placeholder="Ex.: bem passada, sem azeitona na metade calabresa"
+            placeholder={L.item === 'Pizza' ? 'Ex.: bem passada, sem azeitona na metade calabresa' : 'Ex.: sem açúcar, caprichar na cobertura'}
             className="min-h-16 rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-brand"
           />
         </label>
       </div>
 
       <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-zinc-200 bg-white p-4">
-        {showErrors && !flavors.length && <p className="text-sm text-red-600">Escolha pelo menos um sabor.</p>}
+        {showErrors && !flavors.length && <p className="text-sm text-red-600">Escolha pelo menos um(a) {one}.</p>}
         {showErrors && missingGroups.length > 0 && <p className="text-sm text-red-600">Escolha uma opção em {missingGroups.map((g) => g.name).join(', ')}.</p>}
         <div className="flex items-center gap-3">
           <Stepper value={quantity} min={1} onChange={setQuantity} label="Quantidade" />

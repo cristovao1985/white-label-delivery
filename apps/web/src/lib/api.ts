@@ -154,6 +154,10 @@ export interface Category {
   sortOrder: number;
   isActive: boolean;
   kind: 'standard' | 'pizza';
+  /** tamanhos e sabores: "Pizza", "Açaí" (null = automático) */
+  itemLabel?: string | null;
+  /** Sabor, Produto ou Opção */
+  choiceLabel?: string;
   products: Product[];
   /** só em categoria de pizza */
   sizes?: PizzaSize[];

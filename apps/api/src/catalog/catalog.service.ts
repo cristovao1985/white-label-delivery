@@ -128,7 +128,7 @@ export class CatalogService {
         this.hours(trx, [store.id]),
         trx
           .selectFrom('categories')
-          .select(['id', 'name', 'description', 'kind'])
+          .select(['id', 'name', 'description', 'kind', 'itemLabel', 'choiceLabel'])
           .where('storeId', '=', store.id)
           .where('isActive', '=', true)
           .orderBy('sortOrder')

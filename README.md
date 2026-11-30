@@ -66,11 +66,19 @@ Abra http://localhost:3000/cadastro para criar o primeiro negócio.
 
 Papéis: `owner` e `manager` editam configurações; `attendant` e `kitchen` só consultam (e podem pausar a loja e marcar produtos esgotados).
 
-### Categoria do tipo Pizza (tamanhos e meio a meio)
+### Categoria com tamanhos e sabores (pizza, açaí, sorvete, bebidas, porções…)
 
-Para pizzarias: em vez de um produto por sabor e por tamanho, crie a categoria com o tipo **Pizza (tamanhos e meio a meio)**.
+Para quem vende o mesmo item em vários tamanhos: em vez de um produto por sabor e por tamanho, crie a categoria com o tipo
+**Com tamanhos e sabores**. Internamente o tipo continua `pizza` (`categories.kind`).
 
-1. **Tamanhos** definidos uma vez na categoria: nome, fatias e quantos sabores aceita (1 a 4). Botão "Usar Pequena, Média e Grande".
+- **Nome do item** (`item_label`): "Pizza", "Açaí", "Refrigerante"… O pedido grava "Açaí 500 ml" e o cliente vê "Monte seu açaí".
+  Vazio = "Pizza" se a categoria tiver "pizza" no nome, senão o nome da categoria.
+- **Como chamar as escolhas** (`choice_label`): Sabor, Produto ou Opção ("Sabores e preços", "Buscar produto"…).
+- Quando nenhum tamanho aceita mais de uma escolha, os textos de meio a meio somem do catálogo.
+
+1. **Tamanhos** definidos uma vez na categoria: nome, fatias (opcional) e quantas escolhas aceita (1 a 4). Modelos prontos:
+   Pizza P/M/G, Copos 300/500/700 ml, Bolas de sorvete 1/2/3, Bebidas Lata/600 ml/2 L, Porção Meia/Inteira
+   (numa categoria vazia o modelo também preenche o nome do item e das escolhas).
 2. **Tabela de sabores**: cada linha é um sabor, cada coluna o preço em um tamanho (vazio = não vende nesse tamanho).
    **Colar do Excel**: cole as linhas da planilha (nome, [ingredientes], preço de cada tamanho) e todos entram de uma vez;
    sabor com o mesmo nome tem o preço atualizado. **Reajustar %** muda todos os preços de uma vez.

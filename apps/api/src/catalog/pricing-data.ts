@@ -36,7 +36,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
   const cats = pizzaCategoryIds.length
     ? await trx
         .selectFrom('categories')
-        .select(['id', 'name', 'isActive'])
+        .select(['id', 'name', 'isActive', 'itemLabel', 'choiceLabel'])
         .where('storeId', '=', storeId)
         .where('kind', '=', 'pizza')
         .where('id', 'in', pizzaCategoryIds)
@@ -108,6 +108,8 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
       {
         id: c.id,
         name: c.name,
+        itemLabel: c.itemLabel,
+        choiceLabel: c.choiceLabel,
         isActive: c.isActive,
         sizes: new Map(sizes.filter((s) => s.categoryId === c.id).map((s) => [s.id, s])),
         flavors: new Map(

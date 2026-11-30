@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Badge, Button, Input, Modal, Switch, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, parseBRL, type Category, type OptionGroup, type PizzaSize } from '@/lib/api';
+import { CHOICE_LABELS, SIZE_PRESETS, sizedLabels } from '@/lib/sized';
 
 interface SizeRow {
   key: string;
@@ -26,12 +27,6 @@ interface FlavorRow {
 let seq = 0;
 const k = () => `n${seq++}`;
 
-const DEFAULT_SIZES: Omit<SizeRow, 'key'>[] = [
-  { name: 'Pequena', slices: '4', maxFlavors: 1 },
-  { name: 'Média', slices: '6', maxFlavors: 2 },
-  { name: 'Grande', slices: '8', maxFlavors: 2 },
-];
-
 const toRows = (c: Category): FlavorRow[] =>
   c.products.map((p) => ({
     key: p.id,
@@ -43,7 +38,7 @@ const toRows = (c: Category): FlavorRow[] =>
     prices: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePrices?.[s.id] !== undefined ? centsToInput(p.sizePrices[s.id]) : ''])),
   }));
 
-/** Editor de categoria do tipo pizza: tamanhos, tabela de sabores × preços, bordas por tamanho. */
+/** Editor de categoria com tamanhos e sabores (pizza, açaí, sorvete, bebidas…): tamanhos, tabela de escolhas × preços, complementos por tamanho. */
 export function PizzaEditor({
   category,
   optionGroups,
@@ -57,6 +52,8 @@ export function PizzaEditor({
   addSignal?: number;
 }) {
   const sizes: PizzaSize[] = useMemo(() => category.sizes ?? [], [category.sizes]);
+  const L = sizedLabels(category);
+  const one = L.one.toLowerCase();
   const [editingSizes, setEditingSizes] = useState(sizes.length === 0);
   const [rows, setRows] = useState<FlavorRow[]>(() => toRows(category));
   const [dirty, setDirty] = useState(false);
@@ -108,7 +105,7 @@ export function PizzaEditor({
       setRows((r) => r.filter((x) => x.key !== row.key));
       return;
     }
-    if (!confirm(`Excluir o sabor "${row.name}"? Pedidos antigos continuam com o nome registrado.`)) return;
+    if (!confirm(`Excluir "${row.name}"? Pedidos antigos continuam com o nome registrado.`)) return;
     try {
       await api(`/products/${row.id}`, { method: 'DELETE' });
       setRows((r) => r.filter((x) => x.key !== row.key));
@@ -156,7 +153,7 @@ export function PizzaEditor({
       });
       setDirty(false);
       await onChanged();
-      setOk(`${filled.length} sabor(es) salvos.`);
+      setOk(`${filled.length} ${one}(s) salvo(s).`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -169,6 +166,8 @@ export function PizzaEditor({
 
   return (
     <div className="flex flex-col gap-5">
+      <LabelsBar category={category} onChanged={onChanged} />
+
       {/* ------------------------------------------------------------ tamanhos */}
       <section>
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -177,7 +176,7 @@ export function PizzaEditor({
             sizes.map((s) => (
               <Badge key={s.id}>
                 {s.name}
-                {s.slices ? ` · ${s.slices} fatias` : ''} · {s.maxFlavors > 1 ? `até ${s.maxFlavors} sabores` : '1 sabor'}
+                {s.slices ? ` · ${s.slices} fatias` : ''} · {L.count(s.maxFlavors)}
               </Badge>
             ))}
           {!editingSizes && (
@@ -190,6 +189,13 @@ export function PizzaEditor({
           <SizesEditor
             categoryId={category.id}
             sizes={sizes}
+            choice={L}
+            onPreset={async (p) => {
+              // modelo escolhido: já ajusta o nome do item e das escolhas, se a categoria ainda está vazia
+              if (category.itemLabel || category.products.length) return;
+              await api(`/categories/${category.id}`, { method: 'PATCH', json: { itemLabel: p.itemLabel, choiceLabel: p.choiceLabel } }).catch(() => undefined);
+              await onChanged();
+            }}
             onCancel={sizes.length ? () => setEditingSizes(false) : undefined}
             onSaved={async () => {
               setEditingSizes(false);
@@ -204,10 +210,12 @@ export function PizzaEditor({
       {sizes.length > 0 && (
         <section>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-semibold text-zinc-700">Sabores e preços ({rows.filter((r) => r.name.trim()).length})</h4>
-            <Input placeholder="Filtrar sabor…" value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto w-40 py-1 text-xs" />
+            <h4 className="text-sm font-semibold text-zinc-700">
+              {L.many} e preços ({rows.filter((r) => r.name.trim()).length})
+            </h4>
+            <Input placeholder={`Filtrar ${one}…`} value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto w-40 py-1 text-xs" />
             <Button className="py-1 text-xs" onClick={addRow}>
-              + Sabor
+              + {L.one}
             </Button>
             <Button variant="ghost" className="py-1 text-xs" onClick={() => setPasting(true)}>
               Colar do Excel
@@ -221,7 +229,7 @@ export function PizzaEditor({
               <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
                 <tr>
                   <th className="w-14 px-2 py-2 font-medium">Foto</th>
-                  <th className="px-3 py-2 font-medium">Sabor</th>
+                  <th className="px-3 py-2 font-medium">{L.one}</th>
                   {sizes.map((s) => (
                     <th key={s.id} className="w-28 px-2 py-2 font-medium">
                       {s.name} (R$)
@@ -240,7 +248,7 @@ export function PizzaEditor({
                       <button
                         type="button"
                         onClick={() => {
-                          const url = prompt(`Link da foto de "${r.name || 'sabor'}" (deixe vazio para tirar a foto)`, r.imageUrl);
+                          const url = prompt(`Link da foto de "${r.name || one}" (deixe vazio para tirar a foto)`, r.imageUrl);
                           if (url !== null) update(r.key, { imageUrl: url.trim() });
                         }}
                         title={r.imageUrl ? 'Trocar foto' : 'Adicionar foto'}
@@ -265,13 +273,13 @@ export function PizzaEditor({
                         }}
                         value={r.name}
                         onChange={(e) => update(r.key, { name: e.target.value })}
-                        placeholder="Nome do sabor"
+                        placeholder={`Nome (${one})`}
                         className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
                       />
                       <input
                         value={r.description}
                         onChange={(e) => update(r.key, { description: e.target.value })}
-                        placeholder="Ingredientes (opcional)"
+                        placeholder="Descrição / ingredientes (opcional)"
                         className="w-full rounded border-0 bg-transparent p-1 text-xs text-zinc-500 outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
                       />
                     </td>
@@ -299,17 +307,17 @@ export function PizzaEditor({
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={sizes.length + 4} className="px-3 py-6 text-center text-zinc-500">
-                      Nenhum sabor ainda. Use <strong>+ Sabor</strong> ou <strong>Colar do Excel</strong> para cadastrar vários de uma vez.
+                      Nada cadastrado ainda. Use <strong>+ {L.one}</strong> ou <strong>Colar do Excel</strong> para cadastrar vários de uma vez.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-          <p className="mt-1 text-xs text-zinc-500">Preço vazio = o sabor não é vendido nesse tamanho.</p>
+          <p className="mt-1 text-xs text-zinc-500">Preço vazio = não é vendido nesse tamanho.</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="ghost" onClick={addRow}>
-              + Sabor
+              + {L.one}
             </Button>
             <Button onClick={save} disabled={saving || !dirty}>
               {saving ? 'Salvando…' : 'Salvar tabela'}
@@ -331,6 +339,7 @@ export function PizzaEditor({
       {pasting && (
         <PasteModal
           sizes={sizes}
+          choice={L}
           onClose={() => setPasting(false)}
           onApply={(parsed) => {
             setRows((current) => {
@@ -354,7 +363,21 @@ export function PizzaEditor({
 
 // ------------------------------------------------------------------ tamanhos
 
-function SizesEditor({ categoryId, sizes, onCancel, onSaved }: { categoryId: string; sizes: PizzaSize[]; onCancel?: () => void; onSaved: () => void }) {
+function SizesEditor({
+  categoryId,
+  sizes,
+  choice,
+  onPreset,
+  onCancel,
+  onSaved,
+}: {
+  categoryId: string;
+  sizes: PizzaSize[];
+  choice: ReturnType<typeof sizedLabels>;
+  onPreset: (preset: (typeof SIZE_PRESETS)[number]) => void;
+  onCancel?: () => void;
+  onSaved: () => void;
+}) {
   const [rows, setRows] = useState<SizeRow[]>(() =>
     sizes.length ? sizes.map((s) => ({ key: s.id, id: s.id, name: s.name, slices: s.slices ? String(s.slices) : '', maxFlavors: s.maxFlavors })) : [],
   );
@@ -387,10 +410,20 @@ function SizesEditor({ categoryId, sizes, onCancel, onSaved }: { categoryId: str
     <div className="rounded-xl bg-zinc-50 p-3">
       {rows.length === 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-zinc-600">
-          Comece pelos tamanhos que a pizzaria vende.
-          <Button variant="ghost" className="py-1 text-xs" onClick={() => setRows(DEFAULT_SIZES.map((s) => ({ ...s, key: k() })))}>
-            Usar Pequena, Média e Grande
-          </Button>
+          Comece pelos tamanhos que você vende. Modelos prontos:
+          {SIZE_PRESETS.map((p) => (
+            <Button
+              key={p.label}
+              variant="ghost"
+              className="py-1 text-xs"
+              onClick={() => {
+                setRows(p.sizes.map((s) => ({ ...s, key: k() })));
+                onPreset(p);
+              }}
+            >
+              {p.label}
+            </Button>
+          ))}
         </div>
       )}
       {rows.length > 0 && (
@@ -398,8 +431,8 @@ function SizesEditor({ categoryId, sizes, onCancel, onSaved }: { categoryId: str
           <thead className="text-left text-xs text-zinc-500">
             <tr>
               <th className="pb-1 font-medium">Tamanho</th>
-              <th className="w-24 pb-1 font-medium">Fatias</th>
-              <th className="w-36 pb-1 font-medium">Sabores por pizza</th>
+              <th className="w-24 pb-1 font-medium">Fatias (opcional)</th>
+              <th className="w-40 pb-1 font-medium">{choice.many} por item</th>
               <th className="w-8" />
             </tr>
           </thead>
@@ -418,10 +451,10 @@ function SizesEditor({ categoryId, sizes, onCancel, onSaved }: { categoryId: str
                     onChange={(e) => set(r.key, { maxFlavors: Number(e.target.value) })}
                     className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1 text-sm"
                   >
-                    <option value={1}>1 sabor</option>
-                    <option value={2}>até 2 (meio a meio)</option>
-                    <option value={3}>até 3</option>
-                    <option value={4}>até 4</option>
+                    <option value={1}>{choice.count(1)}</option>
+                    <option value={2}>{choice.count(2)} (meio a meio)</option>
+                    <option value={3}>{choice.count(3)}</option>
+                    <option value={4}>{choice.count(4)}</option>
                   </select>
                 </td>
                 <td>
@@ -460,10 +493,12 @@ function SizesEditor({ categoryId, sizes, onCancel, onSaved }: { categoryId: str
 
 function PasteModal({
   sizes,
+  choice,
   onClose,
   onApply,
 }: {
   sizes: PizzaSize[];
+  choice: ReturnType<typeof sizedLabels>;
   onClose: () => void;
   onApply: (rows: { name: string; description: string; prices: Record<string, string> }[]) => void;
 }) {
@@ -490,7 +525,7 @@ function PasteModal({
 
   return (
     <Modal
-      title="Colar sabores do Excel"
+      title={`Colar ${choice.many.toLowerCase()} do Excel`}
       wide
       onClose={onClose}
       footer={
@@ -499,16 +534,16 @@ function PasteModal({
             Cancelar
           </Button>
           <Button onClick={() => onApply(parsed)} disabled={!parsed.length}>
-            Adicionar {parsed.length || ''} sabor(es) à tabela
+            Adicionar {parsed.length || ''} linha(s) à tabela
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-zinc-600">
-          Copie as linhas da sua planilha e cole abaixo: <strong>uma linha por sabor</strong>, com o nome na primeira coluna e os preços nas
-          seguintes, na ordem <strong>{sizes.map((s) => s.name).join(', ')}</strong>. Uma coluna de ingredientes logo depois do nome é opcional.
-          Sabor com o mesmo nome de um já cadastrado tem os preços atualizados.
+          Copie as linhas da sua planilha e cole abaixo: <strong>uma linha por {choice.one.toLowerCase()}</strong>, com o nome na primeira coluna e os preços nas
+          seguintes, na ordem <strong>{sizes.map((s) => s.name).join(', ')}</strong>. Uma coluna de descrição logo depois do nome é opcional.
+          Linha com o mesmo nome de um já cadastrado tem os preços atualizados.
         </p>
         <Textarea
           autoFocus
@@ -522,7 +557,7 @@ function PasteModal({
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-zinc-50 text-left text-zinc-500">
                 <tr>
-                  <th className="px-2 py-1">Sabor</th>
+                  <th className="px-2 py-1">{choice.one}</th>
                   {sizes.map((s) => (
                     <th key={s.id} className="px-2 py-1 text-right">
                       {s.name}
@@ -616,8 +651,10 @@ function CategoryGroups({
 
   return (
     <section>
-      <h4 className="mb-1 text-sm font-semibold text-zinc-700">Bordas e adicionais</h4>
-      <p className="mb-2 text-xs text-zinc-500">Valem para todos os sabores desta categoria. Crie os grupos (ex.: Borda) na aba Complementos.</p>
+      <h4 className="mb-1 text-sm font-semibold text-zinc-700">Complementos da categoria</h4>
+      <p className="mb-2 text-xs text-zinc-500">
+        Valem para todos os itens desta categoria (ex.: borda da pizza, coberturas do açaí). Crie os grupos na aba Complementos.
+      </p>
       {optionGroups.length === 0 ? (
         <p className="text-sm text-zinc-400">Nenhum grupo de complementos cadastrado.</p>
       ) : (
@@ -691,6 +728,74 @@ function CategoryGroups({
       {(msg.error || msg.ok) && (
         <div className="mt-2">
           <Alert kind={msg.error ? 'error' : 'success'}>{msg.error || msg.ok}</Alert>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ------------------------------------------- nome do item e das escolhas
+
+/** "Nome do item" (Pizza, Açaí, Refrigerante) e "como chamar as escolhas" (Sabor, Produto, Opção). */
+function LabelsBar({ category, onChanged }: { category: Category; onChanged: () => Promise<unknown> | void }) {
+  const [item, setItem] = useState(category.itemLabel ?? '');
+  const [choice, setChoice] = useState(category.choiceLabel ?? 'Sabor');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  // recarregou (ex.: modelo de tamanhos ajustou os nomes): acompanha o salvo
+  const [prev, setPrev] = useState({ itemLabel: category.itemLabel, choiceLabel: category.choiceLabel });
+  if (prev.itemLabel !== category.itemLabel || prev.choiceLabel !== category.choiceLabel) {
+    setPrev({ itemLabel: category.itemLabel, choiceLabel: category.choiceLabel });
+    setItem(category.itemLabel ?? '');
+    setChoice(category.choiceLabel ?? 'Sabor');
+  }
+
+  const changed = item.trim() !== (category.itemLabel ?? '') || choice !== (category.choiceLabel ?? 'Sabor');
+  const preview = sizedLabels({ ...category, itemLabel: item, choiceLabel: choice });
+  const firstSize = category.sizes?.[0]?.name ?? 'Grande';
+
+  async function save() {
+    setSaving(true);
+    setError('');
+    try {
+      await api(`/categories/${category.id}`, { method: 'PATCH', json: { itemLabel: item.trim() || null, choiceLabel: choice } });
+      await onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-wrap items-end gap-3 rounded-xl bg-zinc-50 p-3 text-sm">
+      <label className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-zinc-600">Nome do item</span>
+        <Input value={item} onChange={(e) => setItem(e.target.value.slice(0, 40))} placeholder={preview.item} className="w-44 py-1" />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-zinc-600">Como chamar as escolhas</span>
+        <select value={choice} onChange={(e) => setChoice(e.target.value)} className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+          {CHOICE_LABELS.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="min-w-48 flex-1 pb-1.5 text-xs text-zinc-500">
+        O cliente verá <strong>&ldquo;{preview.build}&rdquo;</strong>, o item <strong>&ldquo;{preview.item} {firstSize}&rdquo;</strong> e a lista de{' '}
+        <strong>{preview.many.toLowerCase()}</strong>.
+      </p>
+      {changed && (
+        <Button className="py-1 text-xs" onClick={save} disabled={saving}>
+          {saving ? 'Salvando…' : 'Salvar nomes'}
+        </Button>
+      )}
+      {error && (
+        <div className="w-full">
+          <Alert>{error}</Alert>
         </div>
       )}
     </section>

@@ -54,9 +54,11 @@ export type UserRole = "attendant" | "kitchen" | "manager" | "owner";
 export type VehicleType = "bicycle" | "car" | "motorcycle" | "on_foot";
 
 export interface Categories {
+  choiceLabel: Generated<string>;
   description: string | null;
   id: Generated<string>;
   isActive: Generated<boolean>;
+  itemLabel: string | null;
   kind: Generated<CategoryKind>;
   name: string;
   sortOrder: Generated<number>;

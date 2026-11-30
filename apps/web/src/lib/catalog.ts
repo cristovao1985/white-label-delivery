@@ -84,6 +84,8 @@ export interface PublicMenu {
     name: string;
     description: string | null;
     kind: 'standard' | 'pizza';
+    itemLabel?: string | null;
+    choiceLabel?: string;
     products: PublicProduct[];
     sizes?: { id: string; name: string; slices: number | null; maxFlavors: number }[];
     categoryGroupIds?: string[];

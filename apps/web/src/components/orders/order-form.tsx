@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
+import { sizedLabels } from '@/lib/sized';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
@@ -241,8 +242,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                       onClick={() => setPizzaPick({ categoryId: c.id, sizeId: sz.id })}
                       className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-contrast hover:opacity-90"
                     >
-                      Pizza {sz.name}
-                      <span className="block text-xs font-normal opacity-80">{sz.maxFlavors > 1 ? `até ${sz.maxFlavors} sabores` : '1 sabor'}</span>
+                      {sizedLabels(c).item} {sz.name}
+                      {sizedLabels(c).mixes && <span className="block text-xs font-normal opacity-80">{sizedLabels(c).count(sz.maxFlavors)}</span>}
                     </button>
                   ))}
                 </div>
