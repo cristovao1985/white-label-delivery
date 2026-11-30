@@ -90,6 +90,8 @@ export interface Store extends StoreSummary {
   pickupTimeMax: number;
   minOrderCents: number;
   pizzaPricing?: PizzaPricing;
+  /** aparece no marketplace da plataforma */
+  showInMarketplace?: boolean;
   isOpenNow: boolean;
   openingHours: OpeningHour[];
   specialHours: SpecialHour[];

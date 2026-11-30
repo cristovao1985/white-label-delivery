@@ -48,6 +48,8 @@ export class CreateStoreDto {
   @IsOptional() @IsInt() @Min(0) minOrderCents?: number;
   /** pizza com mais de um sabor: cobra pelo sabor mais caro (highest) ou pela média (average) */
   @IsOptional() @IsIn(['highest', 'average']) pizzaPricing?: 'highest' | 'average';
+  /** aparece no marketplace da plataforma (busca por cidade) */
+  @IsOptional() @IsBoolean() showInMarketplace?: boolean;
 }
 
 export class UpdateStoreDto extends PartialType(CreateStoreDto) {

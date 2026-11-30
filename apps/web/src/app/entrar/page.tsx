@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api, auth } from '@/lib/api';
 
@@ -11,6 +11,11 @@ export default function LoginPage() {
   const [form, setForm] = useState({ tenantSlug: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // já logado (ex.: veio do "Área do lojista" do site): vai direto ao painel
+  useEffect(() => {
+    if (auth.token) router.replace('/painel/pedidos');
+  }, [router]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -34,7 +39,7 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold">Entrar no painel</h1>
       <Card>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <Field label="Endereço do seu negócio" hint="O mesmo que você escolheu no cadastro, ex.: pizzaria-do-joao">
+          <Field label="Endereço do seu negócio" hint="Enviado pela nossa equipe junto com o acesso, ex.: pizzaria-do-joao">
             <Input required value={form.tenantSlug} onChange={set('tenantSlug')} autoCapitalize="none" />
           </Field>
           <Field label="E-mail">
@@ -49,8 +54,8 @@ export default function LoginPage() {
       </Card>
       <p className="text-center text-sm text-zinc-600">
         Ainda não tem conta?{' '}
-        <Link href="/cadastro" className="font-medium text-brand">
-          Criar meu delivery
+        <Link href="/para-empresas#solicitar" className="font-medium text-brand">
+          Solicitar acesso
         </Link>
       </p>
     </main>

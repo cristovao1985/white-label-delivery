@@ -1,0 +1,89 @@
+import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
+import { ApproveRequestDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { PlatformService } from './platform.service';
+
+const Uuid = new ParseUUIDPipe();
+
+/** Limite simples por IP (em memória): evita enxurrada no formulário e tentativa de senha. */
+function limiter(max: number, windowMs: number) {
+  const hits = new Map<string, number[]>();
+  return (key: string) => {
+    const now = Date.now();
+    const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+    if (list.length >= max) throw new HttpException('Muitas tentativas. Tente de novo mais tarde.', HttpStatus.TOO_MANY_REQUESTS);
+    list.push(now);
+    hits.set(key, list);
+    if (hits.size > 10_000) hits.clear();
+  };
+}
+
+const requestLimit = limiter(5, 60 * 60 * 1000); // 5 envios por hora por IP
+const loginLimit = limiter(10, 15 * 60 * 1000); // 10 tentativas a cada 15 min por IP
+
+/** Formulário da landing page (sem login). */
+@Controller('public/signup-requests')
+export class PublicSignupController {
+  constructor(private readonly platform: PlatformService) {}
+
+  @Post()
+  @HttpCode(201)
+  create(@Body() dto: SignupRequestDto, @Ip() ip: string) {
+    requestLimit(ip);
+    return this.platform.createRequest(dto);
+  }
+}
+
+/** Área da plataforma: administradores aprovam solicitações e gerenciam clientes. */
+@Controller('platform')
+export class PlatformController {
+  constructor(private readonly platform: PlatformService) {}
+
+  @Post('auth/login')
+  @HttpCode(200)
+  login(@Body() dto: PlatformLoginDto, @Ip() ip: string) {
+    loginLimit(ip);
+    return this.platform.login(dto);
+  }
+
+  @Get('auth/me')
+  @UseGuards(PlatformAuthGuard)
+  me(@CurrentAdmin() admin: PlatformAdmin) {
+    return this.platform.me(admin.adminId);
+  }
+
+  @Get('signup-requests')
+  @UseGuards(PlatformAuthGuard)
+  async list(@Query('status') status?: string) {
+    const valid = REQUEST_STATUSES.includes(status as never) ? status : undefined;
+    const [requests, counts] = await Promise.all([this.platform.listRequests(valid), this.platform.counts()]);
+    return { requests, counts };
+  }
+
+  @Patch('signup-requests/:id')
+  @UseGuards(PlatformAuthGuard)
+  update(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: UpdateRequestDto) {
+    return this.platform.updateRequest(admin.adminId, id, dto);
+  }
+
+  @Post('signup-requests/:id/approve')
+  @UseGuards(PlatformAuthGuard)
+  approve(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: ApproveRequestDto) {
+    return this.platform.approve(admin.adminId, id, dto);
+  }
+
+  @Get('tenants')
+  @UseGuards(PlatformAuthGuard)
+  tenants() {
+    return this.platform.listTenants();
+  }
+
+  @Patch('tenants/:id')
+  @UseGuards(PlatformAuthGuard)
+  setActive(@Param('id', Uuid) id: string, @Body() dto: UpdateTenantDto) {
+    return this.platform.setTenantActive(id, dto.isActive);
+  }
+}
+
+@Module({ controllers: [PublicSignupController, PlatformController], providers: [PlatformService] })
+export class PlatformModule {}

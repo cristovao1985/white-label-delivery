@@ -1,0 +1,66 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+const CITY_KEY = 'dwl.marketplace.city';
+
+export interface MarketplaceCity {
+  city: string;
+  state: string;
+  stores: number;
+}
+
+export interface MarketplaceStore {
+  storeId: string;
+  tenantSlug: string;
+  storeSlug: string;
+  storeName: string;
+  brandName: string;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  primaryColor: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  acceptsDelivery: boolean;
+  acceptsPickup: boolean;
+  acceptsDineIn: boolean;
+  deliveryTimeMin: number;
+  deliveryTimeMax: number;
+  pickupTimeMin: number;
+  pickupTimeMax: number;
+  minOrderCents: number;
+  isPaused: boolean;
+  isOpenNow: boolean;
+  minFeeCents: number | null;
+  nameMatch: boolean;
+  products: { id: string; name: string; description: string | null; imageUrl: string | null; priceCents: number; fromPrice: boolean }[];
+}
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`);
+  if (!res.ok) throw new Error('Não foi possível carregar. Tente de novo.');
+  return res.json();
+}
+
+export const fetchCities = () => get<MarketplaceCity[]>('/public/marketplace/cities');
+
+export const fetchStores = (c: { city: string; state: string }, q?: string) =>
+  get<MarketplaceStore[]>(
+    `/public/marketplace/stores?${new URLSearchParams({ city: c.city, state: c.state, ...(q?.trim() ? { q: q.trim() } : {}) })}`,
+  );
+
+/** Link do cardápio da loja (funciona no domínio da plataforma). */
+export const storeHref = (s: Pick<MarketplaceStore, 'tenantSlug' | 'storeSlug'>) => `/c/${s.tenantSlug}/${s.storeSlug}`;
+
+/** Cidade escolhida fica salva no navegador. */
+export const savedCity = {
+  get(): { city: string; state: string } | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      return JSON.parse(localStorage.getItem(CITY_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
+  },
+  set(c: { city: string; state: string }) {
+    localStorage.setItem(CITY_KEY, JSON.stringify({ city: c.city, state: c.state }));
+  },
+};

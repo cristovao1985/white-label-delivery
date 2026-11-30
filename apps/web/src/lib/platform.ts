@@ -1,0 +1,101 @@
+import { ApiError } from './api';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+const TOKEN_KEY = 'dwl.platform.token';
+
+/** Nome da plataforma (marketplace e landing). Defina NEXT_PUBLIC_PLATFORM_NAME. */
+export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME ?? 'Delivery White Label';
+
+export const SEGMENTS = ['Pizzaria', 'Hamburgueria', 'Açaí e sorvetes', 'Restaurante', 'Lanchonete', 'Japonês', 'Mercado', 'Bebidas', 'Outro'] as const;
+
+export const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
+
+/** Sessão da área da plataforma: separada da sessão do lojista. */
+export const platformAuth = {
+  get token() {
+    return typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
+  },
+  set(token: string) {
+    localStorage.setItem(TOKEN_KEY, token);
+  },
+  clear() {
+    localStorage.removeItem(TOKEN_KEY);
+  },
+};
+
+export async function platformApi<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = init;
+  const res = await fetch(`${API_URL}${path}`, {
+    ...rest,
+    headers: {
+      ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(platformAuth.token ? { Authorization: `Bearer ${platformAuth.token}` } : {}),
+      ...headers,
+    },
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+  if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/platform/auth/login')) {
+    platformAuth.clear();
+    // fora de componente React: navegação simples
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = '/plataforma/entrar';
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const msg = Array.isArray(body.message) ? body.message.join('\n') : body.message;
+    throw new ApiError(res.status, msg ?? 'Erro inesperado');
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export type RequestStatus = 'new' | 'contacted' | 'approved' | 'rejected';
+
+export const STATUS_LABEL: Record<RequestStatus, string> = {
+  new: 'Nova',
+  contacted: 'Em contato',
+  approved: 'Virou cliente',
+  rejected: 'Recusada',
+};
+
+export interface SignupRequest {
+  id: string;
+  businessName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  city: string;
+  state: string;
+  segment: string;
+  storesCount: number;
+  message: string | null;
+  status: RequestStatus;
+  notes: string | null;
+  tenantId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformTenant {
+  id: string;
+  name: string;
+  slug: string;
+  customDomain: string | null;
+  isActive: boolean;
+  createdAt: string;
+  contactName: string | null;
+  phone: string | null;
+  city: string | null;
+  state: string | null;
+  segment: string | null;
+}
+
+/** "Pizzaria do João" -> "pizzaria-do-joao" */
+export function slugify(s: string) {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50);
+}

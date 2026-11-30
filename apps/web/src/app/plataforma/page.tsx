@@ -1,0 +1,110 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
+import { Alert } from '@/components/ui';
+import { PLATFORM_NAME, platformApi, platformAuth, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+
+const TABS = [
+  { id: 'requests', label: 'Solicitações' },
+  { id: 'tenants', label: 'Clientes' },
+] as const;
+
+export default function PlatformPage() {
+  const router = useRouter();
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('requests');
+  const [status, setStatus] = useState<RequestStatus | ''>('new');
+  const [data, setData] = useState<{ requests: SignupRequest[]; counts: Partial<Record<RequestStatus, number>> } | null>(null);
+  const [tenants, setTenants] = useState<PlatformTenant[] | null>(null);
+  const [admin, setAdmin] = useState<{ name: string } | null>(null);
+  const [approving, setApproving] = useState<SignupRequest | null>(null);
+  const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
+
+  useEffect(() => {
+    if (!platformAuth.token) {
+      router.replace('/plataforma/entrar');
+      return;
+    }
+    platformApi<{ name: string }>('/platform/auth/me').then(setAdmin, () => undefined);
+  }, [router]);
+
+  useEffect(() => {
+    if (!platformAuth.token) return;
+    let alive = true;
+    const load =
+      tab === 'requests'
+        ? platformApi<{ requests: SignupRequest[]; counts: Record<RequestStatus, number> }>(`/platform/signup-requests${status ? `?status=${status}` : ''}`).then(
+            (d) => alive && setData(d),
+          )
+        : platformApi<PlatformTenant[]>('/platform/tenants').then((t) => alive && setTenants(t));
+    load.catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [tab, status, version]);
+
+  return (
+    <div className="min-h-dvh bg-zinc-50">
+      <header className="border-b border-zinc-200 bg-zinc-900 text-white">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+          <span className="font-semibold">{PLATFORM_NAME}</span>
+          <span className="rounded bg-white/10 px-2 py-0.5 text-xs">Plataforma</span>
+          <nav className="ml-4 flex gap-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-lg px-3 py-1.5 text-sm ${tab === t.id ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'}`}
+              >
+                {t.label}
+                {t.id === 'requests' && (data?.counts.new ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-orange-500 px-1.5 text-xs">{data?.counts.new}</span>}
+              </button>
+            ))}
+          </nav>
+          <span className="ml-auto hidden text-sm text-white/60 sm:block">{admin?.name}</span>
+          <button
+            onClick={() => {
+              platformAuth.clear();
+              router.replace('/plataforma/entrar');
+            }}
+            className="text-sm text-white/70 hover:text-white"
+          >
+            Sair
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6">
+        {error && <Alert>{error}</Alert>}
+        {tab === 'requests' ? (
+          <RequestList
+            data={data}
+            status={status}
+            onStatus={(s) => {
+              setStatus(s);
+              setData(null);
+            }}
+            onChanged={reload}
+            onApprove={setApproving}
+          />
+        ) : (
+          <TenantList tenants={tenants} onChanged={reload} />
+        )}
+      </main>
+
+      {approving && (
+        <ApproveModal
+          request={approving}
+          onClose={() => setApproving(null)}
+          onDone={() => {
+            setApproving(null);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}

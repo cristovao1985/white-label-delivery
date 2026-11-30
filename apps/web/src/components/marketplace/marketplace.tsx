@@ -1,0 +1,335 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Bike, Clock, MapPin, Search, ShoppingBag, Store, X } from 'lucide-react';
+import { formatBRL } from '@/lib/api';
+import { fetchCities, fetchStores, savedCity, storeHref, type MarketplaceCity, type MarketplaceStore } from '@/lib/marketplace';
+
+const SUGGESTIONS = ['Pizza', 'Hambúrguer', 'Açaí', 'Lanche', 'Japonês', 'Marmita', 'Bebidas'];
+
+type City = { city: string; state: string };
+
+/** Escolha da cidade: lista só as cidades que têm loja no marketplace. */
+function CityPicker({ cities, current, onPick, onClose }: { cities: MarketplaceCity[]; current: City | null; onPick: (c: City) => void; onClose?: () => void }) {
+  const [filter, setFilter] = useState('');
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase();
+  const list = cities.filter((c) => norm(`${c.city} ${c.state}`).includes(norm(filter.trim())));
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div className="flex max-h-[80dvh] w-full max-w-md flex-col rounded-t-2xl bg-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <header className="flex items-center gap-2 border-b border-zinc-100 p-4">
+          <h2 className="font-semibold">Onde você está?</h2>
+          {onClose && (
+            <button onClick={onClose} aria-label="Fechar" className="ml-auto rounded-lg p-1 text-zinc-500 hover:bg-zinc-100">
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </header>
+        <div className="p-4 pb-2">
+          <input
+            autoFocus
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Buscar cidade"
+            className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 outline-none focus:border-brand"
+          />
+        </div>
+        <ul className="overflow-y-auto p-2">
+          {list.map((c) => (
+            <li key={`${c.city}-${c.state}`}>
+              <button
+                onClick={() => onPick(c)}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-zinc-50 ${
+                  current?.city === c.city && current.state === c.state ? 'bg-orange-50 font-medium' : ''
+                }`}
+              >
+                <MapPin aria-hidden className="h-4 w-4 text-zinc-400" />
+                <span className="flex-1">
+                  {c.city} <span className="text-zinc-500">/ {c.state}</span>
+                </span>
+                <span className="text-xs text-zinc-500">{c.stores} loja(s)</span>
+              </button>
+            </li>
+          ))}
+          {list.length === 0 && <li className="p-4 text-center text-sm text-zinc-500">Ainda não chegamos nessa cidade.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function StoreCard({ s }: { s: MarketplaceStore }) {
+  const closed = !s.isOpenNow;
+  return (
+    <Link
+      href={storeHref(s)}
+      className={`group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200 transition hover:shadow-md hover:ring-zinc-300 ${closed ? 'opacity-70' : ''}`}
+    >
+      <div className="relative h-24 w-full" style={{ backgroundColor: s.primaryColor }}>
+        {s.coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={s.coverUrl} alt="" className="h-full w-full object-cover" />
+        )}
+        {closed && <span className="absolute right-2 top-2 rounded-full bg-zinc-900/80 px-2 py-0.5 text-xs font-medium text-white">{s.isPaused ? 'Pausada' : 'Fechada'}</span>}
+      </div>
+      <div className="flex gap-3 p-4 pt-0">
+        <span className="relative z-10 -mt-7 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white text-lg font-bold shadow ring-1 ring-zinc-200" style={{ color: s.primaryColor }}>
+          {s.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={s.logoUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            s.brandName.charAt(0)
+          )}
+        </span>
+        <div className="min-w-0 flex-1 pt-2">
+          <h3 className="truncate font-semibold group-hover:underline">{s.brandName}</h3>
+          <p className="truncate text-xs text-zinc-500">
+            {s.storeName !== s.brandName ? `${s.storeName} · ` : ''}
+            {s.neighborhood}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-4 text-xs text-zinc-600">
+        {s.acceptsDelivery && (
+          <span className="flex items-center gap-1">
+            <Clock aria-hidden className="h-3.5 w-3.5" />
+            {s.deliveryTimeMin}–{s.deliveryTimeMax} min
+          </span>
+        )}
+        {s.acceptsDelivery && s.minFeeCents !== null && (
+          <span className="flex items-center gap-1">
+            <Bike aria-hidden className="h-3.5 w-3.5" />
+            {s.minFeeCents === 0 ? 'Entrega grátis' : `a partir de ${formatBRL(s.minFeeCents)}`}
+          </span>
+        )}
+        {!s.acceptsDelivery && s.acceptsPickup && (
+          <span className="flex items-center gap-1">
+            <ShoppingBag aria-hidden className="h-3.5 w-3.5" />
+            Só retirada
+          </span>
+        )}
+        {s.minOrderCents > 0 && <span>Mínimo {formatBRL(s.minOrderCents)}</span>}
+      </div>
+    </Link>
+  );
+}
+
+/** Resultado de busca: a loja e os produtos que bateram com o termo. */
+function SearchResult({ s }: { s: MarketplaceStore }) {
+  return (
+    <article className={`overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200 ${s.isOpenNow ? '' : 'opacity-70'}`}>
+      <Link href={storeHref(s)} className="flex items-center gap-3 p-4 hover:bg-zinc-50">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white font-bold ring-1 ring-zinc-200" style={{ color: s.primaryColor }}>
+          {s.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={s.logoUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            s.brandName.charAt(0)
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{s.brandName}</span>
+          <span className="block truncate text-xs text-zinc-500">
+            {s.neighborhood} · {s.isOpenNow ? `${s.deliveryTimeMin}–${s.deliveryTimeMax} min` : s.isPaused ? 'Pausada agora' : 'Fechada agora'}
+          </span>
+        </span>
+        <span className="text-sm font-medium text-brand">Ver loja →</span>
+      </Link>
+      {s.products.length > 0 && (
+        <ul className="grid gap-px border-t border-zinc-100 bg-zinc-100 sm:grid-cols-2">
+          {s.products.map((p) => (
+            <li key={p.id} className="bg-white">
+              <Link href={storeHref(s)} className="flex items-center gap-3 p-3 hover:bg-zinc-50">
+                {p.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                ) : (
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400">
+                    <Store aria-hidden className="h-5 w-5" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{p.name}</span>
+                  {p.description && <span className="block truncate text-xs text-zinc-500">{p.description}</span>}
+                  <span className="text-sm">
+                    {p.fromPrice && <span className="text-xs text-zinc-500">a partir de </span>}
+                    {formatBRL(p.priceCents)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+export function Marketplace() {
+  const [cities, setCities] = useState<MarketplaceCity[] | null>(null);
+  const [city, setCity] = useState<City | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [query, setQuery] = useState('');
+  const [term, setTerm] = useState(''); // termo já "assentado" (debounce)
+  const [stores, setStores] = useState<MarketplaceStore[] | null>(null);
+  const [error, setError] = useState('');
+
+  // cidades + cidade salva; com uma cidade só, já entra nela
+  useEffect(() => {
+    fetchCities()
+      .then((list) => {
+        setCities(list);
+        const saved = savedCity.get();
+        const valid = saved && list.find((c) => c.city === saved.city && c.state === saved.state);
+        if (valid) setCity(valid);
+        else if (list.length === 1) setCity(list[0]);
+        else if (list.length > 1) setPicking(true);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(query.trim().length >= 2 ? query.trim() : ''), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    if (!city) return;
+    let alive = true;
+    fetchStores(city, term)
+      .then((list) => {
+        if (!alive) return;
+        setStores(list);
+        setError('');
+      })
+      .catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [city, term]);
+
+  function pick(c: City) {
+    savedCity.set(c);
+    setCity(c);
+    setStores(null);
+    setPicking(false);
+  }
+
+  const open = stores?.filter((s) => s.isOpenNow) ?? [];
+  const closed = stores?.filter((s) => !s.isOpenNow) ?? [];
+
+  return (
+    <>
+      <section className="bg-gradient-to-b from-orange-50 to-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 pb-8 pt-10 sm:pt-14">
+          <button onClick={() => cities?.length && setPicking(true)} className="flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-zinc-200 hover:bg-zinc-50">
+            <MapPin aria-hidden className="h-4 w-4 text-brand" />
+            {city ? (
+              <>
+                {city.city} / {city.state}
+                <span className="text-brand">· trocar</span>
+              </>
+            ) : (
+              'Escolha sua cidade'
+            )}
+          </button>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">O que você quer pedir hoje?</h1>
+          <div className="relative max-w-2xl">
+            <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar loja ou produto: pizza, açaí, X-burger…"
+              aria-label="Buscar loja ou produto"
+              disabled={!city}
+              className="w-full rounded-2xl border border-zinc-200 bg-white py-4 pl-12 pr-4 text-base shadow-sm outline-none focus:border-brand focus:ring-4 focus:ring-orange-100 disabled:bg-zinc-50"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                onClick={() => setQuery(s)}
+                disabled={!city}
+                className={`rounded-full px-3 py-1.5 text-sm ring-1 ${query === s ? 'bg-brand text-white ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50'}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pb-16 pt-4">
+        {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+
+        {cities && cities.length === 0 && (
+          <div className="rounded-2xl bg-zinc-50 p-10 text-center">
+            <h2 className="text-xl font-semibold">Estamos chegando!</h2>
+            <p className="mt-2 text-zinc-600">Ainda não há lojas no marketplace. Tem um negócio de delivery?</p>
+            <Link href="/para-empresas" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 font-medium text-white">
+              Conheça a plataforma
+            </Link>
+          </div>
+        )}
+
+        {city && !stores && !error && <p className="text-zinc-500">Carregando lojas…</p>}
+
+        {stores && term && (
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">
+              {stores.length ? `Resultados para “${term}”` : `Nada encontrado para “${term}” em ${city?.city}`}
+            </h2>
+            {stores.map((s) => (
+              <SearchResult key={s.storeId} s={s} />
+            ))}
+          </section>
+        )}
+
+        {stores && !term && (
+          <>
+            {open.length > 0 && (
+              <section>
+                <h2 className="mb-3 text-lg font-semibold">Abertas agora</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {open.map((s) => (
+                    <StoreCard key={s.storeId} s={s} />
+                  ))}
+                </div>
+              </section>
+            )}
+            {closed.length > 0 && (
+              <section>
+                <h2 className="mb-3 text-lg font-semibold text-zinc-600">Fechadas no momento</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {closed.map((s) => (
+                    <StoreCard key={s.storeId} s={s} />
+                  ))}
+                </div>
+              </section>
+            )}
+            {stores.length === 0 && <p className="text-zinc-500">Nenhuma loja nesta cidade ainda.</p>}
+          </>
+        )}
+
+        <section className="flex flex-col items-start gap-3 rounded-2xl bg-zinc-900 p-6 text-white sm:flex-row sm:items-center sm:p-8">
+          <div className="flex-1">
+            <h2 className="text-xl font-semibold">Tem um restaurante, pizzaria ou mercado?</h2>
+            <p className="mt-1 text-white/70">Tenha seu delivery com a sua marca e apareça aqui para os clientes da sua cidade.</p>
+          </div>
+          <Link href="/para-empresas" className="rounded-xl bg-brand px-5 py-3 font-semibold text-white hover:brightness-95">
+            Seja parceiro
+          </Link>
+        </section>
+      </main>
+
+      {picking && cities && cities.length > 0 && <CityPicker cities={cities} current={city} onPick={pick} onClose={city ? () => setPicking(false) : undefined} />}
+    </>
+  );
+}

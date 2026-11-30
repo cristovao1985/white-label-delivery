@@ -47,6 +47,8 @@ export type PaymentMethod = "cash" | "credit_card" | "debit_card" | "marketplace
 
 export type PizzaPricing = "average" | "highest";
 
+export type SignupRequestStatus = "approved" | "contacted" | "new" | "rejected";
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "attendant" | "kitchen" | "manager" | "owner";
@@ -319,6 +321,16 @@ export interface OrderStatusHistory {
   toStatus: OrderStatus;
 }
 
+export interface PlatformAdmins {
+  createdAt: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  lastLoginAt: Timestamp | null;
+  name: string;
+  passwordHash: string;
+}
+
 export interface ProductOptionGroups {
   groupId: string;
   productId: string;
@@ -355,6 +367,25 @@ export interface ProductSizePrices {
 export interface SchemaMigrations {
   appliedAt: Generated<Timestamp>;
   name: string;
+}
+
+export interface SignupRequests {
+  businessName: string;
+  city: string;
+  contactName: string;
+  createdAt: Generated<Timestamp>;
+  email: string;
+  handledBy: string | null;
+  id: Generated<string>;
+  message: string | null;
+  notes: string | null;
+  phone: string;
+  segment: string;
+  state: string;
+  status: Generated<SignupRequestStatus>;
+  storesCount: Generated<number>;
+  tenantId: string | null;
+  updatedAt: Generated<Timestamp>;
 }
 
 export interface StoreIntegrations {
@@ -404,6 +435,7 @@ export interface Stores {
   pickupTimeMax: Generated<number>;
   pickupTimeMin: Generated<number>;
   pizzaPricing: Generated<PizzaPricing>;
+  showInMarketplace: Generated<boolean>;
   slug: string;
   state: string;
   street: string;
@@ -482,10 +514,12 @@ export interface DB {
   orderItems: OrderItems;
   orders: Orders;
   orderStatusHistory: OrderStatusHistory;
+  platformAdmins: PlatformAdmins;
   productOptionGroups: ProductOptionGroups;
   products: Products;
   productSizePrices: ProductSizePrices;
   schemaMigrations: SchemaMigrations;
+  signupRequests: SignupRequests;
   storeIntegrations: StoreIntegrations;
   storeOpeningHours: StoreOpeningHours;
   storeOrderCounters: StoreOrderCounters;

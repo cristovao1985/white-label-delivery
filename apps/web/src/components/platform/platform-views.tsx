@@ -1,0 +1,293 @@
+'use client';
+
+import { useState } from 'react';
+import { Alert, Badge, Button, Field, Input, Modal, Switch, Textarea } from '@/components/ui';
+import { STATUS_LABEL, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+
+const STATUS_TONE: Record<RequestStatus, 'amber' | 'brand' | 'emerald' | 'zinc'> = { new: 'amber', contacted: 'brand', approved: 'emerald', rejected: 'zinc' };
+
+const FILTERS: { id: RequestStatus | ''; label: string }[] = [
+  { id: 'new', label: 'Novas' },
+  { id: 'contacted', label: 'Em contato' },
+  { id: 'approved', label: 'Viraram cliente' },
+  { id: 'rejected', label: 'Recusadas' },
+  { id: '', label: 'Todas' },
+];
+
+const when = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const digits = (s: string) => s.replace(/\D/g, '');
+/** Link do WhatsApp para o telefone informado (Brasil se vier sem DDI). */
+const whatsapp = (phone: string, text?: string) => {
+  const d = digits(phone);
+  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+};
+
+// ============================================================ solicitações
+
+export function RequestList({
+  data,
+  status,
+  onStatus,
+  onChanged,
+  onApprove,
+}: {
+  data: { requests: SignupRequest[]; counts: Partial<Record<RequestStatus, number>> } | null;
+  status: RequestStatus | '';
+  onStatus: (s: RequestStatus | '') => void;
+  onChanged: () => void;
+  onApprove: (r: SignupRequest) => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id || 'all'}
+            onClick={() => onStatus(f.id)}
+            className={`rounded-full px-3 py-1.5 text-sm ${status === f.id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100'}`}
+          >
+            {f.label}
+            {f.id && data?.counts[f.id] ? <span className="ml-1.5 opacity-70">{data.counts[f.id]}</span> : null}
+          </button>
+        ))}
+      </div>
+      {!data && <p className="text-zinc-500">Carregando…</p>}
+      {data?.requests.length === 0 && <p className="rounded-xl bg-white p-8 text-center text-zinc-500 ring-1 ring-zinc-200">Nenhuma solicitação aqui.</p>}
+      <div className="flex flex-col gap-3">
+        {data?.requests.map((r) => (
+          <RequestCard key={r.id} request={r} onChanged={onChanged} onApprove={() => onApprove(r)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function RequestCard({ request: r, onChanged, onApprove }: { request: SignupRequest; onChanged: () => void; onApprove: () => void }) {
+  const [notes, setNotes] = useState(r.notes ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function patch(body: { status?: RequestStatus; notes?: string | null }) {
+    setBusy(true);
+    setError('');
+    try {
+      await platformApi(`/platform/signup-requests/${r.id}`, { method: 'PATCH', json: body });
+      onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-zinc-200">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
+          <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+            {r.businessName}
+            <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+          </h3>
+          <p className="text-sm text-zinc-600">
+            {r.segment} · {r.storesCount} loja(s) · {r.city}/{r.state}
+          </p>
+        </div>
+        <span className="text-xs text-zinc-500">{when(r.createdAt)}</span>
+      </div>
+      <div className="mt-3 grid gap-1 text-sm sm:grid-cols-3">
+        <span>{r.contactName}</span>
+        <a href={whatsapp(r.phone)} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+          {r.phone}
+        </a>
+        <a href={`mailto:${r.email}`} className="truncate text-brand hover:underline">
+          {r.email}
+        </a>
+      </div>
+      {r.message && <p className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">&ldquo;{r.message}&rdquo;</p>}
+      <div className="mt-3 flex flex-col gap-2">
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anotações internas (ex.: liguei, vai mandar o cardápio)" className="min-h-14 text-sm" />
+        <div className="flex flex-wrap items-center gap-2">
+          {notes !== (r.notes ?? '') && (
+            <Button variant="ghost" className="py-1 text-xs" disabled={busy} onClick={() => patch({ notes: notes.trim() || null })}>
+              Salvar anotação
+            </Button>
+          )}
+          <span className="ml-auto flex flex-wrap gap-2">
+            {r.status === 'new' && (
+              <Button variant="ghost" className="py-1 text-xs" disabled={busy} onClick={() => patch({ status: 'contacted' })}>
+                Marcar em contato
+              </Button>
+            )}
+            {(r.status === 'new' || r.status === 'contacted') && (
+              <>
+                <Button variant="danger" className="py-1 text-xs" disabled={busy} onClick={() => confirm(`Recusar a solicitação de ${r.businessName}?`) && patch({ status: 'rejected' })}>
+                  Recusar
+                </Button>
+                <Button className="py-1 text-xs" disabled={busy} onClick={onApprove}>
+                  Criar conta
+                </Button>
+              </>
+            )}
+            {r.status === 'rejected' && (
+              <Button variant="ghost" className="py-1 text-xs" disabled={busy} onClick={() => patch({ status: 'new' })}>
+                Reabrir
+              </Button>
+            )}
+          </span>
+        </div>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </article>
+  );
+}
+
+// ============================================================ aprovação
+
+/** Cria a conta do cliente e mostra a senha provisória uma única vez. */
+export function ApproveModal({ request: r, onClose, onDone }: { request: SignupRequest; onClose: () => void; onDone: () => void }) {
+  const [form, setForm] = useState({ businessName: r.businessName, slug: slugify(r.businessName), ownerName: r.contactName, ownerEmail: r.email });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<{ slug: string; ownerEmail: string; temporaryPassword: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function create() {
+    setBusy(true);
+    setError('');
+    try {
+      setResult(await platformApi(`/platform/signup-requests/${r.id}/approve`, { method: 'POST', json: form }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const loginUrl = typeof window === 'undefined' ? '/entrar' : `${window.location.origin}/entrar`;
+  const message = result
+    ? `Olá, ${form.ownerName.split(' ')[0]}! Sua conta está pronta.\n\nAcesse: ${loginUrl}\nEndereço do negócio: ${result.slug}\nE-mail: ${result.ownerEmail}\nSenha provisória: ${result.temporaryPassword}\n\nNo primeiro acesso, cadastre sua loja e o cardápio.`
+    : '';
+
+  if (result) {
+    return (
+      <Modal title="Conta criada" onClose={onDone} footer={<Button onClick={onDone}>Concluir</Button>}>
+        <div className="flex flex-col gap-3 text-sm">
+          <Alert kind="success">A conta de {form.businessName} foi criada. A senha provisória só aparece agora: envie ao cliente antes de fechar.</Alert>
+          <pre className="whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 font-mono text-xs ring-1 ring-zinc-200">{message}</pre>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                navigator.clipboard.writeText(message).then(() => setCopied(true));
+              }}
+            >
+              {copied ? 'Copiado!' : 'Copiar mensagem'}
+            </Button>
+            <a href={whatsapp(r.phone, message)} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+              Abrir no WhatsApp
+            </a>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      title={`Criar conta: ${r.businessName}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={create} disabled={busy || !form.slug}>
+            {busy ? 'Criando…' : 'Criar conta'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Nome do negócio">
+          <Input value={form.businessName} onChange={set('businessName')} />
+        </Field>
+        <Field label="Endereço (slug)" hint={`Usado no login e no link do catálogo: ${form.slug || '…'}.suaplataforma.com.br`}>
+          <Input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} autoCapitalize="none" />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nome do dono">
+            <Input value={form.ownerName} onChange={set('ownerName')} />
+          </Field>
+          <Field label="E-mail de acesso">
+            <Input type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
+          </Field>
+        </div>
+        <p className="text-xs text-zinc-500">Uma senha provisória é gerada. O cliente cadastra as lojas e o cardápio no painel.</p>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </Modal>
+  );
+}
+
+// ============================================================ clientes
+
+export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
+  const [error, setError] = useState('');
+  if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
+
+  async function toggle(t: PlatformTenant, isActive: boolean) {
+    if (!isActive && !confirm(`Desativar ${t.name}? O painel e o catálogo deixam de funcionar até reativar.`)) return;
+    setError('');
+    try {
+      await platformApi(`/platform/tenants/${t.id}`, { method: 'PATCH', json: { isActive } });
+      onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {error && <Alert>{error}</Alert>}
+      <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-zinc-200">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
+            <tr>
+              <th className="px-4 py-2 font-medium">Cliente</th>
+              <th className="px-4 py-2 font-medium">Contato</th>
+              <th className="px-4 py-2 font-medium">Cidade</th>
+              <th className="px-4 py-2 font-medium">Desde</th>
+              <th className="px-4 py-2 text-center font-medium">Ativo</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100">
+            {tenants.map((t) => (
+              <tr key={t.id} className={t.isActive ? '' : 'text-zinc-400'}>
+                <td className="px-4 py-2.5">
+                  <span className="font-medium">{t.name}</span>
+                  <a href={`/c/${t.slug}`} target="_blank" rel="noreferrer" className="block text-xs text-brand hover:underline">
+                    {t.customDomain ?? t.slug}
+                  </a>
+                </td>
+                <td className="px-4 py-2.5">
+                  {t.contactName ?? '—'}
+                  {t.phone && (
+                    <a href={whatsapp(t.phone)} target="_blank" rel="noreferrer" className="block text-xs text-brand hover:underline">
+                      {t.phone}
+                    </a>
+                  )}
+                </td>
+                <td className="px-4 py-2.5">{t.city ? `${t.city}/${t.state}` : '—'}</td>
+                <td className="px-4 py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
+                <td className="px-4 py-2.5 text-center">
+                  <Switch label={t.isActive ? 'Desativar cliente' : 'Reativar cliente'} checked={t.isActive} onChange={(v) => toggle(t, v)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

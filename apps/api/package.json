@@ -7,7 +7,8 @@
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "db:migrate": "node scripts/migrate.mjs",
-    "db:types": "kysely-codegen --camel-case --dialect postgres --out-file src/db/types.ts --exclude-pattern spatial_ref_sys"
+    "db:types": "kysely-codegen --camel-case --dialect postgres --out-file src/db/types.ts --exclude-pattern spatial_ref_sys",
+    "platform:admin": "node scripts/create-platform-admin.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

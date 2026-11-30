@@ -29,6 +29,7 @@ const EMPTY: StorePayload = {
   pickupTimeMax: 30,
   minOrderCents: 0,
   pizzaPricing: 'highest',
+  showInMarketplace: false,
 };
 
 export function StoreForm({
@@ -206,6 +207,16 @@ export function StoreForm({
                 <option value="average">Cobrar pela média dos sabores</option>
               </select>
             </Field>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <Checkbox
+                label="Aparecer no marketplace"
+                checked={form.showInMarketplace ?? false}
+                onChange={(e) => set('showInMarketplace', e.target.checked)}
+              />
+              <span className="pl-6 text-xs text-zinc-500">
+                A loja aparece na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo, com a sua marca.
+              </span>
+            </div>
           </div>
         </div>
       </Card>

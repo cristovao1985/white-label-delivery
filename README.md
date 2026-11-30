@@ -26,7 +26,14 @@ pnpm dev:api                   # http://localhost:3001/api
 pnpm dev:web                   # http://localhost:3000
 ```
 
-Abra http://localhost:3000/cadastro para criar o primeiro negócio.
+Não há autocadastro: as contas de clientes são criadas pela equipe da plataforma. Para começar em desenvolvimento:
+
+```bash
+# cria (ou troca a senha de) um administrador da plataforma; sem PLATFORM_ADMIN_PASSWORD, gera e mostra uma senha
+pnpm --filter api platform:admin -- --email voce@empresa.com --name "Seu Nome"
+```
+
+Depois: http://localhost:3000/para-empresas → envie o formulário → http://localhost:3000/plataforma → **Criar conta**.
 
 ## Banco de dados
 
@@ -42,7 +49,6 @@ Abra http://localhost:3000/cadastro para criar o primeiro negócio.
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/auth/signup` | Cria um negócio (tenant), a marca e o usuário dono |
 | POST | `/api/auth/login` | Login com `tenantSlug`, e-mail e senha → JWT |
 | GET | `/api/auth/me` | Usuário logado |
 | GET/PUT | `/api/branding` | Nome, logo, capa e cores da marca |
@@ -233,6 +239,27 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 - Só dono e gerente veem faturamento; para atendente a faixa não aparece.
 
 Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?from=AAAA-MM-DD&to=AAAA-MM-DD` (até 1 ano).
+
+## Site público, marketplace e plataforma
+
+| Endereço | O que é |
+|---|---|
+| `/` | **Marketplace**: o cliente escolhe a cidade e busca loja ou produto (sem acento e sem diferenciar maiúscula). Abre o catálogo da loja, com a marca dela. |
+| `/para-empresas` | **Landing page** com os módulos, como começar, perguntas frequentes e o formulário **Solicitar acesso**. |
+| `/plataforma` | **Área da plataforma** (login em `/plataforma/entrar`): solicitações (novas, em contato, recusadas), anotações, **Criar conta** e lista de clientes com ativar/desativar. |
+
+- **Sem autocadastro**: `/cadastro` leva ao formulário. A conta nasce em **Criar conta**: cliente, marca e usuário dono com
+  senha provisória, mostrada uma única vez numa mensagem pronta para copiar ou abrir no WhatsApp.
+- **Formulário**: limite de 5 envios por hora por IP, campo escondido contra robôs e reenvio do mesmo e-mail atualiza a solicitação aberta.
+- **Marketplace**: só lojas com **Aparecer no marketplace** ligado (Lojas → Dados → Operação), de clientes ativos.
+  A leitura entre clientes acontece só nas funções `marketplace_cities()` e `marketplace_stores()` do banco
+  (SECURITY DEFINER), que devolvem dados públicos; a API continua sem acesso direto a dados de outro cliente.
+- **Administradores** ficam em `platform_admins` e entram com token próprio (escopo `platform`), que não vale no painel do lojista, e vice-versa.
+- Nome e cor da plataforma: `NEXT_PUBLIC_PLATFORM_NAME` e `NEXT_PUBLIC_PLATFORM_COLOR` (web).
+
+Rotas: `POST /api/public/signup-requests`, `GET /api/public/marketplace/cities`,
+`GET /api/public/marketplace/stores?city=&state=&q=`, `POST /api/platform/auth/login`, `GET/PATCH /api/platform/signup-requests`,
+`POST /api/platform/signup-requests/:id/approve`, `GET /api/platform/tenants`, `PATCH /api/platform/tenants/:id`.
 
 ## Próximos módulos
 

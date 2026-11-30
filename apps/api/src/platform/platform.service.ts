@@ -1,0 +1,149 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcryptjs';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { DatabaseService } from '../db/database.service';
+import { ApproveRequestDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
+
+/** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
+const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
+
+/** Senha provisória legível: sem 0/O/1/l para não confundir ao ditar. */
+function temporaryPassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(randomBytes(12), (b) => chars[b % chars.length]).join('');
+}
+
+const REQUEST_COLUMNS = [
+  'id',
+  'businessName',
+  'contactName',
+  'email',
+  'phone',
+  'city',
+  'state',
+  'segment',
+  'storesCount',
+  'message',
+  'status',
+  'notes',
+  'tenantId',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+@Injectable()
+export class PlatformService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly jwt: JwtService,
+  ) {}
+
+  // ------------------------------------------------------- formulário público
+
+  /** Guarda a solicitação. Robôs (campo escondido preenchido) recebem "ok" e nada é gravado. */
+  async createRequest(dto: SignupRequestDto) {
+    if (dto.website) return { ok: true };
+    const { website: _w, ...data } = dto;
+    // a mesma pessoa reenviando: atualiza a solicitação aberta em vez de duplicar
+    const open = await this.database.db
+      .selectFrom('signupRequests')
+      .select('id')
+      .where('email', '=', data.email.toLowerCase())
+      .where('status', 'in', ['new', 'contacted'])
+      .executeTakeFirst();
+    const values = { ...data, email: data.email.toLowerCase(), message: data.message || null };
+    if (open) await this.database.db.updateTable('signupRequests').set(values).where('id', '=', open.id).execute();
+    else await this.database.db.insertInto('signupRequests').values(values).execute();
+    return { ok: true };
+  }
+
+  // --------------------------------------------------------------- login
+
+  async login(dto: PlatformLoginDto) {
+    const admin = await this.database.db
+      .selectFrom('platformAdmins')
+      .select(['id', 'name', 'passwordHash'])
+      .where('email', '=', dto.email.toLowerCase())
+      .where('isActive', '=', true)
+      .executeTakeFirst();
+    if (!admin || !(await bcrypt.compare(dto.password, admin.passwordHash))) throw new UnauthorizedException('Credenciais inválidas');
+    await this.database.db.updateTable('platformAdmins').set({ lastLoginAt: new Date() }).where('id', '=', admin.id).execute();
+    const accessToken = await this.jwt.signAsync({ sub: admin.id, scope: 'platform' }, { expiresIn: '12h' });
+    return { accessToken, name: admin.name };
+  }
+
+  me(adminId: string) {
+    return this.database.db.selectFrom('platformAdmins').select(['id', 'name', 'email']).where('id', '=', adminId).executeTakeFirstOrThrow();
+  }
+
+  // ---------------------------------------------------------- solicitações
+
+  listRequests(status?: string) {
+    let q = this.database.db.selectFrom('signupRequests').select(REQUEST_COLUMNS).orderBy('createdAt', 'desc').limit(500);
+    if (status) q = q.where('status', '=', status as never);
+    return q.execute();
+  }
+
+  async counts() {
+    const rows = await this.database.db
+      .selectFrom('signupRequests')
+      .select(['status', (eb) => eb.fn.countAll<string>().as('n')])
+      .groupBy('status')
+      .execute();
+    return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
+  }
+
+  async updateRequest(adminId: string, id: string, dto: UpdateRequestDto) {
+    if (dto.status === 'approved') throw new BadRequestException('Para aprovar, use "Criar conta"');
+    const row = await this.database.db
+      .updateTable('signupRequests')
+      .set({ ...dto, handledBy: adminId })
+      .where('id', '=', id)
+      .returning(REQUEST_COLUMNS)
+      .executeTakeFirst();
+    if (!row) throw new NotFoundException('Solicitação não encontrada');
+    return row;
+  }
+
+  /**
+   * Cria o cliente a partir da solicitação: tenant, identidade visual e usuário dono com senha provisória.
+   * A senha só é devolvida aqui, uma vez, para a plataforma repassar ao cliente (ele troca depois).
+   */
+  async approve(adminId: string, id: string, dto: ApproveRequestDto) {
+    const request = await this.database.db.selectFrom('signupRequests').select(['id', 'status']).where('id', '=', id).executeTakeFirst();
+    if (!request) throw new NotFoundException('Solicitação não encontrada');
+    if (request.status === 'approved') throw new ConflictException('Esta solicitação já virou cliente');
+    if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
+    const taken = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', dto.slug).executeTakeFirst();
+    if (taken) throw new ConflictException('Este endereço já está em uso');
+
+    const tenantId = randomUUID();
+    const password = temporaryPassword();
+    const passwordHash = await bcrypt.hash(password, 10);
+    await this.database.withTenant({ tenantId }, async (trx) => {
+      await trx.insertInto('tenants').values({ id: tenantId, name: dto.businessName, slug: dto.slug }).execute();
+      await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
+      await trx.insertInto('users').values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner' }).execute();
+      await trx.updateTable('signupRequests').set({ status: 'approved', tenantId, handledBy: adminId }).where('id', '=', id).execute();
+    });
+    return { tenantId, slug: dto.slug, ownerEmail: dto.ownerEmail.toLowerCase(), temporaryPassword: password };
+  }
+
+  // -------------------------------------------------------------- clientes
+
+  listTenants() {
+    return this.database.db
+      .selectFrom('tenants as t')
+      .leftJoin('signupRequests as r', 'r.tenantId', 't.id')
+      .select(['t.id', 't.name', 't.slug', 't.customDomain', 't.isActive', 't.createdAt', 'r.contactName', 'r.phone', 'r.city', 'r.state', 'r.segment'])
+      .orderBy('t.createdAt', 'desc')
+      .execute();
+  }
+
+  async setTenantActive(id: string, isActive: boolean) {
+    const row = await this.database.db.updateTable('tenants').set({ isActive }).where('id', '=', id).returning(['id', 'isActive']).executeTakeFirst();
+    if (!row) throw new NotFoundException('Cliente não encontrado');
+    return row;
+  }
+}
