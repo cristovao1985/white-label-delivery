@@ -42,7 +42,18 @@ const toRows = (c: Category): FlavorRow[] =>
   }));
 
 /** Editor de categoria do tipo pizza: tamanhos, tabela de sabores × preços, bordas por tamanho. */
-export function PizzaEditor({ category, optionGroups, onChanged }: { category: Category; optionGroups: OptionGroup[]; onChanged: () => Promise<unknown> | void }) {
+export function PizzaEditor({
+  category,
+  optionGroups,
+  onChanged,
+  addSignal = 0,
+}: {
+  category: Category;
+  optionGroups: OptionGroup[];
+  onChanged: () => Promise<unknown> | void;
+  /** muda quando o botão "+ Sabor" do cabeçalho da categoria é clicado */
+  addSignal?: number;
+}) {
   const sizes: PizzaSize[] = useMemo(() => category.sizes ?? [], [category.sizes]);
   const [editingSizes, setEditingSizes] = useState(sizes.length === 0);
   const [rows, setRows] = useState<FlavorRow[]>(() => toRows(category));
@@ -52,6 +63,8 @@ export function PizzaEditor({ category, optionGroups, onChanged }: { category: C
   const [saving, setSaving] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [filter, setFilter] = useState('');
+  /** linha recém-criada: recebe o foco (e a tela rola até ela) */
+  const [focusKey, setFocusKey] = useState<string | null>(null);
 
   // recarregou o cardápio (ex.: tamanhos mudaram): reconstrói a tabela se não houver edição pendente
   const [prevCategory, setPrevCategory] = useState(category);
@@ -65,16 +78,27 @@ export function PizzaEditor({ category, optionGroups, onChanged }: { category: C
     setDirty(true);
     setOk('');
   };
-  const setPrice = (key: string, sizeId: string, value: string) =>
-    setRows((r) => {
-      setDirty(true);
-      setOk('');
-      return r.map((x) => (x.key === key ? { ...x, prices: { ...x.prices, [sizeId]: value } } : x));
-    });
+  const setPrice = (key: string, sizeId: string, value: string) => {
+    setRows((r) => r.map((x) => (x.key === key ? { ...x, prices: { ...x.prices, [sizeId]: value } } : x)));
+    setDirty(true);
+    setOk('');
+  };
 
   function addRow() {
-    setRows((r) => [...r, { key: k(), name: '', description: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])) }]);
+    const key = k();
+    setRows((r) => [...r, { key, name: '', description: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])) }]);
+    setFilter(''); // o filtro esconderia a linha nova (ainda sem nome)
+    setFocusKey(key);
     setDirty(true);
+    setOk('');
+  }
+
+  // botão "+ Sabor" do cabeçalho da categoria
+  const [prevSignal, setPrevSignal] = useState(addSignal);
+  if (addSignal !== prevSignal) {
+    setPrevSignal(addSignal);
+    if (sizes.length) addRow();
+    else setEditingSizes(true);
   }
 
   async function removeRow(row: FlavorRow) {
@@ -179,6 +203,9 @@ export function PizzaEditor({ category, optionGroups, onChanged }: { category: C
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h4 className="text-sm font-semibold text-zinc-700">Sabores e preços ({rows.filter((r) => r.name.trim()).length})</h4>
             <Input placeholder="Filtrar sabor…" value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto w-40 py-1 text-xs" />
+            <Button className="py-1 text-xs" onClick={addRow}>
+              + Sabor
+            </Button>
             <Button variant="ghost" className="py-1 text-xs" onClick={() => setPasting(true)}>
               Colar do Excel
             </Button>
@@ -207,6 +234,13 @@ export function PizzaEditor({ category, optionGroups, onChanged }: { category: C
                   <tr key={r.key} className={r.isAvailable ? '' : 'bg-zinc-50 text-zinc-400'}>
                     <td className="px-3 py-1.5">
                       <input
+                        autoFocus={r.key === focusKey}
+                        onFocus={(e) => {
+                          if (r.key === focusKey) {
+                            e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                            setFocusKey(null);
+                          }
+                        }}
                         value={r.name}
                         onChange={(e) => update(r.key, { name: e.target.value })}
                         placeholder="Nome do sabor"
