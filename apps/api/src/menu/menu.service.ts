@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
+import { isImageRef } from '../common/image-ref';
 import { DatabaseService, Trx } from '../db/database.service';
 import {
   CreateCategoryDto,
@@ -325,7 +326,7 @@ export class MenuService {
           if (!sizeIds.has(sid)) throw new BadRequestException('Tamanho inválido na tabela de preços');
           if (price != null && (!Number.isInteger(price) || price < 0)) throw new BadRequestException(`Preço inválido em "${f.name}"`);
         }
-        if (f.imageUrl && !/^https?:\/\/\S+$/i.test(f.imageUrl.trim())) throw new BadRequestException(`Link da foto inválido em "${f.name}"`);
+        if (f.imageUrl && !isImageRef(f.imageUrl.trim())) throw new BadRequestException(`Foto inválida ou grande demais em "${f.name}"`);
         const valid = Object.values(f.prices).filter((p): p is number => p != null);
         if (!valid.length) throw new BadRequestException(`Informe o preço de pelo menos um tamanho para "${f.name}"`);
         const base = Math.min(...valid); // "a partir de" no catálogo

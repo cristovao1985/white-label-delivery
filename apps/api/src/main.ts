@@ -1,11 +1,14 @@
 import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // fotos em base64: a tabela de sabores inteira com fotos cabe aqui
+  app.useBodyParser('json', { limit: '25mb' });
   app.setGlobalPrefix('api');
   // Painel: só as origens configuradas. Catálogo público: qualquer origem
   // (cada cliente tem seu subdomínio ou domínio próprio). Sem cookies, então é seguro.

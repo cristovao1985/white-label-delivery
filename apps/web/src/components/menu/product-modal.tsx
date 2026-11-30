@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
+import { ImageField } from './image-field';
 import { api, centsToInput, describeGroupRule, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
 
 export function ProductModal({
@@ -132,8 +133,8 @@ export function ProductModal({
           </div>
         </div>
 
-        <Field label="URL da foto" hint="Upload de imagens entra num próximo passo">
-          <Input type="url" value={form.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://…" />
+        <Field label="Foto" hint="Envie do computador (é reduzida automaticamente), cole uma imagem copiada ou um link https://">
+          <ImageField value={form.imageUrl} onChange={(v) => set('imageUrl', v)} />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-4">

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Badge, Button, Input, Modal, Switch, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, parseBRL, type Category, type OptionGroup, type PizzaSize } from '@/lib/api';
 import { CHOICE_LABELS, SIZE_PRESETS, sizedLabels } from '@/lib/sized';
+import { ImageField } from './image-field';
 
 interface SizeRow {
   key: string;
@@ -64,6 +65,9 @@ export function PizzaEditor({
   const [filter, setFilter] = useState('');
   /** linha recém-criada: recebe o foco (e a tela rola até ela) */
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  /** linha com a janela de foto aberta */
+  const [photoKey, setPhotoKey] = useState<string | null>(null);
+  const photoRow = rows.find((r) => r.key === photoKey);
 
   // recarregou o cardápio (ex.: tamanhos mudaram): reconstrói a tabela se não houver edição pendente
   const [prevCategory, setPrevCategory] = useState(category);
@@ -247,10 +251,7 @@ export function PizzaEditor({
                     <td className="px-2 py-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          const url = prompt(`Link da foto de "${r.name || one}" (deixe vazio para tirar a foto)`, r.imageUrl);
-                          if (url !== null) update(r.key, { imageUrl: url.trim() });
-                        }}
+                        onClick={() => setPhotoKey(r.key)}
                         title={r.imageUrl ? 'Trocar foto' : 'Adicionar foto'}
                         className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-[10px] text-zinc-400 ring-1 ring-zinc-200 hover:ring-brand"
                       >
@@ -335,6 +336,23 @@ export function PizzaEditor({
 
       {/* ---------------------------------------------- bordas e adicionais */}
       {sizes.length > 0 && <CategoryGroups category={category} sizes={sizes} optionGroups={optionGroups} onChanged={onChanged} />}
+
+      {photoRow && (
+        <Modal
+          title={`Foto de ${photoRow.name || one}`}
+          onClose={() => setPhotoKey(null)}
+          footer={<Button onClick={() => setPhotoKey(null)}>Pronto</Button>}
+        >
+          <div className="flex flex-col gap-3">
+            {photoRow.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoRow.imageUrl} alt="" className="mx-auto aspect-square w-48 rounded-xl object-cover ring-1 ring-zinc-200" />
+            )}
+            <ImageField value={photoRow.imageUrl} onChange={(v) => update(photoRow.key, { imageUrl: v })} />
+            <p className="text-xs text-zinc-500">Depois clique em Salvar tabela para gravar.</p>
+          </div>
+        </Modal>
+      )}
 
       {pasting && (
         <PasteModal

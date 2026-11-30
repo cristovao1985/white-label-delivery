@@ -10,13 +10,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  IsUrl,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { IsImageRef } from '../common/image-ref';
 
 // ------------------------------------------------------------- categorias
 
@@ -44,7 +44,8 @@ export class CreateProductDto {
   @IsUUID() categoryId: string;
   @IsString() @MinLength(1) @MaxLength(120) name: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string | null;
-  @IsOptional() @IsUrl({ require_tld: false }) imageUrl?: string | null;
+  /** link https:// ou imagem em base64 */
+  @IsOptional() @IsImageRef() imageUrl?: string | null;
   @IsInt() @Min(0) priceCents: number;
   @IsOptional() @IsInt() @Min(0) promoPriceCents?: number | null;
   @IsOptional() @IsString() @MaxLength(60) sku?: string | null;
@@ -99,8 +100,8 @@ export class FlavorDto {
   @IsOptional() @IsUUID() id?: string;
   @IsString() @MinLength(1) @MaxLength(120) name: string;
   @IsOptional() @IsString() @MaxLength(1000) description?: string | null;
-  /** link da foto do sabor (vazio/null = sem foto) */
-  @IsOptional() @IsString() @MaxLength(2000) imageUrl?: string | null;
+  /** foto do sabor: link https:// ou base64 (vazio/null = sem foto) */
+  @IsOptional() @IsString() imageUrl?: string | null;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
   /** { sizeId: centavos | null } — null ou ausente = não vende nesse tamanho */
   @IsObject() prices: Record<string, number | null>;
