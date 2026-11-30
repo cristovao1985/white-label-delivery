@@ -30,7 +30,7 @@ Não há autocadastro: as contas de clientes são criadas pela equipe da platafo
 
 ```bash
 # cria (ou troca a senha de) um administrador da plataforma; sem PLATFORM_ADMIN_PASSWORD, gera e mostra uma senha
-pnpm --filter api platform:admin -- --email voce@empresa.com --name "Seu Nome"
+pnpm platform:admin --email voce@empresa.com --name "Seu Nome"   # rode na pasta do projeto
 ```
 
 Depois: http://localhost:3000/para-empresas → envie o formulário → http://localhost:3000/plataforma → **Criar conta**.
