@@ -6,6 +6,7 @@ import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { CHANNEL, TYPE_LABEL } from '@/lib/orders';
 import { addDays, change, shortDay, type SalesMetrics, type SalesReport } from '@/lib/reports';
 import { SalesChart, type ChartMetric } from './sales-chart';
+import { PeakSection } from './peak-charts';
 
 const PERIODS = [
   { id: '7', label: '7 dias', days: 7 },
@@ -41,9 +42,9 @@ function Breakdown<T extends SalesMetrics>({ title, rows, label, total }: { titl
             return (
               <li key={label(r)} className="text-sm">
                 <div className="mb-1 flex items-baseline gap-2">
-                  <span className="font-medium">{label(r)}</span>
-                  <span className="text-xs text-zinc-500">{r.orders} pedido(s)</span>
-                  <span className="ml-auto tabular-nums">{formatBRL(r.revenueCents)}</span>
+                  <span className="whitespace-nowrap font-medium">{label(r)}</span>
+                  <span className="whitespace-nowrap text-xs text-zinc-500">{r.orders} pedido(s)</span>
+                  <span className="ml-auto whitespace-nowrap tabular-nums">{formatBRL(r.revenueCents)}</span>
                   <span className="w-10 text-right text-xs tabular-nums text-zinc-500">{Math.round(share)}%</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
@@ -172,10 +173,12 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
             )}
           </Card>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Breakdown title="Por origem" rows={report.byChannel} label={(r) => CHANNEL[r.channel]?.label ?? r.channel} total={t.revenueCents} />
             <Breakdown title="Por tipo" rows={report.byType} label={(r) => TYPE_LABEL[r.type]} total={t.revenueCents} />
           </div>
+          <PeakSection report={report} />
+
           <p className="text-xs text-zinc-500">
             Faturamento soma os pedidos em andamento e concluídos, com taxa de entrega. Pedidos cancelados ficam de fora e aparecem à parte.
           </p>

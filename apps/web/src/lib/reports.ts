@@ -28,7 +28,16 @@ export interface SalesReport {
   previous: SalesMetrics & { avgTicketCents: number; from: string; to: string };
   byChannel: (SalesMetrics & { channel: OrderChannel })[];
   byType: (SalesMetrics & { type: 'delivery' | 'pickup' | 'dine_in' })[];
+  /** 24 posições, hora do relógio da loja */
+  byHour: (SalesMetrics & { hour: number })[];
+  /** 7 posições (0 = domingo); days = quantas vezes o dia da semana aparece no período */
+  byWeekday: (SalesMetrics & { weekday: number; days: number })[];
+  topItems: { name: string; quantity: number; revenueCents: number }[];
+  /** sabores das categorias com tamanhos e sabores: em quantos itens apareceu (meio a meio conta) */
+  topFlavors: { name: string; quantity: number }[];
 }
+
+export const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /** "30/11" ou "seg 30/11" */
 export function shortDay(day: string, weekday = false) {

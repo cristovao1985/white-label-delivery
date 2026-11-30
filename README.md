@@ -217,6 +217,8 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
   anterior e divisão por origem (catálogo, balcão, iFood…) e por tipo (entrega, retirada, no local).
 - **Dia de operação**: no fuso da loja; se a loja fecha depois da meia-noite (ex.: 18:00–02:00), o dia só vira no último
   fechamento (no máximo 06:00). Um pedido às 00:30 conta para a noite anterior.
+- **Horários de pico** (pedidos por hora, destacando as 2 horas mais fortes), **média por dia da semana**,
+  **mais vendidos** (pelo nome gravado no pedido) e **sabores mais pedidos** (meio a meio conta para os dois sabores).
 - Faturamento = pedidos em andamento + concluídos (com taxa de entrega). Cancelados aparecem à parte.
 - Só dono e gerente veem faturamento; para atendente a faixa não aparece.
 

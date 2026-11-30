@@ -90,11 +90,44 @@ export class ReportsService {
       ] as const;
       const base = () => trx.selectFrom('orders as o').where('o.storeId', '=', storeId);
 
-      const [byDay, byChannel, byType, previous] = await Promise.all([
+      // hora do relógio da loja (00–23), sem a virada do dia de operação
+      const hour = sql<number>`extract(hour FROM o.placed_at AT TIME ZONE ${clock.timezone})::int`;
+      // dia da semana do dia de operação (0 = domingo)
+      const weekday = sql<number>`extract(dow FROM (${day})::date)::int`;
+      // itens vendidos (sem cancelados)
+      const items = () =>
+        trx
+          .selectFrom('orderItems as oi')
+          .innerJoin('orders as o', 'o.id', 'oi.orderId')
+          .where('o.storeId', '=', storeId)
+          .where('o.status', '<>', 'cancelled')
+          .where(inRange(start, end));
+
+      const [byDay, byChannel, byType, previous, byHour, byWeekday, topItems, topFlavors] = await Promise.all([
         base().select([day.as('day'), ...metrics]).where(inRange(start, end)).groupBy(sql`1`).execute(),
         base().select(['o.channel', ...metrics]).where(inRange(start, end)).groupBy('o.channel').execute(),
         base().select(['o.type', ...metrics]).where(inRange(start, end)).groupBy('o.type').execute(),
         base().select([...metrics]).where(inRange(prevStart, prevEnd)).executeTakeFirstOrThrow(),
+        base().select([hour.as('hour'), ...metrics]).where(inRange(start, end)).groupBy(sql`1`).execute(),
+        base().select([weekday.as('weekday'), ...metrics]).where(inRange(start, end)).groupBy(sql`1`).execute(),
+        // mais vendidos: pelo nome gravado no pedido ("X-Burger", "Pizza Grande", "Açaí 500 ml")
+        items()
+          .select(['oi.name', sql<number>`sum(oi.quantity)::int`.as('quantity'), sql<number>`sum(oi.total_cents)::int`.as('revenueCents')])
+          .groupBy('oi.name')
+          .orderBy('quantity', 'desc')
+          .orderBy('revenueCents', 'desc')
+          .limit(10)
+          .execute(),
+        // sabores (categorias com tamanhos e sabores): em quantos itens apareceu, contando meio a meio
+        items()
+          .innerJoin('orderItemOptions as oo', 'oo.orderItemId', 'oi.id')
+          .where('oi.pizza', 'is not', null)
+          .where('oo.optionId', 'is', null)
+          .select([sql<string>`regexp_replace(oo.name, '^[½⅓¼] ', '')`.as('name'), sql<number>`sum(oi.quantity)::int`.as('quantity')])
+          .groupBy(sql`1`)
+          .orderBy('quantity', 'desc')
+          .limit(10)
+          .execute(),
       ]);
 
       // todos os dias do período, inclusive os sem pedido
@@ -122,6 +155,15 @@ export class ReportsService {
         },
         byChannel: byChannel.sort(byRevenue),
         byType: byType.sort(byRevenue),
+        // sempre as 24 horas e os 7 dias da semana, mesmo sem pedido
+        byHour: Array.from({ length: 24 }, (_, h) => byHour.find((r) => r.hour === h) ?? { hour: h, orders: 0, revenueCents: 0, cancelled: 0 }),
+        byWeekday: Array.from({ length: 7 }, (_, w) => ({
+          ...(byWeekday.find((r) => r.weekday === w) ?? { weekday: w, orders: 0, revenueCents: 0, cancelled: 0 }),
+          /** quantas vezes esse dia da semana aparece no período (para a média) */
+          days: days.filter((d) => new Date(`${d.day}T12:00:00Z`).getUTCDay() === w).length,
+        })),
+        topItems,
+        topFlavors,
       };
     });
   }
