@@ -162,6 +162,33 @@ export class PlatformService {
     return { accessToken, tenantName: tenant.name, slug: tenant.slug, expiresAt };
   }
 
+  /**
+   * Senha nova para o dono do cliente (quem perdeu o acesso ao e-mail). Mostrada uma única vez.
+   * Fica registrada no histórico de acessos da plataforma.
+   */
+  async resetOwnerPassword(adminId: string, tenantId: string) {
+    const tenant = await this.database.db.selectFrom('tenants').select(['id', 'name', 'slug']).where('id', '=', tenantId).executeTakeFirst();
+    if (!tenant) throw new NotFoundException('Cliente não encontrado');
+    const password = temporaryPassword();
+    const passwordHash = await bcrypt.hash(password, 10);
+    const owner = await this.database.withTenant({ tenantId }, (trx) =>
+      trx
+        .updateTable('users')
+        .set({ passwordHash })
+        .where('id', '=', (eb) =>
+          eb.selectFrom('users').select('id').where('role', '=', 'owner').where('isActive', '=', true).orderBy('createdAt').limit(1),
+        )
+        .returning(['name', 'email'])
+        .executeTakeFirst(),
+    );
+    if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
+    await this.database.db
+      .insertInto('platformAccessLog')
+      .values({ adminId, tenantId, reason: 'Senha do dono redefinida pela plataforma', expiresAt: new Date() })
+      .execute();
+    return { tenantName: tenant.name, slug: tenant.slug, ownerName: owner.name, ownerEmail: owner.email, temporaryPassword: password };
+  }
+
   /** Últimos acessos de suporte ao cliente. */
   accessLog(tenantId: string) {
     return this.database.db

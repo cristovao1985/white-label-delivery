@@ -50,6 +50,9 @@ export default function LoginPage() {
           </Field>
           <Alert>{error}</Alert>
           <Button disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</Button>
+          <Link href="/esqueci-senha" className="text-center text-sm text-zinc-600 hover:text-brand">
+            Esqueci minha senha
+          </Link>
         </form>
       </Card>
       <p className="text-center text-sm text-zinc-600">

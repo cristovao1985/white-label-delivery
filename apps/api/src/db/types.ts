@@ -321,6 +321,16 @@ export interface OrderStatusHistory {
   toStatus: OrderStatus;
 }
 
+export interface PasswordResetTokens {
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  tenantId: string;
+  tokenHash: string;
+  usedAt: Timestamp | null;
+  userId: string;
+}
+
 export interface PlatformAccessLog {
   adminId: string;
   createdAt: Generated<Timestamp>;
@@ -523,6 +533,7 @@ export interface DB {
   orderItems: OrderItems;
   orders: Orders;
   orderStatusHistory: OrderStatusHistory;
+  passwordResetTokens: PasswordResetTokens;
   platformAccessLog: PlatformAccessLog;
   platformAdmins: PlatformAdmins;
   productOptionGroups: ProductOptionGroups;

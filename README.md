@@ -240,6 +240,18 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 
 Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?from=AAAA-MM-DD&to=AAAA-MM-DD` (até 1 ano).
 
+## Senhas
+
+- **Esqueci minha senha** (`/esqueci-senha`, link no login): endereço do negócio + e-mail. Envia um link de redefinição
+  que vale **1 hora** e serve **uma vez** (só o hash fica no banco, em `password_reset_tokens`). A resposta é sempre a mesma,
+  exista ou não a conta, e há limite por IP e por e-mail. Ao salvar a nova senha, a pessoa já entra no painel.
+- **E-mail por SMTP** (qualquer provedor): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
+  e `APP_URL` (endereço do painel usado no link). **Sem SMTP_HOST, o link aparece no log da API** (desenvolvimento).
+- **Alterar senha** no menu do painel (pede a senha atual). Bloqueado no modo suporte.
+- **Redefinir senha** na plataforma (aba Clientes): senha provisória nova para o dono, para quem perdeu o acesso ao e-mail.
+  Fica no histórico de acessos.
+- Login com limite de 20 tentativas a cada 15 minutos por IP.
+
 ## Site público, marketplace e plataforma
 
 | Endereço | O que é |

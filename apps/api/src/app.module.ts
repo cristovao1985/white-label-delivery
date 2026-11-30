@@ -7,12 +7,13 @@ import { DatabaseModule } from './db/database.module';
 import { DeliveriesModule } from './deliveries/deliveries.module';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
+import { MailModule } from './mail/mail.service';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { PlatformModule } from './platform/platform.module';
 import { ReportsModule } from './reports/reports.module';
 import { StoresModule } from './stores/stores.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule],
 })
 export class AppModule {}

@@ -1,22 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
 import { ApproveRequestDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
 
 const Uuid = new ParseUUIDPipe();
-
-/** Limite simples por IP (em memória): evita enxurrada no formulário e tentativa de senha. */
-function limiter(max: number, windowMs: number) {
-  const hits = new Map<string, number[]>();
-  return (key: string) => {
-    const now = Date.now();
-    const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-    if (list.length >= max) throw new HttpException('Muitas tentativas. Tente de novo mais tarde.', HttpStatus.TOO_MANY_REQUESTS);
-    list.push(now);
-    hits.set(key, list);
-    if (hits.size > 10_000) hits.clear();
-  };
-}
 
 const requestLimit = limiter(5, 60 * 60 * 1000); // 5 envios por hora por IP
 const loginLimit = limiter(10, 15 * 60 * 1000); // 10 tentativas a cada 15 min por IP
@@ -83,6 +71,13 @@ export class PlatformController {
   @UseGuards(PlatformAuthGuard)
   supportAccess(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: SupportAccessDto) {
     return this.platform.supportAccess(admin.adminId, id, dto.reason);
+  }
+
+  /** Senha provisória nova para o dono do cliente. */
+  @Post('tenants/:id/reset-owner-password')
+  @UseGuards(PlatformAuthGuard)
+  resetOwnerPassword(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string) {
+    return this.platform.resetOwnerPassword(admin.adminId, id);
   }
 
   @Get('tenants/:id/access-log')

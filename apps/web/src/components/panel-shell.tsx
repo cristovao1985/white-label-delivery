@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { auth } from '@/lib/api';
 import { BrandProvider, useBrand } from '@/lib/brand';
+import { ChangePasswordModal } from './change-password-modal';
 
 const NAV = [
   { href: '/painel/pedidos', label: 'Pedidos' },
@@ -64,6 +65,7 @@ function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const nav = (
     <>
@@ -84,10 +86,19 @@ function Shell({ children }: { children: ReactNode }) {
       </nav>
       <button
         onClick={() => {
+          setMenuOpen(false);
+          setChangingPassword(true);
+        }}
+        className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
+      >
+        Alterar senha
+      </button>
+      <button
+        onClick={() => {
           auth.clear();
           router.replace('/entrar');
         }}
-        className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
+        className="rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
       >
         Sair
       </button>
@@ -135,6 +146,7 @@ function Shell({ children }: { children: ReactNode }) {
         </aside>
         <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
+      {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
     </>
   );
 }

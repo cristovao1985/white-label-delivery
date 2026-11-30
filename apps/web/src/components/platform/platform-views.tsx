@@ -233,9 +233,53 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
 
 // ============================================================ clientes
 
+/** Senha provisória nova: mensagem pronta para copiar ou abrir no WhatsApp (mostrada uma única vez). */
+function NewPasswordModal({ data, phone, onClose }: { data: { tenantName: string; slug: string; ownerName: string; ownerEmail: string; temporaryPassword: string }; phone: string | null; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const loginUrl = `${window.location.origin}/entrar`;
+  const message = `Olá, ${data.ownerName.split(' ')[0]}! Redefinimos a senha do painel de ${data.tenantName}.
+
+Acesse: ${loginUrl}
+Endereço do negócio: ${data.slug}
+E-mail: ${data.ownerEmail}
+Senha provisória: ${data.temporaryPassword}
+
+Depois de entrar, troque a senha em "Alterar senha", no menu.`;
+  return (
+    <Modal title="Senha redefinida" onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
+      <div className="flex flex-col gap-3 text-sm">
+        <Alert kind="success">A senha antiga deixou de valer. A provisória só aparece agora: envie ao cliente antes de fechar.</Alert>
+        <pre className="whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 font-mono text-xs ring-1 ring-zinc-200">{message}</pre>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => navigator.clipboard.writeText(message).then(() => setCopied(true))}>
+            {copied ? 'Copiado!' : 'Copiar mensagem'}
+          </Button>
+          {phone && (
+            <a href={whatsapp(phone, message)} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+              Abrir no WhatsApp
+            </a>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
   const [error, setError] = useState('');
+  const [newPassword, setNewPassword] = useState<{ data: Parameters<typeof NewPasswordModal>[0]['data']; phone: string | null } | null>(null);
   if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
+
+  async function resetPassword(t: PlatformTenant) {
+    if (!confirm(`Gerar uma senha nova para o dono de ${t.name}? A senha atual deixa de valer.`)) return;
+    setError('');
+    try {
+      const data = await platformApi<Parameters<typeof NewPasswordModal>[0]['data']>(`/platform/tenants/${t.id}/reset-owner-password`, { method: 'POST' });
+      setNewPassword({ data, phone: t.phone });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   /** Abre o painel do cliente em outra aba, como suporte (sessão de 2 horas, registrada). */
   async function support(t: PlatformTenant) {
@@ -271,7 +315,7 @@ Motivo (opcional, fica registrado):`);
     <div className="flex flex-col gap-3">
       {error && <Alert>{error}</Alert>}
       <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-zinc-200">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-[880px] text-sm">
           <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
             <tr>
               <th className="px-4 py-2 font-medium">Cliente</th>
@@ -305,15 +349,21 @@ Motivo (opcional, fica registrado):`);
                   <Switch label={t.isActive ? 'Desativar cliente' : 'Reativar cliente'} checked={t.isActive} onChange={(v) => toggle(t, v)} />
                 </td>
                 <td className="px-4 py-2.5 text-right">
-                  <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => support(t)}>
-                    Acessar painel
-                  </Button>
+                  <span className="flex justify-end gap-1">
+                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => support(t)}>
+                      Acessar painel
+                    </Button>
+                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => resetPassword(t)}>
+                      Redefinir senha
+                    </Button>
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {newPassword && <NewPasswordModal data={newPassword.data} phone={newPassword.phone} onClose={() => setNewPassword(null)} />}
     </div>
   );
 }
