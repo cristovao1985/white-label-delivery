@@ -1,0 +1,162 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Check } from '@/components/icons';
+import { formatBRL } from '@/lib/api';
+import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
+
+const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+
+export function OrderTracker({
+  initial,
+  tenantKey,
+  branding,
+  base,
+}: {
+  initial: PublicOrder;
+  tenantKey: string;
+  branding: PublicBranding;
+  base: string;
+}) {
+  const [order, setOrder] = useState(initial);
+  const finished = order.status === 'completed' || order.status === 'cancelled';
+
+  // atualiza a cada 15 s enquanto o pedido estiver em andamento
+  useEffect(() => {
+    if (finished) return;
+    const t = setInterval(async () => {
+      const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${order.id}`).catch(() => null);
+      if (res?.ok) setOrder(await res.json());
+    }, 15_000);
+    return () => clearInterval(t);
+  }, [finished, order.id, tenantKey]);
+
+  const steps = [
+    { key: 'placed', label: 'Pedido recebido', at: order.placedAt },
+    { key: 'preparing', label: 'Em preparo', at: order.preparingAt },
+    {
+      key: 'dispatch',
+      label: order.type === 'delivery' ? 'Saiu para entrega' : 'Pronto para retirar',
+      at: order.dispatchedAt,
+    },
+    { key: 'completed', label: order.type === 'delivery' ? 'Entregue' : 'Finalizado', at: order.completedAt },
+  ];
+  const current = steps.findIndex((s) => s.key === order.status);
+  const whatsapp = order.storePhone ? `https://wa.me/55${order.storePhone.replace(/\D/g, '')}` : null;
+
+  return (
+    <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">
+      <header className="flex items-center gap-3">
+        {branding.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={branding.logoUrl} alt="" className="h-12 w-12 rounded-xl bg-white object-contain" />
+        ) : (
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand text-xl font-bold text-brand-contrast">{branding.displayName[0]}</div>
+        )}
+        <div>
+          <div className="font-semibold">{branding.displayName}</div>
+          <div className="text-sm text-zinc-500">{order.storeName}</div>
+        </div>
+      </header>
+
+      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-200">
+        <p className="text-sm text-zinc-500">Pedido #{order.number}</p>
+        {order.status === 'cancelled' ? (
+          <>
+            <h1 className="mt-1 text-xl font-semibold text-red-600">Pedido cancelado</h1>
+            {order.cancelReason && <p className="mt-1 text-sm text-zinc-600">Motivo: {order.cancelReason}</p>}
+          </>
+        ) : (
+          <>
+            <h1 className="mt-1 text-xl font-semibold">{steps[current]?.label}</h1>
+            {!finished && order.estimatedDeliveryAt && (
+              <p className="text-sm text-zinc-600">
+                Previsão: até {time(order.estimatedDeliveryAt)} · esta página atualiza sozinha
+              </p>
+            )}
+            <ol className="mt-5 flex flex-col gap-3">
+              {steps.map((s, i) => (
+                <li key={s.key} className="flex items-center gap-3">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                      i <= current ? 'bg-brand text-brand-contrast' : 'bg-zinc-200 text-zinc-500'
+                    }`}
+                  >
+                    {i < current || order.status === 'completed' ? <Check aria-hidden strokeWidth={2.5} className="h-3.5 w-3.5" /> : i + 1}
+                  </span>
+                  <span className={`flex-1 text-sm ${i <= current ? 'font-medium' : 'text-zinc-400'}`}>{s.label}</span>
+                  <span className="text-xs text-zinc-400">{time(s.at)}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
+
+      <section className="rounded-2xl bg-white p-5 text-sm shadow-sm ring-1 ring-zinc-200">
+        <h2 className="mb-3 font-semibold">Resumo</h2>
+        <ul className="flex flex-col gap-2">
+          {order.items.map((it, i) => (
+            <li key={i} className="flex justify-between gap-3">
+              <div>
+                <span className="font-medium">
+                  {it.quantity}x {it.name}
+                </span>
+                {it.options.map((o, j) => (
+                  <div key={j} className="text-zinc-500">
+                    {o.quantity > 1 && `${o.quantity}x `}
+                    {o.name}
+                  </div>
+                ))}
+                {it.notes && <div className="italic text-zinc-500">“{it.notes}”</div>}
+              </div>
+              <span>{formatBRL(it.totalCents)}</span>
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-4 flex flex-col gap-1 border-t border-zinc-100 pt-3">
+          <div className="flex justify-between">
+            <dt className="text-zinc-500">Subtotal</dt>
+            <dd>{formatBRL(order.subtotalCents)}</dd>
+          </div>
+          {order.type === 'delivery' && (
+            <div className="flex justify-between">
+              <dt className="text-zinc-500">Entrega</dt>
+              <dd>{order.deliveryFeeCents ? formatBRL(order.deliveryFeeCents) : 'Grátis'}</dd>
+            </div>
+          )}
+          <div className="flex justify-between font-semibold">
+            <dt>Total</dt>
+            <dd>{formatBRL(order.totalCents)}</dd>
+          </div>
+          <div className="flex justify-between text-zinc-500">
+            <dt>Pagamento</dt>
+            <dd>
+              {PAYMENT_LABELS[order.paymentMethod]}
+              {order.changeForCents ? ` · troco para ${formatBRL(order.changeForCents)}` : ''}
+            </dd>
+          </div>
+        </dl>
+        {order.deliveryAddress && (
+          <p className="mt-3 border-t border-zinc-100 pt-3 text-zinc-600">
+            Entregar em: {order.deliveryAddress.street}, {order.deliveryAddress.number}
+            {order.deliveryAddress.complement ? ` – ${order.deliveryAddress.complement}` : ''} · {order.deliveryAddress.neighborhood}
+          </p>
+        )}
+        {order.tableLabel && <p className="mt-3 border-t border-zinc-100 pt-3 text-zinc-600">Mesa/comanda: {order.tableLabel}</p>}
+      </section>
+
+      <div className="flex flex-wrap gap-2">
+        {whatsapp && (
+          <a href={whatsapp} target="_blank" rel="noreferrer" className="flex-1 rounded-xl border border-zinc-300 bg-white py-3 text-center text-sm font-medium">
+            Falar com a loja
+          </a>
+        )}
+        <Link href={`${base}/${order.storeSlug}`} className="flex-1 rounded-xl bg-brand py-3 text-center text-sm font-medium text-brand-contrast">
+          Fazer outro pedido
+        </Link>
+      </div>
+    </div>
+  );
+}

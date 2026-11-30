@@ -1,0 +1,57 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+
+export class CartOptionDto {
+  @IsUUID() optionId: string;
+  @IsInt() @Min(1) @Max(99) quantity: number;
+}
+
+export class CartItemDto {
+  @IsUUID() productId: string;
+  @IsInt() @Min(1) @Max(99) quantity: number;
+  @IsOptional() @IsString() @MaxLength(200) notes?: string;
+  @IsArray() @ValidateNested({ each: true }) @Type(() => CartOptionDto) @ArrayMaxSize(100) options: CartOptionDto[];
+}
+
+export class CustomerDto {
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  /** Telefone com DDD; aceita máscara, guardamos só os dígitos */
+  @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Telefone inválido' }) phone: string;
+}
+
+export class AddressDto {
+  @IsOptional() @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP inválido' }) zipCode?: string;
+  @IsString() @MinLength(2) @MaxLength(120) street: string;
+  @IsString() @MinLength(1) @MaxLength(20) number: string;
+  @IsOptional() @IsString() @MaxLength(80) complement?: string;
+  @IsOptional() @IsString() @MaxLength(120) reference?: string;
+  @IsUUID() neighborhoodId: string;
+}
+
+export class PlaceOrderDto {
+  @IsIn(['delivery', 'pickup', 'dine_in']) type: 'delivery' | 'pickup' | 'dine_in';
+  @ValidateNested() @Type(() => CustomerDto) customer: CustomerDto;
+  @IsOptional() @ValidateNested() @Type(() => AddressDto) address?: AddressDto;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(20) tableLabel?: string;
+  @IsIn(['cash', 'credit_card', 'debit_card', 'pix']) paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix';
+  @IsOptional() @IsInt() @Min(0) changeForCents?: number;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];
+  /** Total que o cliente viu na tela. Se o preço mudou, o pedido é recusado para ele revisar. */
+  @IsOptional() @IsInt() @Min(0) expectedTotalCents?: number;
+}

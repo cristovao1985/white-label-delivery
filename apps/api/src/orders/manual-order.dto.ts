@@ -1,0 +1,61 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { CartItemDto } from '../catalog/catalog.dto';
+
+export const MANUAL_CHANNELS = ['counter', 'phone', 'whatsapp', 'ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'] as const;
+export const MANUAL_PAYMENTS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace'] as const;
+
+export class ManualCustomerDto {
+  /** Opcional no balcão/mesa: sem nome, o pedido usa "Mesa X" ou "Balcão" */
+  @IsOptional() @IsString() @MaxLength(80) name?: string;
+  @IsOptional() @Matches(/^[\d\s()+-]{8,20}$/, { message: 'Telefone inválido' }) phone?: string;
+}
+
+export class ManualAddressDto {
+  @IsOptional() @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP inválido' }) zipCode?: string;
+  @IsString() @MinLength(2) @MaxLength(120) street: string;
+  @IsString() @MinLength(1) @MaxLength(20) number: string;
+  @IsOptional() @IsString() @MaxLength(80) complement?: string;
+  @IsOptional() @IsString() @MaxLength(120) reference?: string;
+  /** Bairro cadastrado (define a taxa padrão) ... */
+  @IsOptional() @IsUUID() neighborhoodId?: string;
+  /** ... ou um bairro fora da lista, digitado pelo gestor */
+  @IsOptional() @IsString() @MaxLength(80) neighborhoodName?: string;
+}
+
+export class ManualOrderDto {
+  @IsIn(MANUAL_CHANNELS) channel: (typeof MANUAL_CHANNELS)[number];
+  /** Código do pedido na outra plataforma (ex.: #4821 do iFood) */
+  @IsOptional() @IsString() @MaxLength(40) externalDisplayId?: string;
+  @IsIn(['delivery', 'pickup', 'dine_in']) type: 'delivery' | 'pickup' | 'dine_in';
+  /** Mesa ou comanda (consumo no local). Vazio = consumo no balcão */
+  @IsOptional() @IsString() @MaxLength(20) tableLabel?: string;
+  @ValidateNested() @Type(() => ManualCustomerDto) customer: ManualCustomerDto;
+  @IsOptional() @ValidateNested() @Type(() => ManualAddressDto) address?: ManualAddressDto;
+  /** Sobrescreve a taxa do bairro (ex.: taxa combinada por telefone) */
+  @IsOptional() @IsInt() @Min(0) @Max(100_000) deliveryFeeCents?: number;
+  @IsOptional() @IsInt() @Min(0) discountCents?: number;
+  @IsIn(MANUAL_PAYMENTS) paymentMethod: (typeof MANUAL_PAYMENTS)[number];
+  @IsOptional() @IsInt() @Min(0) changeForCents?: number;
+  @IsOptional() @IsBoolean() isPaid?: boolean;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];
+  /** Só na criação: já entra em "Fazendo" (padrão) ou fica em "Pedido" */
+  @IsOptional() @IsBoolean() startPreparing?: boolean;
+}

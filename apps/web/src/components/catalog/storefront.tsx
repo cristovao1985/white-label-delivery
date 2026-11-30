@@ -1,0 +1,242 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
+import { formatBRL } from '@/lib/api';
+import { formatPhone } from '@/lib/orders';
+import { useCart } from '@/lib/cart';
+import type { PublicMenu, PublicProduct } from '@/lib/catalog';
+import { CartSheet } from './cart-sheet';
+import { ProductSheet } from './product-sheet';
+
+const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenantKey: string; base: string }) {
+  const { branding, store, categories, optionGroups } = menu;
+  const cart = useCart(tenantKey, store.slug);
+  const [selected, setSelected] = useState<PublicProduct | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState('');
+
+  const groupsById = useMemo(() => new Map(optionGroups.map((g) => [g.id, g])), [optionGroups]);
+  const canOrder = store.isOpenNow;
+
+  const term = search.trim().toLowerCase();
+  const visible = term
+    ? categories
+        .map((c) => ({
+          ...c,
+          products: c.products.filter((p) => `${p.name} ${p.description ?? ''}`.toLowerCase().includes(term)),
+        }))
+        .filter((c) => c.products.length)
+    : categories;
+
+  const modes = [store.acceptsDelivery && 'Entrega', store.acceptsPickup && 'Retirada', store.acceptsDineIn && 'Consumo no local'].filter(Boolean);
+  // dia da semana no fuso da loja (igual no servidor e no navegador)
+  const todayShort = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: store.timezone }).format(new Date());
+  const today = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(todayShort);
+  const hoursToday = store.openingHours.filter((h) => h.weekday === today);
+  const phoneDigits = store.phone?.replace(/D/g, '') ?? '';
+
+  return (
+    <>
+      <header>
+        <div
+          className="h-36 bg-brand-secondary bg-cover bg-center sm:h-48"
+          style={branding.coverUrl ? { backgroundImage: `url(${branding.coverUrl})` } : undefined}
+        />
+        <div className="mx-auto max-w-3xl px-4">
+          <div className="-mt-10 flex items-end gap-4">
+            {branding.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={branding.logoUrl} alt="" className="h-20 w-20 rounded-2xl border-4 border-white bg-white object-contain shadow" />
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-brand text-3xl font-bold text-brand-contrast shadow">
+                {branding.displayName[0]}
+              </div>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold">{branding.displayName}</h1>
+            <span className="text-zinc-400">·</span>
+            <span className="text-zinc-600">{store.name}</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${store.isOpenNow ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-200 text-zinc-700'}`}
+            >
+              {store.isOpenNow ? 'Aberto agora' : store.isPaused ? 'Pausado' : 'Fechado'}
+            </span>
+          </div>
+          {/* endereço e telefone logo abaixo do nome da loja */}
+          <div className="mt-2 flex flex-col gap-1.5 text-sm text-zinc-700">
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.street}, ${store.number}, ${store.neighborhood}, ${store.city} - ${store.state}`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-start gap-2 hover:underline"
+            >
+              <MapPin aria-hidden strokeWidth={1.75} className="mt-0.5 h-4 w-4 shrink-0 text-zinc-700" />
+              <span>
+                {store.street}, {store.number} · {store.neighborhood}, {store.city}/{store.state}
+              </span>
+            </a>
+            {phoneDigits && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <a href={`tel:${phoneDigits}`} className="flex items-center gap-2 hover:underline">
+                  <Phone aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
+                  {formatPhone(store.phone)}
+                </a>
+                <a
+                  href={`https://wa.me/55${phoneDigits}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 text-zinc-600 hover:underline"
+                >
+                  <MessageCircle aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
+                  WhatsApp
+                </a>
+              </div>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-zinc-200 pt-3 text-sm text-zinc-700">
+            {store.acceptsDelivery && (
+              <span className="flex items-center gap-1.5">
+                <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                Entrega {store.deliveryTimeMin}–{store.deliveryTimeMax} min
+              </span>
+            )}
+            {store.acceptsPickup && (
+              <span className="flex items-center gap-1.5">
+                <ShoppingBag aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                Retirada {store.pickupTimeMin}–{store.pickupTimeMax} min
+              </span>
+            )}
+            {store.minOrderCents > 0 && <span>Pedido mínimo {formatBRL(store.minOrderCents)}</span>}
+            <span className="flex items-center gap-1.5 text-zinc-500">
+              <Clock aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+              Hoje: {hoursToday.length ? hoursToday.map((h) => `${h.opensAt}–${h.closesAt}`).join(', ') : 'fechado'}
+            </span>
+          </div>
+          {!store.isOpenNow && (
+            <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {store.isPaused ? 'A loja pausou os pedidos por alguns instantes.' : 'A loja está fechada agora.'} Você pode ver o cardápio, mas
+              não dá para finalizar pedidos.
+              {store.openingHours.length > 0 && (
+                <span className="mt-1 block text-amber-800/80">
+                  Horários:{' '}
+                  {WEEKDAYS.map((d, i) => {
+                    const s = store.openingHours.filter((h) => h.weekday === i);
+                    return s.length ? `${d} ${s.map((h) => `${h.opensAt}–${h.closesAt}`).join(', ')}` : null;
+                  })
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              )}
+            </div>
+          )}
+          {modes.length > 0 && <p className="mt-2 text-xs text-zinc-400">{modes.join(' · ')}</p>}
+        </div>
+      </header>
+
+      <nav className="sticky top-0 z-20 mt-4 border-b border-zinc-200 bg-zinc-50/95 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 overflow-x-auto px-4 py-2">
+          <input
+            type="search"
+            placeholder="Buscar no cardápio"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-40 shrink-0 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-brand"
+          />
+          {!term &&
+            categories.map((c) => (
+              <a key={c.id} href={`#cat-${c.id}`} className="shrink-0 rounded-full px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-200">
+                {c.name}
+              </a>
+            ))}
+        </div>
+      </nav>
+
+      <main className="mx-auto max-w-3xl px-4 pb-32 pt-4">
+        {visible.map((c) => (
+          <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-16 pb-6">
+            <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
+            {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {c.products.map((p) => (
+                <li key={p.id}>
+                  <button
+                    onClick={() => setSelected(p)}
+                    className={`flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${p.isAvailable ? '' : 'opacity-60'}`}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="font-medium">{p.name}</span>
+                      {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}
+                      <span className="mt-auto pt-2 text-sm">
+                        {!p.isAvailable ? (
+                          <span className="font-medium text-red-600">Esgotado</span>
+                        ) : p.promoPriceCents != null ? (
+                          <>
+                            <span className="font-semibold text-emerald-700">{formatBRL(p.promoPriceCents)}</span>{' '}
+                            <span className="text-zinc-400 line-through">{formatBRL(p.priceCents)}</span>
+                          </>
+                        ) : (
+                          <span className="font-semibold">
+                            {p.optionGroupIds.length > 0 && <span className="font-normal text-zinc-500">a partir de </span>}
+                            {formatBRL(p.priceCents)}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    {p.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.imageUrl} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {visible.length === 0 && (
+          <p className="py-16 text-center text-zinc-500">{term ? 'Nada encontrado.' : 'O cardápio ainda está sendo montado.'}</p>
+        )}
+      </main>
+
+      {cart.count > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 p-3">
+          <button
+            onClick={() => setCartOpen(true)}
+            className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-2xl bg-brand px-5 py-4 font-medium text-brand-contrast shadow-lg"
+          >
+            <span className="rounded-md bg-black/15 px-2 py-0.5 text-sm">{cart.count}</span>
+            <span>Ver sacola</span>
+            <span>{formatBRL(cart.subtotalCents)}</span>
+          </button>
+        </div>
+      )}
+
+      {toast && (
+        <div role="status" className="fixed inset-x-0 top-4 z-50 mx-auto w-fit rounded-full bg-zinc-900 px-4 py-2 text-sm text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {selected && (
+        <ProductSheet
+          product={selected}
+          groups={selected.optionGroupIds.map((id) => groupsById.get(id)).filter((g): g is NonNullable<typeof g> => !!g)}
+          canOrder={canOrder}
+          onClose={() => setSelected(null)}
+          onAdd={(line) => {
+            cart.add(line);
+            setSelected(null);
+            setToast(`${line.quantity}x ${line.name} na sacola`);
+            setTimeout(() => setToast(''), 2000);
+          }}
+        />
+      )}
+
+      {cartOpen && <CartSheet menu={menu} cart={cart} tenantKey={tenantKey} base={base} onClose={() => setCartOpen(false)} />}
+    </>
+  );
+}

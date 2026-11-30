@@ -1,0 +1,226 @@
+'use client';
+
+import { auth } from './api';
+
+export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
+export type OrderChannel = 'catalog' | 'counter' | 'phone' | 'whatsapp' | 'ifood' | 'ninety_nine_food' | 'rappi' | 'aiqfome' | 'other';
+
+export interface BoardOrder {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  channel: OrderChannel;
+  externalDisplayId: string | null;
+  type: 'delivery' | 'pickup' | 'dine_in';
+  customerName: string;
+  customerPhone: string | null;
+  deliveryAddress: {
+    street: string;
+    number: string;
+    complement: string | null;
+    reference: string | null;
+    neighborhood: string;
+    city: string;
+    zipCode: string | null;
+  } | null;
+  tableLabel: string | null;
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  discountCents: number;
+  totalCents: number;
+  paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'voucher' | 'online' | 'marketplace' | null;
+  changeForCents: number | null;
+  isPaid: boolean;
+  notes: string | null;
+  cancelReason: string | null;
+  placedAt: string;
+  preparingAt: string | null;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  estimatedReadyAt: string | null;
+  estimatedDeliveryAt: string | null;
+  updatedAt: string;
+  items: {
+    id: string;
+    productId: string | null;
+    name: string;
+    quantity: number;
+    unitPriceCents: number;
+    totalCents: number;
+    notes: string | null;
+    options: { optionId: string | null; groupName: string; name: string; quantity: number; unitPriceCents: number }[];
+  }[];
+}
+
+export interface OrderDetail extends BoardOrder {
+  history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedByName: string | null }[];
+}
+
+export const COLUMNS: { status: OrderStatus; title: string; hint?: string }[] = [
+  { status: 'placed', title: 'Pedido', hint: 'novos, aguardando aceite' },
+  { status: 'preparing', title: 'Fazendo' },
+  { status: 'dispatch', title: 'Entrega', hint: 'saiu para entrega ou pronto para retirar' },
+  { status: 'completed', title: 'Concluído', hint: 'últimas 12 h' },
+  { status: 'cancelled', title: 'Cancelado', hint: 'últimas 12 h' },
+];
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  placed: 'Pedido',
+  preparing: 'Fazendo',
+  dispatch: 'Entrega',
+  completed: 'Concluído',
+  cancelled: 'Cancelado',
+};
+
+/** Próxima etapa e o texto do botão de avançar. */
+export const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: (o: BoardOrder) => string }>> = {
+  placed: { to: 'preparing', label: () => 'Aceitar' },
+  preparing: { to: 'dispatch', label: (o) => (o.type === 'delivery' ? 'Saiu p/ entrega' : 'Pronto') },
+  dispatch: { to: 'completed', label: (o) => (o.type === 'delivery' ? 'Entregue' : 'Finalizar') },
+};
+
+/** Mesmas regras da API (avançar livre, voltar uma etapa), para o arrastar e soltar recusar na hora. */
+export const ALLOWED: Record<OrderStatus, OrderStatus[]> = {
+  placed: ['preparing', 'dispatch', 'completed', 'cancelled'],
+  preparing: ['dispatch', 'completed', 'placed', 'cancelled'],
+  dispatch: ['completed', 'preparing', 'cancelled'],
+  completed: ['dispatch'],
+  cancelled: [],
+};
+
+export const CHANNEL: Record<OrderChannel, { label: string; className: string }> = {
+  catalog: { label: 'Catálogo', className: 'bg-brand/15 text-zinc-800' },
+  counter: { label: 'Balcão', className: 'bg-zinc-200 text-zinc-700' },
+  phone: { label: 'Telefone', className: 'bg-sky-100 text-sky-800' },
+  whatsapp: { label: 'WhatsApp', className: 'bg-emerald-100 text-emerald-800' },
+  ifood: { label: 'iFood', className: 'bg-red-600 text-white' },
+  ninety_nine_food: { label: '99Food', className: 'bg-yellow-400 text-zinc-900' },
+  rappi: { label: 'Rappi', className: 'bg-orange-500 text-white' },
+  aiqfome: { label: 'aiqfome', className: 'bg-purple-600 text-white' },
+  other: { label: 'Outro', className: 'bg-zinc-200 text-zinc-700' },
+};
+
+export const TYPE_LABEL = { delivery: 'Entrega', pickup: 'Retirada', dine_in: 'No local' } as const;
+
+export const PAYMENT_LABEL: Record<NonNullable<BoardOrder['paymentMethod']>, string> = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  credit_card: 'Crédito',
+  debit_card: 'Débito',
+  voucher: 'Vale-refeição',
+  online: 'Pago online',
+  marketplace: 'Pago no app',
+};
+
+/** "11987654321" -> "(11) 98765-4321" */
+export function formatPhone(raw: string | null) {
+  const d = (raw ?? '').replace(/\D/g, '');
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return raw ?? '';
+}
+
+export const minutesSince =(iso: string, now: number) => Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
+export const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+
+// ------------------------------------------------------------------ tempo real
+
+export interface OrderEvent {
+  op: 'INSERT' | 'UPDATE';
+  orderId: string;
+  number: number;
+  status: OrderStatus;
+  channel: OrderChannel;
+}
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+
+/**
+ * Conecta no stream de pedidos (Server-Sent Events) usando fetch, para mandar o token
+ * no cabeçalho (EventSource não permite). Reconecta sozinho se a conexão cair.
+ * Retorna uma função para desconectar.
+ */
+export function subscribeOrders(
+  storeId: string,
+  handlers: { onEvent: (e: OrderEvent) => void; onStatus: (connected: boolean) => void },
+) {
+  const ctrl = new AbortController();
+  let retry = 1000;
+
+  async function run() {
+    while (!ctrl.signal.aborted) {
+      try {
+        const res = await fetch(`${API_URL}/stores/${storeId}/orders/stream`, {
+          headers: { Authorization: `Bearer ${auth.token}`, Accept: 'text/event-stream' },
+          signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(String(res.status));
+        handlers.onStatus(true);
+        retry = 1000;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx;
+          while ((idx = buffer.indexOf('\n\n')) >= 0) {
+            const block = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 2);
+            const type = /^event: (.*)$/m.exec(block)?.[1];
+            const data = /^data: (.*)$/m.exec(block)?.[1];
+            if (type === 'order' && data) handlers.onEvent(JSON.parse(data));
+          }
+        }
+      } catch {
+        // cai aqui ao desconectar ou se a rede falhar
+      }
+      if (ctrl.signal.aborted) break;
+      handlers.onStatus(false);
+      await new Promise((r) => setTimeout(r, retry));
+      retry = Math.min(retry * 2, 30_000);
+    }
+  }
+  run();
+  return () => ctrl.abort();
+}
+
+// ---------------------------------------------------------------- alerta sonoro
+
+let audioCtx: AudioContext | null = null;
+
+/**
+ * Libera o áudio. Os navegadores só deixam tocar som depois de uma interação
+ * (clique/toque/tecla); antes disso o contexto fica "suspended".
+ */
+export async function unlockSound() {
+  audioCtx ??= new AudioContext();
+  try {
+    await audioCtx.resume();
+  } catch {
+    // sem interação ainda: continua suspenso
+  }
+  return audioCtx.state === 'running';
+}
+
+export const isSoundReady = () => audioCtx?.state === 'running';
+
+/** "Plim-plim" de pedido novo, sem arquivo de áudio. */
+export function playNewOrderSound() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  [0, 0.18, 0.5, 0.68].forEach((offset, i) => {
+    const osc = audioCtx!.createOscillator();
+    const gain = audioCtx!.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = i % 2 ? 1320 : 880;
+    gain.gain.setValueAtTime(0.0001, t0 + offset);
+    gain.gain.exponentialRampToValueAtTime(0.35, t0 + offset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.16);
+    osc.connect(gain).connect(audioCtx!.destination);
+    osc.start(t0 + offset);
+    osc.stop(t0 + offset + 0.17);
+  });
+}

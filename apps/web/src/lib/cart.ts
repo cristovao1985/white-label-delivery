@@ -1,0 +1,126 @@
+'use client';
+
+import { useCallback, useSyncExternalStore } from 'react';
+
+export interface CartLineOption {
+  optionId: string;
+  groupName: string;
+  name: string;
+  priceCents: number;
+  quantity: number;
+}
+
+export interface CartLine {
+  key: string;
+  productId: string;
+  name: string;
+  imageUrl: string | null;
+  /** preço base + complementos, por unidade (só para exibição; o servidor recalcula) */
+  unitPriceCents: number;
+  quantity: number;
+  notes: string;
+  options: CartLineOption[];
+}
+
+// Um carrinho por loja, guardado no navegador
+const listeners = new Set<() => void>();
+const cache = new Map<string, { raw: string | null; value: CartLine[] }>();
+const EMPTY: CartLine[] = [];
+
+function read(storageKey: string): CartLine[] {
+  const raw = localStorage.getItem(storageKey);
+  const hit = cache.get(storageKey);
+  if (hit && hit.raw === raw) return hit.value;
+  let value: CartLine[] = EMPTY;
+  try {
+    value = raw ? JSON.parse(raw) : EMPTY;
+  } catch {
+    value = EMPTY;
+  }
+  cache.set(storageKey, { raw, value });
+  return value;
+}
+
+function write(storageKey: string, lines: CartLine[]) {
+  if (lines.length) localStorage.setItem(storageKey, JSON.stringify(lines));
+  else localStorage.removeItem(storageKey);
+  listeners.forEach((l) => l());
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  window.addEventListener('storage', cb);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener('storage', cb);
+  };
+}
+
+export function useCart(tenant: string, store: string) {
+  const storageKey = `dwl.cart.${tenant}.${store}`;
+  const lines = useSyncExternalStore(
+    subscribe,
+    () => read(storageKey),
+    () => EMPTY,
+  );
+
+  const add = useCallback(
+    (line: Omit<CartLine, 'key'>) => {
+      // mesmo produto com as mesmas escolhas e observação: soma a quantidade
+      const signature = JSON.stringify([line.productId, line.options.map((o) => [o.optionId, o.quantity]), line.notes.trim()]);
+      const current = read(storageKey);
+      const existing = current.find(
+        (l) => JSON.stringify([l.productId, l.options.map((o) => [o.optionId, o.quantity]), l.notes.trim()]) === signature,
+      );
+      write(
+        storageKey,
+        existing
+          ? current.map((l) => (l === existing ? { ...l, quantity: l.quantity + line.quantity } : l))
+          : [...current, { ...line, key: crypto.randomUUID() }],
+      );
+    },
+    [storageKey],
+  );
+
+  const setQuantity = useCallback(
+    (key: string, quantity: number) => {
+      const current = read(storageKey);
+      write(
+        storageKey,
+        quantity <= 0 ? current.filter((l) => l.key !== key) : current.map((l) => (l.key === key ? { ...l, quantity } : l)),
+      );
+    },
+    [storageKey],
+  );
+
+  const clear = useCallback(() => write(storageKey, []), [storageKey]);
+
+  const count = lines.reduce((n, l) => n + l.quantity, 0);
+  const subtotalCents = lines.reduce((n, l) => n + l.unitPriceCents * l.quantity, 0);
+  return { lines, count, subtotalCents, add, setQuantity, clear };
+}
+
+// Dados do cliente lembrados entre pedidos (só neste navegador)
+const CUSTOMER_KEY = 'dwl.customer';
+export interface SavedCustomer {
+  name: string;
+  phone: string;
+  zipCode: string;
+  street: string;
+  number: string;
+  complement: string;
+  reference: string;
+  neighborhoodId: string;
+}
+export const savedCustomer = {
+  load(): Partial<SavedCustomer> {
+    try {
+      return JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  },
+  save(c: Partial<SavedCustomer>) {
+    localStorage.setItem(CUSTOMER_KEY, JSON.stringify(c));
+  },
+};

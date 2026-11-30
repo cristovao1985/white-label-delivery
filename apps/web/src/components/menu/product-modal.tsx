@@ -1,0 +1,220 @@
+'use client';
+
+import { useState } from 'react';
+import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
+import { api, centsToInput, describeGroupRule, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
+
+export function ProductModal({
+  storeId,
+  product,
+  defaultCategoryId,
+  categories,
+  optionGroups,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  storeId: string;
+  product?: Product;
+  defaultCategoryId: string;
+  categories: Category[];
+  optionGroups: OptionGroup[];
+  onClose: () => void;
+  onSaved: () => void;
+  onDeleted: () => void;
+}) {
+  const [form, setForm] = useState({
+    categoryId: product?.categoryId ?? defaultCategoryId,
+    name: product?.name ?? '',
+    description: product?.description ?? '',
+    imageUrl: product?.imageUrl ?? '',
+    price: centsToInput(product?.priceCents),
+    promo: centsToInput(product?.promoPriceCents),
+    sku: product?.sku ?? '',
+    serves: product?.serves ? String(product.serves) : '',
+    showInCatalog: product?.showInCatalog ?? true,
+    isAvailable: product?.isAvailable ?? true,
+  });
+  const [groupIds, setGroupIds] = useState<string[]>(product?.optionGroupIds ?? []);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const groupById = new Map(optionGroups.map((g) => [g.id, g]));
+  const available = optionGroups.filter((g) => !groupIds.includes(g.id));
+
+  function moveGroup(i: number, d: -1 | 1) {
+    const j = i + d;
+    if (j < 0 || j >= groupIds.length) return;
+    const copy = [...groupIds];
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+    setGroupIds(copy);
+  }
+
+  async function save() {
+    setError('');
+    if (!form.price) return setError('Informe o preço');
+    setSaving(true);
+    try {
+      const body = {
+        categoryId: form.categoryId,
+        name: form.name.trim(),
+        description: form.description.trim() || null,
+        imageUrl: form.imageUrl.trim() || null,
+        priceCents: parseBRL(form.price),
+        promoPriceCents: form.promo ? parseBRL(form.promo) : null,
+        sku: form.sku.trim() || null,
+        serves: form.serves ? Number(form.serves) : null,
+        showInCatalog: form.showInCatalog,
+        isAvailable: form.isAvailable,
+        optionGroupIds: groupIds,
+      };
+      if (product) await api(`/products/${product.id}`, { method: 'PATCH', json: body });
+      else await api(`/stores/${storeId}/products`, { method: 'POST', json: body });
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (!product || !confirm(`Excluir o produto "${product.name}"? Pedidos antigos continuam com o nome e o preço registrados.`)) return;
+    await api(`/products/${product.id}`, { method: 'DELETE' });
+    onDeleted();
+  }
+
+  return (
+    <Modal
+      title={product ? 'Editar produto' : 'Novo produto'}
+      onClose={onClose}
+      footer={
+        <>
+          {product && (
+            <Button variant="danger" className="mr-auto" onClick={remove}>
+              Excluir produto
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={save} disabled={saving || !form.name.trim()}>
+            {saving ? 'Salvando…' : 'Salvar produto'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
+          <div className="flex flex-col gap-4">
+            <Field label="Nome">
+              <Input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="ex.: Pizza Calabresa" />
+            </Field>
+            <Field label="Descrição">
+              <Textarea
+                value={form.description}
+                onChange={(e) => set('description', e.target.value)}
+                placeholder="Ingredientes, tamanho, detalhes que ajudam o cliente a escolher"
+              />
+            </Field>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-zinc-700">Foto</span>
+            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50 text-xs text-zinc-400">
+              {form.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.imageUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                'sem foto'
+              )}
+            </div>
+          </div>
+        </div>
+
+        <Field label="URL da foto" hint="Upload de imagens entra num próximo passo">
+          <Input type="url" value={form.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://…" />
+        </Field>
+
+        <div className="grid gap-4 sm:grid-cols-4">
+          <Field label="Categoria" className="sm:col-span-2">
+            <Select value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Preço (R$)">
+            <Input inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => set('price', e.target.value)} />
+          </Field>
+          <Field label="Promoção (R$)" hint="opcional">
+            <Input inputMode="decimal" placeholder="—" value={form.promo} onChange={(e) => set('promo', e.target.value)} />
+          </Field>
+          <Field label="Código / SKU" className="sm:col-span-2" hint="opcional, para PDV ou marketplaces">
+            <Input value={form.sku} onChange={(e) => set('sku', e.target.value)} />
+          </Field>
+          <Field label="Serve (pessoas)" hint="opcional">
+            <Input type="number" min={1} value={form.serves} onChange={(e) => set('serves', e.target.value)} />
+          </Field>
+        </div>
+
+        <div className="flex flex-wrap gap-6">
+          <Checkbox label="Mostrar no catálogo online" checked={form.showInCatalog} onChange={(e) => set('showInCatalog', e.target.checked)} />
+          <Checkbox label="Disponível (desmarque se esgotou)" checked={form.isAvailable} onChange={(e) => set('isAvailable', e.target.checked)} />
+        </div>
+
+        <section className="rounded-xl border border-zinc-200 p-4">
+          <h3 className="mb-1 font-medium">Complementos</h3>
+          <p className="mb-3 text-sm text-zinc-500">
+            Grupos que o cliente vê ao escolher este produto, nesta ordem. Crie e edite grupos na aba Complementos.
+          </p>
+          <ul className="mb-3 flex flex-col gap-2">
+            {groupIds.map((id, i) => {
+              const g = groupById.get(id);
+              if (!g) return null;
+              return (
+                <li key={id} className="flex items-center gap-3 rounded-lg bg-zinc-50 px-3 py-2 text-sm">
+                  <span className="font-medium">{g.name}</span>
+                  <Badge tone={g.minSelect > 0 ? 'amber' : 'zinc'}>{describeGroupRule(g)}</Badge>
+                  <span className="truncate text-zinc-500">{g.options.map((o) => o.name).join(', ')}</span>
+                  <span className="ml-auto flex shrink-0 text-zinc-400">
+                    <button type="button" aria-label="Subir" onClick={() => moveGroup(i, -1)} className="px-1 hover:text-zinc-800">
+                      ↑
+                    </button>
+                    <button type="button" aria-label="Descer" onClick={() => moveGroup(i, 1)} className="px-1 hover:text-zinc-800">
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remover grupo do produto"
+                      onClick={() => setGroupIds((x) => x.filter((y) => y !== id))}
+                      className="px-1 hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {available.length > 0 ? (
+            <Select value="" onChange={(e) => e.target.value && setGroupIds((x) => [...x, e.target.value])} className="w-full">
+              <option value="">+ Adicionar grupo de complementos…</option>
+              {available.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name} ({describeGroupRule(g)})
+                </option>
+              ))}
+            </Select>
+          ) : (
+            optionGroups.length === 0 && <p className="text-sm text-zinc-400">Nenhum grupo cadastrado ainda.</p>
+          )}
+        </section>
+
+        <Alert>{error}</Alert>
+      </div>
+    </Modal>
+  );
+}

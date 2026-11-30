@@ -1,0 +1,341 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { ICON, OrderTypeIcon, StickyNote } from '@/components/icons';
+import { Alert, Button, Modal } from '@/components/ui';
+import { api, formatBRL } from '@/lib/api';
+import {
+  ALLOWED,
+  CHANNEL,
+  NEXT,
+  PAYMENT_LABEL,
+  STATUS_LABEL,
+  TYPE_LABEL,
+  clock,
+  formatPhone,
+  type BoardOrder,
+  type OrderDetail as Detail,
+  type OrderStatus,
+} from '@/lib/orders';
+
+const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
+
+export function OrderDetailModal({
+  orderId,
+  storeName,
+  onClose,
+  onChanged,
+  startWithCancel,
+}: {
+  orderId: string;
+  storeName: string;
+  onClose: () => void;
+  onChanged: (o: BoardOrder) => void;
+  startWithCancel?: boolean;
+}) {
+  const router = useRouter();
+  const [order, setOrder] = useState<Detail | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(!!startWithCancel);
+  const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    api<Detail>(`/orders/${orderId}`)
+      .then(setOrder)
+      .catch((e) => setError(e.message));
+  }, [orderId]);
+
+  async function move(status: OrderStatus, cancelReason?: string) {
+    setBusy(true);
+    setError('');
+    try {
+      const o = await api<Detail>(`/orders/${orderId}/status`, { method: 'PUT', json: { status, reason: cancelReason } });
+      setOrder(o);
+      onChanged(o);
+      setCancelling(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePaid() {
+    if (!order) return;
+    const o = await api<Detail>(`/orders/${orderId}/paid`, { method: 'PUT', json: { isPaid: !order.isPaid } });
+    setOrder(o);
+    onChanged(o);
+  }
+
+  if (!order) {
+    return (
+      <Modal title="Pedido" onClose={onClose}>
+        {error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando…</p>}
+      </Modal>
+    );
+  }
+
+  const next = NEXT[order.status];
+  // etapa anterior (para corrigir clique errado)
+  const PREV: Partial<Record<OrderStatus, OrderStatus>> = { preparing: 'placed', dispatch: 'preparing', completed: 'dispatch' };
+  const back = PREV[order.status];
+  const canCancel = ALLOWED[order.status].includes('cancelled');
+  const phone = order.customerPhone?.replace(/\D/g, '');
+
+  return (
+    <Modal
+      title={`Pedido #${order.number}`}
+      onClose={onClose}
+      footer={
+        cancelling ? undefined : (
+          <>
+            {canCancel && (
+              <Button variant="danger" className="mr-auto" onClick={() => setCancelling(true)}>
+                Cancelar pedido
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => printOrder(order, storeName)}>
+              Imprimir
+            </Button>
+            {order.status !== 'completed' && order.status !== 'cancelled' && (
+              <Button variant="ghost" onClick={() => router.push(`/painel/pedidos/${order.id}/editar`)}>
+                Editar
+              </Button>
+            )}
+            {back && (
+              <Button variant="ghost" disabled={busy} onClick={() => move(back)}>
+                ← Voltar para {STATUS_LABEL[back]}
+              </Button>
+            )}
+            {next && (
+              <Button disabled={busy} onClick={() => move(next.to)}>
+                {next.label(order)} →
+              </Button>
+            )}
+          </>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CHANNEL[order.channel].className}`}>{CHANNEL[order.channel].label}</span>
+          <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{STATUS_LABEL[order.status]}</span>
+          <span className="flex items-center gap-1 text-zinc-700">
+            <OrderTypeIcon type={order.type} />
+            {TYPE_LABEL[order.type]}
+          </span>
+          <span className="ml-auto text-zinc-500">Feito às {clock(order.placedAt)}</span>
+        </div>
+
+        {cancelling && (
+          <section className="rounded-xl border border-red-200 bg-red-50 p-4">
+            <h3 className="mb-2 font-medium text-red-800">Por que cancelar?</h3>
+            <div className="mb-3 flex flex-wrap gap-2">
+              {CANCEL_REASONS.map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setReason(r)}
+                  className={`rounded-full px-3 py-1 text-xs ${reason === r ? 'bg-red-600 text-white' : 'bg-white text-red-800 ring-1 ring-red-200'}`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ou escreva o motivo"
+              className="w-full rounded-lg border border-red-200 bg-white px-3 py-2 outline-none"
+            />
+            <p className="mt-2 text-xs text-red-700">O cliente vê este motivo na página de acompanhamento.</p>
+            <div className="mt-3 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setCancelling(false)}>
+                Voltar
+              </Button>
+              <Button className="bg-red-600! text-white!" disabled={busy || !reason.trim()} onClick={() => move('cancelled', reason)}>
+                Confirmar cancelamento
+              </Button>
+            </div>
+          </section>
+        )}
+
+        <section className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <h3 className="mb-1 font-medium">Cliente</h3>
+            <p>{order.customerName}</p>
+            {phone && (
+              <p className="flex gap-3">
+                <a href={`tel:${phone}`} className="text-zinc-600 hover:underline">
+                  {formatPhone(order.customerPhone)}
+                </a>
+                <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="font-medium text-emerald-700 hover:underline">
+                  WhatsApp
+                </a>
+              </p>
+            )}
+          </div>
+          <div>
+            <h3 className="mb-1 font-medium">{order.type === 'delivery' ? 'Entrega' : order.type === 'dine_in' ? 'Mesa' : 'Retirada'}</h3>
+            {order.deliveryAddress ? (
+              <p className="text-zinc-700">
+                {order.deliveryAddress.street}, {order.deliveryAddress.number}
+                {order.deliveryAddress.complement && ` – ${order.deliveryAddress.complement}`}
+                <br />
+                {order.deliveryAddress.neighborhood}, {order.deliveryAddress.city}
+                {order.deliveryAddress.reference && (
+                  <>
+                    <br />
+                    <span className="text-zinc-500">Ref.: {order.deliveryAddress.reference}</span>
+                  </>
+                )}
+                <br />
+                <a
+                  className="text-xs text-brand hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    `${order.deliveryAddress.street}, ${order.deliveryAddress.number}, ${order.deliveryAddress.neighborhood}, ${order.deliveryAddress.city}`,
+                  )}`}
+                >
+                  Abrir no mapa
+                </a>
+              </p>
+            ) : order.tableLabel ? (
+              <p>Mesa/comanda {order.tableLabel}</p>
+            ) : (
+              <p className="text-zinc-600">Cliente retira no balcão</p>
+            )}
+            {order.estimatedDeliveryAt && <p className="mt-1 text-xs text-zinc-500">Prometido até {clock(order.estimatedDeliveryAt)}</p>}
+          </div>
+        </section>
+
+        <section>
+          <h3 className="mb-2 font-medium">Itens</h3>
+          <ul className="divide-y divide-zinc-100 rounded-xl ring-1 ring-zinc-200">
+            {order.items.map((i) => (
+              <li key={i.id} className="flex justify-between gap-3 px-3 py-2">
+                <div>
+                  <div className="font-medium">
+                    {i.quantity}x {i.name}
+                  </div>
+                  {i.options.map((o, k) => (
+                    <div key={k} className="text-zinc-600">
+                      <span className="text-zinc-400">{o.groupName}:</span> {o.quantity > 1 && `${o.quantity}x `}
+                      {o.name}
+                    </div>
+                  ))}
+                  {i.notes && (
+                    <div className="mt-1 flex items-start gap-1.5 rounded bg-zinc-100 px-2 py-1 text-zinc-800">
+                      <StickyNote aria-hidden strokeWidth={1.75} className={ICON + ' mt-0.5'} />
+                      {i.notes}
+                    </div>
+                  )}
+                </div>
+                <span className="shrink-0">{formatBRL(i.totalCents)}</span>
+              </li>
+            ))}
+          </ul>
+          {order.notes && (
+            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-zinc-800">
+              <StickyNote aria-hidden strokeWidth={1.75} className={ICON + ' mt-0.5'} />
+              <span>Observação do pedido: {order.notes}</span>
+            </p>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3">
+          <Line label="Subtotal" value={formatBRL(order.subtotalCents)} />
+          {order.deliveryFeeCents > 0 && <Line label="Taxa de entrega" value={formatBRL(order.deliveryFeeCents)} />}
+          {order.discountCents > 0 && <Line label="Desconto" value={`− ${formatBRL(order.discountCents)}`} />}
+          <Line label={<strong>Total</strong>} value={<strong>{formatBRL(order.totalCents)}</strong>} />
+          <div className="mt-1 flex items-center justify-between border-t border-zinc-200 pt-2">
+            <span>
+              {order.paymentMethod ? PAYMENT_LABEL[order.paymentMethod] : 'Pagamento não informado'}
+              {order.changeForCents ? (
+                <span className="text-zinc-600">
+                  {' '}
+                  · troco para {formatBRL(order.changeForCents)} (levar {formatBRL(order.changeForCents - order.totalCents)})
+                </span>
+              ) : null}
+            </span>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={order.isPaid} onChange={togglePaid} className="h-4 w-4 accent-[var(--brand-primary)]" />
+              Pago
+            </label>
+          </div>
+        </section>
+
+        {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
+        <Alert>{error}</Alert>
+
+        <details className="text-xs text-zinc-500">
+          <summary className="cursor-pointer">Histórico</summary>
+          <ul className="mt-2 flex flex-col gap-1">
+            {order.history.map((h, i) => (
+              <li key={i}>
+                {clock(h.createdAt)} · {h.fromStatus ? `${STATUS_LABEL[h.fromStatus]} → ` : ''}
+                {STATUS_LABEL[h.toStatus]}
+                {h.changedByName ? ` · ${h.changedByName}` : h.fromStatus ? '' : ' · cliente'}
+                {h.reason ? ` · ${h.reason}` : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
+    </Modal>
+  );
+}
+
+function Line({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
+  return (
+    <div className="flex justify-between">
+      <span className="text-zinc-600">{label}</span>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Comanda para impressora térmica (80 mm) ou comum. */
+export function printOrder(o: BoardOrder, storeName: string) {
+  const w = window.open('', '_blank', 'width=360,height=720');
+  if (!w) return;
+  const money = (c: number) => esc(formatBRL(c));
+  const items = o.items
+    .map(
+      (i) => `<div class="row"><b>${i.quantity}x ${esc(i.name)}</b><span>${money(i.totalCents)}</span></div>
+        ${i.options.map((op) => `<div class="opt">- ${op.quantity > 1 ? `${op.quantity}x ` : ''}${esc(op.name)}</div>`).join('')}
+        ${i.notes ? `<div class="note">OBS: ${esc(i.notes)}</div>` : ''}`,
+    )
+    .join('');
+  const addr = o.deliveryAddress
+    ? `${esc(o.deliveryAddress.street)}, ${esc(o.deliveryAddress.number)}${o.deliveryAddress.complement ? ` - ${esc(o.deliveryAddress.complement)}` : ''}<br>${esc(o.deliveryAddress.neighborhood)}${o.deliveryAddress.reference ? `<br>Ref: ${esc(o.deliveryAddress.reference)}` : ''}`
+    : o.tableLabel
+      ? `Mesa/comanda ${esc(o.tableLabel)}`
+      : 'RETIRADA NO BALCÃO';
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
+  <style>
+    /* retrato sempre; a largura do papel vem da impressora (térmica 80 mm ou A4) */
+    @page { size: portrait; margin: 4mm }
+    body { font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; width: 72mm; margin: 0 auto; color: #000 }
+    h1 { font-size: 22px; margin: 0; text-align: center } h2 { font-size: 13px; margin: 0 0 6px; text-align: center; font-weight: normal }
+    hr { border: 0; border-top: 1px dashed #000; margin: 6px 0 }
+    .row { display: flex; justify-content: space-between; gap: 8px } .opt { padding-left: 10px } .note { padding-left: 10px; font-weight: bold }
+    .big { font-size: 15px; font-weight: bold }
+  </style></head><body>
+  <h1>#${o.number}</h1><h2>${esc(storeName)} · ${esc(CHANNEL[o.channel].label)}<br>${new Date(o.placedAt).toLocaleString('pt-BR')}</h2>
+  <hr><div class="big">${esc(TYPE_LABEL[o.type])}</div>
+  <div>${esc(o.customerName)}${o.customerPhone ? ` · ${esc(formatPhone(o.customerPhone))}` : ''}</div><div>${addr}</div>
+  <hr>${items}<hr>
+  <div class="row"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
+  ${o.deliveryFeeCents ? `<div class="row"><span>Entrega</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
+  <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
+  <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
+  ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}
+  <script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script>
+  </body></html>`);
+  w.document.close();
+}

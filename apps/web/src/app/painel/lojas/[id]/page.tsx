@@ -1,0 +1,108 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { NeighborhoodsEditor } from '@/components/neighborhoods-editor';
+import { OpeningHoursEditor } from '@/components/opening-hours-editor';
+import { StoreForm } from '@/components/store-form';
+import { Alert, Button } from '@/components/ui';
+import { api, type Store } from '@/lib/api';
+import { useBrand } from '@/lib/brand';
+
+const TABS = [
+  { id: 'dados', label: 'Dados e endereço' },
+  { id: 'horarios', label: 'Horários' },
+  { id: 'bairros', label: 'Bairros e taxas' },
+] as const;
+
+function StoreDetail() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const tab = useSearchParams().get('aba') ?? 'dados';
+  const [store, setStore] = useState<Store | null>(null);
+  const [error, setError] = useState('');
+  const { branding } = useBrand();
+
+  const load = useCallback(() => api<Store>(`/stores/${id}`).then(setStore).catch((e) => setError(e.message)), [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function togglePause() {
+    if (!store) return;
+    setStore(await api<Store>(`/stores/${id}/paused`, { method: 'PUT', json: { isPaused: !store.isPaused } }));
+  }
+
+  if (error) return <Alert>{error}</Alert>;
+  if (!store) return <p className="text-zinc-500">Carregando…</p>;
+
+  return (
+    <div className="mx-auto flex max-w-4xl flex-col gap-6">
+      <div>
+        <Link href="/painel" className="text-sm text-zinc-500 hover:underline">
+          ← Lojas
+        </Link>
+        <header className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{store.name}</h1>
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+              store.isPaused ? 'bg-amber-100 text-amber-800' : store.isOpenNow ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-100 text-zinc-600'
+            }`}
+          >
+            {store.isPaused ? 'Pausada' : store.isOpenNow ? 'Aberta agora' : 'Fechada agora'}
+          </span>
+          {branding?.slug && (
+            <a
+              href={`/c/${branding.slug}/${store.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-auto text-sm font-medium text-brand hover:underline"
+            >
+              Ver catálogo ↗
+            </a>
+          )}
+          <Button variant="ghost" className={branding?.slug ? '' : 'ml-auto'} onClick={togglePause}>
+            {store.isPaused ? 'Retomar pedidos' : 'Pausar pedidos'}
+          </Button>
+        </header>
+      </div>
+
+      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-zinc-200 px-4 md:mx-0 md:px-0">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => router.replace(`/painel/lojas/${id}?aba=${t.id}`)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm ${
+              tab === t.id ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'dados' && (
+        <StoreForm
+          initial={store}
+          submitLabel="Salvar alterações"
+          onSubmit={async (data) => {
+            setStore(await api<Store>(`/stores/${id}`, { method: 'PATCH', json: data }));
+          }}
+        />
+      )}
+      {tab === 'horarios' && (
+        <OpeningHoursEditor storeId={id} initialHours={store.openingHours} initialSpecial={store.specialHours} />
+      )}
+      {tab === 'bairros' && <NeighborhoodsEditor storeId={id} defaultCity={store.city} />}
+    </div>
+  );
+}
+
+export default function StoreDetailPage() {
+  return (
+    <Suspense>
+      <StoreDetail />
+    </Suspense>
+  );
+}

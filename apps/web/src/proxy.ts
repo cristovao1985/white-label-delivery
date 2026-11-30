@@ -1,0 +1,47 @@
+import { NextResponse, type NextRequest } from 'next/server';
+
+/**
+ * Catálogo white label por endereço:
+ *   pizzaria.suaplataforma.com.br/centro  -> /c/pizzaria/centro          (subdomínio = slug do cliente)
+ *   pedidos.pizzariax.com.br/centro       -> /c/pedidos.pizzariax.com.br/centro (domínio próprio; a API resolve)
+ *   pizzaria.localhost:3000/centro        -> /c/pizzaria/centro          (desenvolvimento)
+ *
+ * O painel continua no domínio principal (PLATFORM_HOSTS).
+ */
+const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? 'suaplataforma.com.br';
+const PLATFORM_HOSTS = new Set(
+  (process.env.PLATFORM_HOSTS ?? `localhost,127.0.0.1,${ROOT_DOMAIN},www.${ROOT_DOMAIN},app.${ROOT_DOMAIN}`).split(',').map((h) => h.trim()),
+);
+// Caminhos do painel que não viram catálogo, mesmo num domínio de cliente
+const PANEL_PATHS = ['/painel', '/entrar', '/cadastro', '/c/'];
+
+function tenantKeyFromHost(host: string): string | null {
+  if (PLATFORM_HOSTS.has(host)) return null;
+  if (host.endsWith(`.${ROOT_DOMAIN}`)) return host.slice(0, -ROOT_DOMAIN.length - 1);
+  if (host.endsWith('.localhost')) return host.slice(0, -'.localhost'.length);
+  return host; // domínio próprio
+}
+
+export function proxy(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  // nunca confiar neste cabeçalho vindo de fora
+  headers.delete('x-catalog-base');
+
+  const host = (request.headers.get('host') ?? '').split(':')[0].toLowerCase();
+  const key = tenantKeyFromHost(host);
+  const { pathname } = request.nextUrl;
+
+  if (!key || PANEL_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`))) {
+    return NextResponse.next({ request: { headers } });
+  }
+
+  headers.set('x-catalog-base', '');
+  const url = request.nextUrl.clone();
+  url.pathname = `/c/${encodeURIComponent(key)}${pathname === '/' ? '' : pathname}`;
+  return NextResponse.rewrite(url, { request: { headers } });
+}
+
+export const config = {
+  // tudo, menos arquivos internos do Next e arquivos estáticos
+  matcher: ['/((?!_next/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
+};

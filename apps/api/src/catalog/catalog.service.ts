@@ -1,0 +1,388 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { sql } from 'kysely';
+import { DatabaseService, Trx } from '../db/database.service';
+import { isOpenAt } from '../stores/opening-hours';
+import { PlaceOrderDto } from './catalog.dto';
+import { CartError, priceCart } from './pricing';
+import { loadPricingData } from './pricing-data';
+import { insertOrderItems } from '../orders/order-items';
+
+const PUBLIC_STORE_COLUMNS = [
+  'id',
+  'name',
+  'slug',
+  'phone',
+  'street',
+  'number',
+  'neighborhood',
+  'city',
+  'state',
+  'timezone',
+  'acceptsDelivery',
+  'acceptsPickup',
+  'acceptsDineIn',
+  'deliveryTimeMin',
+  'deliveryTimeMax',
+  'pickupTimeMin',
+  'pickupTimeMax',
+  'minOrderCents',
+  'isPaused',
+] as const;
+
+const onlyDigits = (s: string) => s.replace(/\D/g, '');
+
+@Injectable()
+export class CatalogService {
+  constructor(private readonly database: DatabaseService) {}
+
+  // ---------------------------------------------------------------- tenant
+
+  /** Resolve o cliente white label pelo slug (subdomínio) ou pelo domínio próprio. */
+  private async resolveTenant(key: string) {
+    const tenant = await this.database.db
+      .selectFrom('tenants')
+      .select(['id', 'slug'])
+      .where((eb) => eb.or([eb('slug', '=', key.toLowerCase()), eb('customDomain', '=', key.toLowerCase())]))
+      .where('isActive', '=', true)
+      .executeTakeFirst();
+    if (!tenant) throw new NotFoundException('Loja não encontrada');
+    return tenant;
+  }
+
+  private branding(trx: Trx, tenantId: string) {
+    return trx
+      .selectFrom('tenantBranding')
+      .select(['displayName', 'logoUrl', 'faviconUrl', 'coverUrl', 'primaryColor', 'secondaryColor', 'fontFamily'])
+      .where('tenantId', '=', tenantId)
+      .executeTakeFirstOrThrow();
+  }
+
+  private async hours(trx: Trx, storeIds: string[]) {
+    if (!storeIds.length) return { shifts: [], special: [] };
+    const [shifts, special] = await Promise.all([
+      trx
+        .selectFrom('storeOpeningHours')
+        .select([
+          'storeId',
+          'weekday',
+          sql<string>`to_char(opens_at, 'HH24:MI')`.as('opensAt'),
+          sql<string>`to_char(closes_at, 'HH24:MI')`.as('closesAt'),
+        ])
+        .where('storeId', 'in', storeIds)
+        .orderBy('weekday')
+        .orderBy('opensAt')
+        .execute(),
+      trx
+        .selectFrom('storeSpecialHours')
+        .select([
+          'storeId',
+          sql<string>`to_char(date, 'YYYY-MM-DD')`.as('date'),
+          'isClosed',
+          sql<string | null>`to_char(opens_at, 'HH24:MI')`.as('opensAt'),
+          sql<string | null>`to_char(closes_at, 'HH24:MI')`.as('closesAt'),
+        ])
+        .where('storeId', 'in', storeIds)
+        .where('date', '>=', sql<Date>`current_date - 1`)
+        .execute(),
+    ]);
+    return { shifts, special };
+  }
+
+  private isOpen(store: { id: string; timezone: string; isPaused: boolean }, h: Awaited<ReturnType<CatalogService['hours']>>) {
+    if (store.isPaused) return false;
+    return isOpenAt(
+      new Date(),
+      store.timezone,
+      h.shifts.filter((s) => s.storeId === store.id),
+      h.special.filter((s) => s.storeId === store.id),
+    );
+  }
+
+  // ----------------------------------------------------------------- lojas
+
+  async getTenant(key: string) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const [branding, stores] = await Promise.all([
+        this.branding(trx, tenant.id),
+        trx.selectFrom('stores').select(PUBLIC_STORE_COLUMNS).where('isActive', '=', true).orderBy('name').execute(),
+      ]);
+      const h = await this.hours(trx, stores.map((s) => s.id));
+      return {
+        slug: tenant.slug,
+        branding,
+        stores: stores.map(({ id, timezone, ...s }) => ({ ...s, isOpenNow: this.isOpen({ id, timezone, isPaused: s.isPaused }, h) })),
+      };
+    });
+  }
+
+  // -------------------------------------------------------------- cardápio
+
+  async getStoreMenu(key: string, storeSlug: string) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const store = await this.findStore(trx, storeSlug);
+      const [branding, h, categories, products, links, groups, options, neighborhoods] = await Promise.all([
+        this.branding(trx, tenant.id),
+        this.hours(trx, [store.id]),
+        trx
+          .selectFrom('categories')
+          .select(['id', 'name', 'description'])
+          .where('storeId', '=', store.id)
+          .where('isActive', '=', true)
+          .orderBy('sortOrder')
+          .execute(),
+        trx
+          .selectFrom('products')
+          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'serves', 'isAvailable'])
+          .where('storeId', '=', store.id)
+          .where('showInCatalog', '=', true)
+          .orderBy('sortOrder')
+          .execute(),
+        trx
+          .selectFrom('productOptionGroups as pog')
+          .innerJoin('products as p', 'p.id', 'pog.productId')
+          .select(['pog.productId', 'pog.groupId'])
+          .where('p.storeId', '=', store.id)
+          .orderBy('pog.sortOrder')
+          .execute(),
+        trx.selectFrom('optionGroups').select(['id', 'name', 'minSelect', 'maxSelect']).where('storeId', '=', store.id).execute(),
+        trx
+          .selectFrom('options as o')
+          .innerJoin('optionGroups as g', 'g.id', 'o.groupId')
+          .select(['o.id', 'o.groupId', 'o.name', 'o.description', 'o.priceCents', 'o.maxQuantity', 'o.isAvailable'])
+          .where('g.storeId', '=', store.id)
+          .orderBy('o.sortOrder')
+          .execute(),
+        store.acceptsDelivery
+          ? trx
+              .selectFrom('deliveryNeighborhoods')
+              .select(['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin'])
+              .where('storeId', '=', store.id)
+              .where('isActive', '=', true)
+              .orderBy('name')
+              .execute()
+          : Promise.resolve([]),
+      ]);
+
+      const { id, ...publicStore } = store;
+      return {
+        tenantSlug: tenant.slug,
+        branding,
+        store: {
+          ...publicStore,
+          isOpenNow: this.isOpen({ id, timezone: store.timezone, isPaused: store.isPaused }, h),
+          openingHours: h.shifts.map(({ storeId: _s, ...rest }) => rest),
+        },
+        categories: categories
+          .map((c) => ({
+            ...c,
+            products: products
+              .filter((p) => p.categoryId === c.id)
+              .map(({ categoryId: _c, ...p }) => ({
+                ...p,
+                optionGroupIds: links.filter((l) => l.productId === p.id).map((l) => l.groupId),
+              })),
+          }))
+          .filter((c) => c.products.length > 0),
+        optionGroups: groups.map((g) => ({
+          ...g,
+          options: options.filter((o) => o.groupId === g.id).map(({ groupId: _g, ...o }) => o),
+        })),
+        neighborhoods,
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------- pedido
+
+  async placeOrder(key: string, storeSlug: string, dto: PlaceOrderDto) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const store = await this.findStore(trx, storeSlug);
+      const h = await this.hours(trx, [store.id]);
+
+      // 1. loja aberta e modalidade aceita
+      if (!this.isOpen(store, h)) throw new UnprocessableEntityException('A loja está fechada no momento');
+      const accepts = { delivery: store.acceptsDelivery, pickup: store.acceptsPickup, dine_in: store.acceptsDineIn }[dto.type];
+      if (!accepts) throw new UnprocessableEntityException('A loja não aceita esta modalidade de pedido');
+
+      // 2. carrinho: preços e regras de complementos calculados aqui
+      const { products, groups } = await loadPricingData(trx, store.id, dto.items.map((i) => i.productId));
+      let cart: ReturnType<typeof priceCart>;
+      try {
+        cart = priceCart(dto.items, products, groups);
+      } catch (e) {
+        if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
+        throw e;
+      }
+
+      // 3. entrega: bairro, taxa e pedido mínimo
+      let deliveryFeeCents = 0;
+      let minOrderCents = store.minOrderCents;
+      let extraTimeMin = 0;
+      let neighborhood: { id: string; name: string; city: string } | null = null;
+      if (dto.type === 'delivery') {
+        if (!dto.address) throw new BadRequestException('Informe o endereço de entrega');
+        const n = await trx
+          .selectFrom('deliveryNeighborhoods')
+          .select(['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin'])
+          .where('id', '=', dto.address.neighborhoodId)
+          .where('storeId', '=', store.id)
+          .where('isActive', '=', true)
+          .executeTakeFirst();
+        if (!n) throw new UnprocessableEntityException('A loja não entrega neste bairro');
+        neighborhood = n;
+        deliveryFeeCents = n.feeCents;
+        minOrderCents = n.minOrderCents ?? store.minOrderCents;
+        extraTimeMin = n.extraTimeMin;
+      }
+      if (cart.subtotalCents < minOrderCents) {
+        throw new UnprocessableEntityException(`O pedido mínimo é de R$ ${(minOrderCents / 100).toFixed(2).replace('.', ',')}`);
+      }
+
+      const totalCents = cart.subtotalCents + deliveryFeeCents;
+      if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
+        throw new ConflictException({ message: 'Os preços mudaram. Revise o carrinho.', totalCents });
+      }
+      if (dto.paymentMethod === 'cash' && dto.changeForCents !== undefined && dto.changeForCents < totalCents) {
+        throw new BadRequestException('O troco deve ser para um valor maior que o total');
+      }
+
+      // 4. cliente (um cadastro por telefone em cada tenant)
+      const phone = onlyDigits(dto.customer.phone);
+      const customer = await trx
+        .insertInto('customers')
+        .values({ tenantId: tenant.id, name: dto.customer.name.trim(), phone })
+        .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name: dto.customer.name.trim() }))
+        .returning('id')
+        .executeTakeFirstOrThrow();
+
+      // 5. pedido
+      const now = Date.now();
+      const minutes = (m: number) => new Date(now + m * 60_000);
+      const readyIn = dto.type === 'delivery' ? store.deliveryTimeMin : store.pickupTimeMin;
+      const doneIn = dto.type === 'delivery' ? store.deliveryTimeMax + extraTimeMin : store.pickupTimeMax;
+      const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${store.id}) AS n`
+        .execute(trx)
+        .then((r) => r.rows[0]);
+
+      const order = await trx
+        .insertInto('orders')
+        .values({
+          tenantId: tenant.id,
+          storeId: store.id,
+          number,
+          channel: 'catalog',
+          type: dto.type,
+          customerId: customer.id,
+          customerName: dto.customer.name.trim(),
+          customerPhone: phone,
+          deliveryAddress:
+            dto.type === 'delivery' && dto.address && neighborhood
+              ? {
+                  zipCode: dto.address.zipCode ?? null,
+                  street: dto.address.street.trim(),
+                  number: dto.address.number.trim(),
+                  complement: dto.address.complement?.trim() || null,
+                  reference: dto.address.reference?.trim() || null,
+                  neighborhood: neighborhood.name,
+                  city: neighborhood.city,
+                  state: store.state,
+                }
+              : null,
+          neighborhoodId: neighborhood?.id ?? null,
+          // mesa é opcional: o cliente pode não saber o número (a equipe localiza pelo nome)
+          tableLabel: dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null,
+          subtotalCents: cart.subtotalCents,
+          deliveryFeeCents,
+          totalCents,
+          paymentMethod: dto.paymentMethod,
+          changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
+          notes: dto.notes?.trim() || null,
+          estimatedReadyAt: minutes(readyIn),
+          estimatedDeliveryAt: minutes(doneIn),
+        })
+        .returning(['id', 'number'])
+        .executeTakeFirstOrThrow();
+
+      await insertOrderItems(trx, tenant.id, order.id, cart.items);
+
+      return { id: order.id, number: order.number, totalCents };
+    });
+  }
+
+  /** Acompanhamento público do pedido (o id é um UUID aleatório, difícil de adivinhar). */
+  async getOrder(key: string, orderId: string) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const order = await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .select([
+          'o.id',
+          'o.number',
+          'o.status',
+          'o.type',
+          'o.customerName',
+          'o.deliveryAddress',
+          'o.tableLabel',
+          'o.subtotalCents',
+          'o.deliveryFeeCents',
+          'o.discountCents',
+          'o.totalCents',
+          'o.paymentMethod',
+          'o.changeForCents',
+          'o.notes',
+          'o.cancelReason',
+          'o.placedAt',
+          'o.preparingAt',
+          'o.dispatchedAt',
+          'o.completedAt',
+          'o.cancelledAt',
+          'o.estimatedDeliveryAt',
+          's.name as storeName',
+          's.slug as storeSlug',
+          's.phone as storePhone',
+        ])
+        .where('o.id', '=', orderId)
+        .where('o.channel', '=', 'catalog')
+        .executeTakeFirst();
+      if (!order) throw new NotFoundException('Pedido não encontrado');
+
+      const items = await trx
+        .selectFrom('orderItems')
+        .select(['id', 'name', 'quantity', 'unitPriceCents', 'totalCents', 'notes'])
+        .where('orderId', '=', orderId)
+        .execute();
+      const options = items.length
+        ? await trx
+            .selectFrom('orderItemOptions')
+            .select(['orderItemId', 'groupName', 'name', 'quantity'])
+            .where(
+              'orderItemId',
+              'in',
+              items.map((i) => i.id),
+            )
+            .execute()
+        : [];
+      return {
+        ...order,
+        items: items.map(({ id, ...i }) => ({ ...i, options: options.filter((o) => o.orderItemId === id).map(({ orderItemId: _o, ...o }) => o) })),
+      };
+    });
+  }
+
+  // -------------------------------------------------------------- internos
+
+  private async findStore(trx: Trx, slug: string) {
+    const store = await trx
+      .selectFrom('stores')
+      .select(PUBLIC_STORE_COLUMNS)
+      .where('slug', '=', slug)
+      .where('isActive', '=', true)
+      .executeTakeFirst();
+    if (!store) throw new NotFoundException('Loja não encontrada');
+    return store;
+  }
+}

@@ -1,0 +1,166 @@
+'use client';
+
+import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+export function Button({
+  variant = 'primary',
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }) {
+  return (
+    <button
+      {...props}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50',
+        variant === 'primary' && 'bg-brand text-brand-contrast hover:brightness-95',
+        variant === 'ghost' && 'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50',
+        variant === 'danger' && 'text-red-600 hover:bg-red-50',
+        className,
+      )}
+    />
+  );
+}
+
+export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cx('flex flex-col gap-1 text-sm', className)}>
+      <span className="font-medium text-zinc-700">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-zinc-500">{hint}</span>}
+    </label>
+  );
+}
+
+const inputClass =
+  'rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20';
+
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputClass, className)} />;
+}
+
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cx(inputClass, className)} />;
+}
+
+export function Checkbox({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-zinc-700">
+      <input type="checkbox" {...props} className="h-4 w-4 accent-[var(--brand-primary)]" />
+      {label}
+    </label>
+  );
+}
+
+export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+      {(title || actions) && (
+        <header className="mb-4 flex items-center justify-between gap-4">
+          {title && <h2 className="text-base font-semibold text-zinc-900">{title}</h2>}
+          {actions}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+  wide,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  // celular: tela cheia; computador: janela centralizada
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 sm:p-10"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={cx('flex min-h-full w-full flex-col bg-white shadow-xl sm:min-h-0 sm:rounded-2xl', wide ? 'sm:max-w-4xl' : 'sm:max-w-2xl')}
+      >
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-100 bg-white px-4 py-3 sm:rounded-t-2xl sm:px-6 sm:py-4">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button onClick={onClose} aria-label="Fechar" className="rounded-lg px-2 text-2xl leading-none text-zinc-400 hover:text-zinc-700">
+            ×
+          </button>
+        </header>
+        <div className="flex-1 px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && (
+          <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-zinc-100 bg-white px-4 py-3 sm:rounded-b-2xl sm:px-6 sm:py-4">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Badge({ tone = 'zinc', children }: { tone?: 'zinc' | 'amber' | 'emerald' | 'red' | 'brand'; children: ReactNode }) {
+  const tones = {
+    zinc: 'bg-zinc-100 text-zinc-600',
+    amber: 'bg-amber-100 text-amber-800',
+    emerald: 'bg-emerald-100 text-emerald-800',
+    red: 'bg-red-100 text-red-700',
+    brand: 'bg-brand/15 text-zinc-800',
+  };
+  return <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>;
+}
+
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      onClick={() => onChange(!checked)}
+      className={cx('relative h-5 w-9 shrink-0 rounded-full transition', checked ? 'bg-brand' : 'bg-zinc-300')}
+    >
+      <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+    </button>
+  );
+}
+
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={cx(inputClass, 'min-h-20', className)} />;
+}
+
+export function Alert({ kind = 'error', children }: { kind?: 'error' | 'success'; children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <p
+      className={cx(
+        'whitespace-pre-line rounded-lg px-3 py-2 text-sm',
+        kind === 'error' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
+      )}
+    >
+      {children}
+    </p>
+  );
+}

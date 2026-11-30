@@ -1,0 +1,85 @@
+import { Body, Controller, Get, MessageEvent, Module, Param, ParseUUIDPipe, Post, Put, Query, Sse, UseGuards } from '@nestjs/common';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { from, interval, map, merge, Observable, switchMap } from 'rxjs';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import type { OrderStatus } from '../db/types';
+import { ManualOrderDto } from './manual-order.dto';
+import { OrderEventsService } from './order-events.service';
+import { OrdersService } from './orders.service';
+
+class SetStatusDto {
+  @IsIn(['placed', 'preparing', 'dispatch', 'completed', 'cancelled']) status: OrderStatus;
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+
+class SetPaidDto {
+  @IsBoolean() isPaid: boolean;
+}
+
+const Uuid = new ParseUUIDPipe();
+
+@Controller()
+@UseGuards(JwtAuthGuard)
+export class OrdersController {
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly events: OrderEventsService,
+  ) {}
+
+  @Get('stores/:storeId/orders/board')
+  board(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('recentHours') recentHours?: string) {
+    const hours = Math.min(Math.max(Number(recentHours) || 12, 1), 72);
+    return this.orders.board(user, storeId, hours);
+  }
+
+  /**
+   * Tempo real (Server-Sent Events). O painel abre com fetch + header Authorization
+   * e recebe um evento a cada pedido criado/alterado, mais um "ping" a cada 25 s.
+   */
+  @Sse('stores/:storeId/orders/stream')
+  stream(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string): Observable<MessageEvent> {
+    return from(this.orders.assertStoreAccess(user, storeId)).pipe(
+      switchMap(() =>
+        merge(
+          this.events.forStore(user.tenantId, storeId).pipe(
+            map(({ tenantId: _t, storeId: _s, ...e }) => ({ type: 'order', data: e }) as MessageEvent),
+          ),
+          interval(25_000).pipe(map(() => ({ type: 'ping', data: { t: Date.now() } }) as MessageEvent)),
+        ),
+      ),
+    );
+  }
+
+  /** Novo pedido lançado pelo gestor/atendente */
+  @Post('stores/:storeId/orders')
+  @Roles('owner', 'manager', 'attendant')
+  create(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: ManualOrderDto) {
+    return this.orders.createManual(user, storeId, dto);
+  }
+
+  /** Alterar itens, entrega, pagamento (pedido em andamento) */
+  @Put('orders/:id')
+  @Roles('owner', 'manager', 'attendant')
+  update(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ManualOrderDto) {
+    return this.orders.updateOrder(user, id, dto);
+  }
+
+  @Get('orders/:id')
+  get(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
+    return this.orders.get(user, id);
+  }
+
+  @Put('orders/:id/status')
+  setStatus(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetStatusDto) {
+    return this.orders.setStatus(user, id, dto.status, dto.reason);
+  }
+
+  @Put('orders/:id/paid')
+  setPaid(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPaidDto) {
+    return this.orders.setPaid(user, id, dto.isPaid);
+  }
+}
+
+@Module({ controllers: [OrdersController], providers: [OrdersService, OrderEventsService] })
+export class OrdersModule {}

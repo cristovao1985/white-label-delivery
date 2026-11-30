@@ -1,0 +1,14 @@
+{
+  "name": "delivery-white-label",
+  "private": true,
+  "packageManager": "pnpm@11.22.0",
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter api db:migrate",
+    "db:types": "pnpm --filter api db:types",
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm -r build"
+  }
+}

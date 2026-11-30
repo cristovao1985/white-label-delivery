@@ -1,0 +1,93 @@
+import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
+import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { DatabaseService } from '../db/database.service';
+
+export class UpdateBrandingDto {
+  @IsOptional() @IsString() @MinLength(2) displayName?: string;
+  @IsOptional() @IsUrl({ require_tld: false }) logoUrl?: string | null;
+  @IsOptional() @IsUrl({ require_tld: false }) faviconUrl?: string | null;
+  @IsOptional() @IsUrl({ require_tld: false }) coverUrl?: string | null;
+  @IsOptional() @IsHexColor() primaryColor?: string;
+  @IsOptional() @IsHexColor() secondaryColor?: string;
+  @IsOptional() @IsString() fontFamily?: string | null;
+  @IsOptional() @IsObject() extra?: Record<string, unknown>;
+}
+
+const BRANDING_COLUMNS = [
+  'displayName',
+  'logoUrl',
+  'faviconUrl',
+  'coverUrl',
+  'primaryColor',
+  'secondaryColor',
+  'fontFamily',
+  'extra',
+] as const;
+
+@Injectable()
+export class BrandingService {
+  constructor(private readonly database: DatabaseService) {}
+
+  get(tenantId: string) {
+    return this.database.withTenant({ tenantId }, (trx) =>
+      trx
+        .selectFrom('tenantBranding as b')
+        .innerJoin('tenants as t', 't.id', 'b.tenantId')
+        .select(BRANDING_COLUMNS.map((c) => `b.${c}` as const))
+        .select('t.slug')
+        .where('b.tenantId', '=', tenantId)
+        .executeTakeFirstOrThrow(),
+    );
+  }
+
+  update(user: AuthUser, dto: UpdateBrandingDto) {
+    return this.database.withTenant(user, (trx) =>
+      trx
+        .updateTable('tenantBranding')
+        .set({ ...dto, extra: dto.extra ? JSON.stringify(dto.extra) : undefined })
+        .where('tenantId', '=', user.tenantId)
+        .returning(BRANDING_COLUMNS)
+        .executeTakeFirstOrThrow(),
+    );
+  }
+
+  /** Usado pelo catálogo e pela tela de login para aplicar a cara do cliente. */
+  async getPublicBySlugOrDomain(slugOrDomain: string) {
+    const tenant = await this.database.db
+      .selectFrom('tenants')
+      .select(['id', 'slug'])
+      .where((eb) => eb.or([eb('slug', '=', slugOrDomain), eb('customDomain', '=', slugOrDomain)]))
+      .where('isActive', '=', true)
+      .executeTakeFirst();
+    if (!tenant) throw new NotFoundException();
+    return this.get(tenant.id);
+  }
+}
+
+@Controller()
+export class BrandingController {
+  constructor(private readonly branding: BrandingService) {}
+
+  @Get('branding')
+  @UseGuards(JwtAuthGuard)
+  get(@CurrentUser() user: AuthUser) {
+    return this.branding.get(user.tenantId);
+  }
+
+  @Put('branding')
+  @UseGuards(JwtAuthGuard)
+  @Roles('owner', 'manager')
+  update(@CurrentUser() user: AuthUser, @Body() dto: UpdateBrandingDto) {
+    return this.branding.update(user, dto);
+  }
+
+  @Get('public/tenants/:slugOrDomain/branding')
+  getPublic(@Param('slugOrDomain') slugOrDomain: string) {
+    return this.branding.getPublicBySlugOrDomain(slugOrDomain);
+  }
+}
+
+@Module({ controllers: [BrandingController], providers: [BrandingService], exports: [BrandingService] })
+export class BrandingModule {}

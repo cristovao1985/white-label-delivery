@@ -1,0 +1,131 @@
+import type { Branding, OpeningHour } from './api';
+
+// Tipos e acesso às rotas públicas do catálogo (sem login)
+
+export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+/** No servidor pode ser um endereço interno (ex.: http://api:3001/api) */
+const SERVER_API_URL = process.env.API_URL ?? PUBLIC_API_URL;
+
+export type PublicBranding = Omit<Branding, 'faviconUrl'> & { faviconUrl: string | null };
+
+export interface PublicStoreSummary {
+  name: string;
+  slug: string;
+  phone: string | null;
+  street: string;
+  number: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  acceptsDelivery: boolean;
+  acceptsPickup: boolean;
+  acceptsDineIn: boolean;
+  deliveryTimeMin: number;
+  deliveryTimeMax: number;
+  pickupTimeMin: number;
+  pickupTimeMax: number;
+  minOrderCents: number;
+  isPaused: boolean;
+  isOpenNow: boolean;
+}
+
+export interface PublicTenant {
+  slug: string;
+  branding: PublicBranding;
+  stores: PublicStoreSummary[];
+}
+
+export interface PublicProduct {
+  id: string;
+  name: string;
+  description: string | null;
+  imageUrl: string | null;
+  priceCents: number;
+  promoPriceCents: number | null;
+  serves: number | null;
+  isAvailable: boolean;
+  optionGroupIds: string[];
+}
+
+export interface PublicOptionGroup {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  options: { id: string; name: string; description: string | null; priceCents: number; maxQuantity: number; isAvailable: boolean }[];
+}
+
+export interface PublicNeighborhood {
+  id: string;
+  name: string;
+  city: string;
+  feeCents: number;
+  minOrderCents: number | null;
+  extraTimeMin: number;
+}
+
+export interface PublicMenu {
+  tenantSlug: string;
+  branding: PublicBranding;
+  store: PublicStoreSummary & { timezone: string; openingHours: OpeningHour[] };
+  categories: { id: string; name: string; description: string | null; products: PublicProduct[] }[];
+  optionGroups: PublicOptionGroup[];
+  neighborhoods: PublicNeighborhood[];
+}
+
+export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
+
+export interface PublicOrder {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  type: 'delivery' | 'pickup' | 'dine_in';
+  customerName: string;
+  deliveryAddress: { street: string; number: string; complement: string | null; neighborhood: string; city: string } | null;
+  tableLabel: string | null;
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  discountCents: number;
+  totalCents: number;
+  paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix';
+  changeForCents: number | null;
+  notes: string | null;
+  cancelReason: string | null;
+  placedAt: string;
+  preparingAt: string | null;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  estimatedDeliveryAt: string | null;
+  storeName: string;
+  storeSlug: string;
+  storePhone: string | null;
+  items: { name: string; quantity: number; unitPriceCents: number; totalCents: number; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
+}
+
+/** Busca no servidor (Server Components). Retorna null em 404. */
+export async function fetchPublic<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${SERVER_API_URL}/public/catalog${path}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Falha ao carregar o catálogo (${res.status})`);
+  return res.json();
+}
+
+export const PAYMENT_LABELS: Record<PublicOrder['paymentMethod'], string> = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  credit_card: 'Cartão de crédito',
+  debit_card: 'Cartão de débito',
+};
+
+/** Variáveis CSS da marca para aplicar no servidor, sem "piscar" a cor padrão. */
+export function brandStyle(b: Pick<PublicBranding, 'primaryColor' | 'secondaryColor'>) {
+  const n = parseInt(b.primaryColor.slice(1), 16);
+  const [r, g, bl] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const contrast = (r * 299 + g * 587 + bl * 114) / 1000 > 150 ? '#111111' : '#ffffff';
+  return {
+    '--brand-primary': b.primaryColor,
+    '--brand-secondary': b.secondaryColor,
+    '--brand-contrast': contrast,
+  } as React.CSSProperties;
+}

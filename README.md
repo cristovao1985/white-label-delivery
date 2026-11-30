@@ -1,0 +1,161 @@
+# Delivery White Label
+
+Plataforma de delivery white label: cada cliente (tenant) tem sua marca, várias lojas, cardápio e pedidos.
+Visão geral e decisões de arquitetura em [ARQUITETURA.md](ARQUITETURA.md).
+
+```
+apps/api   NestJS + Kysely (porta 3001, prefixo /api)
+apps/web   Next.js: painel do lojista (porta 3000)
+db/        migrations SQL (fonte da verdade do banco) e script de criação do role da aplicação
+```
+
+## Pré-requisitos
+
+- Node.js 22+ e pnpm
+- Docker Desktop (para o Postgres com PostGIS)
+
+## Rodando localmente
+
+```bash
+pnpm install
+pnpm db:up                     # sobe o Postgres 16 + PostGIS na porta 5433
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+pnpm db:migrate                # aplica db/migrations/*.sql
+pnpm dev:api                   # http://localhost:3001/api
+pnpm dev:web                   # http://localhost:3000
+```
+
+Abra http://localhost:3000/cadastro para criar o primeiro negócio.
+
+## Banco de dados
+
+- Toda mudança de banco é um novo arquivo em `db/migrations/` (`0003_...sql`). Nunca edite uma migration já aplicada.
+- Depois de migrar, regenere os tipos do Kysely: `pnpm db:types`.
+- **Isolamento entre clientes**: todas as tabelas têm `tenant_id` com Row Level Security.
+  A API conecta como `app_user` (sem privilégio para ignorar RLS) e toda query de dados de cliente
+  passa por `DatabaseService.withTenant()`, que define `app.tenant_id` na transação.
+  Mesmo que um `WHERE tenant_id` seja esquecido, o Postgres não devolve dados de outro cliente.
+- O superusuário `postgres` é usado só pelas migrations.
+
+## API (até agora)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/auth/signup` | Cria um negócio (tenant), a marca e o usuário dono |
+| POST | `/api/auth/login` | Login com `tenantSlug`, e-mail e senha → JWT |
+| GET | `/api/auth/me` | Usuário logado |
+| GET/PUT | `/api/branding` | Nome, logo, capa e cores da marca |
+| GET | `/api/public/tenants/:slugOuDominio/branding` | Marca pública (catálogo, tela de login) |
+| GET/POST | `/api/stores` | Listar / criar lojas |
+| GET/PATCH | `/api/stores/:id` | Detalhe (inclui `isOpenNow`, horários) / editar |
+| PUT | `/api/stores/:id/paused` | Pausar ou retomar pedidos |
+| PUT | `/api/stores/:id/opening-hours` | Substitui os turnos semanais |
+| PUT / DELETE | `/api/stores/:id/special-hours[/:data]` | Feriados e horários especiais |
+| GET/POST/PATCH/DELETE | `/api/stores/:id/neighborhoods[/:nid]` | Bairros atendidos e taxa de entrega |
+| GET | `/api/stores/:id/menu` | Cardápio completo: categorias > produtos + grupos de complementos |
+| POST | `/api/stores/:id/categories` | Nova categoria |
+| PUT | `/api/stores/:id/categories/order` | Reordenar categorias (`{ ids }`) |
+| PATCH / DELETE | `/api/categories/:id` | Editar / excluir (só se vazia) |
+| PUT | `/api/categories/:id/products/order` | Reordenar produtos da categoria |
+| POST | `/api/stores/:id/products` | Novo produto (com `optionGroupIds` na ordem de exibição) |
+| PATCH / DELETE | `/api/products/:id` | Editar / excluir produto |
+| PUT | `/api/products/:id/available` | Esgotado / disponível (qualquer papel) |
+| POST | `/api/stores/:id/option-groups` | Novo grupo de complementos com as opções |
+| PUT / DELETE | `/api/option-groups/:id` | Salvar grupo (opções com `id` são atualizadas, sem `id` criadas, ausentes removidas) / excluir |
+
+Papéis: `owner` e `manager` editam configurações; `attendant` e `kitchen` só consultam (e podem pausar a loja e marcar produtos esgotados).
+
+### Regras do cardápio
+
+- Grupo de complementos: `minSelect = 0` é opcional; `minSelect ≥ 1` é obrigatório. `maxSelect` limita o total de escolhas.
+  Cada opção pode ser escolhida até `maxQuantity` vezes (ex.: 2x bacon).
+- Um grupo pode ser usado em vários produtos; editar o grupo afeta todos.
+- Preço promocional precisa ser menor que o preço normal.
+- `showInCatalog = false` esconde o produto do catálogo online (útil para itens só de balcão ou só de marketplaces).
+
+## Catálogo online
+
+Endereços do catálogo de um cliente (o `proxy.ts` do Next reescreve para `/c/{cliente}/...`):
+
+| Endereço | Quando usar |
+|---|---|
+| `http://localhost:3000/c/pizzaria-teste` | Desenvolvimento, link direto |
+| `http://pizzaria-teste.localhost:3000` | Desenvolvimento, simulando subdomínio (funciona no Chrome/Edge) |
+| `https://pizzaria-teste.suaplataforma.com.br` | Produção: subdomínio (configure `ROOT_DOMAIN`) |
+| `https://pedidos.pizzariax.com.br` | Produção: domínio próprio cadastrado em `tenants.custom_domain` |
+
+Com uma loja só, o cliente cai direto no cardápio; com várias, escolhe a unidade.
+
+Fluxo: cardápio → produto (complementos obrigatórios/opcionais) → sacola → checkout
+(entrega por bairro, retirada ou consumo no local; Pix, dinheiro com troco ou cartão na entrega) →
+página de acompanhamento, que atualiza sozinha a cada 15 s.
+
+**O preço é sempre calculado na API** (`apps/api/src/catalog/pricing.ts`): o navegador manda só ids e quantidades.
+A API também confere loja aberta, modalidade aceita, bairro atendido, pedido mínimo, produto esgotado e regras de complementos.
+Se o total que o cliente viu for diferente do calculado, o pedido é recusado (409) para ele revisar.
+
+Rotas públicas (sem login; CORS liberado para qualquer origem, já que cada cliente tem seu domínio):
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/public/catalog/:cliente` | Marca e lojas (com `isOpenNow`) |
+| GET | `/api/public/catalog/:cliente/stores/:loja` | Cardápio, complementos e bairros atendidos |
+| POST | `/api/public/catalog/:cliente/stores/:loja/orders` | Criar pedido |
+| GET | `/api/public/catalog/:cliente/orders/:id` | Acompanhar pedido |
+
+`:cliente` é o slug ou o domínio próprio. Evite criar loja com o identificador `pedido` (o caminho é usado pela página de acompanhamento).
+
+## Kanban de pedidos
+
+Painel → **Pedidos**. Colunas: Pedido → Fazendo → Entrega → Concluído | Cancelado (as duas últimas mostram as últimas 12 h).
+
+- **Tempo real**: um trigger do Postgres (`db/migrations/0003_order_events.sql`) faz `pg_notify('order_events')` a cada pedido
+  criado/alterado; a API escuta (`LISTEN`) e repassa por Server-Sent Events para os quadros abertos daquela loja.
+  Funciona com várias instâncias da API, e o painel reconecta sozinho se a conexão cair.
+- **Movimentos**: arrastar e soltar ou botão do card ("Aceitar", "Saiu p/ entrega"/"Pronto", "Entregue"/"Finalizar").
+  Não dá para pular etapas; dá para voltar uma etapa. Cancelar pede o motivo, que o cliente vê na página de acompanhamento.
+  A cozinha (`kitchen`) não cancela.
+- **Avisos**: som de pedido novo (precisa clicar em "Ativar som" a cada vez que abre o painel; regra dos navegadores),
+  aviso na tela, card piscando e contador no título da aba. Card fica vermelho quando passa do horário prometido.
+- **Detalhe**: itens com complementos e observações, endereço com link para o mapa, WhatsApp do cliente,
+  troco a levar, marcar como pago, histórico de quem mudou cada etapa e impressão de comanda (80 mm).
+- **Outras plataformas**: o card já mostra o canal (Catálogo, iFood, 99Food, Rappi, aiqfome, Balcão). Pedidos de
+  marketplaces entram na mesma tabela `orders`, então aparecem no mesmo quadro quando as integrações forem feitas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/stores/:id/orders/board` | Pedidos em andamento + finalizados recentes, com itens |
+| GET | `/api/stores/:id/orders/stream` | Tempo real (SSE; mandar `Authorization: Bearer`) |
+| GET | `/api/orders/:id` | Detalhe com histórico |
+| PUT | `/api/orders/:id/status` | `{ status, reason? }` (motivo obrigatório para cancelar) |
+| PUT | `/api/orders/:id/paid` | `{ isPaid }` |
+| POST | `/api/stores/:id/orders` | Gestor lança pedido (mesa, balcão, retirada, entrega; balcão/telefone/WhatsApp/iFood/99Food/Rappi/aiqfome) |
+| PUT | `/api/orders/:id` | Gestor altera itens, entrega, pagamento e origem (pedido em andamento) |
+
+### Pedido lançado pelo gestor
+
+Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido em andamento).
+
+- Modalidades: **Mesa** (com número da mesa/comanda), **Balcão** (consumo na loja), **Retirada** e **Entrega**.
+- **Origem**: Balcão, Telefone, WhatsApp ou outra plataforma (iFood, 99Food, Rappi, aiqfome, Outro) com o código do pedido na plataforma.
+  Pedidos de plataforma já sugerem "Pago no app" e entram como pagos.
+- O gestor pode: lançar com a loja fechada, vender item esgotado ou fora do catálogo, usar bairro fora da lista,
+  mudar a taxa de entrega e dar desconto. Os preços continuam vindo do cardápio e os complementos obrigatórios continuam valendo.
+- Por padrão o pedido já entra em **Fazendo** (dá para desmarcar e deixar em **Pedido**). O pedido guarda quem o lançou (`created_by`).
+- Pedido do catálogo editado no painel continua com origem "Catálogo".
+
+### Comportamento do quadro
+
+- Ao entrar no sistema, abre direto em **Pedidos**, sempre na primeira loja (ordem alfabética).
+- O som de pedido novo vem **ligado**. Se o navegador bloquear o áudio (regra de todos os navegadores até a primeira interação),
+  o botão mostra "Toque na tela para liberar o som" e o som é liberado no primeiro toque ou clique em qualquer lugar.
+- No celular, o quadro mostra uma coluna por vez (abas no topo) e o detalhe do pedido abre em tela cheia.
+
+## Próximos módulos
+
+1. Entregadores e gerenciamento de entregas
+2. Upload de imagens (logo, capa, fotos de produtos)
+3. Proteções do catálogo público: limite de pedidos por IP/telefone, captcha opcional
+4. Integração iFood no kanban
+5. Gestão de usuários da equipe (atendente, cozinha) e notificações

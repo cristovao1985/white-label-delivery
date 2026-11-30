@@ -1,0 +1,85 @@
+import { PartialType } from '@nestjs/mapped-types';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsBoolean,
+  IsInt,
+  IsISO8601,
+  IsLatitude,
+  IsLongitude,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { SLUG_REGEX } from '../auth/auth.dto';
+
+const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME_MSG = { message: 'horário no formato HH:MM' };
+
+export class CreateStoreDto {
+  @IsString() @MinLength(2) name: string;
+  @Matches(SLUG_REGEX, { message: 'slug: use letras minúsculas, números e hífen' }) slug: string;
+  @IsOptional() @IsString() phone?: string;
+
+  @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP inválido' }) zipCode: string;
+  @IsString() @MinLength(2) street: string;
+  @IsString() @MinLength(1) number: string;
+  @IsOptional() @IsString() complement?: string;
+  @IsString() @MinLength(2) neighborhood: string;
+  @IsString() @MinLength(2) city: string;
+  @IsString() @Length(2, 2) state: string;
+  @IsLatitude() latitude: number;
+  @IsLongitude() longitude: number;
+  @IsOptional() @IsString() timezone?: string;
+
+  @IsOptional() @IsBoolean() acceptsDelivery?: boolean;
+  @IsOptional() @IsBoolean() acceptsPickup?: boolean;
+  @IsOptional() @IsBoolean() acceptsDineIn?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(600) deliveryTimeMin?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(600) deliveryTimeMax?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(600) pickupTimeMin?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(600) pickupTimeMax?: number;
+  @IsOptional() @IsInt() @Min(0) minOrderCents?: number;
+}
+
+export class UpdateStoreDto extends PartialType(CreateStoreDto) {
+  @IsOptional() @IsBoolean() isPaused?: boolean;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class OpeningHourDto {
+  @IsInt() @Min(0) @Max(6) weekday: number; // 0 = domingo
+  @Matches(TIME_REGEX, TIME_MSG) opensAt: string;
+  @Matches(TIME_REGEX, TIME_MSG) closesAt: string; // menor que opensAt = vira a meia-noite
+}
+
+export class SetOpeningHoursDto {
+  @ValidateNested({ each: true })
+  @Type(() => OpeningHourDto)
+  @ArrayMaxSize(50)
+  hours: OpeningHourDto[];
+}
+
+export class SpecialHourDto {
+  @IsISO8601({ strict: true }) date: string; // YYYY-MM-DD
+  @IsBoolean() isClosed: boolean;
+  @IsOptional() @Matches(TIME_REGEX, TIME_MSG) opensAt?: string;
+  @IsOptional() @Matches(TIME_REGEX, TIME_MSG) closesAt?: string;
+  @IsOptional() @IsString() note?: string;
+}
+
+export class CreateNeighborhoodDto {
+  @IsString() @MinLength(2) name: string;
+  @IsString() @MinLength(2) city: string;
+  @IsInt() @Min(0) feeCents: number;
+  @IsOptional() @IsInt() @Min(0) minOrderCents?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(300) extraTimeMin?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class UpdateNeighborhoodDto extends PartialType(CreateNeighborhoodDto) {}

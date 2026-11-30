@@ -1,0 +1,117 @@
+'use client';
+
+import { ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
+import { formatBRL } from '@/lib/api';
+import { CHANNEL, NEXT, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, type BoardOrder } from '@/lib/orders';
+
+export function OrderCard({
+  order,
+  now,
+  isNew,
+  compact,
+  busy,
+  onOpen,
+  onAdvance,
+  onDragStart,
+  onDragEnd,
+}: {
+  order: BoardOrder;
+  now: number;
+  isNew: boolean;
+  compact?: boolean;
+  busy?: boolean;
+  onOpen: () => void;
+  onAdvance: () => void;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+}) {
+  const channel = CHANNEL[order.channel];
+  const elapsed = minutesSince(order.placedAt, now);
+  const active = order.status === 'placed' || order.status === 'preparing' || order.status === 'dispatch';
+  const late = active && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
+  const next = NEXT[order.status];
+  const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
+
+  if (compact) {
+    return (
+      <button
+        draggable={order.status === 'completed'}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        onClick={onOpen}
+        className="flex w-full items-center gap-2 rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm ring-1 ring-zinc-200 hover:ring-zinc-400"
+      >
+        <span className="font-semibold">#{order.number}</span>
+        <span className="min-w-0 flex-1 truncate text-zinc-600">{order.customerName}</span>
+        <span className="text-xs text-zinc-400">{clock(order.completedAt ?? order.cancelledAt)}</span>
+      </button>
+    );
+  }
+
+  return (
+    <article
+      draggable={!busy}
+      onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+      className={`group flex cursor-grab flex-col gap-2 rounded-xl bg-white p-3 text-sm shadow-sm ring-1 transition active:cursor-grabbing ${
+        isNew ? 'animate-pulse ring-2 ring-brand' : late ? 'ring-red-300' : 'ring-zinc-200'
+      } ${busy ? 'opacity-60' : ''}`}
+    >
+      <button onClick={onOpen} className="flex flex-col gap-1.5 text-left">
+        <header className="flex items-center gap-2">
+          <span className="text-base font-semibold">#{order.number}</span>
+          <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${channel.className}`}>
+            {channel.label}
+            {order.externalDisplayId ? ` ${order.externalDisplayId}` : ''}
+          </span>
+          <span className={`ml-auto text-xs tabular-nums ${late ? 'font-semibold text-red-600' : 'text-zinc-500'}`} title={`Feito às ${clock(order.placedAt)}`}>
+            {late && <TriangleAlert aria-hidden strokeWidth={2} className="mr-0.5 inline h-3.5 w-3.5 align-[-2px]" />}
+            {elapsed} min
+          </span>
+        </header>
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-medium">{order.customerName}</span>
+          <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-600">
+            <OrderTypeIcon type={order.type} className="h-3.5 w-3.5 text-zinc-700" />
+            {TYPE_LABEL[order.type]}
+          </span>
+        </div>
+        {order.type === 'delivery' && order.deliveryAddress && (
+          <div className="truncate text-xs text-zinc-500">
+            {order.deliveryAddress.neighborhood} · {order.deliveryAddress.street}, {order.deliveryAddress.number}
+          </div>
+        )}
+        {order.type === 'dine_in' && order.tableLabel && <div className="text-xs text-zinc-500">Mesa/comanda {order.tableLabel}</div>}
+        <ul className="text-xs text-zinc-700">
+          {order.items.slice(0, 3).map((i) => (
+            <li key={i.id} className="truncate">
+              <span className="font-medium">{i.quantity}x</span> {i.name}
+              {i.options.length > 0 && <span className="text-zinc-500"> · {i.options.map((o) => o.name).join(', ')}</span>}
+            </li>
+          ))}
+          {order.items.length > 3 && <li className="text-zinc-400">+ {order.items.length - 3} item(ns)</li>}
+        </ul>
+        {(order.notes || order.items.some((i) => i.notes)) && <div className="flex items-center gap-1 text-xs font-medium text-zinc-700">
+            <StickyNote aria-hidden strokeWidth={1.75} className={ICON + ' h-3.5 w-3.5'} />
+            Tem observação
+          </div>}
+        <footer className="flex items-center justify-between text-xs">
+          <span className="text-zinc-500">
+            {itemCount} item(ns) · {order.paymentMethod ? PAYMENT_LABEL[order.paymentMethod] : '—'}
+            {order.isPaid && <span className="ml-1 font-medium text-emerald-700">· pago</span>}
+          </span>
+          <span className="font-semibold">{formatBRL(order.totalCents)}</span>
+        </footer>
+      </button>
+      {next && (
+        <button
+          onClick={onAdvance}
+          disabled={busy}
+          className="rounded-lg bg-brand py-1.5 text-xs font-semibold text-brand-contrast opacity-90 hover:opacity-100 disabled:opacity-50"
+        >
+          {next.label(order)} →
+        </button>
+      )}
+    </article>
+  );
+}

@@ -1,0 +1,189 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+const TOKEN_KEY = 'dwl.token';
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const auth = {
+  get token() {
+    return typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
+  },
+  set(token: string) {
+    localStorage.setItem(TOKEN_KEY, token);
+  },
+  clear() {
+    localStorage.removeItem(TOKEN_KEY);
+  },
+};
+
+export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = init;
+  const res = await fetch(`${API_URL}${path}`, {
+    ...rest,
+    headers: {
+      ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}),
+      ...headers,
+    },
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+
+  if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/')) {
+    auth.clear();
+    // fora de componente React: navegação simples
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = '/entrar';
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const msg = Array.isArray(body.message) ? body.message.join('\n') : body.message;
+    throw new ApiError(res.status, msg ?? 'Erro inesperado');
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+// ------------------------------------------------------------------ tipos
+
+export interface Branding {
+  slug?: string;
+  displayName: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+  coverUrl: string | null;
+  primaryColor: string;
+  secondaryColor: string;
+  fontFamily: string | null;
+}
+
+export interface StoreSummary {
+  id: string;
+  name: string;
+  slug: string;
+  city: string;
+  state: string;
+  isPaused: boolean;
+  isActive: boolean;
+}
+
+export interface Store extends StoreSummary {
+  phone: string | null;
+  zipCode: string;
+  street: string;
+  number: string;
+  complement: string | null;
+  neighborhood: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  acceptsDelivery: boolean;
+  acceptsPickup: boolean;
+  acceptsDineIn: boolean;
+  deliveryTimeMin: number;
+  deliveryTimeMax: number;
+  pickupTimeMin: number;
+  pickupTimeMax: number;
+  minOrderCents: number;
+  isOpenNow: boolean;
+  openingHours: OpeningHour[];
+  specialHours: SpecialHour[];
+}
+
+export interface OpeningHour {
+  weekday: number;
+  opensAt: string;
+  closesAt: string;
+}
+
+export interface SpecialHour {
+  date: string;
+  isClosed: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
+  note: string | null;
+}
+
+export interface Neighborhood {
+  id: string;
+  name: string;
+  city: string;
+  feeCents: number;
+  minOrderCents: number | null;
+  extraTimeMin: number;
+  isActive: boolean;
+}
+
+export interface Product {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  imageUrl: string | null;
+  priceCents: number;
+  promoPriceCents: number | null;
+  sku: string | null;
+  serves: number | null;
+  showInCatalog: boolean;
+  isAvailable: boolean;
+  sortOrder: number;
+  optionGroupIds: string[];
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  description: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  products: Product[];
+}
+
+export interface MenuOption {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  maxQuantity: number;
+  isAvailable: boolean;
+}
+
+export interface OptionGroup {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  productCount: number;
+  options: MenuOption[];
+}
+
+export interface Menu {
+  categories: Category[];
+  optionGroups: OptionGroup[];
+}
+
+/** "Obrigatório · escolha 1", "Opcional · até 3" */
+export function describeGroupRule(g: Pick<OptionGroup, 'minSelect' | 'maxSelect'>) {
+  if (g.minSelect === 0) return g.maxSelect === 1 ? 'Opcional · até 1' : `Opcional · até ${g.maxSelect}`;
+  if (g.minSelect === g.maxSelect) return `Obrigatório · escolha ${g.minSelect}`;
+  return `Obrigatório · de ${g.minSelect} a ${g.maxSelect}`;
+}
+
+// --------------------------------------------------------------- dinheiro
+
+export const formatBRL = (cents: number) =>
+  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** "7,50" -> 750 · "1.234,50" -> 123450 · "12.00" -> 1200 (ponto como decimal quando não há vírgula) */
+export const parseBRL = (value: string) => {
+  const v = value.trim().replace(/[^\d.,]/g, '');
+  const normalized = v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v;
+  return Math.round(Number(normalized) * 100) || 0;
+};
+
+export const centsToInput = (cents: number | null | undefined) =>
+  cents == null ? '' : (cents / 100).toFixed(2).replace('.', ',');
