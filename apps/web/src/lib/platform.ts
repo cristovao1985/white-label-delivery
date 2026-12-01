@@ -4,11 +4,16 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'dwl.platform.token';
 
 /** Nome da plataforma (marketplace, landing, área da plataforma). Defina NEXT_PUBLIC_PLATFORM_NAME. */
-export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME ?? 'Oxe Delivery';
+export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME?.trim() || 'Oxe Delivery';
 /** Texto da logo (caixa amarela com o texto em preto). */
-export const PLATFORM_LOGO_TEXT = process.env.NEXT_PUBLIC_PLATFORM_LOGO_TEXT ?? 'Oxe!';
+export const PLATFORM_LOGO_TEXT = process.env.NEXT_PUBLIC_PLATFORM_LOGO_TEXT?.trim() || 'Oxe!';
 /** Cor da plataforma (fundo da logo e dos botões) e a cor do texto sobre ela. */
-export const PLATFORM_COLOR = process.env.NEXT_PUBLIC_PLATFORM_COLOR ?? '#FFCC00';
+/** Aceita "#FFCC00" ou "FFCC00" (em vários painéis, o # nas variáveis vira comentário e o valor chega vazio). */
+export function normalizeColor(value: string | undefined, fallback: string) {
+  const v = value?.trim().replace(/^#/, '') ?? '';
+  return /^[0-9a-f]{6}$/i.test(v) ? `#${v.toUpperCase()}` : fallback;
+}
+export const PLATFORM_COLOR = normalizeColor(process.env.NEXT_PUBLIC_PLATFORM_COLOR, '#FFCC00');
 export const PLATFORM_INK = '#111111';
 /** Variáveis CSS da marca da plataforma (as lojas continuam com as cores de cada cliente). */
 export const platformStyle = { '--brand-primary': PLATFORM_COLOR, '--brand-contrast': PLATFORM_INK } as Record<string, string>;

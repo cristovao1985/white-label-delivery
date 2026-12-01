@@ -24,7 +24,7 @@ JWT_SECRET=<openssl rand -base64 32>
 WEB_ORIGIN=https://app.suaplataforma.com.br,https://suaplataforma.com.br
 APP_URL=https://app.suaplataforma.com.br
 PLATFORM_NAME=Oxe Delivery
-PLATFORM_COLOR=#FFCC00
+PLATFORM_COLOR=FFCC00
 MAIL_FROM=Oxe Delivery <nao-responda@seudominio.com.br>
 SMTP_HOST=...
 SMTP_PORT=587
@@ -36,6 +36,7 @@ SMTP_PASS=...
   e a API se recusa a subir assim. Com `APP_DB_PASSWORD` definida, as migrations criam (ou atualizam) o `app_user`.
 - **As duas URLs terminam com `/delivery`** (nome do banco). Sem isso, a conexão vai para o banco `postgres` e as
   migrations param com erro.
+- Cores: use **sem o `#`** (ex.: `FFCC00`). Em vários painéis de variáveis, o `#` começa um comentário e o valor chega vazio.
 - Senha com símbolos dentro de URL precisa ser codificada (`\` → `%5C`, `)` → `%29`, `*` → `%2A`, `@` → `%40`).
   Mais simples: use senhas só com letras e números.
 
@@ -48,7 +49,7 @@ SMTP_PASS=...
 APP=web
 NEXT_PUBLIC_API_URL=https://api.suaplataforma.com.br/api
 NEXT_PUBLIC_PLATFORM_NAME=Oxe Delivery
-NEXT_PUBLIC_PLATFORM_COLOR=#FFCC00
+NEXT_PUBLIC_PLATFORM_COLOR=FFCC00
 API_URL=http://<host_interno_do_app_api>:3001/api
 ROOT_DOMAIN=suaplataforma.com.br
 PLATFORM_HOSTS=suaplataforma.com.br,www.suaplataforma.com.br,app.suaplataforma.com.br

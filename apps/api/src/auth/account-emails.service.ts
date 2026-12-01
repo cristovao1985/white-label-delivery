@@ -43,9 +43,12 @@ export class AccountEmailsService {
 
   private get platform(): EmailBrand {
     return {
-      name: this.config.get<string>('PLATFORM_NAME') ?? 'Oxe Delivery',
-      color: this.config.get<string>('PLATFORM_COLOR') ?? '#FFCC00',
-      logoText: this.config.get<string>('PLATFORM_LOGO_TEXT') ?? 'Oxe!',
+      name: this.config.get<string>('PLATFORM_NAME')?.trim() || 'Oxe Delivery',
+      // aceita com ou sem # (o # pode virar comentário no painel de variáveis e chegar vazio)
+      color: /^#?[0-9a-f]{6}$/i.test(this.config.get<string>('PLATFORM_COLOR')?.trim() ?? '')
+        ? `#${this.config.get<string>('PLATFORM_COLOR')!.trim().replace(/^#/, '')}`
+        : '#FFCC00',
+      logoText: this.config.get<string>('PLATFORM_LOGO_TEXT')?.trim() || 'Oxe!',
     };
   }
 
