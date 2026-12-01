@@ -6,7 +6,7 @@ As imagens são construídas a partir da **raiz** do repositório (monorepo pnpm
 ## Easypanel
 
 São **dois serviços App** apontando para o mesmo repositório (branch `deploy/docker` ou a principal) e um
-serviço **Postgres** (use a imagem `postgis/postgis:16-3.4`, o sistema precisa do PostGIS).
+serviço **Postgres** com **PostGIS**: troque a imagem para `postgis/postgis:<versão>-3.6` com a mesma versão principal do Postgres (ex.: `postgis/postgis:18-3.6` para o 18). Sem PostGIS, a primeira migration falha com `extension "postgis" is not available`.
 
 Em cada App: **Fonte** = GitHub · **Build** = Dockerfile. O contexto do build é a raiz do repositório (padrão).
 O `Dockerfile` da raiz é o da **API** (funciona sem configurar o caminho); o site usa `apps/web/Dockerfile`.
