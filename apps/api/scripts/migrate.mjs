@@ -20,6 +20,28 @@ async function main() {
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
+    const { rows: db } = await client.query('SELECT current_database() AS name');
+    console.log(`Banco: ${db[0].name}`);
+    // banco padrão do servidor: quase sempre é a URL sem o nome do banco no fim (…:5432 em vez de …:5432/delivery)
+    if (db[0].name === 'postgres' && process.env.ALLOW_POSTGRES_DB !== 'true') {
+      throw new Error('MIGRATIONS_DATABASE_URL aponta para o banco "postgres". Coloque o nome do banco no fim da URL (ex.: …:5432/delivery).');
+    }
+
+    // Hospedagens com Postgres gerenciado (Easypanel etc.) não rodam db/init-prod:
+    // com APP_DB_PASSWORD definida, cria (ou atualiza a senha de) app_user, o usuário da API SEM BYPASSRLS.
+    if (process.env.APP_DB_PASSWORD) {
+      const pw = client.escapeLiteral(process.env.APP_DB_PASSWORD);
+      await client.query(`DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
+            CREATE ROLE app_user LOGIN PASSWORD ${pw} NOSUPERUSER NOBYPASSRLS;
+          ELSE
+            ALTER ROLE app_user WITH LOGIN PASSWORD ${pw} NOSUPERUSER NOBYPASSRLS;
+          END IF;
+        END $$;`);
+      console.log('Usuário app_user pronto.');
+    }
+
     await client.query(
       'CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
     );

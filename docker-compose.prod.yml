@@ -38,6 +38,7 @@ services:
       DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD}@postgres:5432/delivery
       MIGRATIONS_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/delivery
       RUN_MIGRATIONS: "true"
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
       WEB_ORIGIN: ${WEB_ORIGIN:?defina WEB_ORIGIN}
       APP_URL: ${APP_URL:?defina APP_URL}

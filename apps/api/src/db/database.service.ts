@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CamelCasePlugin, Kysely, PostgresDialect, Transaction, sql } from 'kysely';
 import { Pool } from 'pg';
@@ -12,7 +12,7 @@ export interface TenantContext {
 }
 
 @Injectable()
-export class DatabaseService implements OnModuleDestroy {
+export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   readonly db: Kysely<DB>;
 
   constructor(config: ConfigService) {
@@ -34,6 +34,22 @@ export class DatabaseService implements OnModuleDestroy {
                        set_config('app.user_id', ${ctx.userId ?? ''}, true)`.execute(trx);
       return fn(trx);
     });
+  }
+
+  /**
+   * Proteção: superusuário (ou role com BYPASSRLS) ignora o Row Level Security e um cliente veria dados de outro.
+   * A API se recusa a subir assim, a menos que ALLOW_UNSAFE_DB_ROLE=true (só para diagnóstico).
+   */
+  async onModuleInit() {
+    const { rows } = await sql<{ user: string; super: boolean; bypass: boolean }>`
+      SELECT current_user AS "user", rolsuper AS "super", rolbypassrls AS "bypass" FROM pg_roles WHERE rolname = current_user`.execute(this.db);
+    const r = rows[0];
+    if (r && (r.super || r.bypass) && process.env.ALLOW_UNSAFE_DB_ROLE !== 'true') {
+      throw new Error(
+        `DATABASE_URL usa o usuário "${r.user}", que ignora o isolamento entre clientes (superusuário/BYPASSRLS). ` +
+          'Use o usuário app_user (crie com APP_DB_PASSWORD nas migrations) e deixe o postgres só em MIGRATIONS_DATABASE_URL.',
+      );
+    }
   }
 
   async onModuleDestroy() {
