@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, PasswordInput } from '@/components/ui';
 import { api, auth } from '@/lib/api';
 
 function ResetPassword() {
@@ -53,9 +53,8 @@ function ResetPassword() {
         {valid && (
           <form onSubmit={submit} className="flex flex-col gap-4">
             <Field label="Nova senha" hint="Pelo menos 8 caracteres">
-              <Input
+              <PasswordInput
                 required
-                type="password"
                 minLength={8}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -64,7 +63,7 @@ function ResetPassword() {
               />
             </Field>
             <Field label="Repita a nova senha">
-              <Input required type="password" minLength={8} value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} autoComplete="new-password" />
+              <PasswordInput required minLength={8} value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} autoComplete="new-password" />
             </Field>
             {error && <Alert>{error}</Alert>}
             <Button disabled={loading}>{loading ? 'Salvando…' : 'Salvar e entrar'}</Button>

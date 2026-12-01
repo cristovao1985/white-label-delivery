@@ -149,7 +149,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
   const [form, setForm] = useState({ businessName: r.businessName, slug: slugify(r.businessName), ownerName: r.contactName, ownerEmail: r.email });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ slug: string; ownerEmail: string; temporaryPassword: string } | null>(null);
+  const [result, setResult] = useState<{ slug: string; ownerEmail: string; temporaryPassword: string; emailSent: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -175,6 +175,11 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
       <Modal title="Conta criada" onClose={onDone} footer={<Button onClick={onDone}>Concluir</Button>}>
         <div className="flex flex-col gap-3 text-sm">
           <Alert kind="success">A conta de {form.businessName} foi criada. A senha provisória só aparece agora: envie ao cliente antes de fechar.</Alert>
+          <p className={result.emailSent ? 'text-emerald-700' : 'text-amber-700'}>
+            {result.emailSent
+              ? `E-mail de boas-vindas enviado para ${result.ownerEmail}, com um link para o cliente criar a própria senha (vale 3 dias).`
+              : 'O e-mail de boas-vindas não foi enviado (SMTP não configurado ou falhou). Envie a mensagem abaixo pelo WhatsApp.'}
+          </p>
           <pre className="whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 font-mono text-xs ring-1 ring-zinc-200">{message}</pre>
           <div className="flex flex-wrap gap-2">
             <Button

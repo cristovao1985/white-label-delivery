@@ -1,27 +1,17 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'node:crypto';
 import type { AuthUser, UserRole } from '../common/auth-user';
 import { DatabaseService } from '../db/database.service';
-import { MailService } from '../mail/mail.service';
+import { AccountEmailsService, sha256 } from './account-emails.service';
 import { ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
-
-/** Validade do link de redefinição. */
-const RESET_MINUTES = 60;
-
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger('Auth');
-
   constructor(
     private readonly database: DatabaseService,
     private readonly jwt: JwtService,
-    private readonly mail: MailService,
-    private readonly config: ConfigService,
+    private readonly emails: AccountEmailsService,
   ) {}
 
   /** Login no painel: o usuário informa o endereço (slug) do negócio, e-mail e senha. */
@@ -57,8 +47,7 @@ export class AuthService {
   async forgotPassword(dto: ForgotPasswordDto) {
     const tenant = await this.database.db
       .selectFrom('tenants as t')
-      .leftJoin('tenantBranding as b', 'b.tenantId', 't.id')
-      .select(['t.id', 't.slug', 'b.displayName'])
+      .select(['t.id', 't.slug'])
       .where('t.slug', '=', dto.tenantSlug.trim().toLowerCase())
       .where('t.isActive', '=', true)
       .executeTakeFirst();
@@ -69,28 +58,7 @@ export class AuthService {
     );
     if (!user) return { ok: true };
 
-    const token = randomBytes(32).toString('base64url');
-    // um link válido por vez: os anteriores deixam de valer
-    await this.database.db.deleteFrom('passwordResetTokens').where('userId', '=', user.id).where('usedAt', 'is', null).execute();
-    await this.database.db
-      .insertInto('passwordResetTokens')
-      .values({ tenantId: tenant.id, userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) })
-      .execute();
-
-    const appUrl = (this.config.get<string>('APP_URL') ?? this.config.get<string>('WEB_ORIGIN')?.split(',')[0] ?? 'http://localhost:3000').replace(/\/$/, '');
-    const link = `${appUrl}/redefinir-senha?token=${token}`;
-    const brand = tenant.displayName ?? tenant.slug;
-    try {
-      await this.mail.send({
-        to: user.email,
-        subject: `Redefinir sua senha · ${brand}`,
-        text: `Olá, ${user.name.split(' ')[0]}!\n\nRecebemos um pedido para redefinir a senha do painel de ${brand} (endereço: ${tenant.slug}).\n\nCrie uma nova senha por este link (vale por ${RESET_MINUTES} minutos e só pode ser usado uma vez):\n${link}\n\nSe não foi você, ignore este e-mail: sua senha continua a mesma.`,
-        html: `<p>Olá, ${escapeHtml(user.name.split(' ')[0])}!</p><p>Recebemos um pedido para redefinir a senha do painel de <strong>${escapeHtml(brand)}</strong> (endereço: ${escapeHtml(tenant.slug)}).</p><p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;border-radius:8px;text-decoration:none">Criar nova senha</a></p><p style="color:#666;font-size:13px">O link vale por ${RESET_MINUTES} minutos e só pode ser usado uma vez. Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>`,
-      });
-    } catch (e) {
-      // não revela falha de envio para quem pediu; fica no log para a plataforma
-      this.logger.error(`Falha ao enviar e-mail de redefinição: ${(e as Error).message}`);
-    }
+    await this.emails.sendPasswordReset({ id: tenant.id, slug: tenant.slug }, user);
     return { ok: true };
   }
 
@@ -142,8 +110,4 @@ export class AuthService {
     const accessToken = await this.jwt.signAsync({ sub: userId, tid: tenantId, role });
     return { accessToken, tenantId, role };
   }
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

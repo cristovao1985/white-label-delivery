@@ -249,6 +249,12 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
   e `APP_URL` (endereço do painel usado no link). **Sem SMTP_HOST, o link aparece no log da API** (desenvolvimento).
   O `.env` só é lido quando a API sobe: **depois de mudar o SMTP, reinicie a API**. No início, o log mostra
   `SMTP pronto` ou o motivo da falha de conexão.
+- **E-mail de boas-vindas**: ao **Criar conta** na plataforma, o dono recebe um e-mail com o endereço do negócio,
+  o e-mail de acesso e o botão **Criar minha senha** (link de 3 dias). A senha provisória continua valendo até ele trocar.
+- **Modelo de e-mail** (`apps/api/src/mail/templates.ts`): cabeçalho na cor da marca (cliente na redefinição, plataforma
+  nas boas-vindas), quadro de dados, botão compatível com Gmail/Outlook e versão em texto. Nome e cor da plataforma:
+  `PLATFORM_NAME` e `PLATFORM_COLOR` (API).
+- **Campos de senha** com o olho para mostrar/esconder (`PasswordInput`).
 - **Alterar senha** no menu do painel (pede a senha atual). Bloqueado no modo suporte.
 - **Redefinir senha** na plataforma (aba Clientes): senha provisória nova para o dono, para quem perdeu o acesso ao e-mail.
   Fica no histórico de acessos.

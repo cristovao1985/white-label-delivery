@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
 import { api, auth } from '@/lib/api';
 
 export default function LoginPage() {
@@ -46,7 +46,7 @@ export default function LoginPage() {
             <Input required type="email" value={form.email} onChange={set('email')} />
           </Field>
           <Field label="Senha">
-            <Input required type="password" value={form.password} onChange={set('password')} />
+            <PasswordInput required value={form.password} onChange={set('password')} />
           </Field>
           <Alert>{error}</Alert>
           <Button disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</Button>

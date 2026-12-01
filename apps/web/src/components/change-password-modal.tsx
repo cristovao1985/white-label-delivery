@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Field, Input, Modal } from '@/components/ui';
+import { Alert, Button, Field, Modal, PasswordInput } from '@/components/ui';
 import { api } from '@/lib/api';
 
 /** Trocar a própria senha no painel (ex.: depois de entrar com a senha provisória). */
@@ -50,13 +50,13 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       ) : (
         <form id="change-password" onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Senha atual">
-            <Input required type="password" value={form.currentPassword} onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} autoComplete="current-password" autoFocus />
+            <PasswordInput required value={form.currentPassword} onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} autoComplete="current-password" autoFocus />
           </Field>
           <Field label="Nova senha" hint="Pelo menos 8 caracteres">
-            <Input required type="password" minLength={8} value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} autoComplete="new-password" />
+            <PasswordInput required minLength={8} value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} autoComplete="new-password" />
           </Field>
           <Field label="Repita a nova senha">
-            <Input required type="password" minLength={8} value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} autoComplete="new-password" />
+            <PasswordInput required minLength={8} value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} autoComplete="new-password" />
           </Field>
           {error && <Alert>{error}</Alert>}
         </form>

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { ApproveRequestDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
 
@@ -40,6 +41,7 @@ export class PlatformService {
   constructor(
     private readonly database: DatabaseService,
     private readonly jwt: JwtService,
+    private readonly emails: AccountEmailsService,
   ) {}
 
   // ------------------------------------------------------- formulário público
@@ -124,13 +126,20 @@ export class PlatformService {
     const tenantId = randomUUID();
     const password = temporaryPassword();
     const passwordHash = await bcrypt.hash(password, 10);
-    await this.database.withTenant({ tenantId }, async (trx) => {
+    const owner = await this.database.withTenant({ tenantId }, async (trx) => {
       await trx.insertInto('tenants').values({ id: tenantId, name: dto.businessName, slug: dto.slug }).execute();
       await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
-      await trx.insertInto('users').values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner' }).execute();
+      const u = await trx
+        .insertInto('users')
+        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner' })
+        .returning(['id', 'name', 'email'])
+        .executeTakeFirstOrThrow();
       await trx.updateTable('signupRequests').set({ status: 'approved', tenantId, handledBy: adminId }).where('id', '=', id).execute();
+      return u;
     });
-    return { tenantId, slug: dto.slug, ownerEmail: dto.ownerEmail.toLowerCase(), temporaryPassword: password };
+    // boas-vindas com link para o dono criar a própria senha (a provisória continua valendo até ele trocar)
+    const emailSent = await this.emails.sendWelcome({ id: tenantId, slug: dto.slug, name: dto.businessName }, owner);
+    return { tenantId, slug: dto.slug, ownerEmail: owner.email, temporaryPassword: password, emailSent };
   }
 
   // -------------------------------------------------------------- clientes
