@@ -35,6 +35,8 @@ pnpm platform:admin --email voce@empresa.com --name "Seu Nome"   # rode na pasta
 
 Depois: http://localhost:3000/para-empresas → envie o formulário → http://localhost:3000/plataforma → **Criar conta**.
 
+**Produção**: Dockerfiles da API e do site, `docker-compose.prod.yml` e o passo a passo em [DEPLOY.md](DEPLOY.md).
+
 ## Banco de dados
 
 - Toda mudança de banco é um novo arquivo em `db/migrations/` (`0003_...sql`). Nunca edite uma migration já aplicada.

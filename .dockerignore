@@ -1,0 +1,16 @@
+# Nada de dependências, builds ou segredos locais dentro das imagens
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.git
+.github
+.vscode
+.idea
+docker-compose*.yml
+**/Dockerfile
+**/.dockerignore

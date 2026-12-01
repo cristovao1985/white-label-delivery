@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { BrandingModule } from './branding/branding.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { DatabaseModule } from './db/database.module';
+import { HealthController } from './health.controller';
 import { DeliveriesModule } from './deliveries/deliveries.module';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
@@ -15,5 +16,6 @@ import { StoresModule } from './stores/stores.module';
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule],
+  controllers: [HealthController],
 })
 export class AppModule {}

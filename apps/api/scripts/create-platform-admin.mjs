@@ -1,7 +1,12 @@
 // Cria (ou reativa e troca a senha de) um administrador da plataforma.
 // Uso: pnpm --filter api platform:admin -- --email voce@empresa.com --name "Seu Nome"
 // A senha vem de PLATFORM_ADMIN_PASSWORD; sem ela, uma senha forte é gerada e mostrada uma única vez.
-import 'dotenv/config';
+// .env é só para desenvolvimento; no container as variáveis vêm do ambiente
+try {
+  await import('dotenv/config');
+} catch {
+  /* dotenv não instalado (imagem de produção) */
+}
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';

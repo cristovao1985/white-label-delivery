@@ -1,5 +1,10 @@
 // Executa os arquivos .sql de /db/migrations em ordem, uma única vez cada.
-import 'dotenv/config';
+// .env é só para desenvolvimento; no container as variáveis vêm do ambiente
+try {
+  await import('dotenv/config');
+} catch {
+  /* dotenv não instalado (imagem de produção) */
+}
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

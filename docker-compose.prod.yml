@@ -1,0 +1,75 @@
+# Produção: Postgres + PostGIS, API e site.
+#   cp .env.production.example .env.production   (preencha as senhas e domínios)
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Coloque um proxy com HTTPS na frente (Caddy, Traefik, Nginx ou o da sua hospedagem):
+#   app.SEU_DOMINIO, SEU_DOMINIO e *.SEU_DOMINIO  -> web:3000
+#   api.SEU_DOMINIO                               -> api:3001
+name: delivery-white-label-prod
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: delivery
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?defina APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init-prod:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "delivery"]
+      interval: 5s
+      retries: 20
+    # sem porta publicada: o banco só é acessível pela rede interna dos containers
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD}@postgres:5432/delivery
+      MIGRATIONS_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/delivery
+      RUN_MIGRATIONS: "true"
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      WEB_ORIGIN: ${WEB_ORIGIN:?defina WEB_ORIGIN}
+      APP_URL: ${APP_URL:?defina APP_URL}
+      PLATFORM_NAME: ${PLATFORM_NAME:-Delivery White Label}
+      PLATFORM_COLOR: ${PLATFORM_COLOR:-#ea580c}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+    ports:
+      - "${API_PORT:-3001}:3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?defina PUBLIC_API_URL}
+        NEXT_PUBLIC_PLATFORM_NAME: ${PLATFORM_NAME:-Delivery White Label}
+        NEXT_PUBLIC_PLATFORM_COLOR: ${PLATFORM_COLOR:-#ea580c}
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      # o servidor do Next fala com a API pela rede interna
+      API_URL: http://api:3001/api
+      ROOT_DOMAIN: ${ROOT_DOMAIN:?defina ROOT_DOMAIN}
+      PLATFORM_HOSTS: ${PLATFORM_HOSTS:?defina PLATFORM_HOSTS}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  pgdata:

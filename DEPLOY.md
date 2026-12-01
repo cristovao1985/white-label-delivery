@@ -1,0 +1,92 @@
+# Deploy com Docker
+
+Três serviços: **postgres** (PostGIS 16), **api** (NestJS, porta 3001) e **web** (Next.js, porta 3000).
+As imagens são construídas a partir da **raiz** do repositório (monorepo pnpm).
+
+## 1. Domínios (DNS)
+
+| Registro | Aponta para | Serve |
+|---|---|---|
+| `suaplataforma.com.br` e `www` | servidor | marketplace e página para empresas |
+| `app.suaplataforma.com.br` | servidor | painel do lojista e área da plataforma |
+| `api.suaplataforma.com.br` | servidor | API |
+| `*.suaplataforma.com.br` (curinga) | servidor | catálogo de cada cliente (`frangolandia.suaplataforma.com.br`) |
+
+Domínio próprio de cliente (ex.: `pedidos.pizzariax.com.br`): CNAME para o servidor e o domínio cadastrado em `tenants.custom_domain`.
+
+## 2. Configuração
+
+```bash
+cp .env.production.example .env.production   # não vai para o git
+# preencha senhas (openssl rand -base64 32), domínios e SMTP
+```
+
+`PUBLIC_API_URL`, `PLATFORM_NAME` e `PLATFORM_COLOR` entram no JavaScript do navegador **no build** do site:
+se mudarem, reconstrua a imagem `web`.
+
+## 3. Subir
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+- Na primeira vez, o Postgres cria o usuário `app_user` (senha `APP_DB_PASSWORD`, sem BYPASSRLS).
+- A API aplica as migrations pendentes ao iniciar (`RUN_MIGRATIONS=true`), usando o usuário `postgres`.
+- Saúde: `GET /api/health` (API e banco) — o Docker já usa no healthcheck.
+
+## 4. HTTPS (proxy na frente)
+
+Use o proxy da hospedagem ou um Caddy/Traefik/Nginx com certificado. O curinga `*.suaplataforma.com.br`
+precisa de certificado curinga (desafio DNS). Exemplo com Caddy:
+
+```
+suaplataforma.com.br, www.suaplataforma.com.br, app.suaplataforma.com.br, *.suaplataforma.com.br {
+  tls { dns <seu_provedor_dns> {env.DNS_TOKEN} }
+  reverse_proxy localhost:3000
+}
+api.suaplataforma.com.br {
+  reverse_proxy localhost:3001
+}
+```
+
+A API usa **SSE** (quadro de pedidos ao vivo): não deixe o proxy armazenar em buffer respostas
+`text/event-stream` (no Nginx: `proxy_buffering off;` em `/api/stores/`).
+
+## 5. Primeiro administrador da plataforma
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production exec api \
+  node scripts/create-platform-admin.mjs --email voce@empresa.com --name "Seu Nome"
+```
+
+A senha é gerada e mostrada uma única vez. Depois: `https://app.suaplataforma.com.br/plataforma/entrar`.
+
+## 6. Levar os dados do desenvolvimento (opcional)
+
+```bash
+# no computador de desenvolvimento
+docker exec delivery-white-label-postgres-1 pg_dump -U postgres -Fc delivery > delivery.dump
+# no servidor (com a API parada)
+docker compose -f docker-compose.prod.yml --env-file .env.production cp delivery.dump postgres:/tmp/
+docker compose -f docker-compose.prod.yml --env-file .env.production exec postgres \
+  pg_restore -U postgres -d delivery --clean --if-exists --no-owner /tmp/delivery.dump
+```
+
+O dump traz o role `app_user` já com permissões; confira que a senha dele é a de `APP_DB_PASSWORD`
+(`ALTER ROLE app_user PASSWORD '...'`).
+
+## 7. Backup
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres \
+  pg_dump -U postgres -Fc delivery > backup-$(date +%F).dump
+```
+
+Agende diariamente (cron) e guarde fora do servidor.
+
+## Atualizar
+
+```bash
+git pull
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
