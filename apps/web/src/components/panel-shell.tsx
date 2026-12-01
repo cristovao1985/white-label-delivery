@@ -87,12 +87,20 @@ function Shell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+      <a
+        href="/ajuda"
+        target="_blank"
+        rel="noreferrer"
+        className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
+      >
+        Ajuda
+      </a>
       <button
         onClick={() => {
           setMenuOpen(false);
           setChangingPassword(true);
         }}
-        className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
+        className="rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
       >
         Alterar senha
       </button>

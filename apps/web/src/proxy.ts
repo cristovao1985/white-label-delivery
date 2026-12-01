@@ -13,7 +13,7 @@ const PLATFORM_HOSTS = new Set(
   (process.env.PLATFORM_HOSTS ?? `localhost,127.0.0.1,${ROOT_DOMAIN},www.${ROOT_DOMAIN},app.${ROOT_DOMAIN}`).split(',').map((h) => h.trim()),
 );
 // Caminhos do painel que não viram catálogo, mesmo num domínio de cliente
-const PANEL_PATHS = ['/painel', '/entrar', '/cadastro', '/esqueci-senha', '/redefinir-senha', '/entrega', '/rota', '/c/'];
+const PANEL_PATHS = ['/painel', '/entrar', '/cadastro', '/esqueci-senha', '/redefinir-senha', '/entrega', '/rota', '/ajuda', '/c/'];
 
 function tenantKeyFromHost(host: string): string | null {
   if (PLATFORM_HOSTS.has(host)) return null;

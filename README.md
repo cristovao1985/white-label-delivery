@@ -326,6 +326,7 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
 | Endereço | O que é |
 |---|---|
 | `/` | **Marketplace**: o cliente escolhe a cidade e busca loja ou produto (sem acento e sem diferenciar maiúscula). Abre o catálogo da loja, com a marca dela. |
+| `/ajuda` | **Central de ajuda** para as lojas: primeiro acesso, marca, lojas, cardápio, pedidos, entregas e rotas, cupons, Divulgar, relatórios e dúvidas comuns. Link no menu do painel e no rodapé do site. |
 | `/para-empresas` | **Landing page** com os módulos, como começar, perguntas frequentes e o formulário **Solicitar acesso**. |
 | `/plataforma` | **Área da plataforma** (login em `/plataforma/entrar`): solicitações (novas, em contato, recusadas), anotações, **Criar conta**, **Novo cliente** e lista de clientes com ativar/desativar. |
 
