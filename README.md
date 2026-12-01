@@ -208,7 +208,7 @@ Dois apps no domínio da plataforma, instaláveis no PC, Android e iPhone, sem l
 | **Oxe Lojista** (painel da loja) | `/painel.webmanifest` | `/painel/` | `/painel/pedidos` | escuro (`app-icons/painel-*`) |
 | **Oxe Delivery** (cliente: marketplace) | `/marketplace.webmanifest` | `/` | `/` (cidade salva) | amarelo (`app-icons/icon-*`) |
 
-- O login fica em `/painel/entrar` (dentro do app do painel); `/entrar` redireciona para lá, mantendo os parâmetros.
+- O login fica em `/painel/entrar` (dentro do app do painel); `/entrar` redireciona para lá no `proxy.ts` (308, mantendo os parâmetros).
 - Só a página inicial do marketplace aponta para o app do cliente; o link próprio de cada loja (subdomínio ou domínio)
   e as páginas `/c/…` não oferecem instalar. Lojas abertas pelo marketplace usam `/c/loja/unidade` e ficam dentro do app;
   no app (tela cheia, sem "voltar" do navegador) o catálogo e o acompanhamento mostram **← Lojas**.

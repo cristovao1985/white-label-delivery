@@ -31,6 +31,13 @@ export function proxy(request: NextRequest) {
   const key = tenantKeyFromHost(host);
   const { pathname } = request.nextUrl;
 
+  // endereço antigo do login (links de e-mail e do site): o login fica dentro do app do painel
+  if (pathname === '/entrar' || pathname === '/entrar/') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/painel/entrar';
+    return NextResponse.redirect(url, 308);
+  }
+
   if (!key || PANEL_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`))) {
     return NextResponse.next({ request: { headers } });
   }
