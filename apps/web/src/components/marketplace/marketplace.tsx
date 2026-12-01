@@ -45,7 +45,7 @@ function CityPicker({ cities, current, onPick, onClose }: { cities: MarketplaceC
               <button
                 onClick={() => onPick(c)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-zinc-50 ${
-                  current?.city === c.city && current.state === c.state ? 'bg-orange-50 font-medium' : ''
+                  current?.city === c.city && current.state === c.state ? 'bg-yellow-50 font-medium' : ''
                 }`}
               >
                 <MapPin aria-hidden className="h-4 w-4 text-zinc-400" />
@@ -138,7 +138,7 @@ function SearchResult({ s }: { s: MarketplaceStore }) {
             {s.neighborhood} · {s.isOpenNow ? `${s.deliveryTimeMin}–${s.deliveryTimeMax} min` : s.isPaused ? 'Pausada agora' : 'Fechada agora'}
           </span>
         </span>
-        <span className="text-sm font-medium text-brand">Ver loja →</span>
+        <span className="text-sm font-medium text-amber-700">Ver loja →</span>
       </Link>
       {s.products.length > 0 && (
         <ul className="grid gap-px border-t border-zinc-100 bg-zinc-100 sm:grid-cols-2">
@@ -225,14 +225,14 @@ export function Marketplace() {
 
   return (
     <>
-      <section className="bg-gradient-to-b from-orange-50 to-white">
+      <section className="bg-gradient-to-b from-yellow-50 to-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 pb-8 pt-10 sm:pt-14">
           <button onClick={() => cities?.length && setPicking(true)} className="flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-zinc-200 hover:bg-zinc-50">
-            <MapPin aria-hidden className="h-4 w-4 text-brand" />
+            <MapPin aria-hidden className="h-4 w-4 text-amber-600" />
             {city ? (
               <>
                 {city.city} / {city.state}
-                <span className="text-brand">· trocar</span>
+                <span className="text-amber-700">· trocar</span>
               </>
             ) : (
               'Escolha sua cidade'
@@ -248,7 +248,7 @@ export function Marketplace() {
               placeholder="Buscar loja ou produto: pizza, açaí, X-burger…"
               aria-label="Buscar loja ou produto"
               disabled={!city}
-              className="w-full rounded-2xl border border-zinc-200 bg-white py-4 pl-12 pr-4 text-base shadow-sm outline-none focus:border-brand focus:ring-4 focus:ring-orange-100 disabled:bg-zinc-50"
+              className="w-full rounded-2xl border border-zinc-200 bg-white py-4 pl-12 pr-4 text-base shadow-sm outline-none focus:border-brand focus:ring-4 focus:ring-yellow-200 disabled:bg-zinc-50"
             />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -257,7 +257,7 @@ export function Marketplace() {
                 key={s}
                 onClick={() => setQuery(s)}
                 disabled={!city}
-                className={`rounded-full px-3 py-1.5 text-sm ring-1 ${query === s ? 'bg-brand text-white ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50'}`}
+                className={`rounded-full px-3 py-1.5 text-sm ring-1 ${query === s ? 'bg-brand text-brand-contrast ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50'}`}
               >
                 {s}
               </button>
@@ -273,7 +273,7 @@ export function Marketplace() {
           <div className="rounded-2xl bg-zinc-50 p-10 text-center">
             <h2 className="text-xl font-semibold">Estamos chegando!</h2>
             <p className="mt-2 text-zinc-600">Ainda não há lojas no marketplace. Tem um negócio de delivery?</p>
-            <Link href="/para-empresas" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 font-medium text-white">
+            <Link href="/para-empresas" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 font-medium text-brand-contrast">
               Conheça a plataforma
             </Link>
           </div>
@@ -323,7 +323,7 @@ export function Marketplace() {
             <h2 className="text-xl font-semibold">Tem um restaurante, pizzaria ou mercado?</h2>
             <p className="mt-1 text-white/70">Tenha seu delivery com a sua marca e apareça aqui para os clientes da sua cidade.</p>
           </div>
-          <Link href="/para-empresas" className="rounded-xl bg-brand px-5 py-3 font-semibold text-white hover:brightness-95">
+          <Link href="/para-empresas" className="rounded-xl bg-brand px-5 py-3 font-semibold text-brand-contrast hover:brightness-95">
             Seja parceiro
           </Link>
         </section>

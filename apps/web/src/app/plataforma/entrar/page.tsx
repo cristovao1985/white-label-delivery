@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
-import { PLATFORM_NAME, platformApi, platformAuth } from '@/lib/platform';
+import { OxeLogo } from '@/components/site/oxe-logo';
+import { platformApi, platformAuth, platformStyle } from '@/lib/platform';
 
 export default function PlatformLoginPage() {
   const router = useRouter();
@@ -26,9 +27,9 @@ export default function PlatformLoginPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-6">
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-6" style={platformStyle}>
       <div>
-        <p className="text-sm text-zinc-500">{PLATFORM_NAME}</p>
+        <OxeLogo className="mb-3" />
         <h1 className="text-2xl font-semibold">Área da plataforma</h1>
       </div>
       <Card>

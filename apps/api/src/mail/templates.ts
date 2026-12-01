@@ -8,6 +8,8 @@ export interface EmailBrand {
   name: string;
   color: string;
   logoUrl?: string | null;
+  /** logo em texto (ex.: "Oxe!"): aparece grande no cabeçalho, no lugar do selo + nome */
+  logoText?: string;
 }
 
 export interface EmailContent {
@@ -42,7 +44,7 @@ function contrastText(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? '#111111' : '#ffffff';
 }
 
-const safeColor = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#ea580c');
+const safeColor = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#FFCC00');
 
 export function renderEmail(c: EmailContent): { html: string; text: string } {
   const color = safeColor(c.brand.color);
@@ -87,10 +89,14 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
   <tr><td align="center" style="padding:28px 12px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7">
       <tr><td bgcolor="${color}" style="padding:20px 28px">
-        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+        ${
+          c.brand.logoText
+            ? `<div style="font:italic 900 30px/1 ${font};color:${onColor};letter-spacing:-0.5px">${escapeHtml(c.brand.logoText)}</div>`
+            : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
           <td style="padding-right:12px">${logo}</td>
           <td style="font:700 18px ${font};color:${onColor}">${escapeHtml(c.brand.name)}</td>
-        </tr></table>
+        </tr></table>`
+        }
       </td></tr>
       <tr><td style="padding:30px 28px 26px">
         <h1 style="margin:0 0 16px;font:700 22px/1.3 ${font};color:#18181b">${escapeHtml(c.title)}</h1>

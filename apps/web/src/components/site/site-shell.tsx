@@ -1,15 +1,12 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
-import { PLATFORM_NAME } from '@/lib/platform';
-
-/** Cor da plataforma no marketplace e na landing (as lojas continuam com a cor de cada cliente). */
-const PLATFORM_COLOR = process.env.NEXT_PUBLIC_PLATFORM_COLOR ?? '#ea580c';
+import { platformStyle } from '@/lib/platform';
+import { OxeLogo } from './oxe-logo';
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
-    <Link href="/" className={`flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">{PLATFORM_NAME.charAt(0)}</span>
-      <span>{PLATFORM_NAME}</span>
+    <Link href="/" className={`flex items-center ${className}`}>
+      <OxeLogo />
     </Link>
   );
 }
@@ -17,7 +14,7 @@ export function Logo({ className = '' }: { className?: string }) {
 /** Cabeçalho e rodapé do site público (marketplace e página para empresas). */
 export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white text-zinc-900" style={{ '--brand-primary': PLATFORM_COLOR, '--brand-contrast': '#ffffff' } as CSSProperties}>
+    <div className="flex min-h-dvh flex-col bg-white text-zinc-900" style={platformStyle as CSSProperties}>
       <header className="sticky top-0 z-30 border-b border-zinc-100 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
           <Logo />

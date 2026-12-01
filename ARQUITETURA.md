@@ -1,4 +1,4 @@
-# Plataforma de Delivery White Label — Arquitetura Inicial
+# Oxe Delivery — Arquitetura Inicial
 
 ## 1. Hierarquia de clientes
 

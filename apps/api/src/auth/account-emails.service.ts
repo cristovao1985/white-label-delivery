@@ -42,7 +42,11 @@ export class AccountEmailsService {
   }
 
   private get platform(): EmailBrand {
-    return { name: this.config.get<string>('PLATFORM_NAME') ?? 'Delivery White Label', color: this.config.get<string>('PLATFORM_COLOR') ?? '#ea580c' };
+    return {
+      name: this.config.get<string>('PLATFORM_NAME') ?? 'Oxe Delivery',
+      color: this.config.get<string>('PLATFORM_COLOR') ?? '#FFCC00',
+      logoText: this.config.get<string>('PLATFORM_LOGO_TEXT') ?? 'Oxe!',
+    };
   }
 
   private async tenantBrand(tenantId: string, fallback: string): Promise<EmailBrand> {

@@ -42,8 +42,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
       WEB_ORIGIN: ${WEB_ORIGIN:?defina WEB_ORIGIN}
       APP_URL: ${APP_URL:?defina APP_URL}
-      PLATFORM_NAME: ${PLATFORM_NAME:-Delivery White Label}
-      PLATFORM_COLOR: ${PLATFORM_COLOR:-#ea580c}
+      PLATFORM_NAME: ${PLATFORM_NAME:-Oxe Delivery}
+      PLATFORM_COLOR: ${PLATFORM_COLOR:-#FFCC00}
       MAIL_FROM: ${MAIL_FROM:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -60,8 +60,8 @@ services:
       args:
         APP: web
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?defina PUBLIC_API_URL}
-        NEXT_PUBLIC_PLATFORM_NAME: ${PLATFORM_NAME:-Delivery White Label}
-        NEXT_PUBLIC_PLATFORM_COLOR: ${PLATFORM_COLOR:-#ea580c}
+        NEXT_PUBLIC_PLATFORM_NAME: ${PLATFORM_NAME:-Oxe Delivery}
+        NEXT_PUBLIC_PLATFORM_COLOR: ${PLATFORM_COLOR:-#FFCC00}
     restart: unless-stopped
     depends_on:
       - api

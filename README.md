@@ -1,4 +1,4 @@
-# Delivery White Label
+# Oxe Delivery
 
 Plataforma de delivery white label: cada cliente (tenant) tem sua marca, várias lojas, cardápio e pedidos.
 Visão geral e decisões de arquitetura em [ARQUITETURA.md](ARQUITETURA.md).

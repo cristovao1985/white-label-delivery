@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
 import { Alert } from '@/components/ui';
-import { PLATFORM_NAME, platformApi, platformAuth, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+import { OxeLogo } from '@/components/site/oxe-logo';
+import { platformApi, platformAuth, platformStyle, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
 const TABS = [
   { id: 'requests', label: 'Solicitações' },
@@ -47,10 +48,10 @@ export default function PlatformPage() {
   }, [tab, status, version]);
 
   return (
-    <div className="min-h-dvh bg-zinc-50">
+    <div className="min-h-dvh bg-zinc-50" style={platformStyle}>
       <header className="border-b border-zinc-200 bg-zinc-900 text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-          <span className="font-semibold">{PLATFORM_NAME}</span>
+          <OxeLogo size="sm" />
           <span className="rounded bg-white/10 px-2 py-0.5 text-xs">Plataforma</span>
           <nav className="ml-4 flex gap-1">
             {TABS.map((t) => (
@@ -60,7 +61,7 @@ export default function PlatformPage() {
                 className={`rounded-lg px-3 py-1.5 text-sm ${tab === t.id ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'}`}
               >
                 {t.label}
-                {t.id === 'requests' && (data?.counts.new ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-orange-500 px-1.5 text-xs">{data?.counts.new}</span>}
+                {t.id === 'requests' && (data?.counts.new ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-brand px-1.5 text-xs text-brand-contrast">{data?.counts.new}</span>}
               </button>
             ))}
           </nav>

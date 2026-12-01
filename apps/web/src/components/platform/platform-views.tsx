@@ -97,10 +97,10 @@ function RequestCard({ request: r, onChanged, onApprove }: { request: SignupRequ
       </div>
       <div className="mt-3 grid gap-1 text-sm sm:grid-cols-3">
         <span>{r.contactName}</span>
-        <a href={whatsapp(r.phone)} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+        <a href={whatsapp(r.phone)} target="_blank" rel="noreferrer" className="text-amber-700 hover:underline">
           {r.phone}
         </a>
-        <a href={`mailto:${r.email}`} className="truncate text-brand hover:underline">
+        <a href={`mailto:${r.email}`} className="truncate text-amber-700 hover:underline">
           {r.email}
         </a>
       </div>
@@ -336,14 +336,14 @@ Motivo (opcional, fica registrado):`);
               <tr key={t.id} className={t.isActive ? '' : 'text-zinc-400'}>
                 <td className="px-4 py-2.5">
                   <span className="font-medium">{t.name}</span>
-                  <a href={`/c/${t.slug}`} target="_blank" rel="noreferrer" className="block text-xs text-brand hover:underline">
+                  <a href={`/c/${t.slug}`} target="_blank" rel="noreferrer" className="block text-xs text-amber-700 hover:underline">
                     {t.customDomain ?? t.slug}
                   </a>
                 </td>
                 <td className="px-4 py-2.5">
                   {t.contactName ?? '—'}
                   {t.phone && (
-                    <a href={whatsapp(t.phone)} target="_blank" rel="noreferrer" className="block text-xs text-brand hover:underline">
+                    <a href={whatsapp(t.phone)} target="_blank" rel="noreferrer" className="block text-xs text-amber-700 hover:underline">
                       {t.phone}
                     </a>
                   )}

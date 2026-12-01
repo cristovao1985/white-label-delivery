@@ -3,8 +3,15 @@ import { ApiError } from './api';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'dwl.platform.token';
 
-/** Nome da plataforma (marketplace e landing). Defina NEXT_PUBLIC_PLATFORM_NAME. */
-export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME ?? 'Delivery White Label';
+/** Nome da plataforma (marketplace, landing, área da plataforma). Defina NEXT_PUBLIC_PLATFORM_NAME. */
+export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME ?? 'Oxe Delivery';
+/** Texto da logo (caixa amarela com o texto em preto). */
+export const PLATFORM_LOGO_TEXT = process.env.NEXT_PUBLIC_PLATFORM_LOGO_TEXT ?? 'Oxe!';
+/** Cor da plataforma (fundo da logo e dos botões) e a cor do texto sobre ela. */
+export const PLATFORM_COLOR = process.env.NEXT_PUBLIC_PLATFORM_COLOR ?? '#FFCC00';
+export const PLATFORM_INK = '#111111';
+/** Variáveis CSS da marca da plataforma (as lojas continuam com as cores de cada cliente). */
+export const platformStyle = { '--brand-primary': PLATFORM_COLOR, '--brand-contrast': PLATFORM_INK } as Record<string, string>;
 
 export const SEGMENTS = ['Pizzaria', 'Hamburgueria', 'Açaí e sorvetes', 'Restaurante', 'Lanchonete', 'Japonês', 'Mercado', 'Bebidas', 'Outro'] as const;
 

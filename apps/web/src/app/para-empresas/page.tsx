@@ -8,6 +8,7 @@ import { PLATFORM_NAME } from '@/lib/platform';
 export const metadata: Metadata = {
   title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
   description: 'Cardápio online com a sua marca, pedidos de todas as plataformas num só quadro, entregadores e relatórios.',
+  icons: { icon: '/oxe-icon.svg' },
 };
 
 const MODULES: { icon: LucideIcon; title: string; text: string }[] = [
@@ -111,18 +112,18 @@ export default function ForBusinessPage() {
   return (
     <SiteShell>
       {/* hero */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-orange-50 to-white">
+      <section className="relative overflow-hidden bg-gradient-to-b from-yellow-50 to-white">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
             <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200">Para pizzarias, hamburguerias, açaí, restaurantes e mercados</span>
             <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-              Seu delivery com a <span className="text-brand">sua marca</span>.
+              Seu delivery com a <span className="rounded-lg bg-brand px-2 text-brand-contrast">sua marca</span>.
             </h1>
             <p className="max-w-xl text-lg text-zinc-600">
               Cardápio online, pedidos de todas as plataformas num só quadro, entregadores e relatórios. No seu endereço, com seu logo e suas cores.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="#solicitar" className="rounded-xl bg-brand px-6 py-3 font-semibold text-white shadow-sm hover:brightness-95">
+              <Link href="#solicitar" className="rounded-xl bg-brand px-6 py-3 font-semibold text-brand-contrast shadow-sm hover:brightness-95">
                 Solicitar acesso
               </Link>
               <Link href="#modulos" className="rounded-xl bg-white px-6 py-3 font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
@@ -138,14 +139,14 @@ export default function ForBusinessPage() {
       <section id="modulos" className="scroll-mt-16 py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4">
           <div className="mb-10 max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand">Módulos</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">Módulos</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight">Tudo o que a operação de delivery precisa</h2>
             <p className="mt-3 text-zinc-600">Do cardápio ao acerto com o entregador, num sistema só e pensado para quem está no balcão.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MODULES.map((m) => (
               <article key={m.title} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200 transition hover:shadow-md">
-                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-brand">
+                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-brand-contrast">
                   <m.icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
                 </span>
                 <h3 className="font-semibold">{m.title}</h3>
@@ -163,7 +164,7 @@ export default function ForBusinessPage() {
           <ol className="mt-10 grid gap-6 sm:grid-cols-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex flex-col gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand font-bold text-white">{i + 1}</span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand font-bold text-brand-contrast">{i + 1}</span>
                 <h3 className="text-lg font-semibold">{s.title}</h3>
                 <p className="text-zinc-600">{s.text}</p>
               </li>
@@ -176,7 +177,7 @@ export default function ForBusinessPage() {
       <section id="solicitar" className="scroll-mt-16 py-16 sm:py-20">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-[1fr_1.4fr]">
           <div className="flex flex-col gap-4">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand">Solicitar acesso</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">Solicitar acesso</p>
             <h2 className="text-3xl font-bold tracking-tight">Vamos montar o seu delivery</h2>
             <p className="text-zinc-600">
               As contas são criadas pela nossa equipe. Conte um pouco sobre o seu negócio e falamos com você para configurar sua marca, suas lojas e o cardápio.
