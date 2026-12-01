@@ -385,6 +385,19 @@ Rotas: `POST /api/public/signup-requests`, `GET /api/public/marketplace/cities`,
 `GET /api/public/marketplace/stores?city=&state=&q=`, `POST /api/platform/auth/login`, `GET/PATCH /api/platform/signup-requests`,
 `POST /api/platform/signup-requests/:id/approve`, `GET /api/platform/tenants`, `PATCH /api/platform/tenants/:id`.
 
+## Loja de demonstração (vídeos e apresentações)
+
+`pnpm demo:store` (`apps/api/scripts/demo-store.mjs`) cria pela API a **Forno & Brasa Pizzaria** (fictícia, Arcoverde/PE):
+logo e capa, 6 bairros com taxa, pizzas em 3 tamanhos com 10 sabores (fotos do Unsplash, licença livre) e bordas por
+tamanho, bebidas e sobremesas, 2 entregadores, cupons `PRIMEIRA10` e `FRETEGRATIS` e 8 pedidos em todas as etapas do
+quadro (inclusive uma rota em andamento). Aberta todos os dias das 9h à 1h. O dono troca a senha de primeiro acesso no
+próprio script, que mostra o acesso no fim.
+
+- Variáveis: `API_URL` (padrão local), `PLATFORM_EMAIL`/`PLATFORM_PASSWORD` (ou `PLATFORM_TOKEN`), `DEMO_SLUG`
+  (padrão `forno-e-brasa`), `DEMO_EMAIL`, `DEMO_PASSWORD`, `DEMO_PHONE`, `DEMO_MARKETPLACE=1` (aparecer no marketplace;
+  padrão não), `DEMO_ORDERS=0` (sem pedidos).
+- Para tirar do ar: plataforma → Clientes → desativar o cliente.
+
 ## Próximos módulos
 
 1. Gestão de usuários da equipe (atendente, cozinha, gerente)
