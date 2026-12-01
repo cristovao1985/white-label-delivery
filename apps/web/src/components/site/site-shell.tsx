@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { platformStyle } from '@/lib/platform';
 import { OxeLogo } from './oxe-logo';
+import { StoreAreaLink } from './store-area-link';
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
@@ -23,9 +24,7 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <Link href="/para-empresas" className="hidden rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100 sm:block">
               Para empresas
             </Link>
-            <Link href="/painel/entrar" className="rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100">
-              Área do lojista
-            </Link>
+            <StoreAreaLink className="rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100" />
           </div>
         </div>
       </header>
@@ -43,9 +42,7 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <Link href="/para-empresas#solicitar" className="hover:text-zinc-800">
               Solicitar acesso
             </Link>
-            <Link href="/painel/entrar" className="hover:text-zinc-800">
-              Área do lojista
-            </Link>
+            <StoreAreaLink className="hover:text-zinc-800" />
           </nav>
         </div>
       </footer>

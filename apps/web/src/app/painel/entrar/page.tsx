@@ -4,13 +4,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
+import { InstallAppButton, useStandalone } from '@/components/install-app';
 import { api, auth } from '@/lib/api';
+import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 
 export default function LoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ tenantSlug: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const standalone = useStandalone();
 
   // já logado (ex.: veio do "Área do lojista" do site): vai direto ao painel
   useEffect(() => {
@@ -55,12 +58,21 @@ export default function LoginPage() {
           </Link>
         </form>
       </Card>
-      <p className="text-center text-sm text-zinc-600">
-        Ainda não tem conta?{' '}
-        <Link href="/para-empresas#solicitar" className="font-medium text-brand">
-          Solicitar acesso
-        </Link>
-      </p>
+      {/* no app do lojista fica só o login (o site público é outro app) */}
+      {!standalone && (
+        <>
+          <InstallAppButton
+            appName={`${PLATFORM_LOGO_TEXT.replace(/[!.]+$/, '')} Lojista`}
+            className="flex items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+          />
+          <p className="text-center text-sm text-zinc-600">
+            Ainda não tem conta?{' '}
+            <Link href="/para-empresas#solicitar" className="font-medium text-brand">
+              Solicitar acesso
+            </Link>
+          </p>
+        </>
+      )}
     </main>
   );
 }

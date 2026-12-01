@@ -12,18 +12,73 @@ const SUGGESTIONS = ['Pizza', 'Hambúrguer', 'Açaí', 'Lanche', 'Japonês', 'Ma
 
 type City = { city: string; state: string };
 
-/** Escolha da cidade: lista só as cidades que têm loja no marketplace. */
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+const sameCity = (a: City, b: City) => norm(a.city) === norm(b.city) && a.state === b.state;
+
+/** Todas as cidades do Brasil (IBGE), carregadas só quando o cliente abre o seletor. */
+let allCities: Promise<City[]> | null = null;
+const loadAllCities = () =>
+  (allCities ??= fetch('/cidades-br.json')
+    .then((r) => r.json() as Promise<[string, string][]>)
+    .then((list) => list.map(([city, state]) => ({ city, state })))
+    .catch(() => {
+      allCities = null;
+      return [];
+    }));
+
+/**
+ * Escolha da cidade: primeiro as cidades com loja no marketplace; ao digitar, busca entre todas as
+ * cidades do Brasil (o cliente pode escolher a dele mesmo que ainda não tenha loja).
+ */
 function CityPicker({ cities, current, onPick, onClose }: { cities: MarketplaceCity[]; current: City | null; onPick: (c: City) => void; onClose?: () => void }) {
   const [filter, setFilter] = useState('');
-  const norm = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase();
-  const list = cities.filter((c) => norm(`${c.city} ${c.state}`).includes(norm(filter.trim())));
+  const [all, setAll] = useState<City[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadAllCities().then((l) => alive && setAll(l));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const q = norm(filter);
+  const storesIn = (c: City) => cities.find((x) => sameCity(x, c))?.stores ?? 0;
+  const withStores = cities.filter((c) => !q || norm(`${c.city} ${c.state}`).includes(q));
+  // demais cidades do Brasil: primeiro as que começam com o nome digitado, depois as que contêm
+  const others =
+    q.length >= 2 && all
+      ? [...all.filter((c) => norm(c.city).startsWith(q)), ...all.filter((c) => !norm(c.city).startsWith(q) && norm(`${c.city} ${c.state}`).includes(q))]
+          .filter((c) => !storesIn(c))
+          .slice(0, 40)
+      : [];
+
+  const row = (c: City, stores: number) => (
+    <li key={`${c.city}-${c.state}`}>
+      <button
+        onClick={() => onPick(stores ? (cities.find((x) => sameCity(x, c)) ?? c) : c)}
+        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-zinc-50 ${current && sameCity(current, c) ? 'bg-yellow-50 font-medium' : ''}`}
+      >
+        <MapPin aria-hidden className="h-4 w-4 text-zinc-400" />
+        <span className="flex-1">
+          {c.city} <span className="text-zinc-500">/ {c.state}</span>
+        </span>
+        {stores > 0 && (
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+            {stores} {stores === 1 ? 'loja' : 'lojas'}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div className="flex max-h-[80dvh] w-full max-w-md flex-col rounded-t-2xl bg-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-2xl bg-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center gap-2 border-b border-zinc-100 p-4">
           <h2 className="font-semibold">Onde você está?</h2>
           {onClose && (
@@ -37,29 +92,28 @@ function CityPicker({ cities, current, onPick, onClose }: { cities: MarketplaceC
             autoFocus
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Buscar cidade"
-            className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 outline-none focus:border-brand"
+            placeholder="Digite o nome da sua cidade"
+            aria-label="Buscar cidade"
+            className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-base outline-none focus:border-brand"
           />
         </div>
-        <ul className="overflow-y-auto p-2">
-          {list.map((c) => (
-            <li key={`${c.city}-${c.state}`}>
-              <button
-                onClick={() => onPick(c)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-zinc-50 ${
-                  current?.city === c.city && current.state === c.state ? 'bg-yellow-50 font-medium' : ''
-                }`}
-              >
-                <MapPin aria-hidden className="h-4 w-4 text-zinc-400" />
-                <span className="flex-1">
-                  {c.city} <span className="text-zinc-500">/ {c.state}</span>
-                </span>
-                <span className="text-xs text-zinc-500">{c.stores} loja(s)</span>
-              </button>
-            </li>
-          ))}
-          {list.length === 0 && <li className="p-4 text-center text-sm text-zinc-500">Ainda não chegamos nessa cidade.</li>}
-        </ul>
+        <div className="overflow-y-auto p-2">
+          {withStores.length > 0 && (
+            <>
+              <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">Cidades com lojas</p>
+              <ul>{withStores.map((c) => row(c, c.stores))}</ul>
+            </>
+          )}
+          {others.length > 0 && (
+            <>
+              <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-zinc-400">Outras cidades</p>
+              <ul>{others.map((c) => row(c, 0))}</ul>
+            </>
+          )}
+          {q.length < 2 && withStores.length === 0 && <p className="p-4 text-center text-sm text-zinc-500">Digite o nome da sua cidade para procurar.</p>}
+          {q.length >= 2 && all && !withStores.length && !others.length && <p className="p-4 text-center text-sm text-zinc-500">Nenhuma cidade encontrada com esse nome.</p>}
+          {q.length >= 2 && !all && <p className="p-4 text-center text-sm text-zinc-500">Carregando cidades…</p>}
+        </div>
       </div>
     </div>
   );
@@ -187,8 +241,8 @@ export function Marketplace() {
       .then((list) => {
         setCities(list);
         const saved = savedCity.get();
-        const valid = saved && list.find((c) => c.city === saved.city && c.state === saved.state);
-        if (valid) setCity(valid);
+        // cidade salva vale mesmo sem loja (o cliente escolheu a dele); com loja, usa a grafia do cadastro
+        if (saved) setCity(list.find((c) => sameCity(c, saved)) ?? saved);
         else if (list.length === 1) setCity(list[0]);
         else if (list.length > 1) setPicking(true);
       })
@@ -229,7 +283,7 @@ export function Marketplace() {
     <>
       <section className="bg-gradient-to-b from-yellow-50 to-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 pb-8 pt-10 sm:pt-14">
-          <button onClick={() => cities?.length && setPicking(true)} className="flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-zinc-200 hover:bg-zinc-50">
+          <button onClick={() => setPicking(true)} className="flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-zinc-200 hover:bg-zinc-50">
             <MapPin aria-hidden className="h-4 w-4 text-amber-600" />
             {city ? (
               <>
@@ -272,13 +326,13 @@ export function Marketplace() {
       <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pb-16 pt-4">
         {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
-        {cities && cities.length === 0 && (
+        {cities && cities.length === 0 && !city && (
           <div className="rounded-2xl bg-zinc-50 p-10 text-center">
             <h2 className="text-xl font-semibold">Estamos chegando!</h2>
-            <p className="mt-2 text-zinc-600">Ainda não há lojas no marketplace. Tem um negócio de delivery?</p>
-            <Link href="/para-empresas" className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 font-medium text-brand-contrast">
-              Conheça a plataforma
-            </Link>
+            <p className="mt-2 text-zinc-600">Escolha a sua cidade para ver as lojas que já vendem pelo {PLATFORM_NAME}.</p>
+            <button onClick={() => setPicking(true)} className="mt-4 inline-block rounded-xl bg-brand px-5 py-2.5 font-medium text-brand-contrast">
+              Escolher minha cidade
+            </button>
           </div>
         )}
 
@@ -317,7 +371,23 @@ export function Marketplace() {
                 </div>
               </section>
             )}
-            {stores.length === 0 && <p className="text-zinc-500">Nenhuma loja nesta cidade ainda.</p>}
+            {stores.length === 0 && city && (
+              <div className="rounded-2xl bg-zinc-50 p-8 text-center sm:p-10">
+                <Store aria-hidden className="mx-auto h-10 w-10 text-zinc-400" strokeWidth={1.5} />
+                <h2 className="mt-3 text-xl font-semibold">Ainda não temos lojas em {city.city}</h2>
+                <p className="mx-auto mt-2 max-w-md text-zinc-600">
+                  Estamos chegando! Conhece uma loja boa por aí? Indique o {PLATFORM_NAME}: ela vende com a própria marca e aparece aqui para você.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <button onClick={() => setPicking(true)} className="rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
+                    Trocar cidade
+                  </button>
+                  <Link href="/para-empresas" className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-contrast hover:brightness-95">
+                    Indicar uma loja
+                  </Link>
+                </div>
+              </div>
+            )}
           </>
         )}
 
@@ -332,7 +402,7 @@ export function Marketplace() {
         </section>
       </main>
 
-      {picking && cities && cities.length > 0 && <CityPicker cities={cities} current={city} onPick={pick} onClose={city ? () => setPicking(false) : undefined} />}
+      {picking && cities && <CityPicker cities={cities} current={city} onPick={pick} onClose={city ? () => setPicking(false) : undefined} />}
     </>
   );
 }
