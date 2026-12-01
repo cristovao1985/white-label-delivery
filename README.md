@@ -256,6 +256,26 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 | GET | `/api/couriers/report?from=&to=&storeId=` | Acerto do período: pendente, pago e pagamentos |
 | POST | `/api/couriers/:id/payments` | `{ from, to, storeId?, adjustmentCents?, notes? }` registra o pagamento |
 | DELETE | `/api/courier-payments/:id` | Estorna o pagamento |
+| POST | `/api/stores/:id/route-plan` | `{ orderIds }` localiza os endereços e devolve a ordem mais curta das paradas |
+| PUT | `/api/orders/:id/location` | `{ latitude, longitude }` corrige o ponto do endereço no mapa |
+| GET | `/api/orders/:id/delivery-link` · `/api/deliveries/:id/link` | Token do QR da comanda (3 dias) e da página da rota (24 h) |
+| GET | `/api/public/delivery/:token` · `/api/public/route/:token` | Páginas do entregador (sem login) |
+| POST | `/api/public/link/:token/orders/:orderId/delivered` | "Entreguei" pelo link (só pedidos daquele link, em Entrega) |
+
+### Rota e QR da comanda
+
+- **QR na comanda**: pedido de entrega impresso sai com um QR que abre `/entrega`: cliente, endereço e referência, valor a
+  cobrar e troco, botões **Google Maps**, **Waze**, **Ligar**, **WhatsApp** e **Entreguei**. Link assinado, vale 3 dias e não dá acesso ao painel.
+- **Rota mais curta**: no "Quem vai levar?", ao juntar pedidos, o painel localiza os endereços e ordena as paradas pelo
+  caminho mais curto saindo da loja (vizinho mais próximo + 2-opt; com o mesmo tamanho de volta, entrega antes quem está perto da loja).
+  Mostra os km estimados (linha reta × 1,3) e quanto economizou; dá para subir/descer paradas à mão. Endereço não achado vai
+  para o fim; **ajustar** aceita um link do Google Maps colado. A rota é gravada nessa ordem.
+- **Rota do entregador**: depois de despachar, **Enviar rota pelo WhatsApp** manda o link `/rota` (24 h) com as paradas na
+  ordem, total a cobrar, **Abrir rota completa no Google Maps** (até 10 paradas) e **Entreguei** em cada uma (conclui o pedido
+  como no kanban). Também em Entregadores → Agora (**Enviar rota** / **Ver rota do entregador**).
+- **Localização dos endereços**: sem configuração usa o OpenStreetMap (gratuito, 1 consulta por segundo, pode cair só na rua
+  ou no bairro: aparece "local aproximado"). Com `GOOGLE_MAPS_API_KEY` (Geocoding API) na API, usa o Google, mais preciso.
+  `GEOCODER=off` desliga. O ponto fica salvo no pedido (`orders.delivery_location` e `delivery_location_source`).
 
 ## Relatórios de vendas
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { ICON, OrderTypeIcon, StickyNote } from '@/components/icons';
 import { Alert, Button, Modal } from '@/components/ui';
@@ -18,6 +19,7 @@ import {
   type OrderDetail as Detail,
   type OrderStatus,
 } from '@/lib/orders';
+import { getDeliveryLink } from '@/lib/routes';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
 
@@ -313,10 +315,24 @@ function Line({ label, value }: { label: React.ReactNode; value: React.ReactNode
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** Comanda para impressora térmica (80 mm) ou comum. */
-export function printOrder(o: BoardOrder, storeName: string) {
+/**
+ * Comanda para impressora térmica (80 mm) ou comum.
+ * Entrega: QR que abre a página da entrega (dados do cliente, cobrança e rota no Google Maps/Waze).
+ */
+export async function printOrder(o: BoardOrder, storeName: string) {
+  // abre já no clique (senão o navegador bloqueia a janela) e preenche depois de gerar o QR
   const w = window.open('', '_blank', 'width=360,height=720');
   if (!w) return;
+  w.document.write('<p style="font:14px sans-serif;padding:16px">Preparando a impressão…</p>');
+  let qr = '';
+  if (o.type === 'delivery') {
+    try {
+      const url = await getDeliveryLink(o.id);
+      qr = await QRCode.toDataURL(url, { errorCorrectionLevel: 'L', margin: 1, width: 320 });
+    } catch {
+      qr = ''; // sem QR (ex.: sem conexão): imprime a comanda mesmo assim
+    }
+  }
   const money = (c: number) => esc(formatBRL(c));
   const items = o.items
     .map(
@@ -330,6 +346,7 @@ export function printOrder(o: BoardOrder, storeName: string) {
     : o.tableLabel
       ? `Mesa/comanda ${esc(o.tableLabel)}`
       : 'RETIRADA NO BALCÃO';
+  w.document.open();
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
   <style>
     /* retrato sempre; a largura do papel vem da impressora (térmica 80 mm ou A4) */
@@ -339,6 +356,8 @@ export function printOrder(o: BoardOrder, storeName: string) {
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0 }
     .row { display: flex; justify-content: space-between; gap: 8px } .opt { padding-left: 10px } .note { padding-left: 10px; font-weight: bold }
     .big { font-size: 15px; font-weight: bold }
+    /* 44 mm: cada quadradinho com ~0,7 mm, lido sem esforço mesmo em impressora térmica */
+    .qr { text-align: center; font-size: 11px } .qr img { display: block; width: 44mm; height: 44mm; margin: 0 auto 4px; image-rendering: pixelated }
   </style></head><body>
   <h1>#${o.number}</h1><h2>${esc(storeName)} · ${esc(CHANNEL[o.channel].label)}<br>${new Date(o.placedAt).toLocaleString('pt-BR')}</h2>
   <hr><div class="big">${esc(TYPE_LABEL[o.type])}</div>
@@ -350,6 +369,7 @@ export function printOrder(o: BoardOrder, storeName: string) {
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
   <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}
+  ${qr ? `<hr><div class="qr"><img src="${qr}" alt=""><b>ENTREGADOR</b>: aponte a câmera<br>endereço, cobrança e rota no mapa</div>` : ''}
   <script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script>
   </body></html>`);
   w.document.close();

@@ -1,19 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MessageCircle, Route as RouteIcon } from '@/components/icons';
+import { parseMapsLink } from '@/components/store-form';
 import { Alert, Button, Modal } from '@/components/ui';
 import { api, formatBRL } from '@/lib/api';
 import { VEHICLE_LABEL, type CouriersNow } from '@/lib/deliveries';
 import { STATUS_LABEL, type BoardOrder } from '@/lib/orders';
+import { getRouteLink, type RoutePlan } from '@/lib/routes';
 
 const NO_COURIER = 'none';
 
 /**
  * "Quem vai levar?": escolhe o entregador e, opcionalmente, junta outros pedidos
  * de entrega na mesma rota. Os pedidos vão para a coluna "Entrega".
+ * Com mais de um pedido, monta a ordem mais curta das paradas (dá para ajustar à mão).
  */
 export type DispatchMode = 'dispatch' | 'complete' | 'assign';
+
+type PlanInfo = Pick<RoutePlan, 'roundTripKm' | 'originalRoundTripKm'> & { stops: Map<string, RoutePlan['stops'][number]>; manual: boolean };
+
+const SOURCE_LABEL = { approximate: 'local aproximado', manual: 'local ajustado', geocoded: '' } as const;
 
 export function DispatchModal({
   storeId,
@@ -34,9 +42,17 @@ export function DispatchModal({
 }) {
   const [data, setData] = useState<CouriersNow | null>(null);
   const [courierId, setCourierId] = useState<string>('');
-  const [extra, setExtra] = useState<string[]>([]);
+  /** pedidos da rota, na ordem de entrega */
+  const [sequence, setSequence] = useState<string[]>([order.id]);
+  const [plan, setPlan] = useState<PlanInfo | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState('');
+  const planReq = useRef(0);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sent, setSent] = useState<{ deliveryId: string; courier: { name: string; phone: string } } | null>(null);
+
+  const byId = new Map([order, ...candidates].map((o) => [o.id, o]));
 
   useEffect(() => {
     api<CouriersNow>(`/stores/${storeId}/couriers/now`)
@@ -49,6 +65,59 @@ export function DispatchModal({
       .catch((e) => setError(e.message));
   }, [storeId, mode, order.courierName]);
 
+  /** Ordem mais curta (a API localiza os endereços que ainda não têm ponto no mapa). */
+  async function optimize(ids: string[]) {
+    const n = ++planReq.current;
+    setPlanError('');
+    if (ids.length < 2 || mode === 'complete') {
+      setPlan(null);
+      setPlanning(false);
+      return;
+    }
+    setPlanning(true);
+    try {
+      const p = await api<RoutePlan>(`/stores/${storeId}/route-plan`, { method: 'POST', json: { orderIds: ids } });
+      if (n !== planReq.current) return; // seleção mudou enquanto calculava
+      setSequence(p.stops.map((s) => s.orderId));
+      setPlan({ roundTripKm: p.roundTripKm, originalRoundTripKm: p.originalRoundTripKm, stops: new Map(p.stops.map((s) => [s.orderId, s])), manual: false });
+    } catch (e) {
+      if (n === planReq.current) setPlanError((e as Error).message);
+    } finally {
+      if (n === planReq.current) setPlanning(false);
+    }
+  }
+
+  function toggle(id: string, on: boolean) {
+    const next = on ? [...sequence, id] : sequence.filter((x) => x !== id);
+    setSequence(next);
+    optimize(next);
+  }
+
+  function move(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= sequence.length) return;
+    const next = [...sequence];
+    [next[i], next[j]] = [next[j], next[i]];
+    setSequence(next);
+    setPlan((p) => (p ? { ...p, manual: true } : p));
+  }
+
+  async function fixLocation(id: string) {
+    const o = byId.get(id);
+    const text = prompt(
+      `Local de entrega do #${o?.number} (${o?.deliveryAddress?.street}, ${o?.deliveryAddress?.number}).\n\nNo Google Maps, ache o endereço, toque em Compartilhar e cole o link aqui (ou as coordenadas):`,
+    );
+    if (!text) return;
+    const point = parseMapsLink(text);
+    if (!point) return setPlanError('Não achei as coordenadas nesse link. Use o link completo do Google Maps (não o curto maps.app.goo.gl) ou "-8.41, -37.05".');
+    try {
+      await api(`/orders/${id}/location`, { method: 'PUT', json: point });
+      await optimize(sequence);
+    } catch (e) {
+      setPlanError((e as Error).message);
+    }
+  }
+
   async function dispatch() {
     setSaving(true);
     setError('');
@@ -57,10 +126,17 @@ export function DispatchModal({
       if (mode === 'assign') {
         await api(`/orders/${order.id}/courier`, { method: 'PUT', json: { courierId: chosen } });
       } else {
-        await api(`/stores/${storeId}/deliveries`, {
+        const r = await api<{ deliveryId: string }>(`/stores/${storeId}/deliveries`, {
           method: 'POST',
-          json: { courierId: chosen, orderIds: [order.id, ...extra], ...(mode === 'complete' ? { complete: true } : {}) },
+          json: { courierId: chosen, orderIds: sequence, ...(mode === 'complete' ? { complete: true } : {}) },
         });
+        const courier = data?.couriers.find((c) => c.id === chosen);
+        // saiu para entrega com entregador: oferece mandar a rota pelo WhatsApp
+        if (mode === 'dispatch' && courier) {
+          setSent({ deliveryId: r.deliveryId, courier });
+          setSaving(false);
+          return;
+        }
       }
       onDone();
     } catch (e) {
@@ -69,7 +145,10 @@ export function DispatchModal({
     }
   }
 
-  const count = 1 + extra.length;
+  if (sent) return <SendRouteModal deliveryId={sent.deliveryId} courier={sent.courier} stops={sequence.length} onClose={onDone} />;
+
+  const count = sequence.length;
+  const others = candidates.filter((o) => o.id !== order.id);
 
   return (
     <Modal
@@ -80,18 +159,20 @@ export function DispatchModal({
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={dispatch} disabled={saving || !data || !courierId}>
+          <Button onClick={dispatch} disabled={saving || !data || !courierId || planning}>
             {saving
               ? 'Salvando…'
-              : mode === 'complete'
-                ? count > 1
-                  ? `Concluir ${count} pedidos`
-                  : 'Concluir entrega'
-                : mode === 'assign'
-                  ? 'Salvar'
-                  : count > 1
-                    ? `Despachar ${count} pedidos`
-                    : 'Despachar'}
+              : planning
+                ? 'Montando a rota…'
+                : mode === 'complete'
+                  ? count > 1
+                    ? `Concluir ${count} pedidos`
+                    : 'Concluir entrega'
+                  : mode === 'assign'
+                    ? 'Salvar'
+                    : count > 1
+                      ? `Despachar ${count} pedidos`
+                      : 'Despachar'}
           </Button>
         </>
       }
@@ -133,16 +214,16 @@ export function DispatchModal({
               Este pedido não passou pelo despacho. Informe quem entregou para a entrega entrar no acerto do entregador.
             </p>
           )}
-          {mode !== 'assign' && candidates.length > 0 && (
+          {mode !== 'assign' && others.length > 0 && (
             <section>
               <h3 className="mb-2 font-medium">{mode === 'complete' ? 'Entregou junto' : 'Levar junto na mesma rota'}</h3>
               <div className="flex flex-col gap-2">
-                {candidates.map((o) => (
+                {others.map((o) => (
                   <label key={o.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 px-3 py-2 hover:bg-zinc-50">
                     <input
                       type="checkbox"
-                      checked={extra.includes(o.id)}
-                      onChange={(e) => setExtra((x) => (e.target.checked ? [...x, o.id] : x.filter((y) => y !== o.id)))}
+                      checked={sequence.includes(o.id)}
+                      onChange={(e) => toggle(o.id, e.target.checked)}
                       className="h-4 w-4 accent-[var(--brand-primary)]"
                     />
                     <span className="min-w-0 flex-1">
@@ -160,6 +241,65 @@ export function DispatchModal({
               </div>
             </section>
           )}
+
+          {mode === 'dispatch' && count > 1 && (
+            <section>
+              <h3 className="mb-1 flex items-center gap-2 font-medium">
+                <RouteIcon aria-hidden className="h-4 w-4 text-zinc-700" />
+                Ordem das entregas
+              </h3>
+              <p className="mb-2 text-xs text-zinc-500">
+                {planning
+                  ? 'Localizando os endereços e calculando o caminho mais curto…'
+                  : plan
+                    ? plan.manual
+                      ? 'Ordem ajustada à mão.'
+                      : `Caminho mais curto saindo da loja: cerca de ${plan.roundTripKm.toLocaleString('pt-BR')} km ida e volta${plan.originalRoundTripKm - plan.roundTripKm >= 0.5 ? ` (${(plan.originalRoundTripKm - plan.roundTripKm).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km a menos)` : ''}.`
+                    : 'Na ordem em que foram marcados.'}
+              </p>
+              <ol className="flex flex-col divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+                {sequence.map((id, i) => {
+                  const o = byId.get(id);
+                  const info = plan?.stops.get(id);
+                  const noPoint = info && info.lat == null;
+                  return (
+                    <li key={id} className="flex items-center gap-2 px-3 py-2">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-semibold text-white">{i + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="font-medium">#{o?.number}</span> {o?.customerName}
+                        <span className="block truncate text-xs text-zinc-500">
+                          {o?.deliveryAddress?.street}, {o?.deliveryAddress?.number} · {o?.deliveryAddress?.neighborhood}
+                        </span>
+                        {(noPoint || (info?.locationSource && SOURCE_LABEL[info.locationSource])) && (
+                          <span className={`text-xs ${noPoint ? 'text-red-600' : 'text-amber-700'}`}>
+                            {noPoint ? 'endereço não achado no mapa (vai no fim)' : SOURCE_LABEL[info!.locationSource!]}
+                            {' · '}
+                            <button type="button" className="underline" onClick={() => fixLocation(id)}>
+                              ajustar
+                            </button>
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 flex-col">
+                        <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => move(i, -1)} className="px-1 text-zinc-500 hover:text-zinc-900 disabled:opacity-30">
+                          ▲
+                        </button>
+                        <button type="button" aria-label="Descer" disabled={i === sequence.length - 1} onClick={() => move(i, 1)} className="px-1 text-zinc-500 hover:text-zinc-900 disabled:opacity-30">
+                          ▼
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              {plan?.manual && (
+                <button type="button" className="mt-2 text-xs text-zinc-600 underline" onClick={() => optimize(sequence)}>
+                  Voltar para a ordem mais curta
+                </button>
+              )}
+              <Alert>{planError}</Alert>
+            </section>
+          )}
           <Alert>{error}</Alert>
         </div>
       )}
@@ -173,5 +313,53 @@ function Option({ checked, onSelect, children }: { checked: boolean; onSelect: (
       <input type="radio" name="courier" checked={checked} onChange={onSelect} className="h-4 w-4 accent-[var(--brand-primary)]" />
       {children}
     </label>
+  );
+}
+
+/** WhatsApp do entregador com o link da rota (paradas na ordem, navegação e "Entreguei"). */
+export function routeWhatsAppUrl(phone: string, courierName: string, url: string, stops: number) {
+  const d = phone.replace(/\D/g, '');
+  const text = `Olá, ${courierName.split(' ')[0]}! Sua rota com ${stops} ${stops === 1 ? 'entrega' : 'entregas'}, na ordem:\n${url}\n\nNo link tem o endereço, o valor a cobrar e o botão "Entreguei" de cada pedido.`;
+  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}?text=${encodeURIComponent(text)}`;
+}
+
+function SendRouteModal({ deliveryId, courier, stops, onClose }: { deliveryId: string; courier: { name: string; phone: string }; stops: number; onClose: () => void }) {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    getRouteLink(deliveryId).then(setUrl, (e) => setError(e.message));
+  }, [deliveryId]);
+
+  return (
+    <Modal title="Pedidos despachados" onClose={onClose} footer={<Button onClick={onClose}>Fechar</Button>}>
+      <div className="flex flex-col gap-3 text-sm">
+        <Alert kind="success">
+          {stops} {stops === 1 ? 'pedido saiu' : 'pedidos saíram'} com {courier.name}. Mande a rota para ele abrir no celular.
+        </Alert>
+        <Alert>{error}</Alert>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={url ? routeWhatsAppUrl(courier.phone, courier.name, url, stops) : undefined}
+            target="_blank"
+            rel="noreferrer"
+            aria-disabled={!url}
+            className={`inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 ${url ? '' : 'pointer-events-none opacity-50'}`}
+          >
+            <MessageCircle aria-hidden className="h-4 w-4" />
+            Enviar rota pelo WhatsApp
+          </a>
+          <Button variant="ghost" disabled={!url} onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}>
+            {copied ? 'Copiado!' : 'Copiar link'}
+          </Button>
+          {url && (
+            <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center px-2 text-zinc-600 underline">
+              Ver a página da rota
+            </a>
+          )}
+        </div>
+      </div>
+    </Modal>
   );
 }

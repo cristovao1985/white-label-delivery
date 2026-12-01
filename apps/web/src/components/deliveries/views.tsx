@@ -6,7 +6,9 @@ import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
 import { PAYMENT_LABEL, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
+import { getRouteLink } from '@/lib/routes';
 import { CourierModal } from './courier-modal';
+import { routeWhatsAppUrl } from './dispatch-modal';
 
 // ====================================================================== agora
 
@@ -80,7 +82,7 @@ export function NowView({ storeId }: { storeId: string }) {
                   </a>
                 </header>
                 {c.routes.map((r) => (
-                  <RouteStops key={r.deliveryId} route={r} />
+                  <RouteStops key={r.deliveryId} route={r} courier={c} />
                 ))}
                 <footer className="text-xs text-zinc-500">
                   Hoje: {c.today.deliveries} entrega(s) · {formatBRL(c.today.feeCents)} a receber
@@ -104,8 +106,25 @@ export function NowView({ storeId }: { storeId: string }) {
   );
 }
 
-function RouteStops({ route }: { route: Route }) {
+function RouteStops({ route, courier }: { route: Route; courier?: { name: string; phone: string } }) {
+  const pending = route.orders.filter((s) => !s.deliveredAt).length;
+
+  /** abre a aba já no clique (senão o navegador bloqueia) e manda para o link depois de gerar */
+  async function open(kind: 'whatsapp' | 'page') {
+    const w = window.open('', '_blank');
+    try {
+      const url = await getRouteLink(route.deliveryId);
+      const target = kind === 'whatsapp' && courier ? routeWhatsAppUrl(courier.phone, courier.name, url, route.orders.length) : url;
+      if (w) w.location.href = target;
+      else window.location.href = target;
+    } catch (e) {
+      w?.close();
+      alert((e as Error).message);
+    }
+  }
+
   return (
+    <div className="flex flex-col gap-2">
     <ol className="flex flex-col divide-y divide-zinc-100 rounded-xl bg-zinc-50 text-sm">
       {route.orders.map((s) => (
         <li key={s.orderId} className="flex items-center gap-3 px-3 py-2">
@@ -128,6 +147,20 @@ function RouteStops({ route }: { route: Route }) {
         </li>
       ))}
     </ol>
+    {pending > 0 && (
+      <div className="flex flex-wrap gap-2 text-xs">
+        {courier && (
+          <button onClick={() => open('whatsapp')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-medium text-white hover:bg-emerald-700">
+            <MessageCircle aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
+            Enviar rota
+          </button>
+        )}
+        <button onClick={() => open('page')} className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50">
+          Ver rota do entregador
+        </button>
+      </div>
+    )}
+    </div>
   );
 }
 

@@ -1,0 +1,211 @@
+'use client';
+
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Check, MapPin, MessageCircle, Navigation, Phone, Route as RouteIcon, StickyNote } from '@/components/icons';
+import { formatBRL } from '@/lib/api';
+import { contrastColor } from '@/lib/brand';
+import { PAYMENT_LABEL, formatPhone } from '@/lib/orders';
+import { addressLine, googleMapsUrl, googleRouteUrl, stopPoint, wazeUrl, type PublicStop, type PublicStore } from '@/lib/routes';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+
+/** Chamadas das páginas do entregador: sem login (o link assinado é a autorização). */
+export async function courierApi<T>(path: string, method: 'GET' | 'POST' = 'GET'): Promise<T> {
+  const r = await fetch(`${API_URL}${path}`, { method });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.message ?? 'Não foi possível carregar');
+  return body as T;
+}
+
+const digits = (s: string) => s.replace(/\D/g, '');
+const waLink = (phone: string) => `https://wa.me/${digits(phone).length <= 11 ? `55${digits(phone)}` : digits(phone)}`;
+
+/** Moldura com a marca da loja. */
+export function CourierFrame({ store, title, children }: { store: PublicStore | null; title: string; children: ReactNode }) {
+  const color = store?.primaryColor || '#18181b';
+  const style = { '--brand-primary': color, '--brand-contrast': contrastColor(color) } as CSSProperties;
+  return (
+    <div className="min-h-dvh bg-zinc-100" style={style}>
+      <header className="bg-brand px-4 py-3 text-brand-contrast">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- logo da loja, URL externa qualquer */}
+          {store?.logoUrl && <img src={store.logoUrl} alt="" className="h-9 w-9 rounded-lg bg-white object-cover" />}
+          <div className="min-w-0">
+            <div className="truncate font-semibold">{store?.displayName || store?.name || ''}</div>
+            <div className="text-xs opacity-80">{title}</div>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto flex max-w-xl flex-col gap-3 p-3 pb-10">{children}</main>
+    </div>
+  );
+}
+
+export function CourierError({ message }: { message: string }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-100 p-6">
+      <div className="max-w-sm rounded-2xl bg-white p-6 text-center shadow-sm">
+        <p className="font-semibold">Não deu para abrir</p>
+        <p className="mt-1 text-sm text-zinc-600">{message}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Rota inteira (loja → paradas na ordem) no Google Maps. */
+export function FullRouteButton({ store, stops }: { store: PublicStore; stops: PublicStop[] }) {
+  const pending = stops.filter((s) => !s.deliveredAt && s.status !== 'cancelled' && s.deliveryAddress);
+  const url = googleRouteUrl(
+    store,
+    pending.map((s) => ({ point: stopPoint(s), address: addressLine(s.deliveryAddress!, store.state) })),
+  );
+  if (!url) return null;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 font-semibold text-brand-contrast shadow-sm">
+      <RouteIcon aria-hidden className="h-5 w-5" />
+      Abrir rota completa no Google Maps ({pending.length} {pending.length === 1 ? 'parada' : 'paradas'})
+    </a>
+  );
+}
+
+/** Uma parada: cliente, endereço, cobrança, navegação e "Entreguei". */
+export function StopCard({
+  stop: s,
+  store,
+  index,
+  token,
+  onDelivered,
+}: {
+  stop: PublicStop;
+  store: PublicStore;
+  index?: number;
+  token: string;
+  onDelivered: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const a = s.deliveryAddress;
+  const dest = { point: stopPoint(s), address: a ? addressLine(a, store.state) : '' };
+  const delivered = !!s.deliveredAt || s.status === 'completed';
+  const toCollect = !s.isPaid ? s.totalCents : 0;
+  const change = !s.isPaid && s.changeForCents && s.changeForCents > s.totalCents ? s.changeForCents - s.totalCents : 0;
+
+  async function markDelivered() {
+    if (!confirm(`Confirmar a entrega do pedido #${s.number} para ${s.customerName}?`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      await courierApi(`/public/link/${encodeURIComponent(token)}/orders/${s.orderId}/delivered`, 'POST');
+      onDelivered();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={`rounded-2xl bg-white p-4 shadow-sm ${delivered ? 'opacity-60' : ''}`}>
+      <header className="flex items-center gap-3">
+        {index != null && (
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${delivered ? 'bg-emerald-600 text-white' : 'bg-zinc-900 text-white'}`}>
+            {delivered ? <Check aria-hidden className="h-4 w-4" /> : index}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-lg font-semibold">{s.customerName}</div>
+          <div className="text-xs text-zinc-500">Pedido #{s.number}</div>
+        </div>
+        {delivered && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Entregue</span>}
+        {s.status === 'cancelled' && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">Cancelado</span>}
+      </header>
+
+      {a && (
+        <div className="mt-3 flex gap-2 text-[15px]">
+          <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-zinc-500" />
+          <div>
+            <div className="font-medium">
+              {a.street}, {a.number}
+              {a.complement ? ` - ${a.complement}` : ''}
+            </div>
+            <div className="text-zinc-600">
+              {a.neighborhood} · {a.city}
+            </div>
+            {a.reference && <div className="mt-1 text-sm text-zinc-700">Ref.: {a.reference}</div>}
+            {s.locationSource === 'approximate' && <div className="mt-1 text-xs text-amber-700">Ponto no mapa aproximado: confira o número.</div>}
+          </div>
+        </div>
+      )}
+
+      <div className={`mt-3 rounded-xl px-3 py-2 text-sm ${toCollect ? 'bg-amber-50 text-amber-950' : 'bg-emerald-50 text-emerald-900'}`}>
+        {toCollect ? (
+          <>
+            <div className="font-semibold">
+              Cobrar {formatBRL(toCollect)}
+              {s.paymentMethod ? ` no ${(PAYMENT_LABEL[s.paymentMethod as keyof typeof PAYMENT_LABEL] ?? s.paymentMethod).toLowerCase()}` : ''}
+            </div>
+            {change > 0 && <div>Levar troco de {formatBRL(change)} (cliente paga com {formatBRL(s.changeForCents!)})</div>}
+          </>
+        ) : (
+          <div className="font-semibold">Já pago: não cobrar</div>
+        )}
+      </div>
+
+      {s.notes && (
+        <p className="mt-2 flex gap-2 text-sm text-zinc-700">
+          <StickyNote aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          {s.notes}
+        </p>
+      )}
+
+      {!delivered && s.status !== 'cancelled' && (
+        <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">
+          <a href={googleMapsUrl(dest)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2.5 text-white">
+            <Navigation aria-hidden className="h-4 w-4" />
+            Google Maps
+          </a>
+          <a href={wazeUrl(dest)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2.5 text-white">
+            <Navigation aria-hidden className="h-4 w-4" />
+            Waze
+          </a>
+          {s.customerPhone && (
+            <>
+              <a href={`tel:${digits(s.customerPhone)}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2.5">
+                <Phone aria-hidden className="h-4 w-4" />
+                Ligar
+              </a>
+              <a href={waLink(s.customerPhone)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2.5">
+                <MessageCircle aria-hidden className="h-4 w-4" />
+                {formatPhone(s.customerPhone)}
+              </a>
+            </>
+          )}
+          {s.status === 'dispatch' && (
+            <button onClick={markDelivered} disabled={busy} className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-3 text-base font-semibold text-white disabled:opacity-60">
+              <Check aria-hidden className="h-5 w-5" />
+              {busy ? 'Salvando…' : 'Entreguei'}
+            </button>
+          )}
+        </div>
+      )}
+      {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+    </section>
+  );
+}
+
+/** Rodapé com o contato da loja (dúvida na entrega). */
+export function StoreContact({ store }: { store: PublicStore }) {
+  return (
+    <p className="mt-2 text-center text-xs text-zinc-500">
+      {store.name} · {store.street}, {store.number} - {store.neighborhood}
+      {store.phone && (
+        <>
+          {' · '}
+          <a href={`tel:${digits(store.phone)}`} className="underline">
+            {formatPhone(store.phone)}
+          </a>
+        </>
+      )}
+    </p>
+  );
+}

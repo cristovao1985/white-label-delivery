@@ -310,6 +310,7 @@ export interface Orders {
   deliveryAddress: Json | null;
   deliveryFeeCents: Generated<number>;
   deliveryLocation: string | null;
+  deliveryLocationSource: string | null;
   discountCents: Generated<number>;
   dispatchedAt: Timestamp | null;
   estimatedDeliveryAt: Timestamp | null;

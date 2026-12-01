@@ -134,13 +134,15 @@ export class DeliveriesService {
       if (!store) throw new NotFoundException('Loja não encontrada');
       const courier = await this.findCourier(trx, storeId, dto.courierId);
 
-      const orders = await trx
-        .selectFrom('orders')
-        .select(['id', 'number', 'type', 'status', 'deliveryFeeCents'])
-        .where('id', 'in', orderIds)
-        .where('storeId', '=', storeId)
-        .forUpdate()
-        .execute();
+      const orders = (
+        await trx
+          .selectFrom('orders')
+          .select(['id', 'number', 'type', 'status', 'deliveryFeeCents'])
+          .where('id', 'in', orderIds)
+          .where('storeId', '=', storeId)
+          .forUpdate()
+          .execute()
+      ).sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id)); // paradas na ordem enviada (rota otimizada)
       if (orders.length !== orderIds.length) throw new BadRequestException('Pedido não encontrado nesta loja');
       for (const o of orders) {
         if (o.type !== 'delivery') throw new BadRequestException(`O pedido #${o.number} não é de entrega`);

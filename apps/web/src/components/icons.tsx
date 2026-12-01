@@ -22,6 +22,8 @@ export {
   Check,
   Clock,
   MapPin,
+  Navigation,
+  Route,
   MessageCircle,
   Phone,
   Receipt,

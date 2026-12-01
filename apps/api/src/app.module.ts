@@ -13,10 +13,11 @@ import { MailModule } from './mail/mail.service';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { PlatformModule } from './platform/platform.module';
 import { ReportsModule } from './reports/reports.module';
+import { RoutingModule } from './routing/routing.module';
 import { StoresModule } from './stores/stores.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule, CouponsModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -1,0 +1,260 @@
+import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { sql } from 'kysely';
+import type { AuthUser } from '../common/auth-user';
+import { DatabaseService, type Trx } from '../db/database.service';
+import { OrdersService } from '../orders/orders.service';
+import { GeocoderService } from './geocoder.service';
+import { optimizeTour, ROAD_FACTOR, tourKm, type Point } from './route-optimizer';
+
+type Address = { street: string; number: string; complement?: string | null; reference?: string | null; neighborhood: string; city: string; zipCode?: string | null };
+
+/** Link da comanda (QR) vale alguns dias; o da rota, um dia. */
+const DELIVERY_LINK_TTL = '3d';
+const ROUTE_LINK_TTL = '24h';
+
+const lat = sql<number | null>`ST_Y(o.delivery_location::geometry)`;
+const lng = sql<number | null>`ST_X(o.delivery_location::geometry)`;
+
+interface LinkPayload {
+  scope: 'delivery' | 'route';
+  tid: string;
+  oid?: string;
+  did?: string;
+}
+
+@Injectable()
+export class RoutingService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly geocoder: GeocoderService,
+    private readonly jwt: JwtService,
+    private readonly orders: OrdersService,
+  ) {}
+
+  // ================================================================ painel
+
+  /**
+   * Monta a rota: localiza os endereços que ainda não têm coordenadas e devolve
+   * as paradas na ordem mais curta (saindo da loja e voltando). Endereços não
+   * localizados vão para o fim, na ordem em que vieram.
+   */
+  async plan(user: AuthUser, storeId: string, orderIds: string[]) {
+    const ids = [...new Set(orderIds)];
+    const { store, orders } = await this.database.withTenant(user, async (trx) => {
+      const store = await this.storePoint(trx, storeId);
+      const orders = await trx
+        .selectFrom('orders as o')
+        .select(['o.id', 'o.number', 'o.customerName', 'o.deliveryAddress', 'o.deliveryLocationSource', 'o.type', lat.as('lat'), lng.as('lng')])
+        .where('o.id', 'in', ids)
+        .where('o.storeId', '=', storeId)
+        .execute();
+      if (orders.length !== ids.length) throw new BadRequestException('Pedido não encontrado nesta loja');
+      return { store, orders };
+    });
+
+    // localiza fora da transação (pode levar alguns segundos no OpenStreetMap)
+    const found: { id: string; lat: number; lng: number; source: string }[] = [];
+    for (const o of orders) {
+      if (o.lat != null || o.type !== 'delivery' || !o.deliveryAddress) continue;
+      const a = o.deliveryAddress as Address;
+      const r = await this.geocoder.locate({ ...a, state: store.state, zipCode: a.zipCode ?? null }, store);
+      if (!r) continue;
+      Object.assign(o, { lat: r.lat, lng: r.lng, deliveryLocationSource: r.source });
+      found.push({ id: o.id, ...r });
+    }
+    if (found.length) {
+      await this.database.withTenant(user, async (trx) => {
+        for (const f of found) {
+          await trx
+            .updateTable('orders')
+            .set({ deliveryLocation: sql`ST_SetSRID(ST_MakePoint(${f.lng}, ${f.lat}), 4326)::geography`, deliveryLocationSource: f.source })
+            .where('id', '=', f.id)
+            .where('deliveryLocation', 'is', null)
+            .execute();
+        }
+      });
+    }
+
+    // na ordem pedida (para os não localizados manterem a ordem de quem montou)
+    const byId = new Map(orders.map((o) => [o.id, o]));
+    const inOrder = ids.map((id) => byId.get(id)!);
+    const located = inOrder.filter((o) => o.lat != null);
+    const missing = inOrder.filter((o) => o.lat == null);
+    const points = located.map((o) => ({ lat: o.lat!, lng: o.lng! }));
+    const order = optimizeTour(store, points);
+    const sorted = [...order.map((i) => located[i]), ...missing];
+
+    const km = (roundTrip: boolean) => Math.round(tourKm(store, order.map((i) => points[i]), roundTrip) * ROAD_FACTOR * 10) / 10;
+    // comparação com a ordem original, para mostrar quanto a otimização economizou
+    const originalKm = Math.round(tourKm(store, points, true) * ROAD_FACTOR * 10) / 10;
+
+    return {
+      store: { lat: store.lat, lng: store.lng },
+      stops: sorted.map((o) => ({
+        orderId: o.id,
+        number: o.number,
+        customerName: o.customerName,
+        deliveryAddress: o.deliveryAddress as Address | null,
+        lat: o.lat,
+        lng: o.lng,
+        locationSource: o.deliveryLocationSource as 'geocoded' | 'approximate' | 'manual' | null,
+      })),
+      distanceKm: km(false),
+      roundTripKm: km(true),
+      originalRoundTripKm: originalKm,
+    };
+  }
+
+  /** Corrige a localização do endereço (link do Google Maps colado no painel). */
+  async setLocation(user: AuthUser, orderId: string, point: Point) {
+    await this.database.withTenant(user, async (trx) => {
+      const r = await trx
+        .updateTable('orders')
+        .set({ deliveryLocation: sql`ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}), 4326)::geography`, deliveryLocationSource: 'manual' })
+        .where('id', '=', orderId)
+        .where('type', '=', 'delivery')
+        .executeTakeFirst();
+      if (!r.numUpdatedRows) throw new NotFoundException('Pedido de entrega não encontrado');
+    });
+    return { ok: true };
+  }
+
+  /** Link da comanda impressa (QR): dados da entrega + abrir no mapa. */
+  async deliveryLink(user: AuthUser, orderId: string) {
+    const o = await this.database.withTenant(user, (trx) => trx.selectFrom('orders').select(['id', 'type']).where('id', '=', orderId).executeTakeFirst());
+    if (!o) throw new NotFoundException('Pedido não encontrado');
+    if (o.type !== 'delivery') throw new BadRequestException('O pedido não é de entrega');
+    const token = await this.jwt.signAsync({ scope: 'delivery', tid: user.tenantId, oid: orderId } satisfies LinkPayload, { expiresIn: DELIVERY_LINK_TTL });
+    return { token };
+  }
+
+  /** Link da rota para mandar ao entregador (WhatsApp). */
+  async routeLink(user: AuthUser, deliveryId: string) {
+    const d = await this.database.withTenant(user, (trx) => trx.selectFrom('deliveries').select('id').where('id', '=', deliveryId).executeTakeFirst());
+    if (!d) throw new NotFoundException('Rota não encontrada');
+    const token = await this.jwt.signAsync({ scope: 'route', tid: user.tenantId, did: deliveryId } satisfies LinkPayload, { expiresIn: ROUTE_LINK_TTL });
+    return { token };
+  }
+
+  // ============================================================ entregador
+
+  /** Página aberta pelo QR da comanda. */
+  async publicDelivery(token: string) {
+    const p = await this.verify(token, 'delivery');
+    return this.database.withTenant({ tenantId: p.tid }, async (trx) => {
+      const stops = await this.stops(trx, { orderId: p.oid! });
+      if (!stops.length) throw new NotFoundException('Pedido não encontrado');
+      const store = await this.storeInfo(trx, stops[0].storeId);
+      return { store, stop: stops[0] };
+    });
+  }
+
+  /** Página da rota do entregador: todas as paradas, na ordem. */
+  async publicRoute(token: string) {
+    const p = await this.verify(token, 'route');
+    return this.database.withTenant({ tenantId: p.tid }, async (trx) => {
+      const route = await trx
+        .selectFrom('deliveries as d')
+        .leftJoin('couriers as c', 'c.id', 'd.courierId')
+        .select(['d.id', 'd.storeId', 'd.status', 'd.departedAt', 'c.name as courierName'])
+        .where('d.id', '=', p.did!)
+        .executeTakeFirst();
+      if (!route) throw new NotFoundException('Rota não encontrada');
+      const stops = await this.stops(trx, { deliveryId: route.id });
+      const store = await this.storeInfo(trx, route.storeId);
+      return { store, route: { id: route.id, status: route.status, departedAt: route.departedAt, courierName: route.courierName }, stops };
+    });
+  }
+
+  /** "Entreguei" na página do entregador: conclui o pedido como no kanban. */
+  async markDelivered(token: string, orderId: string) {
+    const p = await this.verify(token);
+    if (p.scope === 'delivery' && p.oid !== orderId) throw new UnauthorizedException('Link inválido para este pedido');
+    const order = await this.database.withTenant({ tenantId: p.tid }, async (trx) => {
+      let qb = trx.selectFrom('orders as o').select(['o.id', 'o.status', 'o.type']).where('o.id', '=', orderId);
+      if (p.scope === 'route') qb = qb.innerJoin('deliveryOrders as dor', 'dor.orderId', 'o.id').where('dor.deliveryId', '=', p.did!);
+      return qb.executeTakeFirst();
+    });
+    if (!order) throw new NotFoundException('Pedido não está nesta rota');
+    if (order.status === 'completed') return { ok: true, status: 'completed' };
+    if (order.status !== 'dispatch') throw new BadRequestException('O pedido ainda não saiu para entrega (ou foi cancelado). Fale com a loja.');
+    // atendente "sem usuário": o histórico mostra a mudança sem nome (feita pelo link do entregador)
+    await this.orders.setStatus({ tenantId: p.tid, userId: '', role: 'attendant' }, orderId, 'completed');
+    return { ok: true, status: 'completed' };
+  }
+
+  // ============================================================== internos
+
+  private async verify(token: string, scope?: LinkPayload['scope']) {
+    let p: LinkPayload;
+    try {
+      p = await this.jwt.verifyAsync<LinkPayload>(token);
+    } catch {
+      throw new UnauthorizedException('Link expirado ou inválido. Peça um novo à loja.');
+    }
+    if ((p.scope !== 'delivery' && p.scope !== 'route') || (scope && p.scope !== scope) || !p.tid) throw new UnauthorizedException('Link inválido');
+    return p;
+  }
+
+  private async storePoint(trx: Trx, storeId: string) {
+    const s = await trx
+      .selectFrom('stores')
+      .select(['id', 'state', sql<number>`ST_Y(location::geometry)`.as('lat'), sql<number>`ST_X(location::geometry)`.as('lng')])
+      .where('id', '=', storeId)
+      .executeTakeFirst();
+    if (!s) throw new NotFoundException('Loja não encontrada');
+    return s;
+  }
+
+  private async storeInfo(trx: Trx, storeId: string) {
+    const s = await trx
+      .selectFrom('stores as s')
+      .leftJoin('tenantBranding as b', 'b.tenantId', 's.tenantId')
+      .select([
+        's.name',
+        's.phone',
+        's.street',
+        's.number',
+        's.neighborhood',
+        's.city',
+        's.state',
+        sql<number>`ST_Y(s.location::geometry)`.as('lat'),
+        sql<number>`ST_X(s.location::geometry)`.as('lng'),
+        'b.displayName',
+        'b.logoUrl',
+        'b.primaryColor',
+      ])
+      .where('s.id', '=', storeId)
+      .executeTakeFirstOrThrow();
+    return s;
+  }
+
+  private stops(trx: Trx, by: { orderId: string } | { deliveryId: string }) {
+    let qb = trx
+      .selectFrom('orders as o')
+      .leftJoin('deliveryOrders as dor', 'dor.orderId', 'o.id')
+      .select([
+        'o.id as orderId',
+        'o.storeId',
+        'o.number',
+        'o.status',
+        'o.customerName',
+        'o.customerPhone',
+        'o.deliveryAddress',
+        'o.notes',
+        'o.totalCents',
+        'o.deliveryFeeCents',
+        'o.paymentMethod',
+        'o.changeForCents',
+        'o.isPaid',
+        'o.deliveryLocationSource as locationSource',
+        'dor.deliveredAt',
+        lat.as('lat'),
+        lng.as('lng'),
+      ])
+      .where('o.type', '=', 'delivery');
+    qb = 'orderId' in by ? qb.where('o.id', '=', by.orderId) : qb.where('dor.deliveryId', '=', by.deliveryId).orderBy('dor.stopSequence');
+    return qb.execute();
+  }
+}

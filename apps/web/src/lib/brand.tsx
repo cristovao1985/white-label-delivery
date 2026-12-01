@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, auth, type Branding } from './api';
 
 /** Preto ou branco, o que tiver mais contraste sobre a cor da marca. */
-function contrastColor(hex: string) {
+export function contrastColor(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111111' : '#ffffff';
