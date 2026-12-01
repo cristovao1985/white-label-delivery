@@ -1,10 +1,47 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Button, Card, Checkbox, Field, Input } from '@/components/ui';
 import { centsToInput, parseBRL, type Store } from '@/lib/api';
 
 export type StorePayload = Omit<Store, 'id' | 'isOpenNow' | 'openingHours' | 'specialHours' | 'isPaused' | 'isActive'>;
+
+/**
+ * Coordenadas de um link do Google Maps colado:
+ * ".../@-8.41,-37.05,17z", "?q=-8.41,-37.05", "!3d-8.41!4d-37.05" ou só "-8.41, -37.05".
+ */
+export function parseMapsLink(text: string): { latitude: number; longitude: number } | null {
+  const t = decodeURIComponent(text.trim());
+  const patterns = [
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /[?&](?:q|ll|query|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+    /^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(t);
+    if (!m) continue;
+    const latitude = Number(m[1]);
+    const longitude = Number(m[2]);
+    if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) return { latitude, longitude };
+  }
+  return null;
+}
+
+/** Coordenadas aproximadas pelo endereço (OpenStreetMap). Confira no mapa: pode cair no meio da rua ou no bairro. */
+async function geocode(f: Pick<StorePayload, 'street' | 'number' | 'neighborhood' | 'city' | 'state' | 'zipCode'>) {
+  const tries = [
+    `${f.street}, ${f.number}, ${f.neighborhood}, ${f.city}, ${f.state}, Brasil`,
+    `${f.street}, ${f.city}, ${f.state}, Brasil`,
+    `${f.zipCode}, ${f.city}, ${f.state}, Brasil`,
+  ];
+  for (const q of tries) {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`;
+    const r = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } }).then((r) => r.json()).catch(() => null);
+    if (Array.isArray(r) && r[0]) return { latitude: Number(Number(r[0].lat).toFixed(6)), longitude: Number(Number(r[0].lon).toFixed(6)) };
+  }
+  return null;
+}
 
 const EMPTY: StorePayload = {
   name: '',
@@ -36,10 +73,15 @@ export function StoreForm({
   initial,
   submitLabel,
   onSubmit,
+  before,
+  after,
 }: {
   initial?: Partial<StorePayload>;
   submitLabel: string;
   onSubmit: (data: StorePayload) => Promise<void>;
+  /** blocos extras antes/depois dos dados da loja (ex.: cadastro de cliente pela plataforma) */
+  before?: ReactNode;
+  after?: ReactNode;
 }) {
   // só os campos que a API aceita (o GET da loja traz campos extras como id e horários)
   const [form, setForm] = useState<StorePayload>(() => {
@@ -53,6 +95,9 @@ export function StoreForm({
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locInfo, setLocInfo] = useState('');
+  const [mapsLink, setMapsLink] = useState('');
 
   const set = <K extends keyof StorePayload>(k: K, v: StorePayload[K]) => setForm((f) => ({ ...f, [k]: v }));
   const text = (k: keyof StorePayload) => ({
@@ -77,6 +122,31 @@ export function StoreForm({
       city: r.localidade || f.city,
       state: r.uf || f.state,
     }));
+  }
+
+  async function fillFromAddress() {
+    setError('');
+    setLocInfo('');
+    if (!form.street || !form.city || !form.state) return setError('Preencha rua, cidade e UF para buscar a localização');
+    setLocating(true);
+    const pos = await geocode(form);
+    setLocating(false);
+    if (!pos) return setError('Não achei esse endereço no mapa. Cole um link do Google Maps ou informe a latitude e a longitude.');
+    setForm((f) => ({ ...f, ...pos }));
+    setLocInfo('Localização aproximada encontrada. Confira no mapa se o ponto está na loja.');
+  }
+
+  function fillFromLink(value: string) {
+    setMapsLink(value);
+    if (!value.trim()) return;
+    const pos = parseMapsLink(value);
+    if (pos) {
+      setForm((f) => ({ ...f, ...pos }));
+      setLocInfo('Localização copiada do link.');
+      setError('');
+    } else if (/goo\.gl|maps\.app/.test(value)) {
+      setError('Link curto do Google Maps: abra o link no navegador e copie o endereço completo da barra (ele tem as coordenadas).');
+    }
   }
 
   function fillMyLocation() {
@@ -113,6 +183,7 @@ export function StoreForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
+      {before}
       <Card title="Dados da loja">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Nome" className="sm:col-span-2">
@@ -156,11 +227,18 @@ export function StoreForm({
           <Field label="Longitude" className="sm:col-span-2">
             <Input required step="any" {...num('longitude')} />
           </Field>
-          <div className="flex items-end gap-2 sm:col-span-2">
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+            <Button type="button" variant="ghost" onClick={fillFromAddress} disabled={locating}>
+              {locating ? 'Buscando…' : 'Buscar pelo endereço'}
+            </Button>
             <Button type="button" variant="ghost" onClick={fillMyLocation}>
               Usar minha localização
             </Button>
           </div>
+          <Field label="Ou cole um link do Google Maps" className="sm:col-span-6" hint="No Google Maps, procure a loja, toque em Compartilhar e cole aqui o link completo (ou as coordenadas).">
+            <Input value={mapsLink} onChange={(e) => fillFromLink(e.target.value)} placeholder="https://www.google.com/maps/place/..." />
+          </Field>
+          {locInfo && <p className="text-sm text-emerald-700 sm:col-span-6">{locInfo}</p>}
           {!!(form.latitude || form.longitude) && (
             <a
               className="text-sm text-brand underline sm:col-span-6"
@@ -221,6 +299,7 @@ export function StoreForm({
         </div>
       </Card>
 
+      {after}
       <Alert>{error}</Alert>
       <Alert kind="success">{saved}</Alert>
       <div>

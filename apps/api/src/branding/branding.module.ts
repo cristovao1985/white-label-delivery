@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
 import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { AllowPendingPassword, AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import { DatabaseService } from '../db/database.service';
 
 export class UpdateBrandingDto {
@@ -72,6 +72,7 @@ export class BrandingController {
 
   @Get('branding')
   @UseGuards(JwtAuthGuard)
+  @AllowPendingPassword()
   get(@CurrentUser() user: AuthUser) {
     return this.branding.get(user.tenantId);
   }

@@ -4,7 +4,8 @@ import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
-import { ApproveRequestDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
+import { sql } from 'kysely';
+import { ApproveRequestDto, CreateClientDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
 
 /** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
 const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
@@ -115,6 +116,58 @@ export class PlatformService {
    * Cria o cliente a partir da solicitação: tenant, identidade visual e usuário dono com senha provisória.
    * A senha só é devolvida aqui, uma vez, para a plataforma repassar ao cliente (ele troca depois).
    */
+  /** Cadastro completo pela plataforma: cliente, identidade, dono (troca a senha no 1º acesso) e a primeira loja. */
+  async createClient(adminId: string, dto: CreateClientDto) {
+    if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
+    const taken = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', dto.slug).executeTakeFirst();
+    if (taken) throw new ConflictException('Este endereço já está em uso');
+
+    const { latitude, longitude, ...store } = dto.store;
+    const tenantId = randomUUID();
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const result = await this.database.withTenant({ tenantId }, async (trx) => {
+      await trx.insertInto('tenants').values({ id: tenantId, name: dto.businessName, slug: dto.slug }).execute();
+      await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
+      const owner = await trx
+        .insertInto('users')
+        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner', mustChangePassword: true })
+        .returning(['id', 'name', 'email'])
+        .executeTakeFirstOrThrow();
+      const created = await trx
+        .insertInto('stores')
+        .values({ ...store, state: store.state.toUpperCase(), tenantId, location: sql`ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geography` })
+        .returning(['id', 'name', 'slug'])
+        .executeTakeFirstOrThrow();
+      if (dto.hours?.length) {
+        await trx
+          .insertInto('storeOpeningHours')
+          .values(dto.hours.map((h) => ({ tenantId, storeId: created.id, weekday: h.weekday, opensAt: h.opensAt, closesAt: h.closesAt })))
+          .execute();
+      }
+      // fica registrado junto das solicitações (contato, cidade, segmento) como já aprovado
+      await trx
+        .insertInto('signupRequests')
+        .values({
+          businessName: dto.businessName,
+          contactName: dto.ownerName,
+          email: dto.ownerEmail.toLowerCase(),
+          phone: dto.phone,
+          city: store.city,
+          state: store.state.toUpperCase(),
+          segment: dto.segment,
+          message: 'Cadastrado pela plataforma',
+          notes: dto.notes ?? null,
+          status: 'approved',
+          tenantId,
+          handledBy: adminId,
+        })
+        .execute();
+      return { owner, store: created };
+    });
+    const emailSent = dto.sendWelcomeEmail === false ? false : await this.emails.sendWelcome({ id: tenantId, slug: dto.slug, name: dto.businessName }, result.owner);
+    return { tenantId, slug: dto.slug, ownerEmail: result.owner.email, store: result.store, emailSent };
+  }
+
   async approve(adminId: string, id: string, dto: ApproveRequestDto) {
     const request = await this.database.db.selectFrom('signupRequests').select(['id', 'status']).where('id', '=', id).executeTakeFirst();
     if (!request) throw new NotFoundException('Solicitação não encontrada');
@@ -131,7 +184,7 @@ export class PlatformService {
       await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
       const u = await trx
         .insertInto('users')
-        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner' })
+        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner', mustChangePassword: true })
         .returning(['id', 'name', 'email'])
         .executeTakeFirstOrThrow();
       await trx.updateTable('signupRequests').set({ status: 'approved', tenantId, handledBy: adminId }).where('id', '=', id).execute();
@@ -183,7 +236,7 @@ export class PlatformService {
     const owner = await this.database.withTenant({ tenantId }, (trx) =>
       trx
         .updateTable('users')
-        .set({ passwordHash })
+        .set({ passwordHash, mustChangePassword: true })
         .where('id', '=', (eb) =>
           eb.selectFrom('users').select('id').where('role', '=', 'owner').where('isActive', '=', true).orderBy('createdAt').limit(1),
         )

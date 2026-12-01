@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Ip, Post, Query, UseGuards } from '@nestjs/common';
-import { AuthUser, CurrentUser } from '../common/auth-user';
+import { AllowPendingPassword, AuthUser, CurrentUser } from '../common/auth-user';
 import { limiter } from '../common/rate-limit';
 import { ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
 import { AuthService } from './auth.service';
@@ -23,6 +23,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
+  @AllowPendingPassword()
   me(@CurrentUser() user: AuthUser) {
     return user;
   }
@@ -52,6 +53,7 @@ export class AuthController {
   @Post('change-password')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
+  @AllowPendingPassword()
   change(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
     return this.auth.changePassword(user, dto);
   }

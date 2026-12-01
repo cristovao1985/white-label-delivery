@@ -167,7 +167,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
 
   const loginUrl = typeof window === 'undefined' ? '/entrar' : `${window.location.origin}/entrar`;
   const message = result
-    ? `Olá, ${form.ownerName.split(' ')[0]}! Sua conta está pronta.\n\nAcesse: ${loginUrl}\nEndereço do negócio: ${result.slug}\nE-mail: ${result.ownerEmail}\nSenha provisória: ${result.temporaryPassword}\n\nNo primeiro acesso, cadastre sua loja e o cardápio.`
+    ? `Olá, ${form.ownerName.split(' ')[0]}! Sua conta está pronta.\n\nAcesse: ${loginUrl}\nEndereço do negócio: ${result.slug}\nE-mail: ${result.ownerEmail}\nSenha provisória: ${result.temporaryPassword}\n\nNo primeiro acesso, o sistema pede para você criar uma senha só sua. Depois, cadastre sua loja e o cardápio.`
     : '';
 
   if (result) {
@@ -249,7 +249,7 @@ Endereço do negócio: ${data.slug}
 E-mail: ${data.ownerEmail}
 Senha provisória: ${data.temporaryPassword}
 
-Depois de entrar, troque a senha em "Alterar senha", no menu.`;
+Ao entrar, o sistema pede para você criar uma senha nova.`;
   return (
     <Modal title="Senha redefinida" onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
       <div className="flex flex-col gap-3 text-sm">

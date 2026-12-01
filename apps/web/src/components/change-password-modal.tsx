@@ -1,15 +1,22 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Modal, PasswordInput } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, auth } from '@/lib/api';
 
-/** Trocar a própria senha no painel (ex.: depois de entrar com a senha provisória). */
-export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+const noop = () => {};
+
+/**
+ * Trocar a própria senha no painel.
+ * forced: primeiro acesso com a senha definida pela plataforma (não dá para fechar sem trocar).
+ */
+export function ChangePasswordModal({ onClose = noop, forced = false }: { onClose?: () => void; forced?: boolean }) {
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirm: '' });
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [saving, setSaving] = useState(false);
+  const router = useRouter();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -17,7 +24,9 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     if (form.newPassword !== form.confirm) return setError('As senhas novas não são iguais');
     setSaving(true);
     try {
-      await api('/auth/change-password', { method: 'POST', json: { currentPassword: form.currentPassword, newPassword: form.newPassword } });
+      const res = await api<{ accessToken?: string }>('/auth/change-password', { method: 'POST', json: { currentPassword: form.currentPassword, newPassword: form.newPassword } });
+      // token novo, já sem a trava de primeiro acesso (no modo forçado, o painel libera sozinho)
+      if (res.accessToken) auth.set(res.accessToken);
       setDone(true);
     } catch (err) {
       setError((err as Error).message);
@@ -28,16 +37,29 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Alterar senha"
-      onClose={onClose}
+      title={forced ? 'Crie sua senha' : 'Alterar senha'}
+      onClose={forced ? noop : onClose}
+      closable={!forced}
       footer={
         done ? (
           <Button onClick={onClose}>Fechar</Button>
         ) : (
           <>
-            <Button variant="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
+            {forced ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  auth.clear();
+                  router.replace('/entrar');
+                }}
+              >
+                Sair
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={onClose}>
+                Cancelar
+              </Button>
+            )}
             <Button type="submit" form="change-password" disabled={saving}>
               {saving ? 'Salvando…' : 'Salvar nova senha'}
             </Button>
@@ -49,7 +71,10 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         <Alert kind="success">Senha alterada. Use a nova senha no próximo login.</Alert>
       ) : (
         <form id="change-password" onSubmit={submit} className="flex flex-col gap-4">
-          <Field label="Senha atual">
+          {forced && (
+            <Alert kind="info">Bem-vindo! Você entrou com a senha de primeiro acesso. Para continuar, crie uma senha só sua.</Alert>
+          )}
+          <Field label={forced ? 'Senha de primeiro acesso' : 'Senha atual'}>
             <PasswordInput required value={form.currentPassword} onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} autoComplete="current-password" autoFocus />
           </Field>
           <Field label="Nova senha" hint="Pelo menos 8 caracteres">

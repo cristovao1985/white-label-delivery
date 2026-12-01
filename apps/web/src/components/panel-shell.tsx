@@ -155,6 +155,17 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Primeiro acesso: só a troca de senha, sem carregar o painel (a API bloqueia o resto até trocar). */
+function FirstAccess() {
+  return (
+    <BrandProvider>
+      <div className="min-h-screen bg-zinc-100">
+        <ChangePasswordModal forced />
+      </div>
+    </BrandProvider>
+  );
+}
+
 export function PanelShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   // null no servidor; true/false no navegador
@@ -168,8 +179,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
     if (hasToken === false) router.replace('/entrar');
   }, [hasToken, router]);
 
+  const mustChange = useSyncExternalStore(
+    (cb) => auth.subscribe(cb),
+    () => auth.mustChangePassword,
+    () => false,
+  );
+
   // no servidor (null) renderiza o esqueleto; no navegador sem login, nada (e redireciona)
   if (hasToken === false) return null;
+  if (mustChange) return <FirstAccess />;
   return (
     <BrandProvider>
       <Shell>{children}</Shell>

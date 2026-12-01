@@ -8,6 +8,8 @@ export interface AuthUser {
   role: UserRole;
   /** acesso de suporte: id do administrador da plataforma que está usando o painel */
   supportAdminId?: string;
+  /** senha de primeiro acesso: só pode trocar a senha até fazer isso */
+  mustChangePassword?: boolean;
 }
 
 export const CurrentUser = createParamDecorator(
@@ -17,3 +19,7 @@ export const CurrentUser = createParamDecorator(
 export const ROLES_KEY = 'roles';
 /** Restringe a rota a determinados papéis. Sem @Roles, qualquer usuário logado acessa. */
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
+
+export const ALLOW_PENDING_PASSWORD = 'allowPendingPassword';
+/** Rota liberada mesmo com a senha de primeiro acesso ainda não trocada (ex.: trocar a senha). */
+export const AllowPendingPassword = () => SetMetadata(ALLOW_PENDING_PASSWORD, true);

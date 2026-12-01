@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
-import { Alert } from '@/components/ui';
+import { Alert, Button } from '@/components/ui';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { platformApi, platformAuth, platformStyle, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
@@ -20,6 +21,7 @@ export default function PlatformPage() {
   const [tenants, setTenants] = useState<PlatformTenant[] | null>(null);
   const [admin, setAdmin] = useState<{ name: string } | null>(null);
   const [approving, setApproving] = useState<SignupRequest | null>(null);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -92,9 +94,25 @@ export default function PlatformPage() {
             onApprove={setApproving}
           />
         ) : (
-          <TenantList tenants={tenants} onChanged={reload} />
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-zinc-600">Cadastre um cliente completo (negócio, dono e loja) ou ajude um cliente pelo painel dele.</p>
+              <Button onClick={() => setCreating(true)}>+ Novo cliente</Button>
+            </div>
+            <TenantList tenants={tenants} onChanged={reload} />
+          </>
         )}
       </main>
+
+      {creating && (
+        <NewClientModal
+          onClose={() => setCreating(false)}
+          onDone={() => {
+            setCreating(false);
+            reload();
+          }}
+        />
+      )}
 
       {approving && (
         <ApproveModal

@@ -289,6 +289,10 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
 - **Alterar senha** no menu do painel (pede a senha atual). Bloqueado no modo suporte.
 - **Redefinir senha** na plataforma (aba Clientes): senha provisória nova para o dono, para quem perdeu o acesso ao e-mail.
   Fica no histórico de acessos.
+- **Senha de primeiro acesso**: toda senha definida pela plataforma (Novo cliente, Criar conta, Redefinir senha) liga
+  `users.must_change_password`. O login devolve um token com `pwc` e a API recusa tudo com 403 `PASSWORD_CHANGE_REQUIRED`,
+  menos `/auth/me`, `/auth/change-password` e `GET /branding` (`@AllowPendingPassword()`). O painel mostra só a tela
+  **Crie sua senha**; ao trocar, a API devolve um token novo e o painel libera. O link de redefinição também desliga a trava.
 - Login com limite de 20 tentativas a cada 15 minutos por IP.
 
 ## Site público, marketplace e plataforma
@@ -297,10 +301,15 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
 |---|---|
 | `/` | **Marketplace**: o cliente escolhe a cidade e busca loja ou produto (sem acento e sem diferenciar maiúscula). Abre o catálogo da loja, com a marca dela. |
 | `/para-empresas` | **Landing page** com os módulos, como começar, perguntas frequentes e o formulário **Solicitar acesso**. |
-| `/plataforma` | **Área da plataforma** (login em `/plataforma/entrar`): solicitações (novas, em contato, recusadas), anotações, **Criar conta** e lista de clientes com ativar/desativar. |
+| `/plataforma` | **Área da plataforma** (login em `/plataforma/entrar`): solicitações (novas, em contato, recusadas), anotações, **Criar conta**, **Novo cliente** e lista de clientes com ativar/desativar. |
 
 - **Sem autocadastro**: `/cadastro` leva ao formulário. A conta nasce em **Criar conta**: cliente, marca e usuário dono com
   senha provisória, mostrada uma única vez numa mensagem pronta para copiar ou abrir no WhatsApp.
+- **Novo cliente** (aba Clientes): cadastro completo sem solicitação: negócio (nome, endereço, segmento, WhatsApp),
+  dono com a **senha de primeiro acesso** escolhida pela equipe (ou "Gerar senha"), a primeira loja (CEP pelo ViaCEP,
+  localização por **Buscar pelo endereço** (OpenStreetMap), link colado do Google Maps ou "Usar minha localização"),
+  operação e horários. Tudo numa transação (`POST /platform/tenants`), registrado como solicitação aprovada.
+  Bairros de entrega, cardápio e logo: termine em **Acessar painel**.
 - **Formulário**: limite de 5 envios por hora por IP, campo escondido contra robôs e reenvio do mesmo e-mail atualiza a solicitação aberta.
 - **Marketplace**: só lojas com **Aparecer no marketplace** ligado (Lojas → Dados → Operação), de clientes ativos.
   A leitura entre clientes acontece só nas funções `marketplace_cities()` e `marketplace_stores()` do banco

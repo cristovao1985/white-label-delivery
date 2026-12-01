@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, CreateClientDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -64,6 +64,13 @@ export class PlatformController {
   @UseGuards(PlatformAuthGuard)
   tenants() {
     return this.platform.listTenants();
+  }
+
+  /** Novo cliente completo (empresa + dono + 1ª loja), com senha de primeiro acesso definida aqui. */
+  @Post('tenants')
+  @UseGuards(PlatformAuthGuard)
+  createClient(@CurrentAdmin() admin: PlatformAdmin, @Body() dto: CreateClientDto) {
+    return this.platform.createClient(admin.adminId, dto);
   }
 
   /** Entra no painel do cliente para ajudar (sessão de 2 horas, registrada). */

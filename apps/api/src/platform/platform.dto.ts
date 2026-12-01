@@ -1,6 +1,7 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { SLUG_REGEX } from '../auth/auth.dto';
+import { CreateStoreDto, OpeningHourDto } from '../stores/stores.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -46,4 +47,25 @@ export class SupportAccessDto {
 
 export class UpdateTenantDto {
   @IsBoolean() isActive: boolean;
+}
+
+/** "Novo cliente" pela plataforma: empresa + dono (com senha de primeiro acesso) + primeira loja, de uma vez. */
+export class CreateClientDto {
+  // empresa
+  @Transform(trim) @IsString() @Length(2, 120) businessName: string;
+  @Matches(SLUG_REGEX, { message: 'Endereço: use letras minúsculas, números e hífen' }) slug: string;
+  @IsIn(SEGMENTS) segment: string;
+  @Transform(trim) @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe um telefone com DDD' }) phone: string;
+
+  // dono
+  @Transform(trim) @IsString() @Length(2, 120) ownerName: string;
+  @Transform(trim) @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) ownerEmail: string;
+  @IsString() @MinLength(8, { message: 'A senha precisa de pelo menos 8 caracteres' }) @MaxLength(100) password: string;
+  /** envia o e-mail de boas-vindas (com link para criar a própria senha) */
+  @IsOptional() @IsBoolean() sendWelcomeEmail?: boolean;
+
+  // primeira loja
+  @ValidateNested() @Type(() => CreateStoreDto) store: CreateStoreDto;
+  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OpeningHourDto) @ArrayMaxSize(50) hours?: OpeningHourDto[];
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) notes?: string;
 }

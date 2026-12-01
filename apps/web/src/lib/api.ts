@@ -11,12 +11,38 @@ export class ApiError extends Error {
   }
 }
 
+const AUTH_EVENT = 'dwl-auth';
+
+/** Lê o conteúdo do token (sem validar: quem valida é a API). */
+function tokenPayload(token: string | null): Record<string, unknown> | null {
+  if (!token) return null;
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return null;
+  }
+}
+
 export const auth = {
   get token() {
     return typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
   },
   set(token: string) {
     localStorage.setItem(TOKEN_KEY, token);
+    window.dispatchEvent(new Event(AUTH_EVENT));
+  },
+  /** Entrou com a senha de primeiro acesso: precisa trocar antes de usar o painel. */
+  get mustChangePassword() {
+    return tokenPayload(this.token)?.pwc === true;
+  },
+  /** Para useSyncExternalStore: avisa quando o token muda (nesta aba ou em outra). */
+  subscribe(cb: () => void) {
+    window.addEventListener(AUTH_EVENT, cb);
+    window.addEventListener('storage', cb);
+    return () => {
+      window.removeEventListener(AUTH_EVENT, cb);
+      window.removeEventListener('storage', cb);
+    };
   },
   clear() {
     localStorage.removeItem(TOKEN_KEY);

@@ -27,7 +27,7 @@ export class AuthService {
     const user = await this.database.withTenant({ tenantId: tenant.id }, (trx) =>
       trx
         .selectFrom('users')
-        .select(['id', 'role', 'passwordHash'])
+        .select(['id', 'role', 'passwordHash', 'mustChangePassword'])
         .where('email', '=', dto.email)
         .where('isActive', '=', true)
         .executeTakeFirst(),
@@ -35,7 +35,7 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Credenciais inválidas');
     }
-    return this.issueToken(user.id, tenant.id, user.role as UserRole);
+    return this.issueToken(user.id, tenant.id, user.role as UserRole, user.mustChangePassword);
   }
 
   // ------------------------------------------------------ esqueci minha senha
@@ -74,7 +74,7 @@ export class AuthService {
     if (!row) throw new BadRequestException('Link inválido ou expirado. Peça um novo em "Esqueci minha senha".');
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.database.withTenant({ tenantId: row.tenantId }, async (trx) => {
-      const u = await trx.updateTable('users').set({ passwordHash }).where('id', '=', row.userId).where('isActive', '=', true).returning(['id', 'role']).executeTakeFirst();
+      const u = await trx.updateTable('users').set({ passwordHash, mustChangePassword: false }).where('id', '=', row.userId).where('isActive', '=', true).returning(['id', 'role']).executeTakeFirst();
       await trx.updateTable('passwordResetTokens').set({ usedAt: new Date() }).where('id', '=', row.id).execute();
       return u;
     });
@@ -101,13 +101,15 @@ export class AuthService {
     await this.database.withTenant(user, async (trx) => {
       const row = await trx.selectFrom('users').select('passwordHash').where('id', '=', user.userId).executeTakeFirstOrThrow();
       if (!(await bcrypt.compare(dto.currentPassword, row.passwordHash))) throw new BadRequestException('A senha atual está incorreta');
-      await trx.updateTable('users').set({ passwordHash: await bcrypt.hash(dto.newPassword, 10) }).where('id', '=', user.userId).execute();
+      if (dto.newPassword === dto.currentPassword) throw new BadRequestException('A nova senha precisa ser diferente da atual');
+      await trx.updateTable('users').set({ passwordHash: await bcrypt.hash(dto.newPassword, 10), mustChangePassword: false }).where('id', '=', user.userId).execute();
     });
-    return { ok: true };
+    // token novo, já sem a trava de senha de primeiro acesso
+    return { ok: true, ...(await this.issueToken(user.userId, user.tenantId, user.role)) };
   }
 
-  private async issueToken(userId: string, tenantId: string, role: UserRole) {
-    const accessToken = await this.jwt.signAsync({ sub: userId, tid: tenantId, role });
-    return { accessToken, tenantId, role };
+  private async issueToken(userId: string, tenantId: string, role: UserRole, mustChangePassword = false) {
+    const accessToken = await this.jwt.signAsync({ sub: userId, tid: tenantId, role, ...(mustChangePassword ? { pwc: true } : {}) });
+    return { accessToken, tenantId, role, mustChangePassword };
   }
 }

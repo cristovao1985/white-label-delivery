@@ -95,15 +95,18 @@ export function Modal({
   children,
   footer,
   wide,
+  closable = true,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** false: sem botão de fechar (nem Esc ou clique fora), ex.: troca de senha obrigatória */
+  closable?: boolean;
 }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => closable && e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -111,13 +114,13 @@ export function Modal({
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [onClose, closable]);
 
   // celular: tela cheia; computador: janela centralizada
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 sm:p-10"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => closable && e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
@@ -127,9 +130,11 @@ export function Modal({
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-100 bg-white px-4 py-3 sm:rounded-t-2xl sm:px-6 sm:py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Fechar" className="rounded-lg px-2 text-2xl leading-none text-zinc-400 hover:text-zinc-700">
-            ×
-          </button>
+          {closable && (
+            <button onClick={onClose} aria-label="Fechar" className="rounded-lg px-2 text-2xl leading-none text-zinc-400 hover:text-zinc-700">
+              ×
+            </button>
+          )}
         </header>
         <div className="flex-1 px-4 py-4 sm:px-6 sm:py-5">{children}</div>
         {footer && (
@@ -173,13 +178,13 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return <textarea {...props} className={cx(inputClass, 'min-h-20', className)} />;
 }
 
-export function Alert({ kind = 'error', children }: { kind?: 'error' | 'success'; children: ReactNode }) {
+export function Alert({ kind = 'error', children }: { kind?: 'error' | 'success' | 'info'; children: ReactNode }) {
   if (!children) return null;
   return (
     <p
       className={cx(
         'whitespace-pre-line rounded-lg px-3 py-2 text-sm',
-        kind === 'error' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
+        kind === 'error' ? 'bg-red-50 text-red-700' : kind === 'info' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-700',
       )}
     >
       {children}

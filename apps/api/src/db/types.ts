@@ -529,6 +529,7 @@ export interface Users {
   email: string;
   id: Generated<string>;
   isActive: Generated<boolean>;
+  mustChangePassword: Generated<boolean>;
   name: string;
   passwordHash: string;
   role: Generated<UserRole>;
