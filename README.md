@@ -53,7 +53,7 @@ Depois: http://localhost:3000/para-empresas → envie o formulário → http://l
 |---|---|---|
 | POST | `/api/auth/login` | Login com `tenantSlug`, e-mail e senha → JWT |
 | GET | `/api/auth/me` | Usuário logado |
-| GET/PUT | `/api/branding` | Nome, logo, capa e cores da marca |
+| GET/PUT | `/api/branding` | Nome, logo, capa e cores da marca. Logo e capa aceitam link https:// ou a imagem enviada pelo painel (base64, até ~1 MB): logo reduzido a 512 px em PNG (mantém transparência), capa a 1600 px em JPEG |
 | GET | `/api/public/tenants/:slugOuDominio/branding` | Marca pública (catálogo, tela de login) |
 | GET/POST | `/api/stores` | Listar / criar lojas |
 | GET/PATCH | `/api/stores/:id` | Detalhe (inclui `isOpenNow`, horários) / editar |

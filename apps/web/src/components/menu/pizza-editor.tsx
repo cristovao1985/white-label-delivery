@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Badge, Button, Input, Modal, Switch, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, parseBRL, type Category, type OptionGroup, type PizzaSize } from '@/lib/api';
 import { CHOICE_LABELS, SIZE_PRESETS, sizedLabels } from '@/lib/sized';
+import { ActionsMenu } from './actions-menu';
 import { ImageField } from './image-field';
 
 interface SizeRow {
@@ -220,7 +221,7 @@ export function PizzaEditor({
             <h4 className="text-sm font-semibold text-zinc-700">
               {L.many} e preços ({rows.filter((r) => r.name.trim()).length})
             </h4>
-            <Input placeholder={`Filtrar ${one}…`} value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-auto w-40 py-1 text-xs" />
+            <Input placeholder={`Filtrar ${one}…`} value={filter} onChange={(e) => setFilter(e.target.value)} className="order-last w-full py-1.5 text-xs sm:order-none sm:ml-auto sm:w-40" />
             <Button className="py-1 text-xs" onClick={addRow}>
               + {L.one}
             </Button>
@@ -231,7 +232,80 @@ export function PizzaEditor({
               Reajustar %
             </Button>
           </div>
-          <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-200">
+          {/* celular: um cartão por sabor (nome inteiro e preços lado a lado, sem rolar para o lado) */}
+          <ul className="flex flex-col gap-2 sm:hidden">
+            {visible.map((r) => (
+              <li key={r.key} className={`rounded-xl p-3 ring-1 ring-zinc-200 ${r.isAvailable ? 'bg-white' : 'bg-zinc-50 text-zinc-400'}`}>
+                <div className="flex items-start gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoKey(r.key)}
+                    aria-label={r.imageUrl ? 'Trocar foto' : 'Adicionar foto'}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-[10px] text-zinc-400 ring-1 ring-zinc-200"
+                  >
+                    {r.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.imageUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      '+ foto'
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <input
+                      autoFocus={r.key === focusKey}
+                      onFocus={(e) => {
+                        if (r.key === focusKey) {
+                          e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                          setFocusKey(null);
+                        }
+                      }}
+                      value={r.name}
+                      onChange={(e) => update(r.key, { name: e.target.value })}
+                      placeholder={`Nome (${one})`}
+                      aria-label={`Nome (${one})`}
+                      className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
+                    />
+                    <input
+                      value={r.description}
+                      onChange={(e) => update(r.key, { description: e.target.value })}
+                      placeholder="Descrição / ingredientes (opcional)"
+                      aria-label="Descrição"
+                      className="w-full rounded border-0 bg-transparent p-1 text-xs text-zinc-500 outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
+                    />
+                  </div>
+                  <Switch label={r.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={r.isAvailable} onChange={(v) => update(r.key, { isAvailable: v })} />
+                  <ActionsMenu
+                    label={`Ações de ${r.name || one}`}
+                    actions={[
+                      !!r.id && !!onMove && { label: dirty ? 'Mover (salve a tabela antes)' : 'Mover para outra categoria', onClick: () => !dirty && onMove!({ id: r.id!, name: r.name }) },
+                      { label: 'Excluir', onClick: () => removeRow(r), danger: true },
+                    ]}
+                  />
+                </div>
+                <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(sizes.length, 3)}, minmax(0, 1fr))` }}>
+                  {sizes.map((s) => (
+                    <label key={s.id} className="flex flex-col gap-0.5 text-[11px] text-zinc-500">
+                      <span className="truncate">{s.name}</span>
+                      <input
+                        inputMode="decimal"
+                        value={r.prices[s.id] ?? ''}
+                        onChange={(e) => setPrice(r.key, s.id, e.target.value)}
+                        placeholder="—"
+                        className="w-full rounded-md border border-zinc-200 px-2 py-1.5 text-right text-base tabular-nums text-zinc-900 outline-none focus:border-brand"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </li>
+            ))}
+            {rows.length === 0 && (
+              <li className="rounded-xl px-3 py-6 text-center text-sm text-zinc-500 ring-1 ring-zinc-200">
+                Nada cadastrado ainda. Use <strong>+ {L.one}</strong> ou <strong>Colar do Excel</strong>.
+              </li>
+            )}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl ring-1 ring-zinc-200 sm:block">
             <table className="w-full min-w-[520px] text-sm">
               <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
                 <tr>
@@ -329,14 +403,17 @@ export function PizzaEditor({
             </table>
           </div>
           <p className="mt-1 text-xs text-zinc-500">Preço vazio = não é vendido nesse tamanho.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* com alteração pendente, a barra de salvar acompanha a rolagem (lista longa no celular) */}
+          <div
+            className={`mt-3 flex flex-wrap items-center gap-2 ${dirty ? 'sticky bottom-2 z-20 rounded-xl bg-amber-50 p-2 shadow-lg ring-1 ring-amber-200' : ''}`}
+          >
             <Button variant="ghost" onClick={addRow}>
               + {L.one}
             </Button>
-            <Button onClick={save} disabled={saving || !dirty}>
+            <Button onClick={save} disabled={saving || !dirty} className={dirty ? 'ml-auto sm:ml-0' : ''}>
               {saving ? 'Salvando…' : 'Salvar tabela'}
             </Button>
-            {dirty && <span className="text-xs text-amber-700">Alterações não salvas</span>}
+            {dirty && <span className="w-full text-xs text-amber-800 sm:w-auto">Alterações não salvas</span>}
             {ok && <span className="text-xs text-emerald-700">{ok}</span>}
           </div>
           {error && (
@@ -361,7 +438,7 @@ export function PizzaEditor({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoRow.imageUrl} alt="" className="mx-auto aspect-square w-48 rounded-xl object-cover ring-1 ring-zinc-200" />
             )}
-            <ImageField value={photoRow.imageUrl} onChange={(v) => update(photoRow.key, { imageUrl: v })} />
+            <ImageField value={photoRow.imageUrl} onChange={(v) => update(photoRow.key, { imageUrl: v })} showPreview={false} />
             <p className="text-xs text-zinc-500">Depois clique em Salvar tabela para gravar.</p>
           </div>
         </Modal>

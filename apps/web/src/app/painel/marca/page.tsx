@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ImageField } from '@/components/menu/image-field';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api, type Branding } from '@/lib/api';
 import { applyBrandColors, useBrand } from '@/lib/brand';
@@ -61,11 +62,11 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
             <Field label="Nome exibido">
               <Input required value={form.displayName} onChange={set('displayName')} />
             </Field>
-            <Field label="URL da logo" hint="Upload de arquivos entra no próximo passo; por enquanto, cole um link de imagem">
-              <Input type="url" value={form.logoUrl} onChange={set('logoUrl')} placeholder="https://…" />
+            <Field label="Logo" hint="Quadrado, de preferência PNG com fundo transparente. É reduzido para 512 px.">
+              <ImageField kind="logo" value={form.logoUrl} onChange={(v) => setForm((f) => ({ ...f, logoUrl: v }))} />
             </Field>
-            <Field label="URL da capa do catálogo">
-              <Input type="url" value={form.coverUrl} onChange={set('coverUrl')} placeholder="https://…" />
+            <Field label="Capa do catálogo" hint="Foto larga (ex.: fachada, mesa posta, seus produtos). Aparece no topo do catálogo.">
+              <ImageField kind="cover" value={form.coverUrl} onChange={(v) => setForm((f) => ({ ...f, coverUrl: v }))} />
             </Field>
           </div>
         </Card>

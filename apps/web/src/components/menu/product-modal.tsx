@@ -108,33 +108,27 @@ export function ProductModal({
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
-          <div className="flex flex-col gap-4">
-            <Field label="Nome">
-              <Input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="ex.: Pizza Calabresa" />
-            </Field>
-            <Field label="Descrição">
-              <Textarea
-                value={form.description}
-                onChange={(e) => set('description', e.target.value)}
-                placeholder="Ingredientes, tamanho, detalhes que ajudam o cliente a escolher"
-              />
-            </Field>
-          </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-zinc-700">Foto</span>
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50 text-xs text-zinc-400">
-              {form.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={form.imageUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                'sem foto'
-              )}
-            </div>
-          </div>
+        {/* o essencial primeiro: nome e preço (no celular a foto não ocupa a tela) */}
+        <Field label="Nome">
+          <Input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="ex.: Pizza Calabresa" />
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Preço (R$)">
+            <Input inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => set('price', e.target.value)} />
+          </Field>
+          <Field label="Promoção (R$)" hint="opcional">
+            <Input inputMode="decimal" placeholder="—" value={form.promo} onChange={(e) => set('promo', e.target.value)} />
+          </Field>
         </div>
+        <Field label="Descrição">
+          <Textarea
+            value={form.description}
+            onChange={(e) => set('description', e.target.value)}
+            placeholder="Ingredientes, tamanho, detalhes que ajudam o cliente a escolher"
+          />
+        </Field>
 
-        <Field label="Foto" hint="Envie do computador (é reduzida automaticamente), cole uma imagem copiada ou um link https://">
+        <Field label="Foto" hint="Do computador ou do celular (é reduzida automaticamente), imagem copiada ou link https://">
           <ImageField value={form.imageUrl} onChange={(v) => set('imageUrl', v)} />
         </Field>
 
@@ -153,13 +147,7 @@ export function ProductModal({
               </span>
             )}
           </Field>
-          <Field label="Preço (R$)">
-            <Input inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => set('price', e.target.value)} />
-          </Field>
-          <Field label="Promoção (R$)" hint="opcional">
-            <Input inputMode="decimal" placeholder="—" value={form.promo} onChange={(e) => set('promo', e.target.value)} />
-          </Field>
-          <Field label="Código / SKU" className="sm:col-span-2" hint="opcional, para PDV ou marketplaces">
+          <Field label="Código / SKU" hint="opcional, para PDV ou marketplaces">
             <Input value={form.sku} onChange={(e) => set('sku', e.target.value)} />
           </Field>
           <Field label="Serve (pessoas)" hint="opcional">

@@ -2,13 +2,15 @@ import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, Pu
 import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AllowPendingPassword, AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { IsImageRef } from '../common/image-ref';
 import { DatabaseService } from '../db/database.service';
 
 export class UpdateBrandingDto {
   @IsOptional() @IsString() @MinLength(2) displayName?: string;
-  @IsOptional() @IsUrl({ require_tld: false }) logoUrl?: string | null;
+  /** link https:// ou a imagem enviada pelo painel (base64), como as fotos de produto */
+  @IsOptional() @IsImageRef() logoUrl?: string | null;
   @IsOptional() @IsUrl({ require_tld: false }) faviconUrl?: string | null;
-  @IsOptional() @IsUrl({ require_tld: false }) coverUrl?: string | null;
+  @IsOptional() @IsImageRef() coverUrl?: string | null;
   @IsOptional() @IsHexColor() primaryColor?: string;
   @IsOptional() @IsHexColor() secondaryColor?: string;
   @IsOptional() @IsString() fontFamily?: string | null;

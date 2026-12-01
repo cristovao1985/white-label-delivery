@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Alert, Badge, Button, Card, Input, Switch } from '@/components/ui';
 import { api, describeGroupRule, formatBRL, type Category, type Menu, type OptionGroup, type Product } from '@/lib/api';
 import { OptionGroupModal } from './option-group-modal';
 import { MoveModal } from './move-modal';
 import { PizzaEditor } from './pizza-editor';
 import { sizedLabels } from '@/lib/sized';
+import { ActionsMenu } from './actions-menu';
 import { ProductModal } from './product-modal';
 
 type ProductModalState = { product?: Product; categoryId: string } | null;
@@ -31,6 +32,18 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   /** "+ Sabor" no cabeçalho: avisa o editor da categoria de pizza para criar uma linha */
   const [addFlavor, setAddFlavor] = useState<Record<string, number>>({});
   const [newCategoryKind, setNewCategoryKind] = useState<'standard' | 'pizza'>('standard');
+  /** categorias abertas/fechadas pelo lojista (id -> aberta) */
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  /** tela de celular (até 640 px) */
+  const narrow = useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia('(max-width: 639px)');
+      mq.addEventListener('change', cb);
+      return () => mq.removeEventListener('change', cb);
+    },
+    () => window.matchMedia('(max-width: 639px)').matches,
+    () => false,
+  );
 
   const reload = useCallback(
     () =>
@@ -150,27 +163,33 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   };
 
   const totalProducts = menu.categories.reduce((n, c) => n + c.products.length, 0);
+  /** fechada: escolha do lojista; senão, no celular as categorias com tamanhos começam fechadas (tabela longa) */
+  const isOpen = (c: Category) => open[c.id] ?? !(c.kind === 'pizza' && narrow);
+  const goTo = (c: Category) => {
+    setOpen((o) => ({ ...o, [c.id]: true }));
+    requestAnimationFrame(() => document.getElementById(`cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         {(
           [
-            ['produtos', `Produtos (${totalProducts})`],
-            ['complementos', `Complementos (${menu.optionGroups.length})`],
+            ['produtos', 'Produtos', totalProducts],
+            ['complementos', 'Complementos', menu.optionGroups.length],
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, n]) => (
           <button
             key={id}
             onClick={() => setView(id)}
-            className={`rounded-full px-4 py-1.5 text-sm ${view === id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50'}`}
+            className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm ${view === id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50'}`}
           >
-            {label}
+            {label} <span className="opacity-70">{n}</span>
           </button>
         ))}
         {view === 'complementos' && (
-          <Button className="ml-auto" onClick={() => setGroupModal({})}>
-            Novo grupo
+          <Button className="ml-auto whitespace-nowrap px-3" onClick={() => setGroupModal({})}>
+            + Grupo
           </Button>
         )}
       </div>
@@ -179,144 +198,164 @@ export function MenuEditor({ storeId }: { storeId: string }) {
 
       {view === 'produtos' && (
         <>
-          {/* nova categoria: no topo, antes dos produtos */}
-          <form onSubmit={addCategory} className="flex gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-zinc-200">
+          {/* nova categoria: no celular em duas linhas (o tipo tem nome curto) */}
+          <form onSubmit={addCategory} className="flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-zinc-200 sm:flex-row">
             <Input
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
               placeholder={menu.categories.length ? 'Nova categoria, ex.: Sobremesas' : 'Primeira categoria, ex.: Pizzas'}
-              className="flex-1"
+              className="min-w-0 sm:flex-1"
               aria-label="Nome da nova categoria"
             />
-            <select
-              value={newCategoryKind}
-              onChange={(e) => setNewCategoryKind(e.target.value as 'standard' | 'pizza')}
-              aria-label="Tipo da categoria"
-              className="rounded-lg border border-zinc-300 bg-white px-2 text-sm"
-            >
-              <option value="standard">Produtos comuns</option>
-              <option value="pizza">Com tamanhos e sabores (pizza, açaí, sorvete, bebidas…)</option>
-            </select>
-            <Button disabled={!newCategory.trim()}>+ Categoria</Button>
+            <div className="flex gap-2">
+              <select
+                value={newCategoryKind}
+                onChange={(e) => setNewCategoryKind(e.target.value as 'standard' | 'pizza')}
+                aria-label="Tipo da categoria"
+                title="Tamanhos e sabores: pizza, açaí, sorvete, bebidas…"
+                className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm"
+              >
+                <option value="standard">Produtos comuns</option>
+                <option value="pizza">Tamanhos e sabores</option>
+              </select>
+              <Button disabled={!newCategory.trim()} className="shrink-0">
+                + Categoria
+              </Button>
+            </div>
           </form>
 
-          {menu.categories.map((c, ci) => (
-            <Card key={c.id}>
-              <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h3 className={`text-base font-semibold ${c.isActive ? '' : 'text-zinc-400'}`}>{c.name}</h3>
-                {c.kind === 'pizza' && <Badge tone="brand">{sizedLabels(c).item} · tamanhos</Badge>}
-                {!c.isActive && <Badge>Oculta no catálogo</Badge>}
-                {c.kind === 'pizza' ? (
-                  <Button className="py-1 text-xs" onClick={() => setAddFlavor((a) => ({ ...a, [c.id]: (a[c.id] ?? 0) + 1 }))}>
-                    + {sizedLabels(c).one}
-                  </Button>
-                ) : (
-                  <Button className="py-1 text-xs" onClick={() => setProductModal({ categoryId: c.id })}>
-                    + Produto
-                  </Button>
-                )}
-                <span className="ml-auto flex items-center gap-1 text-sm text-zinc-400">
-                  <Switch
-                    label={c.isActive ? 'Ocultar categoria' : 'Mostrar categoria'}
-                    checked={c.isActive}
-                    onChange={(v) => patchCategory(c, { isActive: v })}
-                  />
-                  <button aria-label="Subir categoria" onClick={() => moveCategory(ci, -1)} className="px-1.5 hover:text-zinc-800">
-                    ↑
-                  </button>
-                  <button aria-label="Descer categoria" onClick={() => moveCategory(ci, 1)} className="px-1.5 hover:text-zinc-800">
-                    ↓
-                  </button>
-                  <button onClick={() => renameCategory(c)} className="px-1.5 hover:text-zinc-800">
-                    Renomear
-                  </button>
-                  <button onClick={() => deleteCategory(c)} className="px-1.5 hover:text-red-600">
-                    Excluir
-                  </button>
-                </span>
-              </header>
+          {/* atalhos: pular direto para uma categoria */}
+          {menu.categories.length > 1 && (
+            <nav aria-label="Categorias" className="sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto bg-zinc-50/95 px-4 py-2 backdrop-blur md:top-0 md:mx-0 md:px-0">
+              {menu.categories.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => goTo(c)}
+                  className="shrink-0 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200 hover:ring-zinc-400"
+                >
+                  {c.name}
+                </button>
+              ))}
+            </nav>
+          )}
 
-              {c.kind === 'pizza' ? (
-                <PizzaEditor
-                  category={c}
-                  optionGroups={menu.optionGroups}
-                  onChanged={reload}
-                  addSignal={addFlavor[c.id] ?? 0}
-                  onMove={(p) => setMoving({ ...p, categoryId: c.id })}
-                />
-              ) : (
-                <>
-                  <ul className="divide-y divide-zinc-100">
-                    {c.products.map((p, pi) => (
-                      <li key={p.id} className="flex items-center gap-3 py-3">
-                        <div className="hidden h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 sm:block">
-                          {p.imageUrl && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
-                          )}
-                        </div>
-                        <button onClick={() => setProductModal({ product: p, categoryId: c.id })} className="min-w-0 flex-1 text-left">
-                          <span className={`flex flex-wrap items-center gap-2 font-medium ${p.isAvailable ? '' : 'text-zinc-400'}`}>
-                            {p.name}
-                            {!p.isAvailable && <Badge tone="red">Esgotado</Badge>}
-                            {!p.showInCatalog && <Badge>Fora do catálogo</Badge>}
-                            {p.optionGroupIds.length > 0 && <Badge tone="brand">{p.optionGroupIds.length} complemento(s)</Badge>}
-                          </span>
-                          {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}
-                        </button>
-                        <span className="w-20 shrink-0 text-right text-sm sm:w-24">
-                          {p.promoPriceCents != null ? (
-                            <>
-                              <span className="block text-xs text-zinc-400 line-through">{formatBRL(p.priceCents)}</span>
-                              <span className="font-medium text-emerald-700">{formatBRL(p.promoPriceCents)}</span>
-                            </>
-                          ) : (
-                            <span className="font-medium">{formatBRL(p.priceCents)}</span>
-                          )}
-                        </span>
+          {menu.categories.map((c, ci) => {
+            const opened = isOpen(c);
+            return (
+              <Card key={c.id}>
+                <div id={`cat-${c.id}`} className="scroll-mt-28" />
+                <header className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${opened ? 'mb-3' : ''}`}>
+                  <button onClick={() => setOpen((o) => ({ ...o, [c.id]: !opened }))} aria-expanded={opened} className="flex min-w-0 items-center gap-2 text-left">
+                    <span className={`text-zinc-400 transition ${opened ? 'rotate-90' : ''}`} aria-hidden>
+                      ▸
+                    </span>
+                    <h3 className={`text-base font-semibold ${c.isActive ? '' : 'text-zinc-400'}`}>{c.name}</h3>
+                    <span className="text-xs text-zinc-400">{c.products.length}</span>
+                  </button>
+                  {c.kind === 'pizza' && <Badge tone="brand">{sizedLabels(c).item} · tamanhos</Badge>}
+                  {!c.isActive && <Badge>Oculta no catálogo</Badge>}
+                  <span className="ml-auto flex items-center gap-1 text-sm text-zinc-400">
+                    {c.kind === 'pizza' ? (
+                      <Button
+                        className="px-2.5 py-1 text-xs"
+                        onClick={() => {
+                          setOpen((o) => ({ ...o, [c.id]: true }));
+                          setAddFlavor((a) => ({ ...a, [c.id]: (a[c.id] ?? 0) + 1 }));
+                        }}
+                      >
+                        + {sizedLabels(c).one}
+                      </Button>
+                    ) : (
+                      <Button className="px-2.5 py-1 text-xs" onClick={() => setProductModal({ categoryId: c.id })}>
+                        + Produto
+                      </Button>
+                    )}
+                    <Switch label={c.isActive ? 'Ocultar categoria' : 'Mostrar categoria'} checked={c.isActive} onChange={(v) => patchCategory(c, { isActive: v })} />
+                    <ActionsMenu
+                      label={`Ações da categoria ${c.name}`}
+                      actions={[
+                        ci > 0 && { label: 'Subir', onClick: () => moveCategory(ci, -1) },
+                        ci < menu.categories.length - 1 && { label: 'Descer', onClick: () => moveCategory(ci, 1) },
+                        { label: 'Renomear', onClick: () => renameCategory(c) },
+                        { label: 'Excluir', onClick: () => deleteCategory(c), danger: true },
+                      ]}
+                    />
+                  </span>
+                </header>
+
+                {/* fechada só esconde: o editor de sabores continua montado (não perde preço ainda não salvo) */}
+                <div className={opened ? '' : 'hidden'}>
+                  {c.kind === 'pizza' ? (
+                    <PizzaEditor
+                      category={c}
+                      optionGroups={menu.optionGroups}
+                      onChanged={reload}
+                      addSignal={addFlavor[c.id] ?? 0}
+                      onMove={(p) => setMoving({ ...p, categoryId: c.id })}
+                    />
+                  ) : (
+                    <>
+                      <ul className="divide-y divide-zinc-100">
+                        {c.products.map((p, pi) => (
+                          <li key={p.id} className="flex items-center gap-3 py-3">
+                            <div className="hidden h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 sm:block">
+                              {p.imageUrl && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
+                              )}
+                            </div>
+                            <button onClick={() => setProductModal({ product: p, categoryId: c.id })} className="min-w-0 flex-1 text-left">
+                              <span className={`block truncate font-medium ${p.isAvailable ? '' : 'text-zinc-400'}`}>{p.name}</span>
+                              {(!p.isAvailable || !p.showInCatalog || p.optionGroupIds.length > 0) && (
+                                <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                  {!p.isAvailable && <Badge tone="red">Esgotado</Badge>}
+                                  {!p.showInCatalog && <Badge>Fora do catálogo</Badge>}
+                                  {p.optionGroupIds.length > 0 && (
+                                    <Badge tone="brand">
+                                      {p.optionGroupIds.length} {p.optionGroupIds.length === 1 ? 'complemento' : 'complementos'}
+                                    </Badge>
+                                  )}
+                                </span>
+                              )}
+                              {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}
+                            </button>
+                            <span className="shrink-0 text-right text-sm">
+                              {p.promoPriceCents != null ? (
+                                <>
+                                  <span className="block text-xs text-zinc-400 line-through">{formatBRL(p.priceCents)}</span>
+                                  <span className="font-medium text-emerald-700">{formatBRL(p.promoPriceCents)}</span>
+                                </>
+                              ) : (
+                                <span className="font-medium">{formatBRL(p.priceCents)}</span>
+                              )}
+                            </span>
+                            <Switch label={p.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={p.isAvailable} onChange={(v) => setAvailable(p, v)} />
+                            <ActionsMenu
+                              label={`Ações de ${p.name}`}
+                              actions={[
+                                { label: 'Editar', onClick: () => setProductModal({ product: p, categoryId: c.id }) },
+                                { label: 'Mover para outra categoria', onClick: () => setMoving({ id: p.id, name: p.name, categoryId: c.id }) },
+                                pi > 0 && { label: 'Subir', onClick: () => moveProduct(c, pi, -1) },
+                                pi < c.products.length - 1 && { label: 'Descer', onClick: () => moveProduct(c, pi, 1) },
+                              ]}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                      {c.products.length === 0 && (
                         <button
-                          onClick={() => setMoving({ id: p.id, name: p.name, categoryId: c.id })}
-                          className="shrink-0 text-xs text-zinc-500 hover:text-brand hover:underline"
-                          title="Mover para outra categoria"
+                          onClick={() => setProductModal({ categoryId: c.id })}
+                          className="w-full rounded-lg border border-dashed border-zinc-300 py-4 text-sm text-zinc-500 hover:border-brand hover:text-zinc-800"
                         >
-                          Mover
+                          Nenhum produto nesta categoria. Toque para adicionar o primeiro.
                         </button>
-                        <Switch
-                          label={p.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'}
-                          checked={p.isAvailable}
-                          onChange={(v) => setAvailable(p, v)}
-                        />
-                        <span className="flex shrink-0 flex-col text-xs leading-none text-zinc-400">
-                          <button
-                            aria-label="Subir produto"
-                            onClick={() => moveProduct(c, pi, -1)}
-                            className="px-1 py-0.5 hover:text-zinc-800"
-                          >
-                            ▲
-                          </button>
-                          <button
-                            aria-label="Descer produto"
-                            onClick={() => moveProduct(c, pi, 1)}
-                            className="px-1 py-0.5 hover:text-zinc-800"
-                          >
-                            ▼
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {c.products.length === 0 && (
-                    <button
-                      onClick={() => setProductModal({ categoryId: c.id })}
-                      className="w-full rounded-lg border border-dashed border-zinc-300 py-4 text-sm text-zinc-500 hover:border-brand hover:text-zinc-800"
-                    >
-                      Nenhum produto nesta categoria. Clique para adicionar o primeiro.
-                    </button>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </Card>
-          ))}
+                </div>
+              </Card>
+            );
+          })}
         </>
       )}
 
