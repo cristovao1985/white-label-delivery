@@ -1,5 +1,6 @@
-# API (NestJS). Construir a partir da RAIZ do repositório:
-#   docker build -f apps/api/Dockerfile -t delivery-api .
+# API (NestJS). Fica na raiz para que hospedagens que procuram "Dockerfile" por padrão (Easypanel etc.)
+# construam a API sem configuração extra. O site tem o próprio: apps/web/Dockerfile.
+#   docker build -t delivery-api .
 
 FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH

@@ -8,12 +8,11 @@ As imagens são construídas a partir da **raiz** do repositório (monorepo pnpm
 São **dois serviços App** apontando para o mesmo repositório (branch `deploy/docker` ou a principal) e um
 serviço **Postgres** (use a imagem `postgis/postgis:16-3.4`, o sistema precisa do PostGIS).
 
-Em cada App: **Fonte** = GitHub · **Build** = Dockerfile · **Arquivo** (caminho do Dockerfile) conforme abaixo.
-O contexto do build é a raiz do repositório (padrão). Sem o caminho, o Easypanel procura `Dockerfile` na raiz e dá
-`open Dockerfile: no such file or directory`.
+Em cada App: **Fonte** = GitHub · **Build** = Dockerfile. O contexto do build é a raiz do repositório (padrão).
+O `Dockerfile` da raiz é o da **API** (funciona sem configurar o caminho); o site usa `apps/web/Dockerfile`.
 
 ### App `api`
-- Arquivo: `apps/api/Dockerfile` · Porta do container: `3001` · Domínio: `api.suaplataforma.com.br`
+- Arquivo: `Dockerfile` (padrão, não precisa preencher) · Porta do container: `3001` · Domínio: `api.suaplataforma.com.br`
 - Ambiente:
 
 ```
@@ -40,7 +39,7 @@ SMTP_PASS=...
   Mais simples: use senhas só com letras e números.
 
 ### App `web`
-- Arquivo: `apps/web/Dockerfile` · Porta do container: `3000`
+- Arquivo: `apps/web/Dockerfile` (**preencha** o caminho do Dockerfile) · Porta do container: `3000`
 - Domínios: `suaplataforma.com.br`, `www.`, `app.` e o curinga `*.suaplataforma.com.br`
 - Ambiente (as três primeiras entram no build: mudou, faça novo deploy):
 
