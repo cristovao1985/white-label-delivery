@@ -15,6 +15,8 @@ export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type CategoryKind = "pizza" | "standard";
 
+export type CouponType = "fixed" | "free_delivery" | "percent";
+
 export type CourierPayType = "daily" | "fixed_per_delivery" | "percent_of_fee";
 
 export type DeliveryStatus = "assigned" | "delivered" | "failed" | "on_route" | "waiting";
@@ -83,6 +85,27 @@ export interface CategorySizes {
   slices: number | null;
   sortOrder: Generated<number>;
   tenantId: string;
+}
+
+export interface Coupons {
+  code: string;
+  createdAt: Generated<Timestamp>;
+  description: string | null;
+  endsAt: Timestamp | null;
+  firstOrderOnly: Generated<boolean>;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  isPublic: Generated<boolean>;
+  maxDiscountCents: number | null;
+  minOrderCents: Generated<number>;
+  perCustomerLimit: number | null;
+  startsAt: Timestamp | null;
+  storeIds: string[] | null;
+  tenantId: string;
+  type: CouponType;
+  updatedAt: Generated<Timestamp>;
+  usageLimit: number | null;
+  value: Generated<number>;
 }
 
 export interface CourierPayments {
@@ -277,6 +300,8 @@ export interface Orders {
   changeForCents: number | null;
   channel: Generated<OrderChannel>;
   completedAt: Timestamp | null;
+  couponCode: string | null;
+  couponId: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   customerId: string | null;
@@ -515,6 +540,7 @@ export interface DB {
   categories: Categories;
   categoryOptionGroups: CategoryOptionGroups;
   categorySizes: CategorySizes;
+  coupons: Coupons;
   courierPayments: CourierPayments;
   couriers: Couriers;
   courierStores: CourierStores;

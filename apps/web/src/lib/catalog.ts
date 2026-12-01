@@ -1,3 +1,4 @@
+import type { PublicCoupon } from './coupons';
 import type { Branding, OpeningHour } from './api';
 
 // Tipos e acesso às rotas públicas do catálogo (sem login)
@@ -92,6 +93,8 @@ export interface PublicMenu {
   }[];
   optionGroups: PublicOptionGroup[];
   neighborhoods: PublicNeighborhood[];
+  /** cupons que a loja mostra no catálogo */
+  coupons?: PublicCoupon[];
 }
 
 export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
@@ -107,6 +110,7 @@ export interface PublicOrder {
   subtotalCents: number;
   deliveryFeeCents: number;
   discountCents: number;
+  couponCode?: string | null;
   totalCents: number;
   paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix';
   changeForCents: number | null;

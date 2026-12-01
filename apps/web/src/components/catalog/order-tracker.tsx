@@ -125,6 +125,12 @@ export function OrderTracker({
               <dd>{order.deliveryFeeCents ? formatBRL(order.deliveryFeeCents) : 'Grátis'}</dd>
             </div>
           )}
+          {order.discountCents > 0 && (
+            <div className="flex justify-between text-emerald-700">
+              <dt>Desconto{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
+              <dd>− {formatBRL(order.discountCents)}</dd>
+            </div>
+          )}
           <div className="flex justify-between font-semibold">
             <dt>Total</dt>
             <dd>{formatBRL(order.totalCents)}</dd>

@@ -262,7 +262,7 @@ export function OrderDetailModal({
         <section className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3">
           <Line label="Subtotal" value={formatBRL(order.subtotalCents)} />
           {order.deliveryFeeCents > 0 && <Line label="Taxa de entrega" value={formatBRL(order.deliveryFeeCents)} />}
-          {order.discountCents > 0 && <Line label="Desconto" value={`− ${formatBRL(order.discountCents)}`} />}
+          {order.discountCents > 0 && <Line label={order.couponCode ? `Desconto (cupom ${order.couponCode})` : 'Desconto'} value={`− ${formatBRL(order.discountCents)}`} />}
           <Line label={<strong>Total</strong>} value={<strong>{formatBRL(order.totalCents)}</strong>} />
           <div className="mt-1 flex items-center justify-between border-t border-zinc-200 pt-2">
             <span>
@@ -346,6 +346,7 @@ export function printOrder(o: BoardOrder, storeName: string) {
   <hr>${items}<hr>
   <div class="row"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
   ${o.deliveryFeeCents ? `<div class="row"><span>Entrega</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
+  ${o.discountCents ? `<div class="row"><span>Desconto${o.couponCode ? ` (${esc(o.couponCode)})` : ''}</span><span>- ${money(o.discountCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
   <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}

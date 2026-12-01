@@ -61,6 +61,8 @@ export class PlaceOrderDto {
   @IsOptional() @IsInt() @Min(0) changeForCents?: number;
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];
+  /** Cupom de desconto (validado e calculado de novo aqui, nunca pelo navegador) */
+  @IsOptional() @IsString() @MaxLength(40) couponCode?: string;
   /** Total que o cliente viu na tela. Se o preço mudou, o pedido é recusado para ele revisar. */
   @IsOptional() @IsInt() @Min(0) expectedTotalCents?: number;
 }

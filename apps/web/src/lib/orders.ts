@@ -27,6 +27,8 @@ export interface BoardOrder {
   subtotalCents: number;
   deliveryFeeCents: number;
   discountCents: number;
+  /** cupom usado no catálogo */
+  couponCode?: string | null;
   totalCents: number;
   paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'voucher' | 'online' | 'marketplace' | null;
   changeForCents: number | null;

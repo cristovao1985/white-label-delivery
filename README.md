@@ -200,6 +200,19 @@ Em qualquer tela do painel (cardápio, relatórios, lojas…), pedido novo de qu
 **Ver pedido** (abre o quadro na loja certa), marca o título da aba e, com a aba em segundo plano, envia notificação do
 navegador (se o lojista permitir). No quadro de pedidos, a loja aberta é avisada pelo próprio quadro, sem repetir.
 
+## Cupons
+
+Painel → **Cupons**: código, tipo (**percentual** com teto opcional, **valor fixo** ou **frete grátis**), pedido mínimo,
+início e fim, limite total de usos, **usos por cliente** (contados pelo telefone do pedido), **só no primeiro pedido**,
+lojas onde vale, **público** (aparece no topo do catálogo e na finalização) ou privado (só quem tem o código).
+
+- O cliente aplica o cupom na finalização do pedido; o desconto é recalculado na tela quando muda bairro ou modalidade.
+- **A API confere tudo de novo ao gravar o pedido**, com o cupom travado (dois pedidos ao mesmo tempo não passam do limite).
+- Pedido cancelado não conta como uso. Cupom já usado não pode ser excluído: desative.
+- Frete grátis zera a taxa do cliente; o que o entregador recebe não muda.
+- Relatório por cupom: pedidos, clientes, desconto dado e faturamento. Quadro, comanda e acompanhamento mostram o desconto.
+- Tentativas de código no catálogo limitadas a 30 a cada 10 minutos por IP.
+
 ## Entregadores e entregas
 
 Painel → **Entregadores** (abas Agora, Acerto e Cadastro).

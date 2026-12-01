@@ -58,6 +58,7 @@ const CARD_COLUMNS = [
   'o.subtotalCents',
   'o.deliveryFeeCents',
   'o.discountCents',
+  'o.couponCode',
   'o.totalCents',
   'o.paymentMethod',
   'o.changeForCents',

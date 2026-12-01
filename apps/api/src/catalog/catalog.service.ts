@@ -6,6 +6,8 @@ import { PlaceOrderDto } from './catalog.dto';
 import { CartError, priceCart } from './pricing';
 import { loadPricingData } from './pricing-data';
 import { insertOrderItems } from '../orders/order-items';
+import { describeCoupon, evaluateCoupon } from '../coupons/coupon-rules';
+import type { ValidateCouponDto } from '../coupons/coupons.dto';
 
 const PUBLIC_STORE_COLUMNS = [
   'id',
@@ -232,7 +234,53 @@ export class CatalogService {
             })),
         })),
         neighborhoods,
+        coupons: await this.publicCoupons(trx, id),
       };
+    });
+  }
+
+  /** Cupons que a loja quer mostrar no catálogo (ativos, no prazo e com uso disponível). */
+  private async publicCoupons(trx: Trx, storeId: string) {
+    const now = new Date();
+    const rows = await trx
+      .selectFrom('coupons as c')
+      .select([
+        'c.code',
+        'c.description',
+        'c.type',
+        'c.value',
+        'c.maxDiscountCents',
+        'c.minOrderCents',
+        'c.firstOrderOnly',
+        'c.endsAt',
+        sql<boolean>`c.usage_limit IS NOT NULL AND (SELECT count(*) FROM orders o WHERE o.coupon_id = c.id AND o.status <> 'cancelled') >= c.usage_limit`.as('soldOut'),
+      ])
+      .where('c.isPublic', '=', true)
+      .where('c.isActive', '=', true)
+      .where((eb) => eb.or([eb('c.startsAt', 'is', null), eb('c.startsAt', '<=', now)]))
+      .where((eb) => eb.or([eb('c.endsAt', 'is', null), eb('c.endsAt', '>', now)]))
+      .where(sql<boolean>`(c.store_ids IS NULL OR cardinality(c.store_ids) = 0 OR ${storeId} = ANY (c.store_ids))`)
+      .orderBy('c.createdAt', 'desc')
+      .limit(5)
+      .execute();
+    return rows.filter((r) => !r.soldOut).map(({ soldOut: _s, ...c }) => ({ code: c.code, description: c.description, summary: describeCoupon(c), endsAt: c.endsAt }));
+  }
+
+  /** Botão "Aplicar" do cupom: prévia do desconto (o pedido confere tudo de novo ao ser gravado). */
+  async validateCoupon(key: string, storeSlug: string, dto: ValidateCouponDto) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const store = await this.findStore(trx, storeSlug);
+      const c = await evaluateCoupon(trx, {
+        storeId: store.id,
+        code: dto.code,
+        subtotalCents: dto.subtotalCents,
+        deliveryFeeCents: dto.type === 'delivery' ? dto.deliveryFeeCents : 0,
+        orderType: dto.type,
+        phone: dto.phone ? onlyDigits(dto.phone) || null : null,
+      });
+      // a regra vai junto para a tela recalcular o desconto quando o cliente muda bairro ou modalidade
+      return { code: c.code, description: c.description, type: c.type, value: c.value, maxDiscountCents: c.maxDiscountCents, minOrderCents: c.minOrderCents, discountCents: c.discountCents };
     });
   }
 
@@ -283,7 +331,22 @@ export class CatalogService {
         throw new UnprocessableEntityException(`O pedido mínimo é de R$ ${(minOrderCents / 100).toFixed(2).replace('.', ',')}`);
       }
 
-      const totalCents = cart.subtotalCents + deliveryFeeCents;
+      // cupom: regras conferidas aqui, com o cupom travado até o pedido ser gravado (limite de usos)
+      const phone = onlyDigits(dto.customer.phone);
+      const coupon = dto.couponCode?.trim()
+        ? await evaluateCoupon(trx, {
+            storeId: store.id,
+            code: dto.couponCode,
+            subtotalCents: cart.subtotalCents,
+            deliveryFeeCents,
+            orderType: dto.type,
+            phone: phone || null,
+            lock: true,
+          })
+        : null;
+      const discountCents = coupon?.discountCents ?? 0;
+
+      const totalCents = cart.subtotalCents + deliveryFeeCents - discountCents;
       if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
         throw new ConflictException({ message: 'Os preços mudaram. Revise o carrinho.', totalCents });
       }
@@ -292,7 +355,6 @@ export class CatalogService {
       }
 
       // 4. cliente (um cadastro por telefone em cada tenant)
-      const phone = onlyDigits(dto.customer.phone);
       const customer = await trx
         .insertInto('customers')
         .values({ tenantId: tenant.id, name: dto.customer.name.trim(), phone })
@@ -338,6 +400,9 @@ export class CatalogService {
           tableLabel: dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null,
           subtotalCents: cart.subtotalCents,
           deliveryFeeCents,
+          discountCents,
+          couponId: coupon?.id ?? null,
+          couponCode: coupon?.code ?? null,
           totalCents,
           paymentMethod: dto.paymentMethod,
           changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
@@ -372,6 +437,7 @@ export class CatalogService {
           'o.subtotalCents',
           'o.deliveryFeeCents',
           'o.discountCents',
+          'o.couponCode',
           'o.totalCents',
           'o.paymentMethod',
           'o.changeForCents',

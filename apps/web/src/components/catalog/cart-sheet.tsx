@@ -5,6 +5,8 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { savedCustomer, type useCart } from '@/lib/cart';
 import { PUBLIC_API_URL, type PublicMenu } from '@/lib/catalog';
+import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
+import { CouponField } from './coupon-field';
 import { Stepper } from './product-sheet';
 import { Sheet } from './sheet';
 
@@ -64,12 +66,17 @@ export function CartSheet({
   const [changeFor, setChangeFor] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState('');
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const hood = type === 'delivery' ? neighborhoods.find((n) => n.id === form.neighborhoodId) : undefined;
   const fee = hood?.feeCents ?? 0;
-  const total = cart.subtotalCents + fee;
+  // cupom: recalculado aqui quando o pedido muda; a API confere de novo ao gravar
+  const couponIssue = coupon ? couponProblem(coupon, cart.subtotalCents, fee, type) : null;
+  const discount = coupon && !couponIssue ? couponDiscount(coupon, cart.subtotalCents, fee) : 0;
+  const total = cart.subtotalCents + fee - discount;
   const minOrder = type === 'delivery' ? (hood?.minOrderCents ?? store.minOrderCents) : store.minOrderCents;
   const belowMin = cart.subtotalCents < minOrder;
 
@@ -118,6 +125,7 @@ export function CartSheet({
           ...(l.notes.trim() ? { notes: l.notes.trim() } : {}),
           options: l.options.map((o) => ({ optionId: o.optionId, quantity: o.quantity })),
         })),
+        ...(coupon && !couponIssue ? { couponCode: coupon.code } : {}),
         expectedTotalCents: total,
       };
       const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/stores/${store.slug}/orders`, {
@@ -128,6 +136,13 @@ export function CartSheet({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = Array.isArray(data.message) ? data.message.join('\n') : data.message;
+        // cupom recusado ao gravar (ex.: este telefone já usou): tira o cupom e explica no campo
+        if (data.field === 'coupon') {
+          setCoupon(null);
+          setCouponError(msg);
+          setError(`${msg}. O cupom foi removido: confira o total e envie de novo.`);
+          return;
+        }
         if (res.status === 409 && data.totalCents) {
           setError(`${msg} Novo total: ${formatBRL(data.totalCents)}. Recarregue a página para ver os preços atualizados.`);
         } else setError(msg ?? 'Não foi possível enviar o pedido. Tente de novo.');
@@ -305,6 +320,27 @@ export function CartSheet({
               )}
             </Section>
 
+            <Section title="Cupom de desconto">
+              <CouponField
+                tenantKey={tenantKey}
+                storeSlug={store.slug}
+                orderType={type}
+                subtotalCents={cart.subtotalCents}
+                deliveryFeeCents={fee}
+                phone={form.phone}
+                applied={coupon}
+                discountCents={discount}
+                problem={couponIssue}
+                publicCoupons={menu.coupons ?? []}
+                onApply={(c) => {
+                  setCoupon(c);
+                  setCouponError('');
+                }}
+                error={couponError}
+                onError={setCouponError}
+              />
+            </Section>
+
             <Section title="Observações do pedido">
               <textarea value={form.notes} onChange={set('notes')} maxLength={300} placeholder="Ex.: interfone com defeito, ligar ao chegar" className={`${inputCls} min-h-16`} />
             </Section>
@@ -314,6 +350,7 @@ export function CartSheet({
             <dl className="mb-3 flex flex-col gap-1 text-sm">
               <Row label="Subtotal" value={formatBRL(cart.subtotalCents)} />
               {type === 'delivery' && <Row label="Taxa de entrega" value={hood ? (fee ? formatBRL(fee) : 'Grátis') : 'escolha o bairro'} />}
+              {discount > 0 && <Row label={`Desconto (${coupon?.code})`} value={<span className="text-emerald-700">− {formatBRL(discount)}</span>} />}
               <Row label={<strong>Total</strong>} value={<strong>{formatBRL(total)}</strong>} />
             </dl>
             {belowMin && <p className="mb-2 text-sm text-amber-700">Pedido mínimo: {formatBRL(minOrder)}</p>}

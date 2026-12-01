@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { TicketPercent } from 'lucide-react';
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
@@ -160,6 +161,20 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
       </nav>
 
       <main className="mx-auto max-w-3xl px-4 pb-32 pt-4">
+        {/* cupons que a loja divulga: o cliente aplica na finalização do pedido */}
+        {(menu.coupons?.length ?? 0) > 0 && (
+          <div className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            {menu.coupons!.map((c) => (
+              <div key={c.code} className="flex shrink-0 items-center gap-2 rounded-xl border border-dashed border-brand bg-brand/10 px-3 py-2 text-sm">
+                <TicketPercent aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>
+                  <strong>{c.code}</strong>
+                  <span className="text-zinc-600"> · {c.description || c.summary}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {visible.map((c) => (
           <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-16 pb-6">
             <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
