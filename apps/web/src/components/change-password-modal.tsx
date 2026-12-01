@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Modal, PasswordInput } from '@/components/ui';
 import { api, auth } from '@/lib/api';
+import { LOGIN_PATH } from '@/lib/pwa';
 
 const noop = () => {};
 
@@ -50,7 +51,7 @@ export function ChangePasswordModal({ onClose = noop, forced = false }: { onClos
                 variant="ghost"
                 onClick={() => {
                   auth.clear();
-                  router.replace('/entrar');
+                  router.replace(LOGIN_PATH);
                 }}
               >
                 Sair

@@ -165,7 +165,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
     }
   }
 
-  const loginUrl = typeof window === 'undefined' ? '/entrar' : `${window.location.origin}/entrar`;
+  const loginUrl = typeof window === 'undefined' ? '/painel/entrar' : `${window.location.origin}/painel/entrar`;
   const message = result
     ? `Olá, ${form.ownerName.split(' ')[0]}! Sua conta está pronta.\n\nAcesse: ${loginUrl}\nEndereço do negócio: ${result.slug}\nE-mail: ${result.ownerEmail}\nSenha provisória: ${result.temporaryPassword}\n\nNo primeiro acesso, o sistema pede para você criar uma senha só sua. Depois, cadastre sua loja e o cardápio.`
     : '';
@@ -241,7 +241,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
 /** Senha provisória nova: mensagem pronta para copiar ou abrir no WhatsApp (mostrada uma única vez). */
 function NewPasswordModal({ data, phone, onClose }: { data: { tenantName: string; slug: string; ownerName: string; ownerEmail: string; temporaryPassword: string }; phone: string | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const loginUrl = `${window.location.origin}/entrar`;
+  const loginUrl = `${window.location.origin}/painel/entrar`;
   const message = `Olá, ${data.ownerName.split(' ')[0]}! Redefinimos a senha do painel de ${data.tenantName}.
 
 Acesse: ${loginUrl}

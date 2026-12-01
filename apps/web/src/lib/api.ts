@@ -86,7 +86,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     auth.clear();
     // fora de componente React: navegação simples
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = '/entrar';
+    window.location.href = '/painel/entrar';
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));

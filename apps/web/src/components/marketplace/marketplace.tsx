@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Bike, Clock, MapPin, Search, ShoppingBag, Store, X } from 'lucide-react';
 import { formatBRL } from '@/lib/api';
+import { InstallBanner } from '@/components/install-app';
 import { fetchCities, fetchStores, savedCity, storeHref, type MarketplaceCity, type MarketplaceStore } from '@/lib/marketplace';
+import { PLATFORM_NAME } from '@/lib/platform';
 
 const SUGGESTIONS = ['Pizza', 'Hambúrguer', 'Açaí', 'Lanche', 'Japonês', 'Marmita', 'Bebidas'];
 
@@ -238,6 +240,7 @@ export function Marketplace() {
               'Escolha sua cidade'
             )}
           </button>
+          <InstallBanner appName={PLATFORM_NAME} text={city ? `As lojas de ${city.city} a um toque, direto da tela inicial.` : 'As lojas da sua cidade a um toque, direto da tela inicial.'} />
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">O que você quer pedir hoje?</h1>
           <div className="relative max-w-2xl">
             <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />

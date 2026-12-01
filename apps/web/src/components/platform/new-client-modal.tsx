@@ -83,7 +83,7 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
   }
 
   if (result) {
-    const loginUrl = `${window.location.origin}/entrar`;
+    const loginUrl = `${window.location.origin}/painel/entrar`;
     const message = `Olá, ${result.ownerName.split(' ')[0]}! O painel de ${result.businessName} está pronto.
 
 Acesse: ${loginUrl}

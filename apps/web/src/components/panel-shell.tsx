@@ -6,7 +6,9 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { auth } from '@/lib/api';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
-import { InstallAppButton } from './install-app';
+import { InstallAppButton, PwaSetup } from './install-app';
+import { LOGIN_PATH } from '@/lib/pwa';
+import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
 const NAV = [
@@ -91,6 +93,7 @@ function Shell({ children }: { children: ReactNode }) {
       {/* rodapé do menu: instalar o app (some se já instalado ou sem suporte) e ajuda */}
       <div className="mt-auto flex flex-col">
         <InstallAppButton
+          appName={`${PLATFORM_LOGO_TEXT.replace(/[!.]+$/, '')} Lojista`}
           onDone={() => setMenuOpen(false)}
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10"
         />
@@ -114,7 +117,7 @@ function Shell({ children }: { children: ReactNode }) {
       <button
         onClick={() => {
           auth.clear();
-          router.replace('/entrar');
+          router.replace(LOGIN_PATH);
         }}
         className="rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
       >
@@ -190,9 +193,12 @@ export function PanelShell({ children }: { children: ReactNode }) {
     () => null,
   );
 
+  // o login fica dentro do app do painel (/painel/entrar), mas sem o menu e sem exigir sessão
+  const isLogin = usePathname() === LOGIN_PATH;
+
   useEffect(() => {
-    if (hasToken === false) router.replace('/entrar');
-  }, [hasToken, router]);
+    if (hasToken === false && !isLogin) router.replace(LOGIN_PATH);
+  }, [hasToken, isLogin, router]);
 
   const mustChange = useSyncExternalStore(
     (cb) => auth.subscribe(cb),
@@ -200,6 +206,14 @@ export function PanelShell({ children }: { children: ReactNode }) {
     () => false,
   );
 
+  if (isLogin) {
+    return (
+      <>
+        <PwaSetup />
+        {children}
+      </>
+    );
+  }
   // no servidor (null) renderiza o esqueleto; no navegador sem login, nada (e redireciona)
   if (hasToken === false) return null;
   if (mustChange) return <FirstAccess />;

@@ -11,6 +11,7 @@ import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
 import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
+import { AppBackLink } from './app-back-link';
 import { ProductSheet } from './product-sheet';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -47,7 +48,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
 
   return (
     <>
-      <header>
+      <header className="relative">
+        <AppBackLink base={base} className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10" />
         <div
           className="h-36 bg-brand-secondary bg-cover bg-center sm:h-48"
           style={branding.coverUrl ? { backgroundImage: `url(${branding.coverUrl})` } : undefined}

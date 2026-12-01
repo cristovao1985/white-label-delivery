@@ -23,7 +23,7 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <Link href="/para-empresas" className="hidden rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100 sm:block">
               Para empresas
             </Link>
-            <Link href="/entrar" className="rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100">
+            <Link href="/painel/entrar" className="rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100">
               Área do lojista
             </Link>
           </div>
@@ -43,7 +43,7 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <Link href="/para-empresas#solicitar" className="hover:text-zinc-800">
               Solicitar acesso
             </Link>
-            <Link href="/entrar" className="hover:text-zinc-800">
+            <Link href="/painel/entrar" className="hover:text-zinc-800">
               Área do lojista
             </Link>
           </nav>

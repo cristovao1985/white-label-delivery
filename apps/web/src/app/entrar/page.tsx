@@ -1,66 +1,8 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
-import { api, auth } from '@/lib/api';
-
-export default function LoginPage() {
-  const router = useRouter();
-  const [form, setForm] = useState({ tenantSlug: '', email: '', password: '' });
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  // já logado (ex.: veio do "Área do lojista" do site): vai direto ao painel
-  useEffect(() => {
-    if (auth.token) router.replace('/painel/pedidos');
-  }, [router]);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const { accessToken } = await api<{ accessToken: string }>('/auth/login', { method: 'POST', json: form });
-      auth.set(accessToken);
-      router.replace('/painel/pedidos');
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
-
-  return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Entrar no painel</h1>
-      <Card>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <Field label="Endereço do seu negócio" hint="Enviado pela nossa equipe junto com o acesso, ex.: pizzaria-do-joao">
-            <Input required value={form.tenantSlug} onChange={set('tenantSlug')} autoCapitalize="none" />
-          </Field>
-          <Field label="E-mail">
-            <Input required type="email" value={form.email} onChange={set('email')} />
-          </Field>
-          <Field label="Senha">
-            <PasswordInput required value={form.password} onChange={set('password')} />
-          </Field>
-          <Alert>{error}</Alert>
-          <Button disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</Button>
-          <Link href="/esqueci-senha" className="text-center text-sm text-zinc-600 hover:text-brand">
-            Esqueci minha senha
-          </Link>
-        </form>
-      </Card>
-      <p className="text-center text-sm text-zinc-600">
-        Ainda não tem conta?{' '}
-        <Link href="/para-empresas#solicitar" className="font-medium text-brand">
-          Solicitar acesso
-        </Link>
-      </p>
-    </main>
-  );
+/** Endereço antigo do login (links de e-mail e do site): o login agora fica dentro do app do painel. */
+export default async function OldLoginPage({ searchParams }: PageProps<'/entrar'>) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(await searchParams)) if (typeof v === 'string') q.set(k, v);
+  redirect(`/painel/entrar${q.size ? `?${q}` : ''}`);
 }

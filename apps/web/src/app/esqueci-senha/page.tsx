@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
         )}
       </Card>
       <p className="text-center text-sm">
-        <Link href="/entrar" className="font-medium text-brand">
+        <Link href="/painel/entrar" className="font-medium text-brand">
           Voltar para o login
         </Link>
       </p>

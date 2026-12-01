@@ -199,16 +199,22 @@ Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido 
   o botão mostra "Toque na tela para liberar o som" e o som é liberado no primeiro toque ou clique em qualquer lugar.
 - No celular, o quadro mostra uma coluna por vez (abas no topo) e o detalhe do pedido abre em tela cheia.
 
-### App instalável (PWA)
+### Apps instaláveis (PWA)
 
-O painel pode ser instalado no PC, no Android e no iPhone, sem loja de aplicativos:
-- `/app.webmanifest` (`apps/web/src/app/app.webmanifest/route.ts`): nome da plataforma, abre em `/painel/pedidos`,
-  ícones em `public/app-icons` (192, 512, maskable e apple-touch). Só o painel e o login apontam para ele
-  (`lib/pwa.ts` → `appMetadata`); o catálogo dos clientes não vira app.
-- `public/sw.js`: service worker mínimo, sem cache de dados (o painel precisa estar sempre atualizado); só mostra
-  `public/offline.html` quando a internet cai.
-- **Instalar app** no menu do painel: no PC/Android usa o convite do navegador; no iPhone mostra o passo a passo
-  (Safari → Compartilhar → Adicionar à Tela de Início). Some quando já está instalado ou sem suporte.
+Dois apps no domínio da plataforma, instaláveis no PC, Android e iPhone, sem loja de aplicativos:
+
+| App | Manifesto | Escopo | Abre em | Ícone |
+|---|---|---|---|---|
+| **Oxe Lojista** (painel da loja) | `/painel.webmanifest` | `/painel/` | `/painel/pedidos` | escuro (`app-icons/painel-*`) |
+| **Oxe Delivery** (cliente: marketplace) | `/marketplace.webmanifest` | `/` | `/` (cidade salva) | amarelo (`app-icons/icon-*`) |
+
+- O login fica em `/painel/entrar` (dentro do app do painel); `/entrar` redireciona para lá, mantendo os parâmetros.
+- Só a página inicial do marketplace aponta para o app do cliente; o link próprio de cada loja (subdomínio ou domínio)
+  e as páginas `/c/…` não oferecem instalar. Lojas abertas pelo marketplace usam `/c/loja/unidade` e ficam dentro do app;
+  no app (tela cheia, sem "voltar" do navegador) o catálogo e o acompanhamento mostram **← Lojas**.
+- Convite **Instale o app** no marketplace: some ao instalar ou ao fechar (30 dias, `oxe.installBanner.dismissed`);
+  no iPhone mostra o passo a passo (Safari → Compartilhar → Adicionar à Tela de Início).
+- `public/sw.js`: service worker mínimo, sem cache de dados; só mostra `public/offline.html` quando a internet cai.
 
 ### Manter tela ligada
 

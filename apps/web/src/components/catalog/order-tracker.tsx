@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
+import { AppBackLink } from './app-back-link';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
 const noop = () => () => {};
@@ -52,6 +53,7 @@ export function OrderTracker({
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">
+      <AppBackLink base={base} className="w-fit" />
       <header className="flex items-center gap-3">
         {branding.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

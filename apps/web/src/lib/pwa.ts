@@ -1,14 +1,26 @@
 import type { Metadata, Viewport } from 'next';
-import { PLATFORM_NAME } from './platform';
+import { PLATFORM_LOGO_TEXT, PLATFORM_NAME } from './platform';
 
-/** Metadados do app instalável: usados no painel e no login (não no catálogo dos clientes). */
+/** Login do painel (dentro do escopo do app do painel). */
+export const LOGIN_PATH = '/painel/entrar';
+
+/** App do painel da loja: páginas /painel (inclusive o login). */
 export const appMetadata: Metadata = {
-  manifest: '/app.webmanifest',
-  appleWebApp: { capable: true, title: PLATFORM_NAME, statusBarStyle: 'black-translucent' },
-  icons: { icon: '/oxe-icon.svg', apple: '/app-icons/apple-touch-icon.png' },
+  manifest: '/painel.webmanifest',
+  appleWebApp: { capable: true, title: `${PLATFORM_LOGO_TEXT.replace(/[!.]+$/, '')} Lojista`, statusBarStyle: 'black-translucent' },
+  icons: { icon: '/oxe-icon.svg', apple: '/app-icons/painel-apple-touch-icon.png' },
 };
 
 export const appViewport: Viewport = { themeColor: '#111111' };
+
+/** App do cliente: página inicial do marketplace (só no domínio da plataforma). */
+export const marketplaceAppMetadata: Metadata = {
+  manifest: '/marketplace.webmanifest',
+  appleWebApp: { capable: true, title: PLATFORM_NAME, statusBarStyle: 'default' },
+  icons: { icon: '/oxe-icon.svg', apple: '/app-icons/apple-touch-icon.png' },
+};
+
+export const marketplaceViewport: Viewport = { themeColor: '#FFCC00' };
 
 // ---------------------------------------------------------------- instalação
 
