@@ -27,6 +27,13 @@ export const marketplaceViewport: Viewport = { themeColor: '#FFCC00' };
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 
 let deferred: InstallPrompt | null = null;
+/**
+ * Manifesto da página que o navegador carregou de fato. O site troca de página sem recarregar:
+ * ao ir da página inicial (app do cliente) para o login (app do lojista), o navegador continua com o
+ * manifesto e o convite de instalação da primeira página. Nesse caso é preciso recarregar antes de instalar.
+ */
+let loadedManifest: string | null = null;
+const currentManifest = () => document.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -34,6 +41,7 @@ const emit = () => listeners.forEach((l) => l());
 export function setupPwa() {
   if (typeof window === 'undefined' || (window as Window & { __pwa?: boolean }).__pwa) return;
   (window as Window & { __pwa?: boolean }).__pwa = true;
+  loadedManifest = currentManifest();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // o painel mostra o próprio botão "Instalar app"
@@ -60,9 +68,11 @@ export const isStandalone = () =>
 export const isIos = () =>
   typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
-/** Como dá para instalar aqui: convite do navegador, passo a passo do iPhone ou nada. */
-export function installMode(): 'prompt' | 'ios' | null {
+/** Como dá para instalar aqui: convite do navegador, passo a passo do iPhone, recarregar (app errado carregado) ou nada. */
+export function installMode(): 'prompt' | 'ios' | 'reload' | null {
   if (isStandalone()) return null;
+  // chegou aqui sem recarregar, vindo de página de outro app: instalar agora pegaria o app errado
+  if (loadedManifest !== null && currentManifest() !== loadedManifest) return 'reload';
   if (deferred) return 'prompt';
   if (isIos()) return 'ios';
   return null;

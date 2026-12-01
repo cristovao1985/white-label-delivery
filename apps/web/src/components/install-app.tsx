@@ -38,7 +38,8 @@ export function InstallAppButton({ className, onDone, appName }: { className?: s
     <>
       <button
         onClick={async () => {
-          if (mode === 'ios') setIosHelp(true);
+          if (mode === 'reload') window.location.reload(); // carrega o manifesto deste app; aí o botão instala o app certo
+          else if (mode === 'ios') setIosHelp(true);
           else {
             await promptInstall();
             onDone?.();
@@ -87,7 +88,8 @@ export function InstallBanner({ appName, text }: { appName: string; text: string
         </div>
         <button
           onClick={async () => {
-            if (mode === 'ios') setIosHelp(true);
+            if (mode === 'reload') window.location.reload();
+            else if (mode === 'ios') setIosHelp(true);
             else if (await promptInstall()) setClosed(true);
           }}
           className="shrink-0 rounded-xl bg-[#FFCC00] px-3 py-2 text-sm font-semibold text-zinc-900"

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -54,9 +53,10 @@ export default function ForgotPasswordPage() {
         )}
       </Card>
       <p className="text-center text-sm">
-        <Link href="/painel/entrar" className="font-medium text-brand">
+        {/* link comum: o login carrega com o manifesto do app do lojista */}
+        <a href="/painel/entrar" className="font-medium text-brand">
           Voltar para o login
-        </Link>
+        </a>
       </p>
     </main>
   );

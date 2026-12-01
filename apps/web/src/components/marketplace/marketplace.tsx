@@ -45,6 +45,13 @@ function CityPicker({ cities, current, onPick, onClose }: { cities: MarketplaceC
       alive = false;
     };
   }, []);
+  // Esc fecha (no computador)
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const q = norm(filter);
   const storesIn = (c: City) => cities.find((x) => sameCity(x, c))?.stores ?? 0;
@@ -402,7 +409,7 @@ export function Marketplace() {
         </section>
       </main>
 
-      {picking && cities && <CityPicker cities={cities} current={city} onPick={pick} onClose={city ? () => setPicking(false) : undefined} />}
+      {picking && cities && <CityPicker cities={cities} current={city} onPick={pick} onClose={() => setPicking(false)} />}
     </>
   );
 }
