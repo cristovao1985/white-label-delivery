@@ -87,14 +87,13 @@ function Shell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-      <a
-        href="/ajuda"
-        target="_blank"
-        rel="noreferrer"
-        className="mt-auto rounded-lg px-3 py-2 text-left text-sm text-white/70 hover:bg-white/10"
+      <Link
+        href="/painel/ajuda"
+        onClick={() => setMenuOpen(false)}
+        className={`mt-auto rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 ${pathname.startsWith('/painel/ajuda') ? 'bg-white/15 font-medium text-white' : 'text-white/70'}`}
       >
         Ajuda
-      </a>
+      </Link>
       <button
         onClick={() => {
           setMenuOpen(false);

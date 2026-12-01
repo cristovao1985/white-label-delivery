@@ -297,6 +297,12 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 
 Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?from=AAAA-MM-DD&to=AAAA-MM-DD` (até 1 ano).
 
+## Ajuda (painel)
+
+Painel → **Ajuda** (`/painel/ajuda`, só para quem está logado): guia de cada tela (primeiro acesso, marca, lojas, cardápio,
+pedidos, entregas e rotas, cupons, Divulgar, relatórios, catálogo) e dúvidas comuns, com **pesquisa** sem acento que filtra
+e destaca os trechos. O conteúdo fica em `apps/web/src/components/help/help-content.ts` (`**texto**` vira negrito).
+
 ## Senhas
 
 - **Esqueci minha senha** (`/esqueci-senha`, link no login): endereço do negócio + e-mail. Envia um link de redefinição
@@ -326,7 +332,6 @@ Rotas: `GET /api/stores/:id/reports/today` e `GET /api/stores/:id/reports/sales?
 | Endereço | O que é |
 |---|---|
 | `/` | **Marketplace**: o cliente escolhe a cidade e busca loja ou produto (sem acento e sem diferenciar maiúscula). Abre o catálogo da loja, com a marca dela. |
-| `/ajuda` | **Central de ajuda** para as lojas: primeiro acesso, marca, lojas, cardápio, pedidos, entregas e rotas, cupons, Divulgar, relatórios e dúvidas comuns. Link no menu do painel e no rodapé do site. |
 | `/para-empresas` | **Landing page** com os módulos, como começar, perguntas frequentes e o formulário **Solicitar acesso**. |
 | `/plataforma` | **Área da plataforma** (login em `/plataforma/entrar`): solicitações (novas, em contato, recusadas), anotações, **Criar conta**, **Novo cliente** e lista de clientes com ativar/desativar. |
 
