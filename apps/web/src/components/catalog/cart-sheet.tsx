@@ -156,7 +156,7 @@ export function CartSheet({
           : {}),
       });
       cart.clear();
-      router.push(`${base}/pedido/${data.id}`);
+      router.push(`${base}/pedido/${data.id}?novo=1`);
     } catch {
       setError('Sem conexão. Verifique sua internet e tente de novo.');
     } finally {

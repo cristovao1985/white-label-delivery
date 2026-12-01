@@ -282,6 +282,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Abre o seu link, escolhe os produtos e os complementos e vai para a sacola.',
           'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga com Pix, dinheiro (com troco) ou cartão na entrega.',
           'Aplica o cupom, se tiver, e acompanha o pedido numa página que atualiza sozinha.',
+          'Na página do pedido, o cliente pode tocar em **Enviar no WhatsApp**: abre a conversa com a sua loja com o resumo do pedido pronto. Para isso, cadastre o telefone/WhatsApp em Lojas → Dados.',
         ],
         tip: 'Coloque o QR Code do cardápio nos pedidos que saem pelo iFood: o cliente volta pelo seu link, e você não paga comissão.',
       },

@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
+import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
+
+const noop = () => () => {};
 
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -42,7 +45,10 @@ export function OrderTracker({
     { key: 'completed', label: order.type === 'delivery' ? 'Entregue' : 'Finalizado', at: order.completedAt },
   ];
   const current = steps.findIndex((s) => s.key === order.status);
-  const whatsapp = order.storePhone ? `https://wa.me/55${order.storePhone.replace(/\D/g, '')}` : null;
+  const waNumber = whatsappNumber(order.storePhone);
+  const whatsapp = waNumber ? `https://wa.me/${waNumber}` : null;
+  // acabou de finalizar (o carrinho manda ?novo=1): o convite do WhatsApp vem em destaque
+  const justPlaced = useSyncExternalStore(noop, () => new URLSearchParams(window.location.search).has('novo'), () => false);
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">
@@ -92,6 +98,10 @@ export function OrderTracker({
           </>
         )}
       </section>
+
+      {order.status !== 'cancelled' && order.status !== 'completed' && (
+        <WhatsAppOrderCard order={order} storeLabel={branding.displayName} highlight={justPlaced} />
+      )}
 
       <section className="rounded-2xl bg-white p-5 text-sm shadow-sm ring-1 ring-zinc-200">
         <h2 className="mb-3 font-semibold">Resumo</h2>

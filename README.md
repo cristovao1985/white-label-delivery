@@ -133,6 +133,11 @@ Fluxo: cardápio → produto (complementos obrigatórios/opcionais) → sacola �
 (entrega por bairro, retirada ou consumo no local; Pix, dinheiro com troco ou cartão na entrega) →
 página de acompanhamento, que atualiza sozinha a cada 15 s.
 
+**Acompanhe pelo WhatsApp**: na página de acompanhamento (em destaque logo após finalizar, `?novo=1`), o cliente vê a
+prévia de uma mensagem com o pedido (itens, total, pagamento, endereço e link de acompanhamento) e **Enviar no WhatsApp**
+abre a conversa com o telefone da loja já com o texto; ele só toca em enviar. Sem custo e sem integração
+(`apps/web/src/components/catalog/whatsapp-order.tsx`). Aparece só se a loja tiver telefone cadastrado.
+
 **O preço é sempre calculado na API** (`apps/api/src/catalog/pricing.ts`): o navegador manda só ids e quantidades.
 A API também confere loja aberta, modalidade aceita, bairro atendido, pedido mínimo, produto esgotado e regras de complementos.
 Se o total que o cliente viu for diferente do calculado, o pedido é recusado (409) para ele revisar.
