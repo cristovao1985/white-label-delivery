@@ -56,8 +56,9 @@ services:
   web:
     build:
       context: .
-      dockerfile: apps/web/Dockerfile
+      dockerfile: Dockerfile
       args:
+        APP: web
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?defina PUBLIC_API_URL}
         NEXT_PUBLIC_PLATFORM_NAME: ${PLATFORM_NAME:-Delivery White Label}
         NEXT_PUBLIC_PLATFORM_COLOR: ${PLATFORM_COLOR:-#ea580c}

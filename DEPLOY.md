@@ -9,10 +9,11 @@ São **dois serviços App** apontando para o mesmo repositório (branch `deploy/
 serviço **Postgres** com **PostGIS**: troque a imagem para `postgis/postgis:<versão>-3.6` com a mesma versão principal do Postgres (ex.: `postgis/postgis:18-3.6` para o 18). Sem PostGIS, a primeira migration falha com `extension "postgis" is not available`.
 
 Em cada App: **Fonte** = GitHub · **Build** = Dockerfile. O contexto do build é a raiz do repositório (padrão).
-O `Dockerfile` da raiz é o da **API** (funciona sem configurar o caminho); o site usa `apps/web/Dockerfile`.
+Os dois usam o **`Dockerfile` da raiz** (não precisa preencher o caminho). A variável **`APP`** escolhe o que é construído:
+sem ela (ou `APP=api`) sai a API; com **`APP=web`** sai o site.
 
 ### App `api`
-- Arquivo: `Dockerfile` (padrão, não precisa preencher) · Porta do container: `3001` · Domínio: `api.suaplataforma.com.br`
+- Arquivo: `Dockerfile` (padrão) · sem `APP` (ou `APP=api`) · Porta do container: `3001` · Domínio: `api.suaplataforma.com.br`
 - Ambiente:
 
 ```
@@ -39,11 +40,12 @@ SMTP_PASS=...
   Mais simples: use senhas só com letras e números.
 
 ### App `web`
-- Arquivo: `apps/web/Dockerfile` (**preencha** o caminho do Dockerfile) · Porta do container: `3000`
+- Arquivo: `Dockerfile` (padrão) · **`APP=web` nas variáveis** · Porta do container: `3000`
 - Domínios: `suaplataforma.com.br`, `www.`, `app.` e o curinga `*.suaplataforma.com.br`
 - Ambiente (as três primeiras entram no build: mudou, faça novo deploy):
 
 ```
+APP=web
 NEXT_PUBLIC_API_URL=https://api.suaplataforma.com.br/api
 NEXT_PUBLIC_PLATFORM_NAME=Sua Plataforma
 NEXT_PUBLIC_PLATFORM_COLOR=#ea580c
