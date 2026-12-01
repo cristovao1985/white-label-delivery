@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { auth } from '@/lib/api';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
+import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
 const NAV = [
   { href: '/painel/pedidos', label: 'Pedidos' },
@@ -147,6 +148,7 @@ function Shell({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
+      <GlobalOrderAlerts />
     </>
   );
 }

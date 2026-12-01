@@ -194,6 +194,12 @@ Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido 
   o botão mostra "Toque na tela para liberar o som" e o som é liberado no primeiro toque ou clique em qualquer lugar.
 - No celular, o quadro mostra uma coluna por vez (abas no topo) e o detalhe do pedido abre em tela cheia.
 
+### Aviso de pedido novo em todo o painel
+
+Em qualquer tela do painel (cardápio, relatórios, lojas…), pedido novo de qualquer loja toca o som, mostra um aviso com
+**Ver pedido** (abre o quadro na loja certa), marca o título da aba e, com a aba em segundo plano, envia notificação do
+navegador (se o lojista permitir). No quadro de pedidos, a loja aberta é avisada pelo próprio quadro, sem repetir.
+
 ## Entregadores e entregas
 
 Painel → **Entregadores** (abas Agora, Acerto e Cadastro).

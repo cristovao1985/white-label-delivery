@@ -18,3 +18,15 @@ body {
   background: #f6f6f7;
   color: #18181b;
 }
+
+/*
+ * Celular: o Safari do iPhone dá zoom ao tocar em campo com texto menor que 16px (e a tela fica ampliada).
+ * Fora das camadas do Tailwind, esta regra vence os utilitários text-sm/text-xs dos campos.
+ */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

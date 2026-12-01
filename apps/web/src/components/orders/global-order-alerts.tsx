@@ -1,0 +1,145 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, X } from 'lucide-react';
+import { api, type StoreSummary } from '@/lib/api';
+import { CHANNEL, getBoardStore, playNewOrderSound, soundEnabled, subscribeOrders, unlockSound, type OrderEvent } from '@/lib/orders';
+
+interface Toast {
+  key: string;
+  storeId: string;
+  storeName: string;
+  number: number;
+  channel: OrderEvent['channel'];
+}
+
+/** Tempo que o aviso fica na tela (o título da aba continua marcado até voltar para ela). */
+const TOAST_MS = 20_000;
+
+/**
+ * Avisa de pedido novo em QUALQUER tela do painel (cardápio, relatórios, lojas…):
+ * som, aviso na tela com "Ver pedido", contador no título da aba e notificação do navegador
+ * quando a aba está em segundo plano (se o lojista permitir).
+ * Escuta todas as lojas ativas; a loja aberta no quadro de pedidos já é avisada pelo próprio quadro.
+ */
+export function GlobalOrderAlerts() {
+  const router = useRouter();
+  const [stores, setStores] = useState<StoreSummary[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  // lido na criação do estado: o componente começa vazio, então servidor e navegador não divergem
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
+  );
+  const unseen = useRef(0);
+  const baseTitle = useRef('');
+
+  useEffect(() => {
+    api<StoreSummary[]>('/stores')
+      .then((list) => setStores(list.filter((s) => s.isActive)))
+      .catch(() => undefined);
+  }, []);
+
+  // som: os navegadores só tocam depois de uma interação na página
+  useEffect(() => {
+    const unlock = () => unlockSound();
+    const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+    events.forEach((e) => window.addEventListener(e, unlock, { once: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, unlock));
+  }, []);
+
+  // aba volta ao foco: limpa o contador do título
+  useEffect(() => {
+    const reset = () => {
+      if (document.visibilityState !== 'visible' || !unseen.current) return;
+      unseen.current = 0;
+      document.title = baseTitle.current || document.title.replace(/^\(\d+\) Novo pedido! · /, '');
+    };
+    document.addEventListener('visibilitychange', reset);
+    window.addEventListener('focus', reset);
+    return () => {
+      document.removeEventListener('visibilitychange', reset);
+      window.removeEventListener('focus', reset);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!stores.length) return;
+    const offs = stores.map((store) =>
+      subscribeOrders(store.id, {
+        onStatus: () => undefined,
+        onEvent: (e) => {
+          if (e.op !== 'INSERT') return;
+          // o quadro aberto já avisa da própria loja
+          if (getBoardStore() === store.id && window.location.pathname.startsWith('/painel/pedidos')) return;
+          if (soundEnabled()) playNewOrderSound();
+          const t: Toast = { key: `${e.orderId}`, storeId: store.id, storeName: store.name, number: e.number, channel: e.channel };
+          setToasts((list) => [t, ...list.filter((x) => x.key !== t.key)].slice(0, 4));
+          setTimeout(() => setToasts((list) => list.filter((x) => x.key !== t.key)), TOAST_MS);
+
+          if (document.visibilityState !== 'visible') {
+            unseen.current += 1;
+            // guarda o título original no primeiro aviso não visto
+            if (unseen.current === 1) baseTitle.current = document.title.replace(/^\(\d+\) Novo pedido! · /, '');
+            document.title = `(${unseen.current}) Novo pedido! · ${baseTitle.current}`;
+            if ('Notification' in window && Notification.permission === 'granted') {
+              const n = new Notification(`Novo pedido #${e.number}`, {
+                body: `${store.name} · ${CHANNEL[e.channel]?.label ?? e.channel}`,
+                tag: `pedido-${e.orderId}`,
+              });
+              n.onclick = () => {
+                window.focus();
+                router.push(`/painel/pedidos?loja=${store.id}`);
+                n.close();
+              };
+            }
+          }
+        },
+      }),
+    );
+    return () => offs.forEach((off) => off());
+  }, [stores, router]);
+
+  async function askPermission() {
+    if (!('Notification' in window)) return;
+    setPermission(await Notification.requestPermission());
+  }
+
+  const showPermission = permission === 'default' && toasts.length > 0;
+  if (!toasts.length) return null;
+
+  return (
+    <div className="fixed right-3 top-3 z-[60] flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="assertive">
+      {toasts.map((t) => (
+        <div key={t.key} role="alert" className="flex items-start gap-3 rounded-xl bg-zinc-900 p-3 text-white shadow-2xl ring-1 ring-white/10">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500">
+            <Bell aria-hidden className="h-4 w-4" strokeWidth={2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Novo pedido #{t.number}</p>
+            <p className="truncate text-sm text-white/70">
+              {t.storeName} · {CHANNEL[t.channel]?.label ?? t.channel}
+            </p>
+            <button
+              onClick={() => {
+                setToasts((list) => list.filter((x) => x.key !== t.key));
+                router.push(`/painel/pedidos?loja=${t.storeId}`);
+              }}
+              className="mt-2 rounded-lg bg-white px-3 py-1 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
+            >
+              Ver pedido
+            </button>
+          </div>
+          <button onClick={() => setToasts((list) => list.filter((x) => x.key !== t.key))} aria-label="Fechar aviso" className="rounded p-1 text-white/60 hover:text-white">
+            <X aria-hidden className="h-4 w-4" />
+          </button>
+        </div>
+      ))}
+      {showPermission && (
+        <button onClick={askPermission} className="rounded-xl bg-white px-3 py-2 text-left text-sm text-zinc-700 shadow-lg ring-1 ring-zinc-200 hover:bg-zinc-50">
+          Ativar avisos do navegador, para saber de pedidos novos com o painel minimizado.
+        </button>
+      )}
+    </div>
+  );
+}

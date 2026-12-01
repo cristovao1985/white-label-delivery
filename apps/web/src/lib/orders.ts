@@ -192,6 +192,17 @@ export function subscribeOrders(
 
 // ---------------------------------------------------------------- alerta sonoro
 
+/** Preferência de som (ligado por padrão), a mesma no quadro e nos avisos do painel. */
+export const SOUND_KEY = 'dwl.kanban.sound';
+export const soundEnabled = () => typeof window !== 'undefined' && localStorage.getItem(SOUND_KEY) !== '0';
+
+/** Loja aberta no quadro de pedidos agora: o quadro já avisa dela, o aviso global não repete. */
+let boardStoreId: string | null = null;
+export const setBoardStore = (id: string | null) => {
+  boardStoreId = id;
+};
+export const getBoardStore = () => boardStoreId;
+
 let audioCtx: AudioContext | null = null;
 
 /**

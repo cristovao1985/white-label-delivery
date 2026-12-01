@@ -16,8 +16,9 @@ export default function OrdersPage() {
       .then((list) => {
         const active = list.filter((s) => s.isActive);
         setStores(active);
-        // sempre abre na primeira loja (a lista vem ordenada por nome)
-        setStoreId(active[0]?.id ?? '');
+        // abre na loja pedida pelo aviso de pedido novo (?loja=) ou na primeira (lista ordenada por nome)
+        const wanted = new URLSearchParams(window.location.search).get('loja');
+        setStoreId(active.find((s) => s.id === wanted)?.id ?? active[0]?.id ?? '');
       })
       .catch((e) => setError(e.message));
   }, []);

@@ -11,6 +11,8 @@ import {
   NEXT,
   STATUS_LABEL,
   playNewOrderSound,
+  SOUND_KEY,
+  setBoardStore,
   subscribeOrders,
   unlockSound,
   type BoardOrder,
@@ -20,7 +22,6 @@ import { OrderCard } from './order-card';
 import { OrderDetailModal } from './order-detail';
 
 /** Som ligado é o padrão; só fica desligado se o usuário desligar ("0"). */
-const SOUND_KEY = 'dwl.kanban.sound';
 
 export function OrderBoard({ storeId, storeName }: { storeId: string; storeName: string }) {
   const [orders, setOrders] = useState<BoardOrder[] | null>(null);
@@ -84,6 +85,12 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       remove();
     };
   }, []);
+
+  // o aviso global do painel não repete o som/aviso desta loja
+  useEffect(() => {
+    setBoardStore(storeId);
+    return () => setBoardStore(null);
+  }, [storeId]);
 
   // tempo real: a cada aviso recarrega o quadro (agrupando avisos próximos)
   useEffect(() => {
