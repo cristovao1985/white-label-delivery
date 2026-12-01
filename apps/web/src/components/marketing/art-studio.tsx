@@ -225,7 +225,7 @@ export function ArtStudio() {
 
       {error && <Alert>{error}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         {/* ------------------------------------------------ controles */}
         <div className="flex flex-col gap-5">
           <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -242,7 +242,7 @@ export function ArtStudio() {
             ))}
           </section>
 
-          <section className="grid gap-4 sm:grid-cols-2">
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Tamanho">
               <Select value={format} onChange={(e) => setFormat(e.target.value as ArtFormat)}>
                 {(Object.keys(ART_SIZE) as ArtFormat[]).map((k) => (
@@ -314,7 +314,7 @@ export function ArtStudio() {
             </Field>
           )}
 
-          <section className="grid gap-4 sm:grid-cols-2">
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Título" className="sm:col-span-2" hint={template === 'frete' ? 'Use Enter para quebrar a linha' : undefined}>
               {template === 'frete' ? (
                 <Textarea value={f.title} onChange={set('title')} maxLength={90} className="min-h-16" />
