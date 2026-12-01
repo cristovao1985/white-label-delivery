@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bike, Check, MessageCircle } from '@/components/icons';
+import { Bike, Check, MessageCircle, Printer } from '@/components/icons';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
 import { PAYMENT_LABEL, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
 import { getRouteLink } from '@/lib/routes';
 import { CourierModal } from './courier-modal';
+import { printRoute } from './print-route';
 import { routeWhatsAppUrl } from './dispatch-modal';
 
 // ====================================================================== agora
@@ -155,6 +156,10 @@ function RouteStops({ route, courier }: { route: Route; courier?: { name: string
             Enviar rota
           </button>
         )}
+        <button onClick={() => printRoute(route.deliveryId)} className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50">
+          <Printer aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
+          Imprimir rota
+        </button>
         <button onClick={() => open('page')} className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50">
           Ver rota do entregador
         </button>

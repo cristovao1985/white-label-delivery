@@ -26,6 +26,7 @@ export {
   Route,
   MessageCircle,
   Phone,
+  Printer,
   Receipt,
   ShoppingBag,
   StickyNote,

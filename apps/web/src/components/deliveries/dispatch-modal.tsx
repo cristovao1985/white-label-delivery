@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Route as RouteIcon } from '@/components/icons';
+import { MessageCircle, Printer, Route as RouteIcon } from '@/components/icons';
 import { parseMapsLink } from '@/components/store-form';
 import { Alert, Button, Modal } from '@/components/ui';
 import { api, formatBRL } from '@/lib/api';
 import { VEHICLE_LABEL, type CouriersNow } from '@/lib/deliveries';
 import { STATUS_LABEL, type BoardOrder } from '@/lib/orders';
 import { getRouteLink, type RoutePlan } from '@/lib/routes';
+import { printRoute } from './print-route';
 
 const NO_COURIER = 'none';
 
@@ -50,7 +51,7 @@ export function DispatchModal({
   const planReq = useRef(0);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [sent, setSent] = useState<{ deliveryId: string; courier: { name: string; phone: string } } | null>(null);
+  const [sent, setSent] = useState<{ deliveryId: string; courier: { name: string; phone: string } | null } | null>(null);
 
   const byId = new Map([order, ...candidates].map((o) => [o.id, o]));
 
@@ -131,9 +132,9 @@ export function DispatchModal({
           json: { courierId: chosen, orderIds: sequence, ...(mode === 'complete' ? { complete: true } : {}) },
         });
         const courier = data?.couriers.find((c) => c.id === chosen);
-        // saiu para entrega com entregador: oferece mandar a rota pelo WhatsApp
-        if (mode === 'dispatch' && courier) {
-          setSent({ deliveryId: r.deliveryId, courier });
+        // saiu para entrega: oferece imprimir a rota e (com entregador) mandar pelo WhatsApp
+        if (mode === 'dispatch') {
+          setSent({ deliveryId: r.deliveryId, courier: courier ?? null });
           setSaving(false);
           return;
         }
@@ -323,7 +324,7 @@ export function routeWhatsAppUrl(phone: string, courierName: string, url: string
   return `https://wa.me/${d.length <= 11 ? `55${d}` : d}?text=${encodeURIComponent(text)}`;
 }
 
-function SendRouteModal({ deliveryId, courier, stops, onClose }: { deliveryId: string; courier: { name: string; phone: string }; stops: number; onClose: () => void }) {
+function SendRouteModal({ deliveryId, courier, stops, onClose }: { deliveryId: string; courier: { name: string; phone: string } | null; stops: number; onClose: () => void }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -336,20 +337,27 @@ function SendRouteModal({ deliveryId, courier, stops, onClose }: { deliveryId: s
     <Modal title="Pedidos despachados" onClose={onClose} footer={<Button onClick={onClose}>Fechar</Button>}>
       <div className="flex flex-col gap-3 text-sm">
         <Alert kind="success">
-          {stops} {stops === 1 ? 'pedido saiu' : 'pedidos saíram'} com {courier.name}. Mande a rota para ele abrir no celular.
+          {stops} {stops === 1 ? 'pedido saiu' : 'pedidos saíram'}
+          {courier ? ` com ${courier.name}` : ''}. Imprima a rota com a ordem das entregas{courier ? ' ou mande para o celular dele' : ''}.
         </Alert>
         <Alert>{error}</Alert>
         <div className="flex flex-wrap gap-2">
-          <a
-            href={url ? routeWhatsAppUrl(courier.phone, courier.name, url, stops) : undefined}
-            target="_blank"
-            rel="noreferrer"
-            aria-disabled={!url}
-            className={`inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 ${url ? '' : 'pointer-events-none opacity-50'}`}
-          >
-            <MessageCircle aria-hidden className="h-4 w-4" />
-            Enviar rota pelo WhatsApp
-          </a>
+          <Button onClick={() => printRoute(deliveryId)}>
+            <Printer aria-hidden className="h-4 w-4" />
+            Imprimir rota
+          </Button>
+          {courier && (
+            <a
+              href={url ? routeWhatsAppUrl(courier.phone, courier.name, url, stops) : undefined}
+              target="_blank"
+              rel="noreferrer"
+              aria-disabled={!url}
+              className={`inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 ${url ? '' : 'pointer-events-none opacity-50'}`}
+            >
+              <MessageCircle aria-hidden className="h-4 w-4" />
+              Enviar pelo WhatsApp
+            </a>
+          )}
           <Button variant="ghost" disabled={!url} onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}>
             {copied ? 'Copiado!' : 'Copiar link'}
           </Button>

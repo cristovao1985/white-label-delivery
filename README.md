@@ -273,6 +273,8 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 - **Rota do entregador**: depois de despachar, **Enviar rota pelo WhatsApp** manda o link `/rota` (24 h) com as paradas na
   ordem, total a cobrar, **Abrir rota completa no Google Maps** (até 10 paradas) e **Entreguei** em cada uma (conclui o pedido
   como no kanban). Também em Entregadores → Agora (**Enviar rota** / **Ver rota do entregador**).
+- **Imprimir rota**: depois de despachar (com ou sem entregador) e em Entregadores → Agora. Folha de 80 mm com as paradas na
+  ordem (endereço, referência, telefone, valor a cobrar e troco, caixa para marcar), total a cobrar e o QR da rota no celular.
 - **Localização dos endereços**: sem configuração usa o OpenStreetMap (gratuito, 1 consulta por segundo, pode cair só na rua
   ou no bairro: aparece "local aproximado"). Com `GOOGLE_MAPS_API_KEY` (Geocoding API) na API, usa o Google, mais preciso.
   `GEOCODER=off` desliga. O ponto fica salvo no pedido (`orders.delivery_location` e `delivery_location_source`).
