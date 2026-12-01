@@ -146,6 +146,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Colunas **Pedido → Fazendo → Entrega → Concluído**. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
           'Pedido novo toca um som e aparece um aviso em qualquer tela do painel. Se o som não tocar, toque uma vez na tela (regra do navegador).',
+          '**Manter tela ligada** (no topo do quadro) impede o celular ou tablet de bloquear com o painel aberto. Com a tela bloqueada, o som de pedido novo não toca. Ideal para o aparelho do balcão, no carregador.',
           'O card fica vermelho quando passa do horário prometido ao cliente.',
           'Cancelar pede o motivo, e o cliente vê esse motivo na página de acompanhamento.',
         ],

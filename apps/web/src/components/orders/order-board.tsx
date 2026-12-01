@@ -19,6 +19,7 @@ import {
   type OrderStatus,
 } from '@/lib/orders';
 import { OrderCard } from './order-card';
+import { KeepScreenOnButton } from './keep-screen-on';
 import { OrderDetailModal } from './order-detail';
 
 /** Som ligado é o padrão; só fica desligado se o usuário desligar ("0"). */
@@ -191,6 +192,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           {soundOn ? <Bell aria-hidden strokeWidth={1.75} className="h-4 w-4" /> : <BellOff aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
           {!soundOn ? 'Som desligado' : soundReady ? 'Som ligado' : 'Toque na tela para liberar o som'}
         </button>
+        <KeepScreenOnButton />
         <span className="hidden text-zinc-400 lg:inline">Arraste os cards entre as colunas ou use o botão de cada pedido.</span>
       </div>
 

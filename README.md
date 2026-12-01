@@ -194,6 +194,13 @@ Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido 
   o botão mostra "Toque na tela para liberar o som" e o som é liberado no primeiro toque ou clique em qualquer lugar.
 - No celular, o quadro mostra uma coluna por vez (abas no topo) e o detalhe do pedido abre em tela cheia.
 
+### Manter tela ligada
+
+No quadro de pedidos, **Manter tela ligada** usa o Wake Lock do navegador para o celular/tablet não bloquear enquanto o
+painel está aberto (com a tela bloqueada o navegador congela a página e o som de pedido novo não toca). A escolha fica
+salva no aparelho (`dwl.keepScreenOn`) e é retomada ao voltar para a aba; se o navegador pedir um toque antes (iPhone),
+o botão mostra "Toque na tela para manter ligada". Navegador sem suporte: o botão não aparece.
+
 ### Aviso de pedido novo em todo o painel
 
 Em qualquer tela do painel (cardápio, relatórios, lojas…), pedido novo de qualquer loja toca o som, mostra um aviso com
