@@ -17,14 +17,14 @@ interface RouteData {
  * paradas na ordem, endereço, referência, telefone, valor a cobrar e troco,
  * mais o QR da rota no celular (navegação e "Entreguei").
  */
-export async function printRoute(deliveryId: string) {
+export async function printRoute(delivery: string | Promise<string>) {
   // abre já no clique (senão o navegador bloqueia a janela) e preenche depois
   const w = window.open('', '_blank', 'width=380,height=760');
   if (!w) return;
   w.document.write('<p style="font:14px sans-serif;padding:16px">Preparando a rota…</p>');
   let html: string;
   try {
-    const url = await getRouteLink(deliveryId);
+    const url = await getRouteLink(await delivery);
     const token = new URL(url).searchParams.get('t') ?? '';
     const r = await fetch(`${API_URL}/public/route/${encodeURIComponent(token)}`);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message ?? 'Não foi possível carregar a rota');

@@ -273,6 +273,10 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
 - **Rota do entregador**: depois de despachar, **Enviar rota pelo WhatsApp** manda o link `/rota` (24 h) com as paradas na
   ordem, total a cobrar, **Abrir rota completa no Google Maps** (até 10 paradas) e **Entreguei** em cada uma (conclui o pedido
   como no kanban). Também em Entregadores → Agora (**Enviar rota** / **Ver rota do entregador**).
+- **Organizar rota** (Entregadores → Agora): todas as entregas pendentes do entregador numa lista, com setas, **1º**
+  (entregar primeiro) e **Ordem mais curta**. Ao salvar, as saídas abertas dele viram **uma rota só** nessa ordem
+  (`PUT /api/deliveries/:id/stops`); as já entregues ficam como estão. Se o motoboy já está na rua e você despacha mais
+  pedidos para ele, essa tela abre sozinha com tudo junto. **Salvar e imprimir** sai com a folha na ordem.
 - **Imprimir rota**: depois de despachar (com ou sem entregador) e em Entregadores → Agora. Folha de 80 mm com as paradas na
   ordem (endereço, referência, telefone, valor a cobrar e troco, caixa para marcar), total a cobrar e o QR da rota no celular.
 - **Localização dos endereços**: sem configuração usa o OpenStreetMap (gratuito, 1 consulta por segundo, pode cair só na rua

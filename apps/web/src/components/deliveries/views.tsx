@@ -10,6 +10,7 @@ import { getRouteLink } from '@/lib/routes';
 import { CourierModal } from './courier-modal';
 import { printRoute } from './print-route';
 import { routeWhatsAppUrl } from './dispatch-modal';
+import { OrganizeRouteModal } from './organize-route-modal';
 
 // ====================================================================== agora
 
@@ -17,6 +18,7 @@ export function NowView({ storeId }: { storeId: string }) {
   const [data, setData] = useState<CouriersNow | null>(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const [organizing, setOrganizing] = useState<{ courierId: string | null; deliveryId?: string } | null>(null);
 
   const load = useCallback(
     () =>
@@ -83,8 +85,9 @@ export function NowView({ storeId }: { storeId: string }) {
                   </a>
                 </header>
                 {c.routes.map((r) => (
-                  <RouteStops key={r.deliveryId} route={r} courier={c} />
+                  <RouteStops key={r.deliveryId} route={r} />
                 ))}
+                <RouteActions routes={c.routes} courier={c} onOrganize={() => setOrganizing({ courierId: c.id })} />
                 <footer className="text-xs text-zinc-500">
                   Hoje: {c.today.deliveries} entrega(s) · {formatBRL(c.today.feeCents)} a receber
                   {c.payType === 'daily' && ' + diária'}
@@ -98,39 +101,37 @@ export function NowView({ storeId }: { storeId: string }) {
         <Card title="Saíram sem entregador definido">
           <div className="flex flex-col gap-3">
             {data.unassignedRoutes.map((r) => (
-              <RouteStops key={r.deliveryId} route={r} />
+              <div key={r.deliveryId} className="flex flex-col gap-2">
+                <RouteStops route={r} />
+                <RouteActions routes={[r]} onOrganize={() => setOrganizing({ courierId: null, deliveryId: r.deliveryId })} />
+              </div>
             ))}
           </div>
         </Card>
+      )}
+      {organizing && (
+        <OrganizeRouteModal
+          storeId={storeId}
+          courierId={organizing.courierId}
+          deliveryId={organizing.deliveryId}
+          onClose={() => setOrganizing(null)}
+          onSaved={() => {
+            setOrganizing(null);
+            load();
+          }}
+        />
       )}
     </div>
   );
 }
 
-function RouteStops({ route, courier }: { route: Route; courier?: { name: string; phone: string } }) {
-  const pending = route.orders.filter((s) => !s.deliveredAt).length;
-
-  /** abre a aba já no clique (senão o navegador bloqueia) e manda para o link depois de gerar */
-  async function open(kind: 'whatsapp' | 'page') {
-    const w = window.open('', '_blank');
-    try {
-      const url = await getRouteLink(route.deliveryId);
-      const target = kind === 'whatsapp' && courier ? routeWhatsAppUrl(courier.phone, courier.name, url, route.orders.length) : url;
-      if (w) w.location.href = target;
-      else window.location.href = target;
-    } catch (e) {
-      w?.close();
-      alert((e as Error).message);
-    }
-  }
-
+function RouteStops({ route }: { route: Route }) {
   return (
-    <div className="flex flex-col gap-2">
     <ol className="flex flex-col divide-y divide-zinc-100 rounded-xl bg-zinc-50 text-sm">
-      {route.orders.map((s) => (
+      {route.orders.map((s, i) => (
         <li key={s.orderId} className="flex items-center gap-3 px-3 py-2">
           <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${s.deliveredAt ? 'bg-zinc-800 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-300'}`}>
-            {s.deliveredAt ? <Check aria-hidden strokeWidth={2.5} className="h-3.5 w-3.5" /> : s.stopSequence}
+            {s.deliveredAt ? <Check aria-hidden strokeWidth={2.5} className="h-3.5 w-3.5" /> : i + 1}
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate">
@@ -148,23 +149,66 @@ function RouteStops({ route, courier }: { route: Route; courier?: { name: string
         </li>
       ))}
     </ol>
-    {pending > 0 && (
-      <div className="flex flex-wrap gap-2 text-xs">
-        {courier && (
-          <button onClick={() => open('whatsapp')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-medium text-white hover:bg-emerald-700">
-            <MessageCircle aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
-            Enviar rota
+  );
+}
+
+/**
+ * Ações da rota do entregador. Com mais de uma saída em aberto, imprimir/enviar pede
+ * para organizar antes (junta tudo numa rota só, na ordem definida pela loja).
+ */
+function RouteActions({ routes, courier, onOrganize }: { routes: Route[]; courier?: { name: string; phone: string }; onOrganize: () => void }) {
+  const pending = routes.reduce((n, r) => n + r.orders.filter((s) => !s.deliveredAt).length, 0);
+  if (!pending) return null;
+  const single = routes.length === 1 ? routes[0] : null;
+
+  /** abre a aba já no clique (senão o navegador bloqueia) e manda para o link depois de gerar */
+  async function open(route: Route, kind: 'whatsapp' | 'page') {
+    const w = window.open('', '_blank');
+    try {
+      const url = await getRouteLink(route.deliveryId);
+      const target = kind === 'whatsapp' && courier ? routeWhatsAppUrl(courier.phone, courier.name, url, route.orders.length) : url;
+      if (w) w.location.href = target;
+      else window.location.href = target;
+    } catch (e) {
+      w?.close();
+      alert((e as Error).message);
+    }
+  }
+
+  const btn = 'inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50';
+  if (!single) {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <span>
+          Saiu {routes.length} vezes e está com {pending} entregas. Junte numa rota só e defina quem recebe primeiro para imprimir ou enviar.
+        </span>
+        <span>
+          <button onClick={onOrganize} className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1.5 font-medium text-white hover:bg-zinc-800">
+            <Printer aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
+            Organizar e imprimir rota
           </button>
-        )}
-        <button onClick={() => printRoute(route.deliveryId)} className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50">
-          <Printer aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
-          Imprimir rota
-        </button>
-        <button onClick={() => open('page')} className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-zinc-700 hover:bg-zinc-50">
-          Ver rota do entregador
-        </button>
+        </span>
       </div>
-    )}
+    );
+  }
+  return (
+    <div className="flex flex-wrap gap-2 text-xs">
+      <button onClick={onOrganize} className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1.5 font-medium text-white hover:bg-zinc-800">
+        Organizar rota
+      </button>
+      <button onClick={() => printRoute(single.deliveryId)} className={btn}>
+        <Printer aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
+        Imprimir rota
+      </button>
+      {courier && (
+        <button onClick={() => open(single, 'whatsapp')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-medium text-white hover:bg-emerald-700">
+          <MessageCircle aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />
+          Enviar rota
+        </button>
+      )}
+      <button onClick={() => open(single, 'page')} className={btn}>
+        Ver rota do entregador
+      </button>
     </div>
   );
 }

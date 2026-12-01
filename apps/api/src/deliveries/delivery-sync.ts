@@ -72,7 +72,7 @@ async function closeFinishedRoutes(trx: Trx, orderId: string) {
 }
 
 /** Rota cujas paradas foram todas entregues vira "delivered". */
-async function closeRoutes(trx: Trx, deliveryIds: string[]) {
+export async function closeRoutes(trx: Trx, deliveryIds: string[]) {
   if (!deliveryIds.length) return;
   await trx
     .updateTable('deliveries')
@@ -118,7 +118,7 @@ export async function refreshPendingCourierFees(trx: Trx, filter: { courierId?: 
   await recalcRouteFees(trx, [...new Set(updated.rows.map((r) => r.deliveryId))]);
 }
 
-async function recalcRouteFees(trx: Trx, deliveryIds: string[]) {
+export async function recalcRouteFees(trx: Trx, deliveryIds: string[]) {
   if (!deliveryIds.length) return;
   await sql`
     UPDATE deliveries d

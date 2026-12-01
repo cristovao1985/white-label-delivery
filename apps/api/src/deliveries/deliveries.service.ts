@@ -2,8 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
-import { CreateCourierDto, CreatePaymentDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
-import { refreshPendingCourierFees, removeFromRoute } from './delivery-sync';
+import { CreateCourierDto, CreatePaymentDto, DispatchDto, OrganizeRouteDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
+import { closeRoutes, recalcRouteFees, refreshPendingCourierFees, removeFromRoute } from './delivery-sync';
 
 /** "Fica com a taxa de entrega" = % da taxa com 100%. Aceita o apelido vindo de telas antigas. */
 function normalizePay<T extends { payType?: string; payValue?: number }>(dto: T): Omit<T, 'payType'> & { payType: Exclude<T['payType'], 'full_fee'> } {
@@ -280,6 +280,71 @@ export class DeliveriesService {
       if (!o) throw new NotFoundException('Pedido não encontrado');
       await removeFromRoute(trx, orderId);
       await trx.updateTable('orders').set({ updatedAt: sql<Date>`now()` }).where('id', '=', orderId).execute();
+    });
+  }
+
+  // --------------------------------------------------------------- organizar
+
+  /**
+   * Define a ordem das entregas que faltam e junta numa rota só (a `deliveryId`):
+   * `orderIds` = paradas pendentes na ordem desejada. Pode incluir pendentes de outras
+   * saídas abertas do mesmo entregador na mesma loja (motoboy saiu com mais pedidos
+   * depois): elas mudam para esta rota. As já entregues ficam como estão, antes das pendentes.
+   */
+  organizeRoute(user: AuthUser, deliveryId: string, dto: OrganizeRouteDto) {
+    const orderIds = [...new Set(dto.orderIds)];
+    return this.database.withTenant(user, async (trx) => {
+      const target = await trx
+        .selectFrom('deliveries')
+        .select(['id', 'storeId', 'courierId', 'status'])
+        .where('id', '=', deliveryId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!target) throw new NotFoundException('Rota não encontrada');
+      if (target.status !== 'assigned' && target.status !== 'on_route') throw new BadRequestException('Esta rota já foi concluída');
+
+      // pendentes que podem entrar: desta rota e (com entregador) das outras saídas abertas dele na loja
+      const open = await trx
+        .selectFrom('deliveryOrders as dor')
+        .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+        .select(['dor.orderId', 'dor.deliveryId'])
+        .where('dor.deliveredAt', 'is', null)
+        .where('d.status', 'in', ['assigned', 'on_route'])
+        .where('d.storeId', '=', target.storeId)
+        .where((eb) => (target.courierId ? eb('d.courierId', '=', target.courierId) : eb('d.id', '=', target.id)))
+        .execute();
+      const from = new Map(open.map((r) => [r.orderId, r.deliveryId]));
+      const missing = open.filter((r) => r.deliveryId === target.id && !orderIds.includes(r.orderId));
+      if (missing.length) throw new BadRequestException('Mande todas as entregas pendentes da rota, na nova ordem');
+      if (orderIds.some((id) => !from.has(id))) throw new BadRequestException('Pedido fora das entregas pendentes deste entregador');
+
+      const delivered = await trx.selectFrom('deliveryOrders').select('orderId').where('deliveryId', '=', target.id).where('deliveredAt', 'is not', null).orderBy('stopSequence').execute();
+      const sources = [...new Set(orderIds.map((id) => from.get(id)!).filter((d) => d !== target.id))];
+
+      // reescreve a sequência: entregues primeiro (como estavam), depois as pendentes na ordem pedida
+      const sequence = [...delivered.map((r) => r.orderId), ...orderIds];
+      for (const [i, orderId] of sequence.entries()) {
+        await trx
+          .updateTable('deliveryOrders')
+          .set({ deliveryId: target.id, stopSequence: i + 1 })
+          .where('orderId', '=', orderId)
+          .where((eb) => eb.or([eb('deliveryId', '=', target.id), eb.and([eb('deliveryId', 'in', sources.length ? sources : [target.id]), eb('deliveredAt', 'is', null)])]))
+          .execute();
+      }
+
+      if (sources.length) {
+        // saídas que ficaram vazias somem; as que só têm entregues fecham
+        await trx
+          .deleteFrom('deliveries')
+          .where('id', 'in', sources)
+          .where((eb) => eb.not(eb.exists(eb.selectFrom('deliveryOrders as x').select('x.orderId').whereRef('x.deliveryId', '=', 'deliveries.id'))))
+          .execute();
+        await closeRoutes(trx, sources);
+        await recalcRouteFees(trx, [target.id, ...sources]);
+      }
+      // avisa o kanban/Agora (os cards mostram a rota)
+      await trx.updateTable('orders').set({ updatedAt: sql<Date>`now()` }).where('id', 'in', orderIds).execute();
+      return { deliveryId: target.id, stops: sequence.length, merged: sources.length };
     });
   }
 

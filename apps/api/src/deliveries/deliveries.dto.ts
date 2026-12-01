@@ -50,6 +50,11 @@ export class DispatchDto {
   @IsOptional() @IsBoolean() complete?: boolean;
 }
 
+/** Paradas pendentes na nova ordem (pode trazer pendentes de outras saídas do mesmo entregador). */
+export class OrganizeRouteDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @IsUUID('all', { each: true }) orderIds: string[];
+}
+
 export class AssignCourierDto {
   @IsOptional() @IsUUID() courierId?: string | null;
 }

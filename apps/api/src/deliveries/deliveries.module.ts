@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
-import { AssignCourierDto, CreateCourierDto, CreatePaymentDto, DispatchDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
+import { AssignCourierDto, CreateCourierDto, CreatePaymentDto, DispatchDto, OrganizeRouteDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
 import { DeliveriesService } from './deliveries.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -48,6 +48,13 @@ export class DeliveriesController {
     const r = await this.deliveries.assignCourier(user, id, dto.courierId);
     if (r.redirect === 'dispatch') return this.deliveries.dispatch(user, r.storeId, { courierId: dto.courierId ?? null, orderIds: [id] });
     return { ok: true };
+  }
+
+  /** Nova ordem das entregas pendentes; junta as outras saídas abertas do entregador nesta rota. */
+  @Put('deliveries/:id/stops')
+  @Roles('owner', 'manager', 'attendant')
+  organize(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: OrganizeRouteDto) {
+    return this.deliveries.organizeRoute(user, id, dto);
   }
 
   @Delete('orders/:id/delivery')

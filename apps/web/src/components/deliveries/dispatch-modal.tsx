@@ -9,6 +9,7 @@ import { api, formatBRL } from '@/lib/api';
 import { VEHICLE_LABEL, type CouriersNow } from '@/lib/deliveries';
 import { STATUS_LABEL, type BoardOrder } from '@/lib/orders';
 import { getRouteLink, type RoutePlan } from '@/lib/routes';
+import { OrganizeRouteModal } from './organize-route-modal';
 import { printRoute } from './print-route';
 
 const NO_COURIER = 'none';
@@ -51,7 +52,7 @@ export function DispatchModal({
   const planReq = useRef(0);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [sent, setSent] = useState<{ deliveryId: string; courier: { name: string; phone: string } | null } | null>(null);
+  const [sent, setSent] = useState<{ deliveryId: string; courier: { id: string; name: string; phone: string; pendingBefore: number } | null } | null>(null);
 
   const byId = new Map([order, ...candidates].map((o) => [o.id, o]));
 
@@ -134,7 +135,9 @@ export function DispatchModal({
         const courier = data?.couriers.find((c) => c.id === chosen);
         // saiu para entrega: oferece imprimir a rota e (com entregador) mandar pelo WhatsApp
         if (mode === 'dispatch') {
-          setSent({ deliveryId: r.deliveryId, courier: courier ?? null });
+          // pedidos desta tela que ele já levava (troca de rota) não contam como "já estava com"
+          const pendingBefore = courier ? courier.routes.flatMap((rt) => rt.orders).filter((o) => !o.deliveredAt && !sequence.includes(o.orderId)).length : 0;
+          setSent({ deliveryId: r.deliveryId, courier: courier ? { id: courier.id, name: courier.name, phone: courier.phone, pendingBefore } : null });
           setSaving(false);
           return;
         }
@@ -146,6 +149,19 @@ export function DispatchModal({
     }
   }
 
+  // já estava na rua com outras entregas: junta tudo numa rota e a loja define a ordem
+  if (sent?.courier && sent.courier.pendingBefore > 0) {
+    return (
+      <OrganizeRouteModal
+        storeId={storeId}
+        courierId={sent.courier.id}
+        autoOptimize
+        intro={`${sent.courier.name} já estava com ${sent.courier.pendingBefore} ${sent.courier.pendingBefore === 1 ? 'entrega' : 'entregas'}. Juntamos com as novas na ordem mais curta: confira quem recebe primeiro e imprima a rota.`}
+        onClose={onDone}
+        onSaved={onDone}
+      />
+    );
+  }
   if (sent) return <SendRouteModal deliveryId={sent.deliveryId} courier={sent.courier} stops={sequence.length} onClose={onDone} />;
 
   const count = sequence.length;
@@ -324,7 +340,21 @@ export function routeWhatsAppUrl(phone: string, courierName: string, url: string
   return `https://wa.me/${d.length <= 11 ? `55${d}` : d}?text=${encodeURIComponent(text)}`;
 }
 
-function SendRouteModal({ deliveryId, courier, stops, onClose }: { deliveryId: string; courier: { name: string; phone: string } | null; stops: number; onClose: () => void }) {
+export function SendRouteModal({
+  deliveryId,
+  courier,
+  stops,
+  onClose,
+  title = 'Pedidos despachados',
+  message,
+}: {
+  deliveryId: string;
+  courier: { name: string; phone: string } | null;
+  stops: number;
+  onClose: () => void;
+  title?: string;
+  message?: string;
+}) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -334,11 +364,15 @@ function SendRouteModal({ deliveryId, courier, stops, onClose }: { deliveryId: s
   }, [deliveryId]);
 
   return (
-    <Modal title="Pedidos despachados" onClose={onClose} footer={<Button onClick={onClose}>Fechar</Button>}>
+    <Modal title={title} onClose={onClose} footer={<Button onClick={onClose}>Fechar</Button>}>
       <div className="flex flex-col gap-3 text-sm">
         <Alert kind="success">
-          {stops} {stops === 1 ? 'pedido saiu' : 'pedidos saíram'}
-          {courier ? ` com ${courier.name}` : ''}. Imprima a rota com a ordem das entregas{courier ? ' ou mande para o celular dele' : ''}.
+          {message ?? (
+            <>
+              {stops} {stops === 1 ? 'pedido saiu' : 'pedidos saíram'}
+              {courier ? ` com ${courier.name}` : ''}. Imprima a rota com a ordem das entregas{courier ? ' ou mande para o celular dele' : ''}.
+            </>
+          )}
         </Alert>
         <Alert>{error}</Alert>
         <div className="flex flex-wrap gap-2">
