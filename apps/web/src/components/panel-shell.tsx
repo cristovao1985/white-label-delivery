@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { auth } from '@/lib/api';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
+import { InstallAppButton } from './install-app';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
 const NAV = [
@@ -87,13 +88,20 @@ function Shell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-      <Link
-        href="/painel/ajuda"
-        onClick={() => setMenuOpen(false)}
-        className={`mt-auto rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 ${pathname.startsWith('/painel/ajuda') ? 'bg-white/15 font-medium text-white' : 'text-white/70'}`}
-      >
-        Ajuda
-      </Link>
+      {/* rodapé do menu: instalar o app (some se já instalado ou sem suporte) e ajuda */}
+      <div className="mt-auto flex flex-col">
+        <InstallAppButton
+          onDone={() => setMenuOpen(false)}
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-white hover:bg-white/10"
+        />
+        <Link
+          href="/painel/ajuda"
+          onClick={() => setMenuOpen(false)}
+          className={`rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 ${pathname.startsWith('/painel/ajuda') ? 'bg-white/15 font-medium text-white' : 'text-white/70'}`}
+        >
+          Ajuda
+        </Link>
+      </div>
       <button
         onClick={() => {
           setMenuOpen(false);

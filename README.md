@@ -199,6 +199,17 @@ Painel → Pedidos → **+ Novo pedido** (ou **Editar** no detalhe de um pedido 
   o botão mostra "Toque na tela para liberar o som" e o som é liberado no primeiro toque ou clique em qualquer lugar.
 - No celular, o quadro mostra uma coluna por vez (abas no topo) e o detalhe do pedido abre em tela cheia.
 
+### App instalável (PWA)
+
+O painel pode ser instalado no PC, no Android e no iPhone, sem loja de aplicativos:
+- `/app.webmanifest` (`apps/web/src/app/app.webmanifest/route.ts`): nome da plataforma, abre em `/painel/pedidos`,
+  ícones em `public/app-icons` (192, 512, maskable e apple-touch). Só o painel e o login apontam para ele
+  (`lib/pwa.ts` → `appMetadata`); o catálogo dos clientes não vira app.
+- `public/sw.js`: service worker mínimo, sem cache de dados (o painel precisa estar sempre atualizado); só mostra
+  `public/offline.html` quando a internet cai.
+- **Instalar app** no menu do painel: no PC/Android usa o convite do navegador; no iPhone mostra o passo a passo
+  (Safari → Compartilhar → Adicionar à Tela de Início). Some quando já está instalado ou sem suporte.
+
 ### Manter tela ligada
 
 No quadro de pedidos, **Manter tela ligada** usa o Wake Lock do navegador para o celular/tablet não bloquear enquanto o

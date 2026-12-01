@@ -40,6 +40,15 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Instalar o painel como aplicativo (PC, Android e iPhone)',
+        items: [
+          '**PC e Android**: no menu do painel, toque em **Instalar app** e confirme. O ícone vai para a tela inicial (ou o menu Iniciar) e o painel abre em tela cheia, sem a barra do navegador.',
+          '**iPhone**: abra o painel no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O botão Instalar app do menu mostra esse passo a passo.',
+          'Não precisa baixar nada da loja de aplicativos, e as atualizações chegam sozinhas.',
+        ],
+        tip: 'No aparelho do balcão, instale o app e ligue **Manter tela ligada** no quadro de pedidos.',
+      },
+      {
         title: 'Trocar ou recuperar a senha',
         items: [
           '**Alterar senha**, no menu do painel, troca a senha a qualquer momento (pede a senha atual).',

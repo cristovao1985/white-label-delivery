@@ -1,0 +1,67 @@
+import type { Metadata, Viewport } from 'next';
+import { PLATFORM_NAME } from './platform';
+
+/** Metadados do app instalável: usados no painel e no login (não no catálogo dos clientes). */
+export const appMetadata: Metadata = {
+  manifest: '/app.webmanifest',
+  appleWebApp: { capable: true, title: PLATFORM_NAME, statusBarStyle: 'black-translucent' },
+  icons: { icon: '/oxe-icon.svg', apple: '/app-icons/apple-touch-icon.png' },
+};
+
+export const appViewport: Viewport = { themeColor: '#111111' };
+
+// ---------------------------------------------------------------- instalação
+
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
+
+let deferred: InstallPrompt | null = null;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+/** Registra o service worker e guarda o convite de instalação (Chrome/Edge/Android). Chame uma vez no navegador. */
+export function setupPwa() {
+  if (typeof window === 'undefined' || (window as Window & { __pwa?: boolean }).__pwa) return;
+  (window as Window & { __pwa?: boolean }).__pwa = true;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); // o painel mostra o próprio botão "Instalar app"
+    deferred = e as InstallPrompt;
+    emit();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferred = null;
+    emit();
+  });
+}
+
+export const subscribeInstall = (cb: () => void) => {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+};
+
+/** Já está aberto como app instalado? */
+export const isStandalone = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+/** iPhone/iPad: não tem convite automático, só "Compartilhar → Adicionar à Tela de Início". */
+export const isIos = () =>
+  typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+/** Como dá para instalar aqui: convite do navegador, passo a passo do iPhone ou nada. */
+export function installMode(): 'prompt' | 'ios' | null {
+  if (isStandalone()) return null;
+  if (deferred) return 'prompt';
+  if (isIos()) return 'ios';
+  return null;
+}
+
+export async function promptInstall() {
+  if (!deferred) return false;
+  const e = deferred;
+  await e.prompt();
+  const { outcome } = await e.userChoice;
+  deferred = null;
+  emit();
+  return outcome === 'accepted';
+}
