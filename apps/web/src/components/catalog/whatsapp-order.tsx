@@ -3,13 +3,9 @@
 import { Fragment, useSyncExternalStore } from 'react';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, type PublicOrder } from '@/lib/catalog';
+import { whatsappNumber } from '@/lib/whatsapp';
 
-/** Número da loja no formato do wa.me (com 55 quando vier só com DDD). */
-export function whatsappNumber(phone: string | null) {
-  const d = (phone ?? '').replace(/\D/g, '');
-  if (d.length < 10) return null;
-  return d.length <= 11 ? `55${d}` : d;
-}
+export { whatsappNumber };
 
 /**
  * Mensagem do pedido para o cliente mandar à loja pelo WhatsApp.

@@ -10,6 +10,7 @@ import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
+import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { ProductSheet } from './product-sheet';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -41,7 +42,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const todayShort = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: store.timezone }).format(new Date());
   const today = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(todayShort);
   const hoursToday = store.openingHours.filter((h) => h.weekday === today);
-  const phoneDigits = store.phone?.replace(/D/g, '') ?? '';
+  const phoneDigits = onlyDigits(store.phone);
+  const storeWhatsapp = whatsappLink(store.phone);
 
   return (
     <>
@@ -90,8 +92,9 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                   <Phone aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
                   {formatPhone(store.phone)}
                 </a>
+                {storeWhatsapp && (
                 <a
-                  href={`https://wa.me/55${phoneDigits}`}
+                  href={storeWhatsapp}
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-1.5 text-zinc-600 hover:underline"
@@ -99,6 +102,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                   <MessageCircle aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
                   WhatsApp
                 </a>
+                )}
               </div>
             )}
           </div>

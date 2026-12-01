@@ -20,6 +20,7 @@ import {
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
+import { whatsappLink } from '@/lib/whatsapp';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
 
@@ -175,7 +176,7 @@ export function OrderDetailModal({
                 <a href={`tel:${phone}`} className="text-zinc-600 hover:underline">
                   {formatPhone(order.customerPhone)}
                 </a>
-                <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="font-medium text-emerald-700 hover:underline">
+                <a href={whatsappLink(phone) ?? undefined} target="_blank" rel="noreferrer" className="font-medium text-emerald-700 hover:underline">
                   WhatsApp
                 </a>
               </p>

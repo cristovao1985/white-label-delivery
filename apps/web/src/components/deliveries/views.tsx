@@ -7,6 +7,7 @@ import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
 import { PAYMENT_LABEL, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
 import { getRouteLink } from '@/lib/routes';
+import { whatsappLink } from '@/lib/whatsapp';
 import { CourierModal } from './courier-modal';
 import { printRoute } from './print-route';
 import { routeWhatsAppUrl } from './dispatch-modal';
@@ -75,7 +76,7 @@ export function NowView({ storeId }: { storeId: string }) {
                     {c.status === 'on_route' ? `Em rota há ${minutesSince(c.routes[0].departedAt, now)} min` : 'Livre'}
                   </Badge>
                   <a
-                    href={`https://wa.me/55${phone}`}
+                    href={whatsappLink(phone) ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                     className="ml-auto flex items-center gap-1 text-sm text-zinc-600 hover:underline"
