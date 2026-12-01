@@ -12,6 +12,7 @@ const NAV = [
   { href: '/painel/pedidos', label: 'Pedidos' },
   { href: '/painel/cardapio', label: 'Cardápio' },
   { href: '/painel/cupons', label: 'Cupons' },
+  { href: '/painel/divulgar', label: 'Divulgar' },
   { href: '/painel/entregadores', label: 'Entregadores' },
   { href: '/painel/relatorios', label: 'Relatórios' },
   { href: '/painel', label: 'Lojas' },

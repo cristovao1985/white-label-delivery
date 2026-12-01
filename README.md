@@ -213,6 +213,16 @@ lojas onde vale, **público** (aparece no topo do catálogo e na finalização) 
 - Relatório por cupom: pedidos, clientes, desconto dado e faturamento. Quadro, comanda e acompanhamento mostram o desconto.
 - Tentativas de código no catálogo limitadas a 30 a cada 10 minutos por IP.
 
+## Divulgar (artes para redes sociais)
+
+Painel → **Divulgar**: artes com a marca da loja (logo e cores) para Instagram, Facebook e WhatsApp.
+
+- Modelos: **Produto em destaque**, **Promoção** (de/por, com o percentual), **Cupom** e **Frete grátis**.
+- Tamanhos: **Feed** 1080×1080 e **Stories/Status** 1080×1920.
+- Escolhe o produto ou o cupom e os textos vêm preenchidos (editáveis); prévia ao vivo; **Baixar imagem**,
+  **Compartilhar** (celular) e **legenda pronta** com o link do catálogo; QR Code do cardápio opcional.
+- Gerado no servidor (`POST /api/arte` do site, com `next/og`), só para lojista logado. Fontes Inter (OFL) em `apps/web/public/fonts`.
+
 ## Entregadores e entregas
 
 Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
