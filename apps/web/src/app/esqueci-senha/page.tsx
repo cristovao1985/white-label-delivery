@@ -47,6 +47,7 @@ export default function ForgotPasswordPage() {
             <Field label="E-mail">
               <Input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
             </Field>
+            <p className="text-xs text-zinc-500">Entra pelo WhatsApp e não tem e-mail? Fale com a nossa equipe: a gente redefine a sua senha e manda pelo WhatsApp.</p>
             {error && <Alert>{error}</Alert>}
             <Button disabled={loading}>{loading ? 'Enviando…' : 'Enviar link'}</Button>
           </form>

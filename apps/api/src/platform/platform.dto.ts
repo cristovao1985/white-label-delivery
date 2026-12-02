@@ -7,6 +7,8 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 
 /** Segmento: texto livre (o painel sugere uma lista, mas dá para digitar qualquer um). */
 const segment = { message: 'Segmento: de 2 a 60 letras' };
+/** campo opcional: texto vazio vira "não informado" */
+const trimOrUndefined = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value);
 export const REQUEST_STATUSES = ['new', 'contacted', 'approved', 'rejected'] as const;
 
 /** Formulário "Quero usar" da landing page. */
@@ -60,7 +62,8 @@ export class CreateClientDto {
 
   // dono
   @Transform(trim) @IsString() @Length(2, 120) ownerName: string;
-  @Transform(trim) @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) ownerEmail: string;
+  /** opcional: sem e-mail, o dono entra pelo WhatsApp (campo phone) */
+  @IsOptional() @Transform(trimOrUndefined) @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) ownerEmail?: string;
   @IsString() @MinLength(8, { message: 'A senha precisa de pelo menos 8 caracteres' }) @MaxLength(100) password: string;
   /** envia o e-mail de boas-vindas (com link para criar a própria senha) */
   @IsOptional() @IsBoolean() sendWelcomeEmail?: boolean;

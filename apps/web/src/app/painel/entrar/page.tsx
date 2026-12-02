@@ -10,7 +10,7 @@ import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ tenantSlug: '', email: '', password: '' });
+  const [form, setForm] = useState({ tenantSlug: '', login: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const standalone = useStandalone();
@@ -45,8 +45,8 @@ export default function LoginPage() {
           <Field label="Endereço do seu negócio" hint="Enviado pela nossa equipe junto com o acesso, ex.: pizzaria-do-joao">
             <Input required value={form.tenantSlug} onChange={set('tenantSlug')} autoCapitalize="none" />
           </Field>
-          <Field label="E-mail">
-            <Input required type="email" value={form.email} onChange={set('email')} />
+          <Field label="E-mail ou WhatsApp">
+            <Input required value={form.login} onChange={set('login')} autoComplete="username" autoCapitalize="none" placeholder="voce@email.com ou (87) 99999-0000" />
           </Field>
           <Field label="Senha">
             <PasswordInput required value={form.password} onChange={set('password')} />

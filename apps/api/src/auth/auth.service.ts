@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import type { AuthUser, UserRole } from '../common/auth-user';
 import { DatabaseService } from '../db/database.service';
+import { looksLikeEmail, normalizePhone, phoneVariants } from '../common/phone';
 import { AccountEmailsService, sha256 } from './account-emails.service';
 import { ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
 
@@ -14,8 +15,11 @@ export class AuthService {
     private readonly emails: AccountEmailsService,
   ) {}
 
-  /** Login no painel: o usuário informa o endereço (slug) do negócio, e-mail e senha. */
+  /** Login no painel: o usuário informa o endereço (slug) do negócio, e-mail ou WhatsApp, e a senha. */
   async login(dto: LoginDto) {
+    const login = (dto.login ?? dto.email ?? '').trim();
+    const phone = looksLikeEmail(login) ? null : normalizePhone(login);
+    if (!login || (!looksLikeEmail(login) && !phone)) throw new UnauthorizedException('Credenciais inválidas');
     const tenant = await this.database.db
       .selectFrom('tenants')
       .select('id')
@@ -28,7 +32,8 @@ export class AuthService {
       trx
         .selectFrom('users')
         .select(['id', 'role', 'passwordHash', 'mustChangePassword'])
-        .where('email', '=', dto.email)
+        .$if(!phone, (q) => q.where('email', '=', login))
+        .$if(!!phone, (q) => q.where('phone', 'in', phoneVariants(phone!)))
         .where('isActive', '=', true)
         .executeTakeFirst(),
     );
@@ -56,9 +61,9 @@ export class AuthService {
     const user = await this.database.withTenant({ tenantId: tenant.id }, (trx) =>
       trx.selectFrom('users').select(['id', 'name', 'email']).where('email', '=', dto.email.trim()).where('isActive', '=', true).executeTakeFirst(),
     );
-    if (!user) return { ok: true };
+    if (!user?.email) return { ok: true };
 
-    await this.emails.sendPasswordReset({ id: tenant.id, slug: tenant.slug }, user);
+    await this.emails.sendPasswordReset({ id: tenant.id, slug: tenant.slug }, { ...user, email: user.email });
     return { ok: true };
   }
 

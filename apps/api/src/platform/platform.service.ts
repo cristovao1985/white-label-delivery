@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { sql } from 'kysely';
+import { normalizePhone } from '../common/phone';
 import { ApproveRequestDto, CreateClientDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
 
 /** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
@@ -122,6 +123,10 @@ export class PlatformService {
     const taken = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', dto.slug).executeTakeFirst();
     if (taken) throw new ConflictException('Este endereço já está em uso');
 
+    const ownerPhone = normalizePhone(dto.phone);
+    if (!ownerPhone) throw new BadRequestException('Informe o WhatsApp do responsável com DDD');
+    const ownerEmail = dto.ownerEmail?.toLowerCase() ?? null;
+
     const { latitude, longitude, ...store } = dto.store;
     const tenantId = randomUUID();
     const passwordHash = await bcrypt.hash(dto.password, 10);
@@ -130,8 +135,8 @@ export class PlatformService {
       await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
       const owner = await trx
         .insertInto('users')
-        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner', mustChangePassword: true })
-        .returning(['id', 'name', 'email'])
+        .values({ tenantId, name: dto.ownerName, email: ownerEmail, phone: ownerPhone, passwordHash, role: 'owner', mustChangePassword: true })
+        .returning(['id', 'name', 'email', 'phone'])
         .executeTakeFirstOrThrow();
       const created = await trx
         .insertInto('stores')
@@ -150,7 +155,7 @@ export class PlatformService {
         .values({
           businessName: dto.businessName,
           contactName: dto.ownerName,
-          email: dto.ownerEmail.toLowerCase(),
+          email: ownerEmail,
           phone: dto.phone,
           city: store.city,
           state: store.state.toUpperCase(),
@@ -164,12 +169,14 @@ export class PlatformService {
         .execute();
       return { owner, store: created };
     });
-    const emailSent = dto.sendWelcomeEmail === false ? false : await this.emails.sendWelcome({ id: tenantId, slug: dto.slug, name: dto.businessName }, result.owner);
-    return { tenantId, slug: dto.slug, ownerEmail: result.owner.email, store: result.store, emailSent };
+    const { owner } = result;
+    const emailSent =
+      dto.sendWelcomeEmail === false || !owner.email ? false : await this.emails.sendWelcome({ id: tenantId, slug: dto.slug, name: dto.businessName }, { ...owner, email: owner.email });
+    return { tenantId, slug: dto.slug, ownerEmail: owner.email, ownerPhone: owner.phone, store: result.store, emailSent };
   }
 
   async approve(adminId: string, id: string, dto: ApproveRequestDto) {
-    const request = await this.database.db.selectFrom('signupRequests').select(['id', 'status']).where('id', '=', id).executeTakeFirst();
+    const request = await this.database.db.selectFrom('signupRequests').select(['id', 'status', 'phone']).where('id', '=', id).executeTakeFirst();
     if (!request) throw new NotFoundException('Solicitação não encontrada');
     if (request.status === 'approved') throw new ConflictException('Esta solicitação já virou cliente');
     if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
@@ -184,14 +191,14 @@ export class PlatformService {
       await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
       const u = await trx
         .insertInto('users')
-        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), passwordHash, role: 'owner', mustChangePassword: true })
+        .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), phone: normalizePhone(request.phone), passwordHash, role: 'owner', mustChangePassword: true })
         .returning(['id', 'name', 'email'])
         .executeTakeFirstOrThrow();
       await trx.updateTable('signupRequests').set({ status: 'approved', tenantId, handledBy: adminId }).where('id', '=', id).execute();
       return u;
     });
     // boas-vindas com link para o dono criar a própria senha (a provisória continua valendo até ele trocar)
-    const emailSent = await this.emails.sendWelcome({ id: tenantId, slug: dto.slug, name: dto.businessName }, owner);
+    const emailSent = await this.emails.sendWelcome({ id: tenantId, slug: dto.slug, name: dto.businessName }, { ...owner, email: owner.email ?? dto.ownerEmail });
     return { tenantId, slug: dto.slug, ownerEmail: owner.email, temporaryPassword: password, emailSent };
   }
 
@@ -240,7 +247,7 @@ export class PlatformService {
         .where('id', '=', (eb) =>
           eb.selectFrom('users').select('id').where('role', '=', 'owner').where('isActive', '=', true).orderBy('createdAt').limit(1),
         )
-        .returning(['name', 'email'])
+        .returning(['name', 'email', 'phone'])
         .executeTakeFirst(),
     );
     if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
@@ -248,7 +255,7 @@ export class PlatformService {
       .insertInto('platformAccessLog')
       .values({ adminId, tenantId, reason: 'Senha do dono redefinida pela plataforma', expiresAt: new Date() })
       .execute();
-    return { tenantName: tenant.name, slug: tenant.slug, ownerName: owner.name, ownerEmail: owner.email, temporaryPassword: password };
+    return { tenantName: tenant.name, slug: tenant.slug, ownerName: owner.name, ownerEmail: owner.email, ownerPhone: owner.phone, temporaryPassword: password };
   }
 
   /** Últimos acessos de suporte ao cliente. */

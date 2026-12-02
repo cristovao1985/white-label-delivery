@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Switch, Textarea } from '@/components/ui';
 import { auth } from '@/lib/api';
+import { loginLines } from '@/lib/whatsapp';
 import { STATUS_LABEL, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
 const STATUS_TONE: Record<RequestStatus, 'amber' | 'brand' | 'emerald' | 'zinc'> = { new: 'amber', contacted: 'brand', approved: 'emerald', rejected: 'zinc' };
@@ -239,14 +240,14 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
 // ============================================================ clientes
 
 /** Senha provisória nova: mensagem pronta para copiar ou abrir no WhatsApp (mostrada uma única vez). */
-function NewPasswordModal({ data, phone, onClose }: { data: { tenantName: string; slug: string; ownerName: string; ownerEmail: string; temporaryPassword: string }; phone: string | null; onClose: () => void }) {
+function NewPasswordModal({ data, phone, onClose }: { data: { tenantName: string; slug: string; ownerName: string; ownerEmail: string | null; ownerPhone: string | null; temporaryPassword: string }; phone: string | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const loginUrl = `${window.location.origin}/painel/entrar`;
   const message = `Olá, ${data.ownerName.split(' ')[0]}! Redefinimos a senha do painel de ${data.tenantName}.
 
 Acesse: ${loginUrl}
 Endereço do negócio: ${data.slug}
-E-mail: ${data.ownerEmail}
+${loginLines(data.ownerEmail, data.ownerPhone)}
 Senha provisória: ${data.temporaryPassword}
 
 Ao entrar, o sistema pede para você criar uma senha nova.`;

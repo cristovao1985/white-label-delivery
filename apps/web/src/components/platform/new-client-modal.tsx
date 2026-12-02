@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StoreForm, type StorePayload } from '@/components/store-form';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, PasswordInput, Textarea } from '@/components/ui';
 import { SEGMENTS, platformApi, slugify } from '@/lib/platform';
+import { loginLines } from '@/lib/whatsapp';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
@@ -15,7 +16,8 @@ interface DayHours {
 
 interface Result {
   slug: string;
-  ownerEmail: string;
+  ownerEmail: string | null;
+  ownerPhone: string | null;
   store: { name: string };
   emailSent: boolean;
 }
@@ -60,7 +62,8 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
     if (client.businessName.trim().length < 2) throw new Error('Informe o nome do negócio');
     if (!client.slug) throw new Error('Informe o endereço (slug) do negócio');
     if (client.ownerName.trim().length < 2) throw new Error('Informe o nome do dono');
-    if (!client.ownerEmail.includes('@')) throw new Error('Informe o e-mail de acesso do dono');
+    if (client.phone.replace(/D/g, '').length < 10) throw new Error('Informe o WhatsApp do responsável com DDD (é o login do dono)');
+    if (client.ownerEmail && !client.ownerEmail.includes('@')) throw new Error('O e-mail do dono parece incompleto');
     if (client.password.length < 8) throw new Error('A senha de primeiro acesso precisa de pelo menos 8 caracteres');
     const { pizzaPricing, showInMarketplace, ...rest } = store;
     const r = await platformApi<Result>('/platform/tenants', {
@@ -69,11 +72,11 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
         businessName: client.businessName,
         slug: client.slug,
         segment: client.segment,
-        phone: client.phone || store.phone,
+        phone: client.phone,
         ownerName: client.ownerName,
-        ownerEmail: client.ownerEmail,
+        ownerEmail: client.ownerEmail.trim() || undefined,
         password: client.password,
-        sendWelcomeEmail: client.sendWelcomeEmail,
+        sendWelcomeEmail: client.sendWelcomeEmail && !!client.ownerEmail.trim(),
         notes: client.notes || undefined,
         store: { ...rest, pizzaPricing, showInMarketplace, phone: store.phone || client.phone || undefined },
         hours: hours.flatMap((d, weekday) => (d.open ? [{ weekday, opensAt: d.opensAt, closesAt: d.closesAt }] : [])),
@@ -88,7 +91,7 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
 
 Acesse: ${loginUrl}
 Endereço do negócio: ${result.slug}
-E-mail: ${result.ownerEmail}
+${loginLines(result.ownerEmail, result.ownerPhone)}
 Senha de primeiro acesso: ${result.password}
 
 No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é só montar o cardápio.`;
@@ -98,7 +101,7 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
           <Alert kind="success">
             {result.businessName} foi cadastrado, com a loja &ldquo;{result.store.name}&rdquo;. Envie o acesso ao cliente: no primeiro login, o sistema pede para ele trocar a senha.
           </Alert>
-          {client.sendWelcomeEmail && (
+          {client.sendWelcomeEmail && result.ownerEmail && (
             <p className={result.emailSent ? 'text-emerald-700' : 'text-amber-700'}>
               {result.emailSent ? `E-mail de boas-vindas enviado para ${result.ownerEmail}.` : 'O e-mail de boas-vindas não foi enviado (SMTP não configurado ou falhou).'}
             </p>
@@ -154,7 +157,7 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
               ))}
             </datalist>
           </Field>
-          <Field label="WhatsApp do responsável" className="sm:col-span-3">
+          <Field label="WhatsApp do responsável" className="sm:col-span-3" hint="Também é o login do dono no painel">
             <Input value={client.phone} onChange={set('phone')} inputMode="tel" placeholder="(87) 99999-0000" />
           </Field>
         </div>
@@ -165,7 +168,7 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
           <Field label="Nome do dono">
             <Input value={client.ownerName} onChange={set('ownerName')} />
           </Field>
-          <Field label="E-mail de acesso">
+          <Field label="E-mail (opcional)" hint="Sem e-mail, o dono entra com o WhatsApp do responsável">
             <Input type="email" value={client.ownerEmail} onChange={set('ownerEmail')} autoCapitalize="none" />
           </Field>
           <Field label="Senha de primeiro acesso" hint="Pelo menos 8 caracteres. No primeiro login, o dono é obrigado a trocar.">
@@ -179,7 +182,8 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
           <div className="sm:col-span-2">
             <Checkbox
               label="Enviar e-mail de boas-vindas (com link para o dono criar a própria senha)"
-              checked={client.sendWelcomeEmail}
+              checked={client.sendWelcomeEmail && !!client.ownerEmail.trim()}
+              disabled={!client.ownerEmail.trim()}
               onChange={(e) => setClient((c) => ({ ...c, sendWelcomeEmail: e.target.checked }))}
             />
           </div>

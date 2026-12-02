@@ -419,7 +419,7 @@ export interface SignupRequests {
   city: string;
   contactName: string;
   createdAt: Generated<Timestamp>;
-  email: string;
+  email: string | null;
   handledBy: string | null;
   id: Generated<string>;
   message: string | null;
@@ -527,12 +527,13 @@ export interface Tenants {
 
 export interface Users {
   createdAt: Generated<Timestamp>;
-  email: string;
+  email: string | null;
   id: Generated<string>;
   isActive: Generated<boolean>;
   mustChangePassword: Generated<boolean>;
   name: string;
   passwordHash: string;
+  phone: string | null;
   role: Generated<UserRole>;
   tenantId: string;
   updatedAt: Generated<Timestamp>;

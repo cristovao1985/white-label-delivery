@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
 
@@ -6,7 +6,10 @@ const PASSWORD_MIN = 8;
 
 export class LoginDto {
   @IsString() tenantSlug: string;
-  @IsEmail() email: string;
+  /** e-mail ou WhatsApp */
+  @IsOptional() @IsString() @MaxLength(200) login?: string;
+  /** versões antigas do painel mandam o login neste campo */
+  @IsOptional() @IsString() @MaxLength(200) email?: string;
   @IsString() password: string;
 }
 
