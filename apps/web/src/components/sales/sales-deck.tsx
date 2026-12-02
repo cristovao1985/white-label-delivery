@@ -24,7 +24,7 @@ export function SalesDeck({ c, qr }: { c: SalesConfig; qr: string | null }) {
       {/* 1. capa */}
       <Page n={1} total={total} contact={contact} tone="brand" plain>
         <div className="flex h-full flex-col justify-between">
-          <OxeLogo size="lg" className="w-fit bg-zinc-900 !text-[#FFCC00]" />
+          <OxeLogo size="lg" inverse />
           <div>
             <p className="text-lg font-semibold uppercase tracking-[0.2em] text-zinc-800">{c.prospect.trim() ? 'Proposta comercial' : 'Apresentação comercial'}</p>
             <h1 className="mt-4 text-6xl font-black leading-[1.05] tracking-tight text-zinc-900">
@@ -319,7 +319,7 @@ function Page({
     <section className={`sales-page relative flex h-[297mm] w-[210mm] shrink-0 flex-col overflow-hidden p-[16mm] shadow-xl print:shadow-none ${bg}`}>
       {!plain && (
         <header className="mb-8 flex items-center justify-between">
-          <OxeLogo size="sm" className={tone === 'dark' ? '' : 'bg-zinc-900 !text-[#FFCC00]'} />
+          <OxeLogo size="sm" inverse={tone === 'brand'} />
           {kicker && <span className={`text-xs font-bold uppercase tracking-[0.2em] ${tone === 'dark' ? 'text-[#FFCC00]' : 'text-amber-700'}`}>{kicker}</span>}
         </header>
       )}

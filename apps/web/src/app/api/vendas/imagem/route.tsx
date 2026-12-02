@@ -1,11 +1,11 @@
 /* eslint-disable @next/next/no-img-element -- imagens desenhadas pelo gerador (satori), não pelo navegador */
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import QRCode from 'qrcode';
 import type { CSSProperties, ReactNode } from 'react';
 import { MODULES } from '@/components/site/business';
-import { PLATFORM_LOGO_TEXT, PLATFORM_NAME } from '@/lib/platform';
+import { LogoArt } from '@/lib/logo-art';
+import { loadOgFonts } from '@/lib/og-fonts';
+import { PLATFORM_NAME } from '@/lib/platform';
 import { brl, num, savings, whatsappDigits, type SalesConfig } from '@/lib/sales';
 
 /**
@@ -17,19 +17,6 @@ const API = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://lo
 
 const SALES_TEMPLATES = ['modulos', 'comissao', 'marca', 'rotas', 'convite'] as const;
 type Template = (typeof SALES_TEMPLATES)[number];
-
-let fonts: Promise<{ name: string; data: Buffer; weight: 400 | 700 | 900; style: 'normal' }[]> | null = null;
-function loadFonts() {
-  fonts ??= Promise.all(
-    ([400, 700, 900] as const).map(async (weight) => ({
-      name: 'Inter',
-      data: await readFile(join(process.cwd(), 'public', 'fonts', `inter-latin-${weight}-normal.woff`)),
-      weight,
-      style: 'normal' as const,
-    })),
-  );
-  return fonts;
-}
 
 const Y = '#FFCC00';
 const INK = '#111111';
@@ -43,10 +30,11 @@ interface Ctx {
   qr: string | null;
 }
 
+/** Logo redonda; dark = círculo preto (usada sobre o fundo amarelo). */
 function Logo({ dark = false, size = 44 }: { dark?: boolean; size?: number }) {
   return (
-    <div style={flex({ alignSelf: 'flex-start', background: dark ? INK : Y, color: dark ? Y : INK, fontSize: size, fontWeight: 900, padding: `${size * 0.2}px ${size * 0.35}px`, borderRadius: size * 0.3 })}>
-      {PLATFORM_LOGO_TEXT}
+    <div style={flex({ alignSelf: 'flex-start' })}>
+      <LogoArt size={size * 3.4} inverse={dark} />
     </div>
   );
 }
@@ -245,5 +233,5 @@ export async function POST(req: Request) {
   const x: Ctx = { c, story, W, H, qr };
   const art =
     template === 'comissao' ? <Commission x={x} /> : template === 'marca' ? <Brand x={x} /> : template === 'rotas' ? <Routes x={x} /> : template === 'convite' ? <Invite x={x} /> : <Modules x={x} />;
-  return new ImageResponse(art, { width: W, height: H, fonts: await loadFonts() });
+  return new ImageResponse(art, { width: W, height: H, fonts: await loadOgFonts() });
 }

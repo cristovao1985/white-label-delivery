@@ -5,8 +5,10 @@ const TOKEN_KEY = 'dwl.platform.token';
 
 /** Nome da plataforma (marketplace, landing, área da plataforma). Defina NEXT_PUBLIC_PLATFORM_NAME. */
 export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME?.trim() || 'Oxe Delivery';
-/** Texto da logo (caixa amarela com o texto em preto). */
+/** Logo redonda (amarela, texto preto): o texto grande em cima... */
 export const PLATFORM_LOGO_TEXT = process.env.NEXT_PUBLIC_PLATFORM_LOGO_TEXT?.trim() || 'Oxe!';
+/** ...e a palavra menor embaixo. */
+export const PLATFORM_LOGO_SUB = process.env.NEXT_PUBLIC_PLATFORM_LOGO_SUB?.trim() || 'Delivery';
 /** Cor da plataforma (fundo da logo e dos botões) e a cor do texto sobre ela. */
 /** Aceita "#FFCC00" ou "FFCC00" (em vários painéis, o # nas variáveis vira comentário e o valor chega vazio). */
 export function normalizeColor(value: string | undefined, fallback: string) {
