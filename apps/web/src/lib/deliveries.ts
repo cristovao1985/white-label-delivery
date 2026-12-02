@@ -31,7 +31,12 @@ export interface RouteStop {
 
 export interface Route {
   deliveryId: string;
-  departedAt: string;
+  /** já saiu? (entregador/loja marcou, entregou alguma parada ou passou o tempo da saída automática) */
+  started: boolean;
+  /** despachada (ainda aguardando saída) */
+  assignedAt: string;
+  /** saída (null enquanto aguarda) */
+  departedAt: string | null;
   orders: RouteStop[];
 }
 

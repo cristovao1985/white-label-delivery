@@ -125,6 +125,8 @@ export interface PublicOrder {
   storeName: string;
   storeSlug: string;
   storePhone: string | null;
+  /** em entrega: a rota já saiu? quantas paradas antes desta? (next = é a próxima) */
+  route?: { started: boolean; departedAt: string | null; stopsBefore: number; next: boolean; courierFirstName: string | null } | null;
   items: { name: string; quantity: number; unitPriceCents: number; totalCents: number; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
 }
 

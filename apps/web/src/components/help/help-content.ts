@@ -208,6 +208,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'O entregador no celular',
         items: [
+          'Ao sair da loja, o entregador toca em **Iniciar rota**. Até lá, o cliente vê "pronto, aguardando o entregador". Se ele não usa o celular, toque em **Saiu** em Entregadores → Agora (ou a rota sai sozinha 10 minutos depois do despacho).',
+          'Com a rota na rua, cada cliente vê quantas entregas faltam antes da dele e, quando for a vez dele, "O entregador está a caminho de você!".',
           'O link da rota (pelo WhatsApp ou pelo QR) mostra as paradas na ordem, o total a cobrar e a rota completa no Google Maps.',
           'Cada **Entreguei** conclui o pedido no seu quadro, sem você precisar mexer. O link da rota vale 24 horas e não dá acesso ao painel.',
         ],

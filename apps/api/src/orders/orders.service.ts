@@ -7,6 +7,7 @@ import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
 import { ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
+import { routeStarted } from '../deliveries/route-state';
 import { refreshPendingCourierFees, removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 
 /**
@@ -43,6 +44,17 @@ const courierOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
     .orderBy('d.createdAt', 'desc')
     .limit(1)
     .as('courierName');
+
+/** Rota em andamento do pedido já saiu? (null = não está numa rota aberta) */
+const routeStartedOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
+  eb
+    .selectFrom('deliveryOrders as dor')
+    .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+    .select(routeStarted('d').as('s'))
+    .whereRef('dor.orderId', '=', 'o.id')
+    .where('d.status', 'in', ['assigned', 'on_route'])
+    .limit(1)
+    .as('routeStarted');
 
 const CARD_COLUMNS = [
   'o.id',
@@ -90,6 +102,7 @@ export class OrdersService {
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
         .select(courierOf)
+        .select(routeStartedOf)
         .where('o.storeId', '=', storeId)
         .where((eb) =>
           eb.or([
@@ -109,6 +122,7 @@ export class OrdersService {
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
         .select(courierOf)
+        .select(routeStartedOf)
         .select([
           'o.storeId',
           'o.deliveryLocationSource as locationSource',

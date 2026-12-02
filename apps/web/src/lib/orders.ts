@@ -45,6 +45,8 @@ export interface BoardOrder {
   updatedAt: string;
   /** entregador da rota (null = ainda não saiu ou não é entrega) */
   courierName: string | null;
+  /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */
+  routeStarted?: boolean | null;
   items: {
     id: string;
     productId: string | null;

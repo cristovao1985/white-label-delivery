@@ -73,7 +73,11 @@ export function NowView({ storeId }: { storeId: string }) {
                   <h3 className="font-semibold">{c.name}</h3>
                   <span className="text-xs text-zinc-500">{VEHICLE_LABEL[c.vehicle]}</span>
                   <Badge tone={c.status === 'on_route' ? 'amber' : 'emerald'}>
-                    {c.status === 'on_route' ? `Em rota há ${minutesSince(c.routes[0].departedAt, now)} min` : 'Livre'}
+                    {c.status !== 'on_route'
+                      ? 'Livre'
+                      : c.routes.some((r) => r.started)
+                        ? `Em rota há ${minutesSince(c.routes.find((r) => r.started)!.departedAt!, now)} min`
+                        : `Aguardando saída há ${minutesSince(c.routes[0].assignedAt, now)} min`}
                   </Badge>
                   <a
                     href={whatsappLink(phone) ?? undefined}
@@ -86,7 +90,10 @@ export function NowView({ storeId }: { storeId: string }) {
                   </a>
                 </header>
                 {c.routes.map((r) => (
-                  <RouteStops key={r.deliveryId} route={r} />
+                  <div key={r.deliveryId} className="flex flex-col gap-1.5">
+                    <RouteStatus route={r} now={now} onChanged={load} />
+                    <RouteStops route={r} />
+                  </div>
                 ))}
                 <RouteActions routes={c.routes} courier={c} onOrganize={() => setOrganizing({ courierId: c.id })} />
                 <footer className="text-xs text-zinc-500">
@@ -103,6 +110,7 @@ export function NowView({ storeId }: { storeId: string }) {
           <div className="flex flex-col gap-3">
             {data.unassignedRoutes.map((r) => (
               <div key={r.deliveryId} className="flex flex-col gap-2">
+                <RouteStatus route={r} now={now} onChanged={load} />
                 <RouteStops route={r} />
                 <RouteActions routes={[r]} onOrganize={() => setOrganizing({ courierId: null, deliveryId: r.deliveryId })} />
               </div>
@@ -122,6 +130,52 @@ export function NowView({ storeId }: { storeId: string }) {
           }}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * Situação da rota: aguardando saída (com o botão "Saiu", para quando o entregador não marca no celular)
+ * ou em rota, indo para a próxima parada.
+ */
+function RouteStatus({ route, now, onChanged }: { route: Route; now: number; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const pending = route.orders.filter((s) => !s.deliveredAt);
+  if (!pending.length) return null;
+
+  if (!route.started) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+        <span>
+          <strong>Aguardando saída</strong> há {minutesSince(route.assignedAt, now)} min · os clientes veem &quot;pronto, aguardando o entregador&quot;
+        </span>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api(`/deliveries/${route.deliveryId}/start`, { method: 'POST' });
+              onChanged();
+            } catch (e) {
+              alert((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="ml-auto rounded-md bg-amber-900 px-2.5 py-1 font-medium text-white hover:bg-amber-800 disabled:opacity-60"
+        >
+          {busy ? 'Salvando…' : 'Saiu'}
+        </button>
+      </div>
+    );
+  }
+
+  const nextIndex = route.orders.findIndex((s) => !s.deliveredAt);
+  const next = route.orders[nextIndex];
+  return (
+    <div className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900">
+      <strong>Em rota</strong>
+      {route.departedAt ? ` há ${minutesSince(route.departedAt, now)} min` : ''} · indo para <strong>#{next.number}</strong> ({nextIndex + 1}ª parada)
     </div>
   );
 }

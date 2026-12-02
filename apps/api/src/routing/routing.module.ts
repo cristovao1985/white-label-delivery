@@ -68,6 +68,13 @@ export class PublicRoutingController {
     return this.routing.publicRoute(token);
   }
 
+  @Post('link/:token/start')
+  @HttpCode(200)
+  start(@Param('token') token: string, @Ip() ip: string) {
+    publicLimit(ip);
+    return this.routing.startFromLink(token);
+  }
+
   @Post('link/:token/orders/:orderId/delivered')
   @HttpCode(200)
   delivered(@Param('token') token: string, @Param('orderId', Uuid) orderId: string, @Ip() ip: string) {

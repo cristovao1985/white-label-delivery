@@ -11,7 +11,11 @@ export async function syncDeliveryOnStatus(trx: Trx, orderId: string, from: Orde
   if (to === 'completed') {
     // entregue: marca a parada como concluída e fecha a rota se não sobrou nada pendente
     await trx.updateTable('deliveryOrders').set({ deliveredAt: sql<Date>`now()` }).where('orderId', '=', orderId).where('deliveredAt', 'is', null).execute();
+    // entregou sem ninguém ter marcado a saída: a rota saiu (o próximo cliente passa a ver "a caminho")
+    await sql`UPDATE deliveries d SET status = 'on_route', departed_at = coalesce(d.departed_at, now())
+              FROM delivery_orders x WHERE x.order_id = ${orderId} AND d.id = x.delivery_id AND d.status = 'assigned'`.execute(trx);
     await closeFinishedRoutes(trx, orderId);
+    await touchRouteOrders(trx, orderId);
     return;
   }
   if (from === 'completed' && to === 'dispatch') {
@@ -124,4 +128,29 @@ export async function recalcRouteFees(trx: Trx, deliveryIds: string[]) {
     UPDATE deliveries d
        SET courier_fee_cents = COALESCE((SELECT sum(courier_fee_cents) FROM delivery_orders x WHERE x.delivery_id = d.id), 0)
      WHERE d.id = ANY(${deliveryIds}::uuid[])`.execute(trx);
+}
+
+/**
+ * Inicia a rota (entregador no link/QR ou loja no painel). Sem efeito se já saiu.
+ * Atualiza os pedidos pendentes dela para o quadro e o acompanhamento do cliente mudarem na hora.
+ */
+export async function startRouteTx(trx: Trx, deliveryId: string) {
+  const r = await trx
+    .updateTable('deliveries')
+    .set({ status: 'on_route', departedAt: sql<Date>`coalesce(departed_at, now())` })
+    .where('id', '=', deliveryId)
+    .where('status', 'in', ['assigned', 'on_route'])
+    .returning('id')
+    .executeTakeFirst();
+  if (!r) throw new BadRequestException('Esta rota não está em andamento');
+  await sql`UPDATE orders o SET updated_at = now() FROM delivery_orders x
+            WHERE x.delivery_id = ${deliveryId} AND o.id = x.order_id AND x.delivered_at IS NULL`.execute(trx);
+  return { ok: true };
+}
+
+/** A parada mudou (entregue): avisa os outros pedidos da rota (o próximo cliente vê "a caminho de você"). */
+async function touchRouteOrders(trx: Trx, orderId: string) {
+  await sql`UPDATE orders o SET updated_at = now() FROM delivery_orders x, delivery_orders mine
+            WHERE mine.order_id = ${orderId} AND x.delivery_id = mine.delivery_id AND o.id = x.order_id
+              AND x.delivered_at IS NULL AND o.id <> ${orderId}`.execute(trx);
 }

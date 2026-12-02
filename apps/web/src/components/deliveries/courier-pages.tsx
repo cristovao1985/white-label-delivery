@@ -209,3 +209,34 @@ export function StoreContact({ store }: { store: PublicStore }) {
     </p>
   );
 }
+
+/**
+ * "Iniciar rota": o entregador saiu da loja. Os clientes passam a ver "Saiu para entrega"
+ * (e o primeiro, "a caminho de você"). Sem marcar, a rota sai sozinha alguns minutos depois do despacho.
+ */
+export function StartRouteButton({ token, onStarted, label = 'Iniciar rota' }: { token: string; onStarted: () => void; label?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function start() {
+    setBusy(true);
+    setError('');
+    try {
+      await courierApi(`/public/link/${encodeURIComponent(token)}/start`, 'POST');
+      onStarted();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-sm">
+      <p className="text-sm text-zinc-600">Saindo da loja? Toque para avisar os clientes que o pedido saiu para entrega.</p>
+      <button onClick={start} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3.5 text-base font-semibold text-white disabled:opacity-60">
+        <RouteIcon aria-hidden className="h-5 w-5" />
+        {busy ? 'Avisando…' : label}
+      </button>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}

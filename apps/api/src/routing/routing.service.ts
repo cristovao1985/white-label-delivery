@@ -4,6 +4,8 @@ import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, type Trx } from '../db/database.service';
 import { OrdersService } from '../orders/orders.service';
+import { startRouteTx } from '../deliveries/delivery-sync';
+import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
 import { GeocoderService } from './geocoder.service';
 import { optimizeTour, ROAD_FACTOR, tourKm, type Point } from './route-optimizer';
 
@@ -146,7 +148,14 @@ export class RoutingService {
       const stops = await this.stops(trx, { orderId: p.oid! });
       if (!stops.length) throw new NotFoundException('Pedido não encontrado');
       const store = await this.storeInfo(trx, stops[0].storeId);
-      return { store, stop: stops[0] };
+      const route = await trx
+        .selectFrom('deliveryOrders as dor')
+        .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+        .select(['d.id', routeStarted('d').as('started')])
+        .where('dor.orderId', '=', p.oid!)
+        .where('d.status', 'in', ['assigned', 'on_route'])
+        .executeTakeFirst();
+      return { store, stop: stops[0], route: route ? { id: route.id, started: route.started } : null };
     });
   }
 
@@ -157,13 +166,33 @@ export class RoutingService {
       const route = await trx
         .selectFrom('deliveries as d')
         .leftJoin('couriers as c', 'c.id', 'd.courierId')
-        .select(['d.id', 'd.storeId', 'd.status', 'd.departedAt', 'c.name as courierName'])
+        .select(['d.id', 'd.storeId', 'd.status', routeStarted('d').as('started'), routeDepartedAt('d').as('departedAt'), 'c.name as courierName'])
         .where('d.id', '=', p.did!)
         .executeTakeFirst();
       if (!route) throw new NotFoundException('Rota não encontrada');
       const stops = await this.stops(trx, { deliveryId: route.id });
       const store = await this.storeInfo(trx, route.storeId);
-      return { store, route: { id: route.id, status: route.status, departedAt: route.departedAt, courierName: route.courierName }, stops };
+      return { store, route: { id: route.id, status: route.status, started: route.started, departedAt: route.departedAt, courierName: route.courierName }, stops };
+    });
+  }
+
+  /** "Iniciar rota" na página do entregador (link da rota ou QR de um pedido dela). */
+  async startFromLink(token: string) {
+    const p = await this.verify(token);
+    return this.database.withTenant({ tenantId: p.tid }, async (trx) => {
+      let deliveryId = p.did;
+      if (p.scope === 'delivery') {
+        const r = await trx
+          .selectFrom('deliveryOrders as dor')
+          .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+          .select('d.id')
+          .where('dor.orderId', '=', p.oid!)
+          .where('d.status', 'in', ['assigned', 'on_route'])
+          .executeTakeFirst();
+        if (!r) throw new NotFoundException('Este pedido não está numa rota em andamento');
+        deliveryId = r.id;
+      }
+      return startRouteTx(trx, deliveryId!);
     });
   }
 

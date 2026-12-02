@@ -3,7 +3,8 @@ import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import { CreateCourierDto, CreatePaymentDto, DispatchDto, OrganizeRouteDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
-import { closeRoutes, recalcRouteFees, refreshPendingCourierFees, removeFromRoute } from './delivery-sync';
+import { closeRoutes, recalcRouteFees, refreshPendingCourierFees, removeFromRoute, startRouteTx } from './delivery-sync';
+import { routeDepartedAt, routeStarted } from './route-state';
 
 /** "Fica com a taxa de entrega" = % da taxa com 100%. Aceita o apelido vindo de telas antigas. */
 function normalizePay<T extends { payType?: string; payValue?: number }>(dto: T): Omit<T, 'payType'> & { payType: Exclude<T['payType'], 'full_fee'> } {
@@ -200,9 +201,10 @@ export class DeliveriesService {
         tenantId: user.tenantId,
         storeId,
         courierId: courier?.id ?? null,
-        status: delivered ? 'delivered' : 'on_route',
+        // em andamento: nasce aguardando saída (o entregador inicia a rota; ver route-state.ts)
+        status: delivered ? 'delivered' : 'assigned',
         assignedAt: times?.departedAt ?? now,
-        departedAt: times?.departedAt ?? now,
+        departedAt: delivered ? (times?.departedAt ?? now) : null,
         finishedAt: delivered ? (times?.deliveredAt ?? now) : null,
         courierFeeCents: [...fees.values()].reduce((a, b) => a + b, 0),
       })
@@ -348,6 +350,11 @@ export class DeliveriesService {
     });
   }
 
+  /** "Saiu": a rota passa a em andamento (o cliente vê "Saiu para entrega"). */
+  startRoute(user: AuthUser, deliveryId: string) {
+    return this.database.withTenant(user, (trx) => startRouteTx(trx, deliveryId));
+  }
+
   // ------------------------------------------------------------------- agora
 
   /** Situação dos entregadores da loja: livre ou em rota (com os pedidos) + resumo do dia. */
@@ -364,7 +371,9 @@ export class DeliveriesService {
         .select([
           'd.id as deliveryId',
           'd.courierId',
-          'd.departedAt',
+          'd.assignedAt',
+          routeStarted('d').as('started'),
+          routeDepartedAt('d').as('departedAt'),
           'o.id as orderId',
           'o.number',
           'o.customerName',
@@ -378,7 +387,7 @@ export class DeliveriesService {
         ])
         .where('d.storeId', '=', storeId)
         .where('d.status', 'in', ['assigned', 'on_route'])
-        .orderBy('d.departedAt')
+        .orderBy('d.assignedAt')
         .orderBy('dor.stopSequence')
         .execute();
 
@@ -400,8 +409,11 @@ export class DeliveriesService {
           const stops = rows.filter((r) => r.deliveryId === id);
           return {
             deliveryId: id,
+            /** saiu? (marcado pelo entregador/loja, entregou alguma parada ou passou o tempo da saída automática) */
+            started: stops[0].started,
+            assignedAt: stops[0].assignedAt,
             departedAt: stops[0].departedAt,
-            orders: stops.map(({ deliveryId: _d, courierId: _c, departedAt: _p, ...s }) => s),
+            orders: stops.map(({ deliveryId: _d, courierId: _c, departedAt: _p, started: _s, assignedAt: _a, ...s }) => s),
           };
         });
       };
@@ -443,7 +455,7 @@ export class DeliveriesService {
         'dor.courierFeeCents',
         'dor.deliveredAt',
         'd.courierId',
-        'd.departedAt',
+        sql<Date>`coalesce(d.departed_at, d.assigned_at)`.as('departedAt'),
         'c.name as courierName',
         'c.payType',
         'c.payValue',

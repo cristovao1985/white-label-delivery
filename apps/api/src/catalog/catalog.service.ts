@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { sql } from 'kysely';
 import { DatabaseService, Trx } from '../db/database.service';
 import { isOpenAt } from '../stores/opening-hours';
+import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
 import { PlaceOrderDto } from './catalog.dto';
 import { CartError, priceCart } from './pricing';
 import { loadPricingData } from './pricing-data';
@@ -488,8 +489,36 @@ export class CatalogService {
             )
             .execute()
         : [];
+      // em entrega: saiu? quantas paradas antes desta? (o cliente vê "a caminho de você" quando é a próxima)
+      let route: { started: boolean; departedAt: Date | null; stopsBefore: number; next: boolean; courierFirstName: string | null } | null = null;
+      if (order.type === 'delivery' && order.status === 'dispatch') {
+        const r = await trx
+          .selectFrom('deliveryOrders as mine')
+          .innerJoin('deliveries as d', 'd.id', 'mine.deliveryId')
+          .leftJoin('couriers as c', 'c.id', 'd.courierId')
+          .select([
+            routeStarted('d').as('started'),
+            routeDepartedAt('d').as('departedAt'),
+            'c.name as courierName',
+            sql<number>`(SELECT count(*)::int FROM delivery_orders x
+                         WHERE x.delivery_id = d.id AND x.delivered_at IS NULL AND x.stop_sequence < mine.stop_sequence)`.as('stopsBefore'),
+          ])
+          .where('mine.orderId', '=', orderId)
+          .where('d.status', 'in', ['assigned', 'on_route'])
+          .executeTakeFirst();
+        if (r) {
+          route = {
+            started: r.started,
+            departedAt: r.departedAt,
+            stopsBefore: r.stopsBefore,
+            next: r.started && r.stopsBefore === 0,
+            courierFirstName: r.courierName?.split(' ')[0] ?? null,
+          };
+        }
+      }
       return {
         ...order,
+        route,
         items: items.map(({ id, ...i }) => ({ ...i, options: options.filter((o) => o.orderItemId === id).map(({ orderItemId: _o, ...o }) => o) })),
       };
     });

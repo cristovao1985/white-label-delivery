@@ -25,27 +25,42 @@ export function OrderTracker({
   const [order, setOrder] = useState(initial);
   const finished = order.status === 'completed' || order.status === 'cancelled';
 
-  // atualiza a cada 15 s enquanto o pedido estiver em andamento
+  // atualiza enquanto o pedido estiver em andamento (mais rápido quando já está com o entregador)
+  const onTheWay = order.status === 'dispatch';
   useEffect(() => {
     if (finished) return;
-    const t = setInterval(async () => {
-      const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${order.id}`).catch(() => null);
-      if (res?.ok) setOrder(await res.json());
-    }, 15_000);
+    const t = setInterval(
+      async () => {
+        const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${order.id}`).catch(() => null);
+        if (!res?.ok) return;
+        const next: PublicOrder = await res.json();
+        setOrder((prev) => {
+          // virou a vez dele (ou acabou de sair): vibra o celular, se a página estiver aberta
+          const turned = (!prev.route?.next && next.route?.next) || (!prev.route?.started && next.route?.started);
+          if (turned && typeof navigator !== 'undefined') navigator.vibrate?.([200, 100, 200]);
+          return next;
+        });
+      },
+      onTheWay ? 10_000 : 15_000,
+    );
     return () => clearInterval(t);
-  }, [finished, order.id, tenantKey]);
+  }, [finished, onTheWay, order.id, tenantKey]);
 
+  const route = order.type === 'delivery' && order.status === 'dispatch' ? order.route : null;
+  const waiting = route ? !route.started : false;
+  const courier = route?.courierFirstName ?? 'O entregador';
   const steps = [
     { key: 'placed', label: 'Pedido recebido', at: order.placedAt },
     { key: 'preparing', label: 'Em preparo', at: order.preparingAt },
     {
       key: 'dispatch',
-      label: order.type === 'delivery' ? 'Saiu para entrega' : 'Pronto para retirar',
-      at: order.dispatchedAt,
+      label: order.type !== 'delivery' ? 'Pronto para retirar' : waiting ? 'Pronto! Aguardando o entregador sair' : 'Saiu para entrega',
+      at: route ? route.departedAt : order.dispatchedAt,
     },
     { key: 'completed', label: order.type === 'delivery' ? 'Entregue' : 'Finalizado', at: order.completedAt },
   ];
   const current = steps.findIndex((s) => s.key === order.status);
+  const heading = route?.next ? `${courier} está a caminho de você!` : steps[current]?.label;
   const waNumber = whatsappNumber(order.storePhone);
   const whatsapp = waNumber ? `https://wa.me/${waNumber}` : null;
   // acabou de finalizar (o carrinho manda ?novo=1): o convite do WhatsApp vem em destaque
@@ -76,7 +91,17 @@ export function OrderTracker({
           </>
         ) : (
           <>
-            <h1 className="mt-1 text-xl font-semibold">{steps[current]?.label}</h1>
+            <h1 className="mt-1 text-xl font-semibold">{heading}</h1>
+            {route?.started && (
+              <p
+                className={`mt-2 rounded-xl px-3 py-2 text-sm font-medium ${route.next ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200' : 'bg-amber-50 text-amber-900'}`}
+              >
+                {route.next
+                  ? '🛵 Você é a próxima entrega. Fique de olho no portão!'
+                  : `🛵 Saiu para entrega · ${route.stopsBefore} ${route.stopsBefore === 1 ? 'entrega antes da sua' : 'entregas antes da sua'}`}
+              </p>
+            )}
+            {waiting && <p className="mt-2 text-sm text-zinc-600">Seu pedido está pronto e vai sair com o entregador em instantes.</p>}
             {!finished && order.estimatedDeliveryAt && (
               <p className="text-sm text-zinc-600">
                 Previsão: até {time(order.estimatedDeliveryAt)} · esta página atualiza sozinha

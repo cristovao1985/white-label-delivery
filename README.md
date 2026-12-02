@@ -308,6 +308,12 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
   pedidos para ele, essa tela abre sozinha com tudo junto. **Salvar e imprimir** sai com a folha na ordem.
 - **Imprimir rota**: depois de despachar (com ou sem entregador) e em Entregadores → Agora. Folha de 80 mm com as paradas na
   ordem (endereço, referência, telefone, valor a cobrar e troco, caixa para marcar), total a cobrar e o QR da rota no celular.
+- **Saída da rota**: ao despachar, a rota nasce **aguardando saída** (`deliveries.status = 'assigned'`). Ela sai quando o
+  entregador toca em **Iniciar rota** (link/QR, `POST /api/public/link/:token/start`), a loja toca em **Saiu** em
+  Entregadores → Agora (`POST /api/deliveries/:id/start`), alguma parada é entregue ou passam 10 minutos do despacho
+  (calculado na leitura, `apps/api/src/deliveries/route-state.ts`). O cliente vê "Pronto! Aguardando o entregador sair",
+  depois "Saiu para entrega · N entregas antes da sua" e, quando é a próxima parada, "<entregador> está a caminho de você!"
+  (o celular vibra se a página estiver aberta). O card do quadro mostra "aguardando saída"/"em rota".
 - **Localização do cliente (GPS)**: no catálogo, na entrega, o cliente pode tocar em **Estou no endereço de entrega**:
   o celular manda o ponto (com a precisão) e o endereço é sugerido pelo OpenStreetMap (rua, número, CEP e bairro, se a loja
   entrega nele). A API grava o ponto como `delivery_location_source = 'gps'` se a precisão for até 500 m e o ponto estiver

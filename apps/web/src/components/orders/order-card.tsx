@@ -86,6 +86,11 @@ export function OrderCard({
           <div className="flex items-center gap-1 text-xs font-medium text-zinc-700">
             <Bike aria-hidden strokeWidth={1.75} className={ICON + ' h-3.5 w-3.5'} />
             {order.courierName}
+            {order.status === 'dispatch' && order.routeStarted != null && (
+              <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${order.routeStarted ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+                {order.routeStarted ? 'em rota' : 'aguardando saída'}
+              </span>
+            )}
           </div>
         )}
         <ul className="text-xs text-zinc-700">

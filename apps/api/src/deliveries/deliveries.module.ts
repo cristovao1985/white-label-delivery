@@ -50,6 +50,14 @@ export class DeliveriesController {
     return { ok: true };
   }
 
+  /** "Saiu": inicia a rota pelo painel (quando o entregador não marca no celular). */
+  @Post('deliveries/:id/start')
+  @HttpCode(200)
+  @Roles('owner', 'manager', 'attendant')
+  start(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
+    return this.deliveries.startRoute(user, id);
+  }
+
   /** Nova ordem das entregas pendentes; junta as outras saídas abertas do entregador nesta rota. */
   @Put('deliveries/:id/stops')
   @Roles('owner', 'manager', 'attendant')
