@@ -7,6 +7,7 @@ import { loadOgFonts } from '@/lib/og-fonts';
  *   size: lado da imagem em px (64 a 2048, padrão 1080)
  *   bg:   none (fundo transparente) | brand (amarelo inteiro, bom para foto de perfil) | dark | white
  *   pad:  respiro em volta do círculo, fração do lado (0 a 0.4)
+ *   inverse=1: círculo preto com texto amarelo
  */
 const BG: Record<string, string> = { brand: LOGO_YELLOW, dark: LOGO_INK, white: '#FFFFFF' };
 
@@ -16,10 +17,11 @@ export async function GET(req: Request) {
   const bg = BG[q.get('bg') ?? ''] ?? 'transparent';
   const pad = Math.min(0.4, Math.max(0, Number(q.get('pad')) || 0));
   const circle = Math.round(size * (1 - pad * 2));
+  const inverse = q.get('inverse') === '1';
   return new ImageResponse(
     (
       <div style={{ display: 'flex', width: size, height: size, alignItems: 'center', justifyContent: 'center', background: bg }}>
-        <LogoArt size={circle} />
+        <LogoArt size={circle} inverse={inverse} />
       </div>
     ),
     { width: size, height: size, fonts: await loadOgFonts(), headers: { 'cache-control': 'public, max-age=86400' } },
