@@ -289,6 +289,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Como o cliente pede',
         steps: [
           'Abre o seu link, escolhe os produtos e os complementos e vai para a sacola.',
+          'Na entrega, pode tocar em **Estou no endereço de entrega**: o celular manda a localização exata, e o pedido aparece com **Localização enviada pelo cliente**. A rota e o QR do entregador vão direto ao ponto.',
           'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga com Pix, dinheiro (com troco) ou cartão na entrega.',
           'Aplica o cupom, se tiver, e acompanha o pedido numa página que atualiza sozinha.',
           'Na página do pedido, o cliente pode tocar em **Enviar no WhatsApp**: abre a conversa com a sua loja com o resumo do pedido pronto. Para isso, cadastre o telefone/WhatsApp em Lojas → Dados.',

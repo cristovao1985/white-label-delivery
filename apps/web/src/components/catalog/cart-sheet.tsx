@@ -8,6 +8,7 @@ import { PUBLIC_API_URL, type PublicMenu } from '@/lib/catalog';
 import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
 import { CouponField } from './coupon-field';
 import { Stepper } from './product-sheet';
+import { MyLocationButton, type CustomerLocation, type FoundAddress } from './my-location';
 import { Sheet } from './sheet';
 
 type OrderType = 'delivery' | 'pickup' | 'dine_in';
@@ -68,6 +69,8 @@ export function CartSheet({
   const [sending, setSending] = useState(false);
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [couponError, setCouponError] = useState('');
+  /** GPS do cliente ("estou no endereço de entrega"): só neste pedido, não fica salvo */
+  const [location, setLocation] = useState<CustomerLocation | null>(null);
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -79,6 +82,19 @@ export function CartSheet({
   const total = cart.subtotalCents + fee - discount;
   const minOrder = type === 'delivery' ? (hood?.minOrderCents ?? store.minOrderCents) : store.minOrderCents;
   const belowMin = cart.subtotalCents < minOrder;
+
+  /** Endereço do ponto do GPS: substitui o digitado (o cliente disse que está lá); bairro só se a loja entrega nele */
+  function fillFromLocation(a: FoundAddress) {
+    const plain = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    const match = a.neighborhood ? neighborhoods.find((n) => plain(n.name) === plain(a.neighborhood!)) : undefined;
+    setForm((f) => ({
+      ...f,
+      street: a.street || f.street,
+      number: a.number || f.number,
+      zipCode: a.zipCode && /^\d{5}-?\d{3}$/.test(a.zipCode) ? a.zipCode : f.zipCode,
+      neighborhoodId: match?.id ?? f.neighborhoodId,
+    }));
+  }
 
   async function lookupCep() {
     const cep = form.zipCode.replace(/\D/g, '');
@@ -112,6 +128,7 @@ export function CartSheet({
                 ...(form.complement ? { complement: form.complement } : {}),
                 ...(form.reference ? { reference: form.reference } : {}),
                 neighborhoodId: form.neighborhoodId,
+                ...(location ? location : {}),
               },
             }
           : {}),
@@ -252,6 +269,9 @@ export function CartSheet({
 
             {type === 'delivery' && (
               <Section title="Endereço de entrega">
+                <div className="mb-3">
+                  <MyLocationButton value={location} onChange={setLocation} onAddress={fillFromLocation} />
+                </div>
                 <div className="grid grid-cols-6 gap-3">
                   <input placeholder="CEP" value={form.zipCode} onChange={set('zipCode')} onBlur={lookupCep} inputMode="numeric" className={`${inputCls} col-span-2`} />
                   <input required placeholder="Rua" autoComplete="address-line1" value={form.street} onChange={set('street')} className={`${inputCls} col-span-4`} />

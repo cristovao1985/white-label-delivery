@@ -109,7 +109,12 @@ export class OrdersService {
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
         .select(courierOf)
-        .select('o.storeId')
+        .select([
+          'o.storeId',
+          'o.deliveryLocationSource as locationSource',
+          sql<number | null>`ST_Y(o.delivery_location::geometry)`.as('deliveryLat'),
+          sql<number | null>`ST_X(o.delivery_location::geometry)`.as('deliveryLng'),
+        ])
         .where('o.id', '=', id)
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');

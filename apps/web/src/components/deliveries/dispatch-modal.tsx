@@ -23,7 +23,7 @@ export type DispatchMode = 'dispatch' | 'complete' | 'assign';
 
 type PlanInfo = Pick<RoutePlan, 'roundTripKm' | 'originalRoundTripKm'> & { stops: Map<string, RoutePlan['stops'][number]>; manual: boolean };
 
-const SOURCE_LABEL = { approximate: 'local aproximado', manual: 'local ajustado', geocoded: '' } as const;
+const SOURCE_LABEL = { approximate: 'local aproximado', manual: 'local ajustado', geocoded: '', gps: '' } as const;
 
 export function DispatchModal({
   storeId,

@@ -308,6 +308,11 @@ Painel → **Entregadores** (abas Agora, Acerto e Cadastro).
   pedidos para ele, essa tela abre sozinha com tudo junto. **Salvar e imprimir** sai com a folha na ordem.
 - **Imprimir rota**: depois de despachar (com ou sem entregador) e em Entregadores → Agora. Folha de 80 mm com as paradas na
   ordem (endereço, referência, telefone, valor a cobrar e troco, caixa para marcar), total a cobrar e o QR da rota no celular.
+- **Localização do cliente (GPS)**: no catálogo, na entrega, o cliente pode tocar em **Estou no endereço de entrega**:
+  o celular manda o ponto (com a precisão) e o endereço é sugerido pelo OpenStreetMap (rua, número, CEP e bairro, se a loja
+  entrega nele). A API grava o ponto como `delivery_location_source = 'gps'` se a precisão for até 500 m e o ponto estiver
+  a até 60 km da loja; senão ignora e vale o endereço digitado. Rota, QR e link do entregador usam esse ponto sem geocodificar;
+  o detalhe do pedido mostra "Localização enviada pelo cliente" e o mapa abre no ponto exato.
 - **Localização dos endereços**: sem configuração usa o OpenStreetMap (gratuito, 1 consulta por segundo, pode cair só na rua
   ou no bairro: aparece "local aproximado"). Com `GOOGLE_MAPS_API_KEY` (Geocoding API) na API, usa o Google, mais preciso.
   `GEOCODER=off` desliga. O ponto fica salvo no pedido (`orders.delivery_location` e `delivery_location_source`).

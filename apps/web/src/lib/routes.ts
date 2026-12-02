@@ -10,7 +10,8 @@ export interface StopAddress {
   zipCode?: string | null;
 }
 
-export type LocationSource = 'geocoded' | 'approximate' | 'manual' | null;
+/** gps = enviado pelo cliente no catálogo ("estou no endereço de entrega"), o mais preciso */
+export type LocationSource = 'geocoded' | 'approximate' | 'manual' | 'gps' | null;
 
 export interface Point {
   lat: number;

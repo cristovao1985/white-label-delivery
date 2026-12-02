@@ -98,7 +98,7 @@ export class RoutingService {
         deliveryAddress: o.deliveryAddress as Address | null,
         lat: o.lat,
         lng: o.lng,
-        locationSource: o.deliveryLocationSource as 'geocoded' | 'approximate' | 'manual' | null,
+        locationSource: o.deliveryLocationSource as 'geocoded' | 'approximate' | 'manual' | 'gps' | null,
       })),
       distanceKm: km(false),
       roundTripKm: km(true),

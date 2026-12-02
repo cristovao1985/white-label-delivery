@@ -59,6 +59,10 @@ export interface BoardOrder {
 }
 
 export interface OrderDetail extends BoardOrder {
+  /** ponto de entrega no mapa e de onde veio (gps = enviado pelo cliente no catálogo) */
+  locationSource?: 'geocoded' | 'approximate' | 'manual' | 'gps' | null;
+  deliveryLat?: number | null;
+  deliveryLng?: number | null;
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedByName: string | null }[];
 }
 

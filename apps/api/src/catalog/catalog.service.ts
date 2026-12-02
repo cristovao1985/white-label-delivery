@@ -415,6 +415,20 @@ export class CatalogService {
 
       await insertOrderItems(trx, tenant.id, order.id, cart.items);
 
+      // "Estou no endereço de entrega": o GPS do cliente vira o ponto da rota (mais preciso que localizar o endereço).
+      // Ignorado se impreciso ou longe da loja (ex.: pediu de outro lugar para entregar em casa).
+      const a = dto.type === 'delivery' ? dto.address : undefined;
+      if (a?.latitude != null && a.longitude != null && (a.accuracyM == null || a.accuracyM <= 500)) {
+        await sql`
+          UPDATE orders o
+             SET delivery_location = ST_SetSRID(ST_MakePoint(${a.longitude}, ${a.latitude}), 4326)::geography,
+                 delivery_location_source = 'gps'
+            FROM stores s
+           WHERE o.id = ${order.id}
+             AND s.id = o.store_id
+             AND ST_DWithin(s.location, ST_SetSRID(ST_MakePoint(${a.longitude}, ${a.latitude}), 4326)::geography, 60000)`.execute(trx);
+      }
+
       return { id: order.id, number: order.number, totalCents };
     });
   }

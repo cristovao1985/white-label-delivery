@@ -5,6 +5,8 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsLatitude,
+  IsLongitude,
   IsOptional,
   IsString,
   IsUUID,
@@ -50,6 +52,11 @@ export class AddressDto {
   @IsOptional() @IsString() @MaxLength(80) complement?: string;
   @IsOptional() @IsString() @MaxLength(120) reference?: string;
   @IsUUID() neighborhoodId: string;
+  /** "Estou no endereço de entrega": GPS do celular do cliente (opcional, só para a rota do entregador) */
+  @IsOptional() @IsLatitude() latitude?: number;
+  @IsOptional() @IsLongitude() longitude?: number;
+  /** precisão informada pelo celular, em metros */
+  @IsOptional() @IsInt() @Min(0) @Max(100000) accuracyM?: number;
 }
 
 export class PlaceOrderDto {

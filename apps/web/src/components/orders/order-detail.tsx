@@ -197,12 +197,21 @@ export function OrderDetailModal({
                   </>
                 )}
                 <br />
+                {order.locationSource === 'gps' && (
+                  <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                    📍 Localização enviada pelo cliente
+                  </span>
+                )}
+                {order.locationSource === 'gps' && <br />}
                 <a
                   className="text-xs text-brand hover:underline"
                   target="_blank"
                   rel="noreferrer"
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                    `${order.deliveryAddress.street}, ${order.deliveryAddress.number}, ${order.deliveryAddress.neighborhood}, ${order.deliveryAddress.city}`,
+                    // ponto exato quando há (GPS do cliente ou ajustado pela loja); senão, pelo texto do endereço
+                    order.deliveryLat != null && order.deliveryLng != null && (order.locationSource === 'gps' || order.locationSource === 'manual')
+                      ? `${order.deliveryLat},${order.deliveryLng}`
+                      : `${order.deliveryAddress.street}, ${order.deliveryAddress.number}, ${order.deliveryAddress.neighborhood}, ${order.deliveryAddress.city}`,
                   )}`}
                 >
                   Abrir no mapa
