@@ -5,7 +5,8 @@ import { CreateStoreDto, OpeningHourDto } from '../stores/stores.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-export const SEGMENTS = ['Pizzaria', 'Hamburgueria', 'Açaí e sorvetes', 'Restaurante', 'Lanchonete', 'Japonês', 'Mercado', 'Bebidas', 'Outro'] as const;
+/** Segmento: texto livre (o painel sugere uma lista, mas dá para digitar qualquer um). */
+const segment = { message: 'Segmento: de 2 a 60 letras' };
 export const REQUEST_STATUSES = ['new', 'contacted', 'approved', 'rejected'] as const;
 
 /** Formulário "Quero usar" da landing page. */
@@ -16,7 +17,7 @@ export class SignupRequestDto {
   @Transform(trim) @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe um telefone com DDD' }) phone: string;
   @Transform(trim) @IsString() @Length(2, 80) city: string;
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value)) @Matches(/^[A-Z]{2}$/, { message: 'UF inválida' }) state: string;
-  @IsIn(SEGMENTS) segment: string;
+  @Transform(trim) @IsString() @Length(2, 60, segment) segment: string;
   @IsInt() @Min(1) @Max(1000) storesCount: number;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) message?: string;
   /** armadilha para robôs: campo escondido que pessoas não preenchem */
@@ -54,7 +55,7 @@ export class CreateClientDto {
   // empresa
   @Transform(trim) @IsString() @Length(2, 120) businessName: string;
   @Matches(SLUG_REGEX, { message: 'Endereço: use letras minúsculas, números e hífen' }) slug: string;
-  @IsIn(SEGMENTS) segment: string;
+  @Transform(trim) @IsString() @Length(2, 60, segment) segment: string;
   @Transform(trim) @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe um telefone com DDD' }) phone: string;
 
   // dono

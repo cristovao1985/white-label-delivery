@@ -18,7 +18,38 @@ export const PLATFORM_INK = '#111111';
 /** Variáveis CSS da marca da plataforma (as lojas continuam com as cores de cada cliente). */
 export const platformStyle = { '--brand-primary': PLATFORM_COLOR, '--brand-contrast': PLATFORM_INK } as Record<string, string>;
 
-export const SEGMENTS = ['Pizzaria', 'Hamburgueria', 'Açaí e sorvetes', 'Restaurante', 'Lanchonete', 'Japonês', 'Mercado', 'Bebidas', 'Outro'] as const;
+/** Sugestões de segmento (o campo aceita qualquer texto). */
+export const SEGMENTS = [
+  'Pizzaria',
+  'Hamburgueria',
+  'Lanchonete',
+  'Restaurante',
+  'Marmitaria',
+  'Açaí e sorvetes',
+  'Japonês e sushi',
+  'Comida árabe',
+  'Comida mexicana',
+  'Churrascaria e espetinho',
+  'Pastelaria',
+  'Salgados',
+  'Tapiocaria',
+  'Creperia',
+  'Padaria',
+  'Doceria e confeitaria',
+  'Cafeteria',
+  'Bar e petiscos',
+  'Comida saudável',
+  'Mercado',
+  'Hortifrúti',
+  'Açougue',
+  'Bebidas e adega',
+  'Conveniência',
+  'Gás e água',
+  'Farmácia',
+  'Pet shop',
+  'Floricultura',
+  'Outro',
+];
 
 export const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
 

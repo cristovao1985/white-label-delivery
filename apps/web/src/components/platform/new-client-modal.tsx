@@ -147,11 +147,12 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
             />
           </Field>
           <Field label="Segmento" className="sm:col-span-3">
-            <select value={client.segment} onChange={set('segment')} className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm">
+            <Input value={client.segment} onChange={set('segment')} list="segmentos" placeholder="Escolha ou digite, ex.: Pizzaria" />
+            <datalist id="segmentos">
               {SEGMENTS.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s} />
               ))}
-            </select>
+            </datalist>
           </Field>
           <Field label="WhatsApp do responsável" className="sm:col-span-3">
             <Input value={client.phone} onChange={set('phone')} inputMode="tel" placeholder="(87) 99999-0000" />

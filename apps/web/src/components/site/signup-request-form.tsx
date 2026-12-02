@@ -80,14 +80,12 @@ export function SignupRequestForm() {
       </div>
       <div className="grid grid-cols-[1fr_6rem] gap-3">
         <Field label="Segmento">
-          <Select required value={form.segment} onChange={set('segment')}>
-            <option value="" disabled>
-              Escolha…
-            </option>
+          <Input required minLength={2} maxLength={60} value={form.segment} onChange={set('segment')} list="segmentos-cadastro" placeholder="Escolha ou digite" />
+          <datalist id="segmentos-cadastro">
             {SEGMENTS.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s} />
             ))}
-          </Select>
+          </datalist>
         </Field>
         <Field label="Lojas">
           <Input type="number" min={1} max={1000} value={form.storesCount} onChange={set('storesCount')} />
