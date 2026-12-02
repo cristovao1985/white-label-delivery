@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NewClientModal } from '@/components/platform/new-client-modal';
@@ -66,6 +67,9 @@ export default function PlatformPage() {
                 {t.id === 'requests' && (data?.counts.new ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-brand px-1.5 text-xs text-brand-contrast">{data?.counts.new}</span>}
               </button>
             ))}
+            <Link href="/plataforma/vendas" className="rounded-lg px-3 py-1.5 text-sm text-white/70 hover:bg-white/10">
+              Kit de vendas
+            </Link>
           </nav>
           <span className="ml-auto hidden text-sm text-white/60 sm:block">{admin?.name}</span>
           <button

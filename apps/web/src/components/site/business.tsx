@@ -1,0 +1,248 @@
+import {
+  BarChart3,
+  Bike,
+  CheckCircle2,
+  Globe,
+  ImageIcon,
+  LayoutDashboard,
+  ListOrdered,
+  MapPinned,
+  Plug,
+  Printer,
+  QrCode,
+  Route,
+  Search,
+  Smartphone,
+  TicketPercent,
+  UtensilsCrossed,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * Conteúdo comercial da plataforma (módulos, passos e ilustrações), usado na landing "Para empresas"
+ * e no material de vendas do super admin. Edite aqui e os dois mudam juntos.
+ */
+
+export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: string }[] = [
+  {
+    icon: Globe,
+    title: 'Catálogo online com a sua marca',
+    text: 'Seu logo, suas cores e seu endereço: suamarca.com.br ou um subdomínio pronto. Entrega, retirada e pedido na mesa.',
+  },
+  {
+    icon: UtensilsCrossed,
+    title: 'Cardápio completo',
+    text: 'Complementos obrigatórios e opcionais, tamanhos e sabores com meio a meio (pizza, açaí, bebidas), fotos e preços colados do Excel.',
+  },
+  {
+    icon: LayoutDashboard,
+    title: 'Quadro de pedidos ao vivo',
+    text: 'Pedido, Fazendo, Entrega e Concluído. Arrastar entre colunas, comanda impressa na térmica e aviso de pedido novo em qualquer tela.',
+  },
+  {
+    icon: TicketPercent,
+    title: 'Cupons de desconto',
+    text: 'Percentual, valor fixo ou frete grátis. Pedido mínimo, validade, limite por cliente e só no primeiro pedido.',
+  },
+  {
+    icon: ImageIcon,
+    title: 'Artes para redes sociais',
+    text: 'Produto em destaque, promoção, cupom e frete grátis com a sua marca, prontos para Instagram, Facebook e WhatsApp.',
+    badge: 'Novo',
+  },
+  {
+    icon: Plug,
+    title: 'Todos os canais num quadro',
+    text: 'Pedidos do site, WhatsApp, telefone e balcão juntos. Os do iFood e outros apps o atendente lança em segundos.',
+  },
+  {
+    icon: Route,
+    title: 'Rota de entrega organizada',
+    text: 'Ordem mais curta das entregas, você define quem recebe primeiro e imprime a rota para o motoboy. Comanda com QR que abre o mapa.',
+    badge: 'Novo',
+  },
+  {
+    icon: Bike,
+    title: 'Entregadores e acerto',
+    text: 'Quem levou cada pedido, taxa por entrega, diária ou 100% da taxa. Acerto no fim do dia ou do mês, sem planilha.',
+  },
+  {
+    icon: MapPinned,
+    title: 'Várias lojas e áreas de entrega',
+    text: 'Horários que viram a madrugada, bairros com taxa e tempo próprios, loja pausada com um clique.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Relatórios que respondem',
+    text: 'Quanto vendi hoje, evolução por dia, horários de pico, dias mais fortes, mais vendidos e o resultado de cada cupom.',
+  },
+  {
+    icon: Search,
+    title: 'Vitrine no marketplace',
+    text: 'Se quiser, sua loja aparece na busca da cidade: clientes acham você pelo nome ou pelo produto.',
+  },
+  {
+    icon: Smartphone,
+    title: 'Tudo pelo celular',
+    text: 'Catálogo e painel funcionam no celular, no tablet e no computador, sem instalar nada.',
+  },
+];
+
+export const STEPS = [
+  { title: 'Solicite acesso', text: 'Preencha o formulário. Não precisa de cartão nem de contrato para conversar.' },
+  { title: 'Montamos com você', text: 'Criamos sua conta, configuramos sua marca e ajudamos a subir o cardápio.' },
+  { title: 'Divulgue e venda', text: 'Compartilhe seu link no Instagram e no WhatsApp e acompanhe os pedidos ao vivo.' },
+];
+
+
+/** Prévia ilustrativa do quadro de pedidos (só visual). */
+export function BoardPreview() {
+  const cols = [
+    { title: 'Pedido', tone: 'bg-amber-50 ring-amber-200', cards: [['#128', 'Pizza Grande · ½ Calabresa ½ Frango', 'iFood'], ['#129', '2× X-Bacon · Coca 2 L', 'Catálogo']] },
+    { title: 'Fazendo', tone: 'bg-sky-50 ring-sky-200', cards: [['#126', 'Açaí 500 ml · Granola', 'WhatsApp']] },
+    { title: 'Entrega', tone: 'bg-emerald-50 ring-emerald-200', cards: [['#124', 'Combo Família', 'Balcão']] },
+  ];
+  return (
+    <div aria-hidden className="rounded-2xl bg-zinc-900 p-3 shadow-2xl ring-1 ring-zinc-800 sm:p-4">
+      <div className="mb-3 flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
+        <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
+        <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />
+        <span className="ml-3 flex items-center gap-1.5 text-[11px] text-emerald-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ao vivo
+        </span>
+        <span className="ml-auto rounded bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">Hoje: 42 pedidos · R$ 2.380</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {cols.map((c) => (
+          <div key={c.title} className="rounded-xl bg-zinc-800/80 p-2">
+            <p className="mb-2 text-[11px] font-semibold text-zinc-300">{c.title}</p>
+            <div className="flex flex-col gap-2">
+              {c.cards.map(([n, item, origin]) => (
+                <div key={n} className={`rounded-lg p-2 ring-1 ${c.tone}`}>
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-800">
+                    {n}
+                    <span className="rounded bg-white/80 px-1 text-[9px] font-medium text-zinc-600">{origin}</span>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-tight text-zinc-600">{item}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Prévia ilustrativa da rota impressa e da página do entregador (só visual, dados fictícios). */
+export function RoutePreview() {
+  const stops = [
+    ['Rua das Flores, 120', 'Centro', 'Cobrar R$ 48,90 · troco p/ 100'],
+    ['Av. Brasil, 845', 'São José', 'Já pago (Pix)'],
+    ['Rua Sete, 33', 'Boa Vista', 'Cobrar R$ 62,00 no cartão'],
+  ];
+  return (
+    <div aria-hidden className="relative mx-auto flex w-full max-w-md items-start justify-center gap-4 py-4">
+      {/* folha da rota (80 mm) */}
+      <div className="w-56 shrink-0 rotate-[-2deg] bg-white p-4 font-mono text-[10px] leading-snug text-zinc-900 shadow-2xl ring-1 ring-zinc-200">
+        <p className="text-center text-sm font-black">ROTA DE ENTREGA</p>
+        <p className="text-center text-zinc-600">Bella Pizza · João · 19:40</p>
+        <p className="my-2 border-y border-dashed border-zinc-400 py-1 text-center font-bold">3 entregas · cobrar R$ 110,90</p>
+        {stops.map(([street, hood, pay], i) => (
+          <div key={street} className="border-b border-dashed border-zinc-300 py-1.5">
+            <p className="flex items-center gap-1.5 font-bold">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[9px] text-white">{i + 1}</span>
+              {street}
+              <span className="ml-auto h-3 w-3 shrink-0 border border-zinc-900" />
+            </p>
+            <p className="pl-5 text-zinc-600">{hood}</p>
+            <p className="pl-5 font-bold">{pay}</p>
+          </div>
+        ))}
+        <span className="mx-auto mt-2 grid h-12 w-12 grid-cols-4 gap-0.5 bg-white p-0.5 ring-1 ring-zinc-300">
+          {Array.from({ length: 16 }, (_, i) => (
+            <span key={i} className={[0, 3, 5, 6, 9, 10, 12, 15].includes(i) ? 'bg-zinc-900' : 'bg-white'} />
+          ))}
+        </span>
+      </div>
+      {/* página do entregador no celular */}
+      <div className="mt-10 hidden w-44 shrink-0 flex-col gap-2 rounded-[1.4rem] bg-zinc-100 p-2 shadow-2xl ring-8 ring-zinc-900 sm:flex">
+        <div className="rounded-lg bg-[#c62828] px-2 py-1.5 text-[10px] font-semibold text-white">Rota de João · 1 de 3 entregues</div>
+        <div className="rounded-xl bg-white p-2 text-[10px] shadow-sm">
+          <p className="font-semibold text-zinc-900">2 · Av. Brasil, 845</p>
+          <p className="text-zinc-500">São José</p>
+          <p className="mt-1 rounded bg-emerald-50 px-1.5 py-1 font-semibold text-emerald-800">Já pago: não cobrar</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-1 text-center font-medium text-white">
+            <span className="rounded bg-zinc-900 py-1">Maps</span>
+            <span className="rounded bg-sky-600 py-1">Waze</span>
+          </div>
+          <p className="mt-1 rounded bg-emerald-600 py-1 text-center font-semibold text-white">✓ Entreguei</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const ROUTE_POINTS: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: Route, title: 'Ordem mais curta', text: 'Ao juntar pedidos, o sistema calcula o caminho saindo da loja e mostra quantos km economizou.' },
+  { icon: ListOrdered, title: 'Você decide quem recebe primeiro', text: 'Mude a ordem com um toque. Se o motoboy já está na rua, as novas entregas entram na mesma rota.' },
+  { icon: Printer, title: 'Rota impressa', text: 'Folha numerada com endereço, referência, telefone, valor a cobrar e troco, pronta para a térmica.' },
+  { icon: QrCode, title: 'QR na comanda', text: 'O entregador aponta a câmera e abre o endereço no Google Maps ou no Waze, com o valor a cobrar.' },
+  { icon: CheckCircle2, title: '"Entreguei" pelo celular', text: 'A rota vai pelo WhatsApp. Cada entrega confirmada pelo motoboy conclui o pedido no seu quadro.' },
+];
+
+/** Ilustração (só visual): arte de stories gerada pelo Divulgar + cupom aplicado na sacola. */
+export function GrowthPreview() {
+  return (
+    <div aria-hidden className="relative mx-auto flex w-full max-w-md items-end justify-center gap-4 py-4">
+      {/* arte de stories de uma pizzaria fictícia (a marca é a da loja, não a nossa) */}
+      <div className="flex aspect-[9/16] w-52 shrink-0 flex-col justify-between rounded-[1.6rem] bg-[#c62828] p-4 text-white shadow-2xl ring-8 ring-zinc-900">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-sm font-black text-[#c62828]">B</span>
+          <span className="text-xs font-semibold">Bella Pizza</span>
+        </div>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-lg font-black leading-tight">Ganhe R$ 10 no seu primeiro pedido</p>
+          <div className="w-full rounded-xl border-2 border-dashed border-[#5d0f0f] bg-white px-2 py-3 text-zinc-900">
+            <p className="text-[9px] font-bold tracking-[0.2em] text-zinc-500">USE O CUPOM</p>
+            <p className="text-xl font-black">PRIMEIRA10</p>
+          </div>
+          <p className="text-[10px] opacity-90">Válido até 31/12</p>
+        </div>
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-xs font-black">Peça pelo link</p>
+            <p className="text-[9px] opacity-80">bellapizza.com.br</p>
+          </div>
+          <span className="grid h-10 w-10 grid-cols-3 gap-0.5 rounded bg-white p-1">
+            {Array.from({ length: 9 }, (_, i) => (
+              <span key={i} className={i % 2 ? 'bg-white' : 'bg-zinc-900'} />
+            ))}
+          </span>
+        </div>
+      </div>
+      {/* cupom aplicado na finalização */}
+      <div className="mb-8 hidden w-48 shrink-0 rounded-2xl bg-white p-3 text-xs shadow-xl ring-1 ring-zinc-200 sm:block">
+        <p className="mb-2 font-semibold text-zinc-900">Finalizar pedido</p>
+        <div className="mb-2 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5">
+          <p className="font-semibold text-zinc-900">PRIMEIRA10 · <span className="font-normal text-emerald-700">− R$ 10,00</span></p>
+          <p className="text-[10px] text-zinc-500">Cupom aplicado</p>
+        </div>
+        <div className="flex justify-between text-zinc-500">
+          <span>Subtotal</span>
+          <span>R$ 59,90</span>
+        </div>
+        <div className="flex justify-between text-emerald-700">
+          <span>Desconto</span>
+          <span>− R$ 10,00</span>
+        </div>
+        <div className="mt-1 flex justify-between font-semibold text-zinc-900">
+          <span>Total</span>
+          <span>R$ 49,90</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+

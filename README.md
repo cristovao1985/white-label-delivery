@@ -396,6 +396,21 @@ Rotas: `POST /api/public/signup-requests`, `GET /api/public/marketplace/cities`,
 `GET /api/public/marketplace/stores?city=&state=&q=`, `POST /api/platform/auth/login`, `GET/PATCH /api/platform/signup-requests`,
 `POST /api/platform/signup-requests/:id/approve`, `GET /api/platform/tenants`, `PATCH /api/platform/tenants/:id`.
 
+## Kit de vendas (super admin)
+
+Plataforma → **Kit de vendas** (`/plataforma/vendas`, só com o token da plataforma). Os dados ficam salvos no navegador
+(`oxe.sales.config`), nada vai para o banco.
+
+- **Formulário**: empresa e contato da proposta, mensalidade, implantação, teste grátis, validade, o que está incluído,
+  conta de economia (pedidos/mês, ticket, comissão do app e % que passa para o canal próprio) e o contato do vendedor.
+- **Apresentação em PDF** (`components/sales/sales-deck.tsx`): 10 páginas A4 — capa personalizada, o desafio (comissão),
+  a solução, módulos, operação, entregas, marketing, a conta (quanto sobra), investimento e próximo passo com QR do WhatsApp.
+  **Baixar PDF** imprime só as páginas (Salvar como PDF, com gráficos de plano de fundo).
+- **Imagens para redes** (`POST /api/vendas/imagem`, confere o token da plataforma): Módulos, Sem comissão, Sua marca,
+  Rotas de entrega e Convite, em feed 1080×1350 ou stories 1080×1920, com o contato e QR do vendedor.
+- **Mensagem de abordagem** pronta para copiar ou abrir no WhatsApp do contato.
+- Módulos, passos e ilustrações vêm de `components/site/business.tsx`, o mesmo conteúdo da landing.
+
 ## Loja de demonstração (vídeos e apresentações)
 
 `pnpm demo:store` (`apps/api/scripts/demo-store.mjs`) cria pela API a **Forno & Brasa Pizzaria** (fictícia, Arcoverde/PE):
