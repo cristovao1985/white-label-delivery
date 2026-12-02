@@ -11,11 +11,11 @@ import { brl, num, savings, whatsappDigits, type SalesConfig } from '@/lib/sales
 /**
  * POST /api/vendas/imagem → PNG para atrair empresas (Instagram, status do WhatsApp).
  * Só o super admin: o token da plataforma é conferido na API.
- * Corpo: { template, format: 'feed' | 'story', config: SalesConfig }
+ * Corpo: { template, format: 'feed' | 'story', config: SalesConfig, custom?: CustomArt (modelo 'livre') }
  */
 const API = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
-const SALES_TEMPLATES = ['modulos', 'comissao', 'marca', 'rotas', 'convite'] as const;
+const SALES_TEMPLATES = ['modulos', 'comissao', 'marca', 'rotas', 'convite', 'livre'] as const;
 type Template = (typeof SALES_TEMPLATES)[number];
 
 const Y = '#FFCC00';
@@ -39,13 +39,14 @@ function Logo({ dark = false, size = 44 }: { dark?: boolean; size?: number }) {
   );
 }
 
-function Footer({ x, color }: { x: Ctx; color: string }) {
+/** Rodapé: nome (ou o texto do rodapé da arte livre), contato e QR do WhatsApp. */
+function Footer({ x, color, title }: { x: Ctx; color: string; title?: string }) {
   const { c } = x;
   const line = [c.sellerWhatsapp.trim() && `WhatsApp ${c.sellerWhatsapp.trim()}`, c.sellerInstagram.trim()].filter(Boolean).join('  ·  ');
   return (
     <div style={flex({ alignItems: 'center', justifyContent: 'space-between', gap: 24 })}>
       <div style={flex({ flexDirection: 'column', gap: 6, flex: 1 })}>
-        <div style={flex({ fontSize: 34, fontWeight: 900, color })}>{c.sellerName.trim() || PLATFORM_NAME}</div>
+        <div style={flex({ fontSize: 34, fontWeight: 900, color, lineHeight: 1.2 })}>{title ?? (c.sellerName.trim() || PLATFORM_NAME)}</div>
         {line && <div style={flex({ fontSize: 26, color, opacity: 0.8 })}>{line}</div>}
       </div>
       {x.qr && (
@@ -206,6 +207,55 @@ function Invite({ x }: { x: Ctx }) {
   );
 }
 
+/** Arte com texto livre: título, corpo (linhas com "-" viram itens com check) e rodapé. */
+export interface CustomArt {
+  title: string;
+  body: string;
+  footer: string;
+  theme: 'amarelo' | 'preto' | 'branco';
+}
+
+const THEMES = {
+  amarelo: { bg: Y, ink: INK, darkLogo: true },
+  preto: { bg: INK, ink: '#ffffff', darkLogo: false },
+  branco: { bg: '#ffffff', ink: INK, darkLogo: true },
+} as const;
+
+function Custom({ x, art }: { x: Ctx; art: CustomArt }) {
+  const t = THEMES[art.theme] ?? THEMES.amarelo;
+  const title = art.title.trim();
+  // título encolhe quando é longo, para caber sem cortar
+  const base = x.story ? 104 : 84;
+  const titleSize = title.length > 90 ? base * 0.62 : title.length > 60 ? base * 0.75 : title.length > 35 ? base * 0.88 : base;
+  const lines = art.body.split('\n').map((l) => l.trim()).filter(Boolean);
+  const textSize = (x.story ? 42 : 36) * (art.body.length > 320 ? 0.8 : 1);
+  return (
+    <Frame x={x} bg={t.bg}>
+      <Logo dark={t.darkLogo} />
+      <div style={flex({ flexDirection: 'column', gap: x.story ? 40 : 28 })}>
+        {title && <div style={flex({ fontSize: titleSize, fontWeight: 900, color: t.ink, lineHeight: 1.04 })}>{title}</div>}
+        {lines.length > 0 && (
+          <div style={flex({ flexDirection: 'column', gap: x.story ? 26 : 18 })}>
+            {lines.map((l, i) => {
+              const item = /^[-•*]\s*/.test(l);
+              const text = l.replace(/^[-•*]\s*/, '');
+              return item ? (
+                <div key={i} style={flex({ alignItems: 'center', gap: 20 })}>
+                  <Check color={art.theme === 'amarelo' ? Y : INK} bg={art.theme === 'amarelo' ? INK : Y} />
+                  <div style={flex({ fontSize: textSize, fontWeight: 700, color: t.ink, lineHeight: 1.2 })}>{text}</div>
+                </div>
+              ) : (
+                <div key={i} style={flex({ fontSize: textSize, fontWeight: 400, color: t.ink, lineHeight: 1.3 })}>{text}</div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <Footer x={x} color={t.ink} title={art.footer.trim() || undefined} />
+    </Frame>
+  );
+}
+
 const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
 
 export async function POST(req: Request) {
@@ -214,7 +264,7 @@ export async function POST(req: Request) {
   const me = await fetch(`${API}/platform/auth/me`, { headers: { authorization: auth } }).catch(() => null);
   if (!me?.ok) return new Response('Não autorizado', { status: 401 });
 
-  let body: { template?: string; format?: string; config?: Partial<SalesConfig> };
+  let body: { template?: string; format?: string; config?: Partial<SalesConfig>; custom?: Partial<CustomArt> };
   try {
     body = await req.json();
   } catch {
@@ -231,7 +281,14 @@ export async function POST(req: Request) {
   const W = 1080;
   const H = story ? 1920 : 1350; // feed vertical 4:5 (ocupa mais tela no Instagram)
   const x: Ctx = { c, story, W, H, qr };
+  const cu = body.custom ?? {};
+  const custom: CustomArt = {
+    title: clip(cu.title, 140),
+    body: clip(cu.body, 600),
+    footer: clip(cu.footer, 80),
+    theme: cu.theme === 'preto' || cu.theme === 'branco' ? cu.theme : 'amarelo',
+  };
   const art =
-    template === 'comissao' ? <Commission x={x} /> : template === 'marca' ? <Brand x={x} /> : template === 'rotas' ? <Routes x={x} /> : template === 'convite' ? <Invite x={x} /> : <Modules x={x} />;
+    template === 'livre' ? <Custom x={x} art={custom} /> : template === 'comissao' ? <Commission x={x} /> : template === 'marca' ? <Brand x={x} /> : template === 'rotas' ? <Routes x={x} /> : template === 'convite' ? <Invite x={x} /> : <Modules x={x} />;
   return new ImageResponse(art, { width: W, height: H, fonts: await loadOgFonts() });
 }
