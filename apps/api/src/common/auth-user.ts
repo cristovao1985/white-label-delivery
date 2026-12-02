@@ -10,6 +10,8 @@ export interface AuthUser {
   supportAdminId?: string;
   /** senha de primeiro acesso: só pode trocar a senha até fazer isso */
   mustChangePassword?: boolean;
+  /** "Manter conectado neste aparelho": a sessão dura mais */
+  remember?: boolean;
 }
 
 export const CurrentUser = createParamDecorator(

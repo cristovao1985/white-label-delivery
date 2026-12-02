@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
 
@@ -11,6 +11,8 @@ export class LoginDto {
   /** versões antigas do painel mandam o login neste campo */
   @IsOptional() @IsString() @MaxLength(200) email?: string;
   @IsString() password: string;
+  /** "Manter conectado neste aparelho": sessão de 60 dias (senão, 12 horas) */
+  @IsOptional() @IsBoolean() remember?: boolean;
 }
 
 export class ForgotPasswordDto {

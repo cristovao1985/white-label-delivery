@@ -40,7 +40,7 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Credenciais inválidas');
     }
-    return this.issueToken(user.id, tenant.id, user.role as UserRole, user.mustChangePassword);
+    return this.issueToken(user.id, tenant.id, user.role as UserRole, user.mustChangePassword, dto.remember);
   }
 
   // ------------------------------------------------------ esqueci minha senha
@@ -110,11 +110,16 @@ export class AuthService {
       await trx.updateTable('users').set({ passwordHash: await bcrypt.hash(dto.newPassword, 10), mustChangePassword: false }).where('id', '=', user.userId).execute();
     });
     // token novo, já sem a trava de senha de primeiro acesso
-    return { ok: true, ...(await this.issueToken(user.userId, user.tenantId, user.role)) };
+    return { ok: true, ...(await this.issueToken(user.userId, user.tenantId, user.role, false, user.remember)) };
   }
 
-  private async issueToken(userId: string, tenantId: string, role: UserRole, mustChangePassword = false) {
-    const accessToken = await this.jwt.signAsync({ sub: userId, tid: tenantId, role, ...(mustChangePassword ? { pwc: true } : {}) });
+  /**
+   * Sessão do painel: 60 dias com "Manter conectado", 12 horas sem.
+   * Sem a escolha (versões antigas do painel, link de senha), fica o padrão de 7 dias.
+   */
+  private async issueToken(userId: string, tenantId: string, role: UserRole, mustChangePassword = false, remember?: boolean) {
+    const expiresIn = remember === undefined ? '7d' : remember ? '60d' : '12h';
+    const accessToken = await this.jwt.signAsync({ sub: userId, tid: tenantId, role, ...(mustChangePassword ? { pwc: true } : {}), ...(remember ? { rem: true } : {}) }, { expiresIn });
     return { accessToken, tenantId, role, mustChangePassword };
   }
 }

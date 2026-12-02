@@ -16,9 +16,9 @@ export class JwtAuthGuard implements CanActivate {
     if (type !== 'Bearer' || !token) throw new UnauthorizedException();
 
     try {
-      const payload = await this.jwt.verifyAsync<{ sub: string; tid?: string; role: UserRole; scope?: string; imp?: string; pwc?: boolean }>(token);
+      const payload = await this.jwt.verifyAsync<{ sub: string; tid?: string; role: UserRole; scope?: string; imp?: string; pwc?: boolean; rem?: boolean }>(token);
       if (!payload.tid || payload.scope) throw new Error('token sem cliente');
-      const user: AuthUser = { userId: payload.sub, tenantId: payload.tid!, role: payload.role, ...(payload.imp ? { supportAdminId: payload.imp } : {}), ...(payload.pwc ? { mustChangePassword: true } : {}) };
+      const user: AuthUser = { userId: payload.sub, tenantId: payload.tid!, role: payload.role, ...(payload.imp ? { supportAdminId: payload.imp } : {}), ...(payload.pwc ? { mustChangePassword: true } : {}), ...(payload.rem ? { remember: true } : {}) };
       req.user = user;
     } catch {
       throw new UnauthorizedException();
