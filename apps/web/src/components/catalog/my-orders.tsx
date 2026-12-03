@@ -111,26 +111,29 @@ export function MyOrdersSheet({
           const active = isActive(o);
           const here = o.storeSlug === storeSlug;
           return (
-            <li key={o.id} className="flex flex-col gap-2 px-5 py-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold">
-                    #{o.number} <span className="font-normal text-zinc-500">· {when(o.placedAt)}</span>
-                  </div>
-                  <div className="text-xs text-zinc-500">{o.storeName}</div>
-                </div>
+            <li key={o.id} className="flex min-w-0 flex-col gap-2 px-4 py-4 sm:px-5">
+              {/* número + status; data e loja embaixo (nome longo não empurra nada) */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="text-sm font-semibold">Pedido #{o.number}</span>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                     active ? 'bg-brand text-brand-contrast' : o.status === 'cancelled' ? 'bg-red-50 text-red-700' : 'bg-zinc-100 text-zinc-600'
                   }`}
                 >
                   {statusText(o)}
                 </span>
               </div>
-              <p className="line-clamp-2 text-sm text-zinc-700">{o.summary}</p>
-              <div className="flex items-center gap-2">
-                <span className="mr-auto text-sm font-semibold">{formatBRL(o.totalCents)}</span>
-                <Link href={`${base}/pedido/${o.id}`} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium">
+              <div className="-mt-1 truncate text-xs text-zinc-500">
+                {when(o.placedAt)} · {o.storeName}
+              </div>
+              <p className="line-clamp-2 break-words text-sm text-zinc-700">{o.summary}</p>
+              <div className="text-sm font-semibold">{formatBRL(o.totalCents)}</div>
+              {/* botões dividem a largura: nunca passam da tela, nem com fonte grande */}
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href={`${base}/pedido/${o.id}`}
+                  className={`flex items-center justify-center rounded-lg border border-zinc-300 px-2 py-2 text-center text-sm font-medium ${o.lines.length ? '' : 'col-span-2'}`}
+                >
                   {active ? 'Acompanhar' : 'Ver pedido'}
                 </Link>
                 {o.lines.length > 0 &&
@@ -139,12 +142,15 @@ export function MyOrdersSheet({
                       onClick={() => onReorder(o)}
                       disabled={!canOrder}
                       title={canOrder ? undefined : 'A loja está fechada agora'}
-                      className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-brand-contrast disabled:opacity-50"
+                      className="rounded-lg bg-brand px-2 py-2 text-sm font-medium text-brand-contrast disabled:opacity-50"
                     >
                       Pedir de novo
                     </button>
                   ) : (
-                    <a href={`${base}/${o.storeSlug}`} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-brand-contrast">
+                    <a
+                      href={`${base}/${o.storeSlug}`}
+                      className="flex items-center justify-center rounded-lg bg-brand px-2 py-2 text-center text-sm font-medium text-brand-contrast"
+                    >
                       Ir à loja
                     </a>
                   ))}
