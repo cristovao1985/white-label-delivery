@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Unauthor
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../db/database.service';
-import { ALLOW_PENDING_PASSWORD, AuthUser, ROLES_KEY, UserRole } from '../common/auth-user';
+import { ALLOW_PENDING_PASSWORD, AuthUser, KITCHEN_OK, ROLES_KEY, UserRole } from '../common/auth-user';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -45,7 +45,16 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (roles?.length && !roles.includes(req.user.role)) throw new ForbiddenException();
+    if (roles?.length && !roles.includes(req.user.role)) throw new ForbiddenException('Seu perfil não tem acesso a esta função');
+    // cozinha: só o que for liberado de propósito (ver e imprimir pedidos, trocar a própria senha)
+    if (
+      req.user.role === 'kitchen' &&
+      !roles?.includes('kitchen') &&
+      !this.reflector.getAllAndOverride<boolean>(KITCHEN_OK, [ctx.getHandler(), ctx.getClass()]) &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_PASSWORD, [ctx.getHandler(), ctx.getClass()])
+    ) {
+      throw new ForbiddenException('A cozinha só vê e imprime os pedidos');
+    }
     return true;
   }
 }

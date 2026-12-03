@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ListView, NowView, ReportView } from '@/components/deliveries/views';
 import { Alert, Select } from '@/components/ui';
+import { useCan } from '@/lib/permissions';
 import { api, type StoreSummary } from '@/lib/api';
 
 const TABS = [
@@ -16,6 +17,9 @@ export default function CouriersPage() {
   const [stores, setStores] = useState<StoreSummary[] | null>(null);
   const [storeId, setStoreId] = useState('');
   const [tab, setTab] = useState<Tab>('agora');
+  // atendente chama entregador (Agora); acerto e cadastro são do gerente
+  const canManage = useCan()('couriers.manage');
+  const tabs = TABS.filter((t) => t.id === 'agora' || canManage);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -46,7 +50,7 @@ export default function CouriersPage() {
         )}
       </header>
       <nav className="flex gap-1 border-b border-zinc-200">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}

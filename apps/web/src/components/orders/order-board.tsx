@@ -5,6 +5,7 @@ import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispat
 import { Bell, BellOff } from '@/components/icons';
 import { Alert } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useCan } from '@/lib/permissions';
 import {
   ALLOWED,
   COLUMNS,
@@ -25,6 +26,8 @@ import { OrderDetailModal } from './order-detail';
 /** Som ligado é o padrão; só fica desligado se o usuário desligar ("0"). */
 
 export function OrderBoard({ storeId, storeName }: { storeId: string; storeName: string }) {
+  // cozinha: só vê os pedidos e imprime (sem mover, editar ou cancelar)
+  const readOnly = !useCan()('orders.manage');
   const [orders, setOrders] = useState<BoardOrder[] | null>(null);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
@@ -129,7 +132,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   }
 
   async function move(order: BoardOrder, to: OrderStatus) {
-    if (to === order.status) return;
+    if (readOnly || to === order.status) return;
     if (!ALLOWED[order.status].includes(to)) {
       setError(`Não é possível mover de ${STATUS_LABEL[order.status]} para ${STATUS_LABEL[to]}`);
       return;
@@ -193,7 +196,9 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           {!soundOn ? 'Som desligado' : soundReady ? 'Som ligado' : 'Toque na tela para liberar o som'}
         </button>
         <KeepScreenOnButton />
-        <span className="hidden text-zinc-400 lg:inline">Arraste os cards entre as colunas ou use o botão de cada pedido.</span>
+        <span className="hidden text-zinc-400 lg:inline">
+          {readOnly ? 'Toque no pedido para ver os itens e imprimir.' : 'Arraste os cards entre as colunas ou use o botão de cada pedido.'}
+        </span>
       </div>
 
       {error && <Alert>{error}</Alert>}
@@ -256,6 +261,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
                     compact={finished}
                     isNew={newIds.has(o.id) && o.status === 'placed'}
                     busy={busyIds.has(o.id)}
+                    readOnly={readOnly}
                     onOpen={() => setDetail({ id: o.id })}
                     onAdvance={() => {
                       const next = NEXT[o.status];
@@ -312,6 +318,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           orderId={detail.id}
           storeName={storeName}
           startWithCancel={detail.cancel}
+          readOnly={readOnly}
           onClose={() => setDetail(null)}
           onDispatch={(o) => {
             // fecha o detalhe para a escolha do entregador ficar na frente

@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { OrderBoard } from '@/components/orders/order-board';
 import { Alert, Button, Select } from '@/components/ui';
+import { useCan } from '@/lib/permissions';
 import { api, type StoreSummary } from '@/lib/api';
 
 export default function OrdersPage() {
+  const canManage = useCan()('orders.manage');
   const [stores, setStores] = useState<StoreSummary[] | null>(null);
   const [storeId, setStoreId] = useState('');
   const [error, setError] = useState('');
@@ -53,9 +55,11 @@ export default function OrdersPage() {
           <span className="text-zinc-500">{store?.name}</span>
         )}
         {store?.isPaused && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Loja pausada</span>}
-        <Link href={`/painel/pedidos/novo?loja=${storeId}`} className="ml-auto">
-          <Button>+ Novo pedido</Button>
-        </Link>
+        {canManage && (
+          <Link href={`/painel/pedidos/novo?loja=${storeId}`} className="ml-auto">
+            <Button>+ Novo pedido</Button>
+          </Link>
+        )}
       </header>
       {store && <OrderBoard key={store.id} storeId={store.id} storeName={store.name} />}
     </div>

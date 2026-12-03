@@ -10,6 +10,7 @@ export function OrderCard({
   isNew,
   compact,
   busy,
+  readOnly,
   onOpen,
   onAdvance,
   onDragStart,
@@ -20,6 +21,8 @@ export function OrderCard({
   isNew: boolean;
   compact?: boolean;
   busy?: boolean;
+  /** cozinha: sem arrastar e sem o botão de avançar */
+  readOnly?: boolean;
   onOpen: () => void;
   onAdvance: () => void;
   onDragStart: (e: React.DragEvent) => void;
@@ -35,7 +38,7 @@ export function OrderCard({
   if (compact) {
     return (
       <button
-        draggable={order.status === 'completed'}
+        draggable={!readOnly && order.status === 'completed'}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
         onClick={onOpen}
@@ -50,10 +53,10 @@ export function OrderCard({
 
   return (
     <article
-      draggable={!busy}
+      draggable={!busy && !readOnly}
       onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      className={`group flex cursor-grab flex-col gap-2 rounded-xl bg-white p-3 text-sm shadow-sm ring-1 transition active:cursor-grabbing ${
+      onDragEnd={onDragEnd}
+      className={`group flex ${readOnly ? '' : 'cursor-grab active:cursor-grabbing'} flex-col gap-2 rounded-xl bg-white p-3 text-sm shadow-sm ring-1 transition ${
         isNew ? 'animate-pulse ring-2 ring-brand' : late ? 'ring-red-300' : 'ring-zinc-200'
       } ${busy ? 'opacity-60' : ''}`}
     >
@@ -114,7 +117,7 @@ export function OrderCard({
           <span className="font-semibold">{formatBRL(order.totalCents)}</span>
         </footer>
       </button>
-      {next && (
+      {next && !readOnly && (
         <button
           onClick={onAdvance}
           disabled={busy}

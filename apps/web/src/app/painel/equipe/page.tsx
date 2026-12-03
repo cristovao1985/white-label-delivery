@@ -22,9 +22,9 @@ interface Member {
 }
 
 const ROLES: { id: Exclude<Role, 'owner'>; label: string; text: string }[] = [
-  { id: 'manager', label: 'Gerente', text: 'Pedidos, cardápio, entregas, cupons e relatórios das lojas dele' },
-  { id: 'attendant', label: 'Atendente', text: 'Recebe e lança pedidos, chama entregadores' },
-  { id: 'kitchen', label: 'Cozinha', text: 'Só acompanha os pedidos' },
+  { id: 'manager', label: 'Gerente', text: 'Tudo das lojas dele (cardápio, cupons, relatórios, entregadores), menos a equipe' },
+  { id: 'attendant', label: 'Atendente', text: 'Pedidos (lançar, editar, avançar, cancelar) e chamar entregador' },
+  { id: 'kitchen', label: 'Cozinha', text: 'Só vê os pedidos e imprime a comanda de preparo' },
 ];
 const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', kitchen: 'Cozinha' };
 

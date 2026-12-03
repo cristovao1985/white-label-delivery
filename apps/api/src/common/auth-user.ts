@@ -21,8 +21,15 @@ export const CurrentUser = createParamDecorator(
 );
 
 export const ROLES_KEY = 'roles';
-/** Restringe a rota a determinados papéis. Sem @Roles, qualquer usuário logado acessa. */
+/**
+ * Restringe a rota a determinados papéis.
+ * Sem @Roles: dono, gerente e atendente acessam; a cozinha só entra nas rotas com @ForKitchen (ver e imprimir pedidos).
+ */
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
+
+export const KITCHEN_OK = 'kitchenOk';
+/** Rota liberada também para a cozinha (que só vê os pedidos e imprime). */
+export const ForKitchen = () => SetMetadata(KITCHEN_OK, true);
 
 export const ALLOW_PENDING_PASSWORD = 'allowPendingPassword';
 /** Rota liberada mesmo com a senha de primeiro acesso ainda não trocada (ex.: trocar a senha). */

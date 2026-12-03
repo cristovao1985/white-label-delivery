@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import {
   CreateNeighborhoodDto,
   CreateStoreDto,
@@ -32,6 +32,7 @@ export class StoresController {
   constructor(private readonly stores: StoresService) {}
 
   @Get()
+  @ForKitchen()
   list(@CurrentUser() user: AuthUser) {
     return this.stores.list(user);
   }

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
 import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AllowPendingPassword, AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { AllowPendingPassword, AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { IsImageRef } from '../common/image-ref';
 import { DatabaseService } from '../db/database.service';
 
@@ -74,6 +74,7 @@ export class BrandingController {
 
   @Get('branding')
   @UseGuards(JwtAuthGuard)
+  @ForKitchen()
   @AllowPendingPassword()
   get(@CurrentUser() user: AuthUser) {
     return this.branding.get(user.tenantId);

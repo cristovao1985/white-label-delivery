@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { auth } from '@/lib/api';
+import { can, pagePermission, ROLE_LABEL, type Permission, type Role } from '@/lib/permissions';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
 import { InstallAppButton, PwaSetup } from './install-app';
@@ -11,16 +12,16 @@ import { LOGIN_PATH } from '@/lib/pwa';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
-const NAV = [
-  { href: '/painel/pedidos', label: 'Pedidos' },
-  { href: '/painel/cardapio', label: 'Cardápio' },
-  { href: '/painel/cupons', label: 'Cupons' },
-  { href: '/painel/divulgar', label: 'Divulgar' },
-  { href: '/painel/entregadores', label: 'Entregadores' },
-  { href: '/painel/relatorios', label: 'Relatórios' },
-  { href: '/painel', label: 'Lojas' },
-  { href: '/painel/marca', label: 'Identidade visual' },
-  { href: '/painel/equipe', label: 'Equipe', ownerOnly: true },
+const NAV: { href: string; label: string; perm: Permission }[] = [
+  { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' },
+  { href: '/painel/cardapio', label: 'Cardápio', perm: 'menu' },
+  { href: '/painel/cupons', label: 'Cupons', perm: 'coupons' },
+  { href: '/painel/divulgar', label: 'Divulgar', perm: 'marketing' },
+  { href: '/painel/entregadores', label: 'Entregadores', perm: 'deliveries' },
+  { href: '/painel/relatorios', label: 'Relatórios', perm: 'reports' },
+  { href: '/painel', label: 'Lojas', perm: 'stores' },
+  { href: '/painel/marca', label: 'Identidade visual', perm: 'branding' },
+  { href: '/painel/equipe', label: 'Equipe', perm: 'team' },
 ];
 
 function Logo({ size = 'h-10 w-10' }: { size?: string }) {
@@ -78,7 +79,7 @@ function Shell({ children }: { children: ReactNode }) {
   const nav = (
     <>
       <nav className="flex flex-col gap-1">
-        {NAV.filter((item) => !('ownerOnly' in item) || role === 'owner').map((item) => {
+        {NAV.filter((item) => can(role, item.perm)).map((item) => {
           const active = item.href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(item.href);
           return (
             <Link
@@ -167,7 +168,23 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
           {nav}
         </aside>
-        <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 md:p-8">
+          {(() => {
+            const need = pagePermission(pathname);
+            if (!need || can(role, need)) return children;
+            return (
+              <div className="mx-auto mt-10 max-w-md rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-zinc-200">
+                <p className="font-semibold">Seu perfil não acessa esta tela</p>
+                <p className="mt-1 text-sm text-zinc-600">
+                  {role ? `Perfil: ${ROLE_LABEL[role as Role] ?? role}. ` : ''}Se precisar, peça ao dono do negócio para mudar o seu acesso em Equipe.
+                </p>
+                <Link href="/painel/pedidos" className="mt-4 inline-block text-sm font-medium text-brand hover:underline">
+                  Ir para os pedidos
+                </Link>
+              </div>
+            );
+          })()}
+        </main>
       </div>
       {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
       <GlobalOrderAlerts />

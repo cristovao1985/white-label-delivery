@@ -31,12 +31,15 @@ export function OrderDetailModal({
   onChanged,
   startWithCancel,
   onDispatch,
+  readOnly = false,
 }: {
   orderId: string;
   storeName: string;
   onClose: () => void;
   onChanged: (o: BoardOrder) => void;
   startWithCancel?: boolean;
+  /** cozinha: só vê e imprime */
+  readOnly?: boolean;
   /** abrir "Quem vai levar?" para este pedido */
   onDispatch?: (o: BoardOrder) => void;
 }) {
@@ -44,7 +47,7 @@ export function OrderDetailModal({
   const [order, setOrder] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [cancelling, setCancelling] = useState(!!startWithCancel);
+  const [cancelling, setCancelling] = useState(!!startWithCancel && !readOnly);
   const [reason, setReason] = useState('');
 
   useEffect(() => {
@@ -83,11 +86,11 @@ export function OrderDetailModal({
     );
   }
 
-  const next = NEXT[order.status];
+  const next = readOnly ? undefined : NEXT[order.status];
   // etapa anterior (para corrigir clique errado)
   const PREV: Partial<Record<OrderStatus, OrderStatus>> = { preparing: 'placed', dispatch: 'preparing', completed: 'dispatch' };
-  const back = PREV[order.status];
-  const canCancel = ALLOWED[order.status].includes('cancelled');
+  const back = readOnly ? undefined : PREV[order.status];
+  const canCancel = !readOnly && ALLOWED[order.status].includes('cancelled');
   const phone = order.customerPhone?.replace(/\D/g, '');
 
   return (
@@ -102,10 +105,10 @@ export function OrderDetailModal({
                 Cancelar pedido
               </Button>
             )}
-            <Button variant="ghost" onClick={() => printOrder(order, storeName)}>
+            <Button variant={readOnly ? 'primary' : 'ghost'} onClick={() => printOrder(order, storeName, { courierQr: !readOnly })}>
               Imprimir
             </Button>
-            {order.status !== 'completed' && order.status !== 'cancelled' && (
+            {!readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
               <Button variant="ghost" onClick={() => router.push(`/painel/pedidos/${order.id}/editar`)}>
                 Editar
               </Button>
@@ -171,7 +174,7 @@ export function OrderDetailModal({
           <div>
             <h3 className="mb-1 font-medium">Cliente</h3>
             <p>{order.customerName}</p>
-            {phone && (
+            {phone && !readOnly && (
               <p className="flex gap-3">
                 <a href={`tel:${phone}`} className="text-zinc-600 hover:underline">
                   {formatPhone(order.customerPhone)}
@@ -227,7 +230,7 @@ export function OrderDetailModal({
               <p className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="text-zinc-500">{order.status === 'completed' ? 'Entregue por:' : 'Entregador:'}</span>
                 <span className="font-medium">{order.courierName ?? (order.status === 'completed' ? 'não informado' : 'ainda não saiu')}</span>
-                {onDispatch && order.status !== 'placed' && order.status !== 'cancelled' && (
+                {onDispatch && !readOnly && order.status !== 'placed' && order.status !== 'cancelled' && (
                   <button onClick={() => onDispatch(order)} className="text-xs font-medium text-brand hover:underline">
                     {order.status === 'completed' ? (order.courierName ? 'Corrigir' : 'Informar') : order.courierName ? 'Trocar' : 'Definir'}
                   </button>
@@ -286,10 +289,14 @@ export function OrderDetailModal({
                 </span>
               ) : null}
             </span>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={order.isPaid} onChange={togglePaid} className="h-4 w-4 accent-[var(--brand-primary)]" />
-              Pago
-            </label>
+            {readOnly ? (
+              order.isPaid && <span className="text-xs font-medium text-emerald-700">Pago</span>
+            ) : (
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={order.isPaid} onChange={togglePaid} className="h-4 w-4 accent-[var(--brand-primary)]" />
+                Pago
+              </label>
+            )}
           </div>
         </section>
 
@@ -329,13 +336,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
  * Comanda para impressora térmica (80 mm) ou comum.
  * Entrega: QR que abre a página da entrega (dados do cliente, cobrança e rota no Google Maps/Waze).
  */
-export async function printOrder(o: BoardOrder, storeName: string) {
+export async function printOrder(o: BoardOrder, storeName: string, { courierQr = true }: { courierQr?: boolean } = {}) {
   // abre já no clique (senão o navegador bloqueia a janela) e preenche depois de gerar o QR
   const w = window.open('', '_blank', 'width=360,height=720');
   if (!w) return;
   w.document.write('<p style="font:14px sans-serif;padding:16px">Preparando a impressão…</p>');
   let qr = '';
-  if (o.type === 'delivery') {
+  // a comanda da cozinha (preparo) sai sem o QR da entrega
+  if (o.type === 'delivery' && courierQr) {
     try {
       const url = await getDeliveryLink(o.id);
       qr = await QRCode.toDataURL(url, { errorCorrectionLevel: 'L', margin: 1, width: 320 });

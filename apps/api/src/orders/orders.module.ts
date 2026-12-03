@@ -2,7 +2,7 @@ import { Body, Controller, Get, MessageEvent, Module, Param, ParseUUIDPipe, Post
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { from, interval, map, merge, Observable, switchMap } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import type { OrderStatus } from '../db/types';
 import { ManualOrderDto } from './manual-order.dto';
 import { OrderEventsService } from './order-events.service';
@@ -28,6 +28,7 @@ export class OrdersController {
   ) {}
 
   @Get('stores/:storeId/orders/board')
+  @ForKitchen()
   board(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('recentHours') recentHours?: string) {
     const hours = Math.min(Math.max(Number(recentHours) || 12, 1), 72);
     return this.orders.board(user, storeId, hours);
@@ -38,6 +39,7 @@ export class OrdersController {
    * e recebe um evento a cada pedido criado/alterado, mais um "ping" a cada 25 s.
    */
   @Sse('stores/:storeId/orders/stream')
+  @ForKitchen()
   stream(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string): Observable<MessageEvent> {
     return from(this.orders.assertStoreAccess(user, storeId)).pipe(
       switchMap(() =>
@@ -66,6 +68,7 @@ export class OrdersController {
   }
 
   @Get('orders/:id')
+  @ForKitchen()
   get(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
     return this.orders.get(user, id);
   }
