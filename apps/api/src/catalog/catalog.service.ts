@@ -676,13 +676,35 @@ export class CatalogService {
 
   // ------------------------------------------------------ cartão fidelidade
 
-  /** Selos do telefone digitado no carrinho (null = a marca não tem cartão fidelidade). */
-  async loyaltyCheck(key: string, phone: string) {
+  /**
+   * Primeiro passo da finalização: o cliente digita o celular e já volta com o nome,
+   * o bairro do último pedido de entrega nesta loja e os selos do cartão fidelidade.
+   * Rua e número não voltam: quem souber só o telefone de alguém não descobre o endereço.
+   */
+  async lookupCustomer(key: string, storeSlug: string, phone: string) {
     const tenant = await this.resolveTenant(key);
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
-      const program = await activeProgram(trx);
       const digits = onlyDigits(phone);
-      return { loyalty: program && digits.length >= 10 ? await loyaltyStatus(trx, program, digits) : null };
+      const store = await this.findStore(trx, storeSlug);
+      const [customer, last, program] = await Promise.all([
+        trx.selectFrom('customers').select('name').where('phone', '=', digits).executeTakeFirst(),
+        trx
+          .selectFrom('orders')
+          .select('neighborhoodId')
+          .where('customerPhone', '=', digits)
+          .where('storeId', '=', store.id)
+          .where('type', '=', 'delivery')
+          .where('neighborhoodId', 'is not', null)
+          .orderBy('placedAt', 'desc')
+          .limit(1)
+          .executeTakeFirst(),
+        activeProgram(trx),
+      ]);
+      return {
+        name: customer?.name ?? null,
+        neighborhoodId: last?.neighborhoodId ?? null,
+        loyalty: program && digits.length >= 10 ? await loyaltyStatus(trx, program, digits) : null,
+      };
     });
   }
 

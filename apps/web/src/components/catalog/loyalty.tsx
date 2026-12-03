@@ -36,18 +36,31 @@ export function LoyaltyCheckout({
   using,
   onUse,
   subtotalCents,
+  preview,
 }: {
   status: LoyaltyStatus;
   using: boolean;
-  onUse: (v: boolean) => void;
+  onUse?: (v: boolean) => void;
   subtotalCents: number;
+  /** primeiro passo: só mostra (o prêmio é usado no pagamento) */
+  preview?: boolean;
 }) {
   const missing = status.ordersRequired - status.stamps;
+  if (status.available > 0 && preview) {
+    return (
+      <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+        <Gift aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+        <span>
+          Você tem <strong>{formatBRL(status.rewardCents)}</strong> de desconto para usar. É só marcar no pagamento.
+        </span>
+      </p>
+    );
+  }
   if (status.available > 0) {
     const value = Math.min(status.rewardCents, subtotalCents);
     return (
       <label className={`flex cursor-pointer items-start gap-3 rounded-xl px-4 py-3 text-sm ring-1 ${using ? 'bg-emerald-50 ring-emerald-300' : 'bg-white ring-zinc-200'}`}>
-        <input type="checkbox" checked={using} onChange={(e) => onUse(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]" />
+        <input type="checkbox" checked={using} onChange={(e) => onUse?.(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium">Você ganhou {formatBRL(status.rewardCents)} no cartão fidelidade!</span>
           <span className="block text-zinc-600">

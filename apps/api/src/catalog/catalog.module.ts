@@ -46,11 +46,12 @@ export class CatalogController {
     return this.catalog.validateCoupon(tenant, store, dto);
   }
 
-  @Post('loyalty')
+  /** Celular digitado na finalização: nome, último bairro e selos (mesmo limite da consulta de selos) */
+  @Post('stores/:store/customer')
   @HttpCode(200)
-  loyaltyCheck(@Param('tenant') tenant: string, @Body() dto: LoyaltyCheckDto, @Ip() ip: string) {
+  lookupCustomer(@Param('tenant') tenant: string, @Param('store') store: string, @Body() dto: LoyaltyCheckDto, @Ip() ip: string) {
     loyaltyLimit(ip);
-    return this.catalog.loyaltyCheck(tenant, dto.phone);
+    return this.catalog.lookupCustomer(tenant, store, dto.phone);
   }
 
   @Get('orders/:id')

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { savedCustomer, type useCart } from '@/lib/cart';
 import { PUBLIC_API_URL, type LoyaltyStatus, type PublicMenu, type PublicProduct } from '@/lib/catalog';
@@ -16,6 +17,17 @@ import { SchedulePicker } from './schedule-picker';
 import { Upsell, pickSuggestions } from './upsell';
 
 type OrderType = 'delivery' | 'pickup' | 'dine_in';
+type Step = 'cart' | 'dados' | 'entrega' | 'pagamento';
+interface CustomerLookup {
+  name: string | null;
+  neighborhoodId: string | null;
+  loyalty: LoyaltyStatus | null;
+}
+const STEPS = [
+  ['dados', 'Seus dados'],
+  ['entrega', 'Entrega'],
+  ['pagamento', 'Pagamento'],
+] as const;
 type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card';
 
 const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand';
@@ -46,7 +58,14 @@ export function CartSheet({
 }) {
   const { store, neighborhoods } = menu;
   const router = useRouter();
-  const [step, setStep] = useState<'cart' | 'checkout'>('cart');
+  // sacola → 1. seus dados → 2. entrega → 3. pagamento (um assunto por tela, sem rolar muito)
+  const [step, setStep] = useState<Step>('cart');
+  const go = (s: Step) => {
+    setError('');
+    setStep(s);
+    // cada passo começa do topo
+    document.querySelector('[role=dialog]')?.scrollTo({ top: 0 });
+  };
   const modes = (
     [
       ['delivery', 'Entrega', store.acceptsDelivery],
@@ -84,29 +103,39 @@ export function CartSheet({
   const canSchedule = !!store.acceptsScheduled;
   const [when, setWhen] = useState<'now' | 'later'>(store.isOpenNow ? 'now' : 'later');
   const [slot, setSlot] = useState({ at: '', label: '' });
-  // cartão fidelidade: selos do telefone digitado
+  // celular digitado: busca nome, bairro do último pedido e selos do cartão fidelidade
   const phoneDigits = form.phone.replace(/\D/g, '');
-  const [loyalty, setLoyalty] = useState<{ phone: string; status: LoyaltyStatus | null } | null>(null);
+  const [lookup, setLookup] = useState<({ phone: string } & CustomerLookup) | null>(null);
   const [useReward, setUseReward] = useState(false);
   useEffect(() => {
-    if (!menu.loyalty || phoneDigits.length < 10) return;
+    if (phoneDigits.length < 10) return;
     let alive = true;
     const t = setTimeout(() => {
-      fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/loyalty`, {
+      fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/stores/${store.slug}/customer`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ phone: phoneDigits }),
       })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d: { loyalty: LoyaltyStatus | null } | null) => alive && d && setLoyalty({ phone: phoneDigits, status: d.loyalty }))
+        .then((d: CustomerLookup | null) => {
+          if (!alive || !d) return;
+          setLookup({ phone: phoneDigits, ...d });
+          // completa só o que está vazio (o que o cliente digitou vale mais)
+          setForm((f) => ({
+            ...f,
+            name: f.name.trim() ? f.name : (d.name ?? ''),
+            neighborhoodId: f.neighborhoodId || (d.neighborhoodId && neighborhoods.some((n) => n.id === d.neighborhoodId) ? d.neighborhoodId : ''),
+          }));
+        })
         .catch(() => {});
     }, 400);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [menu.loyalty, phoneDigits, tenantKey]);
-  const loyaltyStatus = loyalty?.phone === phoneDigits ? loyalty.status : null;
+  }, [phoneDigits, tenantKey, store.slug, neighborhoods]);
+  const found = lookup?.phone === phoneDigits ? lookup : null;
+  const loyaltyStatus = found?.loyalty ?? null;
   const rewardOn = useReward && !!loyaltyStatus?.available && !coupon;
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -234,16 +263,39 @@ export function CartSheet({
     }
   }
 
+  const stepIndex = STEPS.findIndex(([id]) => id === step);
+  const back = () => (step === 'cart' ? onClose() : go(step === 'dados' ? 'cart' : step === 'entrega' ? 'dados' : 'entrega'));
+  const btn = 'w-full rounded-xl bg-brand py-3 font-medium text-brand-contrast disabled:opacity-50';
+
+  /** Passo 2 → 3: confere o que o formulário não consegue (bairro, horário) */
+  function toPayment(e: FormEvent) {
+    e.preventDefault();
+    if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
+    if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
+    go('pagamento');
+  }
+
   return (
     <Sheet onClose={onClose} label="Sacola">
-      <header className="border-b border-zinc-100 px-5 py-4 pr-14">
-        {step === 'checkout' && (
-          <button onClick={() => setStep('cart')} className="mb-1 text-sm text-zinc-500">
-            ← Voltar para a sacola
-          </button>
+      {/* fixo no topo: voltar (ao cardápio na sacola, ao passo anterior depois) */}
+      <header className="sticky top-0 z-[5] border-b border-zinc-100 bg-white px-5 pb-3 pt-3 pr-14">
+        <button type="button" onClick={back} className="mb-1 flex items-center gap-1 text-sm font-medium text-zinc-600">
+          <ChevronLeft aria-hidden className="h-4 w-4" />
+          {step === 'cart' ? 'Voltar ao cardápio' : 'Voltar'}
+        </button>
+        <h2 className="text-lg font-semibold">{step === 'cart' ? 'Sua sacola' : STEPS[stepIndex][1]}</h2>
+        {step === 'cart' ? (
+          <p className="text-sm text-zinc-500">{store.name}</p>
+        ) : (
+          <div className="mt-2 flex items-center gap-2" aria-label={`Passo ${stepIndex + 1} de ${STEPS.length}`}>
+            {STEPS.map(([id], i) => (
+              <span key={id} className={`h-1.5 flex-1 rounded-full ${i <= stepIndex ? 'bg-brand' : 'bg-zinc-200'}`} />
+            ))}
+            <span className="shrink-0 text-xs text-zinc-500">
+              {stepIndex + 1} de {STEPS.length}
+            </span>
+          </div>
         )}
-        <h2 className="text-lg font-semibold">{step === 'cart' ? 'Sua sacola' : 'Finalizar pedido'}</h2>
-        <p className="text-sm text-zinc-500">{store.name}</p>
       </header>
 
       {step === 'cart' && (
@@ -278,19 +330,64 @@ export function CartSheet({
               <span className="text-zinc-500">Subtotal</span>
               <span className="font-medium">{formatBRL(cart.subtotalCents)}</span>
             </div>
-            <button
-              onClick={() => setStep('checkout')}
-              disabled={!cart.lines.length || (!store.isOpenNow && !canSchedule)}
-              className="w-full rounded-xl bg-brand py-3 font-medium text-brand-contrast disabled:opacity-50"
-            >
+            <button onClick={() => go('dados')} disabled={!cart.lines.length || (!store.isOpenNow && !canSchedule)} className={btn}>
               {store.isOpenNow ? 'Continuar' : canSchedule ? 'Continuar e agendar' : 'Loja fechada no momento'}
             </button>
           </footer>
         </>
       )}
 
-      {step === 'checkout' && (
-        <form onSubmit={submit} className="flex flex-col">
+      {/* 1. seus dados: o celular primeiro, que traz o resto */}
+      {step === 'dados' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            go('entrega');
+          }}
+          className="flex flex-col"
+        >
+          <div className="flex flex-col gap-4 px-5 py-4">
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">Seu celular (WhatsApp)</span>
+              <input
+                required
+                placeholder="(00) 00000-0000"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                autoFocus={!form.phone}
+                value={form.phone}
+                onChange={(e) => setForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))}
+                pattern=".{14,15}"
+                title="Celular com DDD"
+                className={`${inputCls} text-base`}
+              />
+              <span className="text-xs text-zinc-500">Com ele a loja fala com você sobre o pedido.</span>
+            </label>
+            {found?.name && (
+              <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+                Que bom te ver de novo, <strong>{found.name.split(' ')[0]}</strong>! Completamos seus dados.
+              </p>
+            )}
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">Seu nome</span>
+              <input required minLength={2} placeholder="Como devemos te chamar" autoComplete="name" value={form.name} onChange={set('name')} className={`${inputCls} text-base`} />
+            </label>
+            {loyaltyStatus && (
+              <Section title="Cartão fidelidade">
+                <LoyaltyCheckout status={loyaltyStatus} using={false} subtotalCents={cart.subtotalCents} preview />
+              </Section>
+            )}
+          </div>
+          <footer className="sticky bottom-0 border-t border-zinc-200 bg-white p-4">
+            <button className={btn}>Continuar</button>
+          </footer>
+        </form>
+      )}
+
+      {/* 2. como e onde receber */}
+      {step === 'entrega' && (
+        <form onSubmit={toPayment} className="flex flex-col">
           <div className="flex flex-col gap-5 px-5 py-4">
             {modes.length > 1 && (
               <Section title="Como você quer receber?">
@@ -329,23 +426,6 @@ export function CartSheet({
               </Section>
             )}
 
-            <Section title="Seus dados">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input required placeholder="Nome" autoComplete="name" value={form.name} onChange={set('name')} className={inputCls} />
-                <input
-                  required
-                  placeholder="Celular com DDD"
-                  type="tel"
-                  autoComplete="tel"
-                  value={form.phone}
-                  onChange={(e) => setForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))}
-                  pattern=".{14,15}"
-                  title="Celular com DDD"
-                  className={inputCls}
-                />
-              </div>
-            </Section>
-
             {type === 'delivery' && (
               <Section title="Endereço de entrega">
                 <div className="mb-3">
@@ -383,42 +463,24 @@ export function CartSheet({
                 <p className="mt-1 text-xs text-zinc-500">Não sabe o número? Tudo bem: chamamos você pelo nome.</p>
               </Section>
             )}
-
-            <Section title={type === 'delivery' ? 'Pagamento na entrega' : 'Pagamento na loja'}>
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    ['pix', 'Pix'],
-                    ['cash', 'Dinheiro'],
-                    ['credit_card', 'Cartão de crédito'],
-                    ['debit_card', 'Cartão de débito'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <Choice key={id} checked={payment === id} onSelect={() => setPayment(id)} name="payment">
-                    {label}
-                  </Choice>
-                ))}
+          </div>
+          <footer className="sticky bottom-0 border-t border-zinc-200 bg-white p-4">
+            {type === 'delivery' && hood && (
+              <div className="mb-3 flex justify-between text-sm">
+                <span className="text-zinc-500">Taxa de entrega</span>
+                <span className="font-medium">{fee ? formatBRL(fee) : 'Grátis'}</span>
               </div>
-              {payment === 'cash' && (
-                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={needsChange} onChange={(e) => setNeedsChange(e.target.checked)} className="h-4 w-4 accent-[var(--brand-primary)]" />
-                    Preciso de troco
-                  </label>
-                  {needsChange && (
-                    <input
-                      required
-                      inputMode="decimal"
-                      placeholder="Troco para R$"
-                      value={changeFor}
-                      onChange={(e) => setChangeFor(e.target.value)}
-                      className={`${inputCls} w-40`}
-                    />
-                  )}
-                </div>
-              )}
-            </Section>
+            )}
+            {error && <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            <button className={btn}>Continuar</button>
+          </footer>
+        </form>
+      )}
 
+      {/* 3. pagamento: fidelidade, cupom, forma de pagamento e o resumo */}
+      {step === 'pagamento' && (
+        <form onSubmit={submit} className="flex flex-col">
+          <div className="flex flex-col gap-5 px-5 py-4">
             {loyaltyStatus && (
               <Section title="Cartão fidelidade">
                 <LoyaltyCheckout
@@ -459,24 +521,66 @@ export function CartSheet({
               />
             </Section>
 
+            <Section title={type === 'delivery' ? 'Pagamento na entrega' : 'Pagamento na loja'}>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ['pix', 'Pix'],
+                    ['cash', 'Dinheiro'],
+                    ['credit_card', 'Cartão de crédito'],
+                    ['debit_card', 'Cartão de débito'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Choice key={id} checked={payment === id} onSelect={() => setPayment(id)} name="payment">
+                    {label}
+                  </Choice>
+                ))}
+              </div>
+              {payment === 'cash' && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={needsChange} onChange={(e) => setNeedsChange(e.target.checked)} className="h-4 w-4 accent-[var(--brand-primary)]" />
+                    Preciso de troco
+                  </label>
+                  {needsChange && (
+                    <input
+                      required
+                      inputMode="decimal"
+                      placeholder="Troco para R$"
+                      value={changeFor}
+                      onChange={(e) => setChangeFor(e.target.value)}
+                      className={`${inputCls} w-40`}
+                    />
+                  )}
+                </div>
+              )}
+            </Section>
+
             <Section title="Observações do pedido">
               <textarea value={form.notes} onChange={set('notes')} maxLength={300} placeholder="Ex.: interfone com defeito, ligar ao chegar" className={`${inputCls} min-h-16`} />
             </Section>
+
+            {/* confere antes de enviar: quem, como e quando */}
+            <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
+              <strong>{form.name.trim()}</strong> · {form.phone}
+              <br />
+              {type === 'delivery' ? `Entrega em ${form.street}, ${form.number}${hood ? ` · ${hood.name}` : ''}` : type === 'pickup' ? 'Retirada na loja' : `Comer no local${form.tableLabel.trim() ? ` · mesa ${form.tableLabel.trim()}` : ''}`}
+              {when === 'later' && slot.label && ` · agendado para ${slot.label}`}
+            </p>
           </div>
 
           <footer className="sticky bottom-0 border-t border-zinc-200 bg-white p-4">
             <dl className="mb-3 flex flex-col gap-1 text-sm">
               <Row label="Subtotal" value={formatBRL(cart.subtotalCents)} />
-              {type === 'delivery' && <Row label="Taxa de entrega" value={hood ? (fee ? formatBRL(fee) : 'Grátis') : 'escolha o bairro'} />}
+              {type === 'delivery' && <Row label="Taxa de entrega" value={fee ? formatBRL(fee) : 'Grátis'} />}
               {discount > 0 && (
                 <Row label={rewardOn ? 'Cartão fidelidade' : `Desconto (${coupon?.code})`} value={<span className="text-emerald-700">− {formatBRL(discount)}</span>} />
               )}
               <Row label={<strong>Total</strong>} value={<strong>{formatBRL(total)}</strong>} />
-              {when === 'later' && slot.label && <Row label="Agendado para" value={slot.label} />}
             </dl>
             {belowMin && <p className="mb-2 text-sm text-amber-700">Pedido mínimo: {formatBRL(minOrder)}</p>}
             {error && <p className="mb-2 whitespace-pre-line rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-            <button disabled={sending || belowMin} className="w-full rounded-xl bg-brand py-3 font-medium text-brand-contrast disabled:opacity-50">
+            <button disabled={sending || belowMin} className={btn}>
               {sending ? 'Enviando pedido…' : `Fazer pedido · ${formatBRL(total)}`}
             </button>
           </footer>
