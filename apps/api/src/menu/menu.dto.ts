@@ -124,3 +124,36 @@ export class OptionSizePriceDto {
 export class SaveOptionSizePricesDto {
   @IsArray() @ArrayMaxSize(1000) @ValidateNested({ each: true }) @Type(() => OptionSizePriceDto) prices: OptionSizePriceDto[];
 }
+
+// ------------------------------------------------------ importar planilha
+
+export class ImportSizePriceDto {
+  @IsString() @MinLength(1) @MaxLength(40) size: string;
+  @IsInt() @Min(0) @Max(100_000_000) priceCents: number;
+}
+
+/** Uma linha da planilha (o painel lê o CSV e manda as linhas já separadas). */
+export class ImportRowDto {
+  /** número da linha na planilha, para as mensagens de erro */
+  @IsInt() @Min(1) line: number;
+  @IsString() @MinLength(1) @MaxLength(80) category: string;
+  @IsString() @MinLength(1) @MaxLength(120) name: string;
+  @IsOptional() @IsString() @MaxLength(1000) description?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_000) priceCents?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_000) promoPriceCents?: number | null;
+  @IsOptional() @IsString() @MaxLength(60) sku?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(100) serves?: number | null;
+  @IsOptional() @IsBoolean() isAvailable?: boolean;
+  @IsOptional() @IsBoolean() showInCatalog?: boolean;
+  @IsOptional() @IsString() @MaxLength(2000) imageUrl?: string;
+  /** pizza/açaí: preço por tamanho */
+  @IsOptional() @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ImportSizePriceDto) sizePrices?: ImportSizePriceDto[];
+  /** nomes dos grupos de complementos já cadastrados na loja */
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @MaxLength(80, { each: true }) optionGroups?: string[];
+}
+
+export class ImportMenuDto {
+  @IsArray() @ArrayMaxSize(3000) @ValidateNested({ each: true }) @Type(() => ImportRowDto) rows: ImportRowDto[];
+  /** true: só confere e mostra o que vai acontecer, sem gravar */
+  @IsOptional() @IsBoolean() dryRun?: boolean;
+}

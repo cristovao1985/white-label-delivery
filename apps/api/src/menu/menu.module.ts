@@ -5,6 +5,7 @@ import {
   CreateCategoryDto,
   CategoryGroupsDto,
   CreateProductDto,
+  ImportMenuDto,
   ReorderDto,
   SaveFlavorsDto,
   SaveOptionSizePricesDto,
@@ -13,6 +14,7 @@ import {
   UpdateCategoryDto,
   UpdateProductDto,
 } from './menu.dto';
+import { MenuImportService } from './menu-import.service';
 import { MenuService } from './menu.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -20,11 +22,22 @@ const Uuid = new ParseUUIDPipe();
 @Controller()
 @UseGuards(JwtAuthGuard)
 export class MenuController {
-  constructor(private readonly menu: MenuService) {}
+  constructor(
+    private readonly menu: MenuService,
+    private readonly menuImport: MenuImportService,
+  ) {}
 
   @Get('stores/:storeId/menu')
   getMenu(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string) {
     return this.menu.getMenu(user, storeId);
+  }
+
+  /** Importa a planilha do cardápio (dryRun: só confere). Adiciona e atualiza, nunca apaga. */
+  @Post('stores/:storeId/menu/import')
+  @Roles('owner', 'manager')
+  @HttpCode(200)
+  importMenu(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: ImportMenuDto) {
+    return this.menuImport.import(user, storeId, dto);
   }
 
   // ------------------------------------------------------------- categorias
@@ -136,5 +149,5 @@ export class MenuController {
   }
 }
 
-@Module({ controllers: [MenuController], providers: [MenuService] })
+@Module({ controllers: [MenuController], providers: [MenuService, MenuImportService] })
 export class MenuModule {}

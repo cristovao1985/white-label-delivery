@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MenuEditor } from '@/components/menu/menu-editor';
-import { Alert, Select } from '@/components/ui';
+import { MenuSheetModal } from '@/components/menu/menu-sheet-modal';
+import { Alert, Button, Select } from '@/components/ui';
 import { api, type StoreSummary } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
 
@@ -12,6 +13,8 @@ export default function MenuPage() {
   const [stores, setStores] = useState<StoreSummary[] | null>(null);
   const [storeId, setStoreId] = useState('');
   const [error, setError] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     api<StoreSummary[]>('/stores')
@@ -57,7 +60,13 @@ export default function MenuPage() {
           </a>
         )}
       </header>
-      {storeId && <MenuEditor key={storeId} storeId={storeId} />}
+      <div className="-mt-2 flex">
+        <Button variant="ghost" className="px-3 py-1.5 text-sm" onClick={() => setSheetOpen(true)}>
+          Importar / exportar planilha
+        </Button>
+      </div>
+      {storeId && <MenuEditor key={storeId + version} storeId={storeId} />}
+      {sheetOpen && store && <MenuSheetModal storeId={store.id} storeName={store.name} onClose={() => setSheetOpen(false)} onImported={() => setVersion((v) => v + 1)} />}
     </div>
   );
 }
