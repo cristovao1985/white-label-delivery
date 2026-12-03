@@ -57,12 +57,10 @@ async function subscribeWithRetry(reg: ServiceWorkerRegistration, key: Uint8Arra
 
 function friendlyError(e: unknown) {
   const brave = !!(navigator as Navigator & { brave?: unknown }).brave;
-  if (brave) return 'No Brave, ative "Usar serviços do Google para mensagens push" nas configurações de privacidade e tente de novo.';
+  if (brave) return 'No Brave, ative os serviços do Google para mensagens push e tente de novo.';
   const msg = e instanceof Error ? e.message : '';
-  if (/push service|registration/i.test(msg)) {
-    return 'Este navegador não conseguiu ligar os avisos. Abra o pedido no Google Chrome atualizado e tente de novo. Enquanto isso, esta página continua mostrando cada etapa.';
-  }
-  return 'Não foi possível ligar os avisos agora. Tente de novo em instantes.';
+  if (/push service|registration/i.test(msg)) return 'Seu celular não permitiu os avisos.';
+  return 'Não foi possível ligar os avisos agora.';
 }
 
 /** Pede a permissão (precisa vir de um toque) e inscreve o aparelho no pedido. */

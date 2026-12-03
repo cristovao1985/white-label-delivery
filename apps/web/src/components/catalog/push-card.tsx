@@ -41,6 +41,21 @@ export function PushCard({ tenantKey, orderId, highlight }: { tenantKey: string;
     );
   }
 
+  // não deu (celular bloqueia, ex.: Xiaomi economizando bateria): aviso curto, sem insistir
+  if (error && state === 'off') {
+    return (
+      <section className="flex items-start gap-3 rounded-2xl bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
+        <BellRing aria-hidden strokeWidth={1.75} className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+        <span className="min-w-0 flex-1">
+          {error} Sem problema: esta página atualiza sozinha a cada etapa.{' '}
+          <button onClick={toggle} disabled={busy} className="font-medium underline disabled:opacity-50">
+            {busy ? 'Tentando…' : 'Tentar de novo'}
+          </button>
+        </span>
+      </section>
+    );
+  }
+
   return (
     <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ${highlight ? 'ring-2 ring-brand' : 'ring-zinc-200'}`}>
       <div className="flex items-start gap-3">
@@ -53,7 +68,7 @@ export function PushCard({ tenantKey, orderId, highlight }: { tenantKey: string;
               <strong>Adicionar à Tela de Início</strong>. Abra o pedido por lá e ligue os avisos.
             </p>
           ) : state === 'denied' ? (
-            <p className="mt-0.5 text-zinc-600">Os avisos estão bloqueados neste navegador. Libere as notificações deste site nas configurações para receber.</p>
+            <p className="mt-0.5 text-zinc-600">Os avisos estão bloqueados neste navegador. Esta página atualiza sozinha a cada etapa.</p>
           ) : (
             <p className="mt-0.5 text-zinc-600">Saiba quando o pedido entrar em preparo e sair para entrega, mesmo com esta página fechada.</p>
           )}
