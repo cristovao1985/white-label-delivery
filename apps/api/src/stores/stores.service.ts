@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
@@ -81,6 +81,8 @@ export class StoresService {
   }
 
   create(user: AuthUser, dto: CreateStoreDto) {
+    // quem cuida só de algumas lojas não cria loja nova (ela ficaria fora do acesso dele)
+    if (user.storeIds) throw new ForbiddenException('Só quem tem acesso a todas as lojas pode criar uma loja nova');
     const { latitude, longitude, ...rest } = dto;
     return this.database.withTenant(user, (trx) =>
       trx

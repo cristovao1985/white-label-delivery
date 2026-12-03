@@ -12,6 +12,8 @@ export interface AuthUser {
   mustChangePassword?: boolean;
   /** "Manter conectado neste aparelho": a sessão dura mais */
   remember?: boolean;
+  /** lojas que pode acessar (undefined = todas). Vem do banco a cada requisição. */
+  storeIds?: string[];
 }
 
 export const CurrentUser = createParamDecorator(

@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { DatabaseService } from '../db/database.service';
 import { ALLOW_PENDING_PASSWORD, AuthUser, ROLES_KEY, UserRole } from '../common/auth-user';
 
 @Injectable()
@@ -8,6 +9,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    private readonly database: DatabaseService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -23,6 +25,19 @@ export class JwtAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException();
     }
+
+    // papel, lojas e se a conta continua ativa: lidos do banco a cada requisição
+    // (o dono muda o acesso de alguém e vale na hora, sem esperar a sessão acabar)
+    const u: AuthUser = req.user;
+    const row = await this.database.withTenant({ tenantId: u.tenantId }, async (trx) => {
+      const r = await trx.selectFrom('users').select(['role', 'isActive', 'allStores']).where('id', '=', u.userId).executeTakeFirst();
+      if (!r || r.allStores || r.role === 'owner') return r && { ...r, storeIds: undefined };
+      const stores = await trx.selectFrom('userStores').select('storeId').where('userId', '=', u.userId).execute();
+      return { ...r, storeIds: stores.map((s) => s.storeId) };
+    });
+    if (!row?.isActive) throw new UnauthorizedException('Seu acesso foi desativado. Fale com o responsável pela loja.');
+    u.role = row.role as UserRole;
+    if (row.storeIds && !u.supportAdminId) u.storeIds = row.storeIds;
 
     // senha de primeiro acesso: o painel fica travado até trocar (conferido aqui, não só na tela)
     if (req.user.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_PASSWORD, [ctx.getHandler(), ctx.getClass()])) {

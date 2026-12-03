@@ -20,6 +20,7 @@ const NAV = [
   { href: '/painel/relatorios', label: 'Relatórios' },
   { href: '/painel', label: 'Lojas' },
   { href: '/painel/marca', label: 'Identidade visual' },
+  { href: '/painel/equipe', label: 'Equipe', ownerOnly: true },
 ];
 
 function Logo({ size = 'h-10 w-10' }: { size?: string }) {
@@ -72,11 +73,12 @@ function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const role = useSyncExternalStore(auth.subscribe, () => auth.role, () => null);
 
   const nav = (
     <>
       <nav className="flex flex-col gap-1">
-        {NAV.map((item) => {
+        {NAV.filter((item) => !('ownerOnly' in item) || role === 'owner').map((item) => {
           const active = item.href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(item.href);
           return (
             <Link

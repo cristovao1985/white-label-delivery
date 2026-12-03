@@ -526,6 +526,7 @@ export interface Tenants {
 }
 
 export interface Users {
+  allStores: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   email: string | null;
   id: Generated<string>;
@@ -537,6 +538,12 @@ export interface Users {
   role: Generated<UserRole>;
   tenantId: string;
   updatedAt: Generated<Timestamp>;
+}
+
+export interface UserStores {
+  storeId: string;
+  tenantId: string;
+  userId: string;
 }
 
 export interface DB {
@@ -578,4 +585,5 @@ export interface DB {
   tenantBranding: TenantBranding;
   tenants: Tenants;
   users: Users;
+  userStores: UserStores;
 }

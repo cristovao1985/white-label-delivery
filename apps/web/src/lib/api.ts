@@ -31,6 +31,11 @@ export const auth = {
     localStorage.setItem(TOKEN_KEY, token);
     window.dispatchEvent(new Event(AUTH_EVENT));
   },
+  /** Papel de quem entrou (owner, manager, attendant, kitchen). */
+  get role(): string | null {
+    const r = tokenPayload(this.token)?.role;
+    return typeof r === 'string' ? r : null;
+  },
   /** Entrou com a senha de primeiro acesso: precisa trocar antes de usar o painel. */
   get mustChangePassword() {
     return tokenPayload(this.token)?.pwc === true;

@@ -9,6 +9,8 @@ export type Trx = Transaction<DB>;
 export interface TenantContext {
   tenantId: string;
   userId?: string;
+  /** lojas que a sessão pode ver (undefined = todas); aplicado pelo banco (política store_scope) */
+  storeIds?: string[];
 }
 
 @Injectable()
@@ -31,7 +33,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   withTenant<T>(ctx: TenantContext, fn: (trx: Trx) => Promise<T>): Promise<T> {
     return this.db.transaction().execute(async (trx) => {
       await sql`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true),
-                       set_config('app.user_id', ${ctx.userId ?? ''}, true)`.execute(trx);
+                       set_config('app.user_id', ${ctx.userId ?? ''}, true),
+                       set_config('app.store_ids', ${ctx.storeIds ? ctx.storeIds.join(',') || '00000000-0000-0000-0000-000000000000' : ''}, true)`.execute(trx);
       return fn(trx);
     });
   }
