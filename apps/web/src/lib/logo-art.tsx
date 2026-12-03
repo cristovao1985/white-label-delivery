@@ -4,9 +4,9 @@ export const LOGO_YELLOW = '#FFCC00';
 export const LOGO_INK = '#111111';
 
 /**
- * Logo redonda para imagens geradas no servidor (next/og): círculo amarelo,
+ * Logo para imagens geradas no servidor (next/og): quadrado amarelo de cantos arredondados,
  * "Oxe!" grande e "Delivery" embaixo, em preto e centralizados.
- * inverse: círculo preto com texto amarelo (para fundos amarelos).
+ * inverse: fundo preto com texto amarelo (para fundos amarelos).
  */
 export function LogoArt({ size, inverse = false }: { size: number; inverse?: boolean }) {
   const bg = inverse ? LOGO_INK : LOGO_YELLOW;
@@ -20,7 +20,7 @@ export function LogoArt({ size, inverse = false }: { size: number; inverse?: boo
         justifyContent: 'center',
         width: size,
         height: size,
-        borderRadius: size,
+        borderRadius: size * 0.22,
         background: bg,
         color: ink,
         fontFamily: 'Inter',

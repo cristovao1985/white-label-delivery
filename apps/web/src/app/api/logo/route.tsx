@@ -3,11 +3,11 @@ import { LogoArt, LOGO_INK, LOGO_YELLOW } from '@/lib/logo-art';
 import { loadOgFonts } from '@/lib/og-fonts';
 
 /**
- * GET /api/logo → PNG da logo redonda (ícones dos apps e arquivos para redes sociais).
+ * GET /api/logo → PNG da logo (quadrada, cantos arredondados) (ícones dos apps e arquivos para redes sociais).
  *   size: lado da imagem em px (64 a 2048, padrão 1080)
  *   bg:   none (fundo transparente) | brand (amarelo inteiro, bom para foto de perfil) | dark | white
- *   pad:  respiro em volta do círculo, fração do lado (0 a 0.4)
- *   inverse=1: círculo preto com texto amarelo
+ *   pad:  respiro em volta da logo, fração do lado (0 a 0.4)
+ *   inverse=1: logo preta com texto amarelo
  */
 const BG: Record<string, string> = { brand: LOGO_YELLOW, dark: LOGO_INK, white: '#FFFFFF' };
 

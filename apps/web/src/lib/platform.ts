@@ -5,7 +5,7 @@ const TOKEN_KEY = 'dwl.platform.token';
 
 /** Nome da plataforma (marketplace, landing, área da plataforma). Defina NEXT_PUBLIC_PLATFORM_NAME. */
 export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME?.trim() || 'Oxe Delivery';
-/** Logo redonda (amarela, texto preto): o texto grande em cima... */
+/** Logo (quadrado amarelo de cantos arredondados, texto preto): o texto grande em cima... */
 export const PLATFORM_LOGO_TEXT = process.env.NEXT_PUBLIC_PLATFORM_LOGO_TEXT?.trim() || 'Oxe!';
 /** ...e a palavra menor embaixo. */
 export const PLATFORM_LOGO_SUB = process.env.NEXT_PUBLIC_PLATFORM_LOGO_SUB?.trim() || 'Delivery';

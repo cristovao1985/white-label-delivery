@@ -30,7 +30,7 @@ interface Ctx {
   qr: string | null;
 }
 
-/** Logo redonda; dark = círculo preto (usada sobre o fundo amarelo). */
+/** Logo; dark = versão preta (usada sobre o fundo amarelo). */
 function Logo({ dark = false, size = 44 }: { dark?: boolean; size?: number }) {
   return (
     <div style={flex({ alignSelf: 'flex-start' })}>
