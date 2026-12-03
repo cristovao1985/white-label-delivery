@@ -84,5 +84,5 @@ export class OrdersController {
   }
 }
 
-@Module({ controllers: [OrdersController], providers: [OrdersService, OrderEventsService], exports: [OrdersService] })
+@Module({ controllers: [OrdersController], providers: [OrdersService, OrderEventsService], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}

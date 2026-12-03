@@ -409,6 +409,25 @@ export interface ProductSizePrices {
   tenantId: string;
 }
 
+export interface PushConfig {
+  createdAt: Generated<Timestamp>;
+  id: Generated<number>;
+  privateKey: string;
+  publicKey: string;
+}
+
+export interface PushSubscriptions {
+  auth: string;
+  createdAt: Generated<Timestamp>;
+  endpoint: string;
+  id: Generated<string>;
+  lastStage: string | null;
+  orderId: string;
+  p256dh: string;
+  tenantId: string;
+  url: string;
+}
+
 export interface SchemaMigrations {
   appliedAt: Generated<Timestamp>;
   name: string;
@@ -575,6 +594,8 @@ export interface DB {
   productOptionGroups: ProductOptionGroups;
   products: Products;
   productSizePrices: ProductSizePrices;
+  pushConfig: PushConfig;
+  pushSubscriptions: PushSubscriptions;
   schemaMigrations: SchemaMigrations;
   signupRequests: SignupRequests;
   storeIntegrations: StoreIntegrations;

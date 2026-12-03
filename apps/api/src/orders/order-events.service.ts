@@ -36,6 +36,11 @@ export class OrderEventsService implements OnModuleInit, OnModuleDestroy {
     await this.client?.end().catch(() => {});
   }
 
+  /** Todos os eventos (ex.: aviso no celular do cliente). */
+  all(): Observable<OrderEvent> {
+    return this.events.asObservable();
+  }
+
   /** Eventos de uma loja de um tenant. */
   forStore(tenantId: string, storeId: string): Observable<OrderEvent> {
     return this.events.pipe(filter((e) => e.tenantId === tenantId && e.storeId === storeId));

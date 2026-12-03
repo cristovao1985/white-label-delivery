@@ -7,6 +7,7 @@ import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder }
 import { myOrders, summarize } from '@/lib/my-orders';
 import { ChevronLeft } from 'lucide-react';
 import { AppBackLink } from './app-back-link';
+import { PushCard } from './push-card';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
 const noop = () => () => {};
@@ -154,7 +155,10 @@ export function OrderTracker({
       </section>
 
       {order.status !== 'cancelled' && order.status !== 'completed' && (
-        <WhatsAppOrderCard order={order} storeLabel={branding.displayName} highlight={justPlaced} />
+        <>
+          <PushCard tenantKey={tenantKey} orderId={order.id} />
+          <WhatsAppOrderCard order={order} storeLabel={branding.displayName} highlight={justPlaced} />
+        </>
       )}
 
       <section className="rounded-2xl bg-white p-5 text-sm shadow-sm ring-1 ring-zinc-200">

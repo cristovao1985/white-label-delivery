@@ -1,7 +1,8 @@
 /*
- * Service worker do app do painel.
+ * Service worker do site (painel e cardápio).
  * Não guarda pedidos nem dados em cache (o painel precisa estar sempre atualizado):
- * só mostra uma página amigável quando a internet cai, em vez da tela de erro do navegador.
+ * só mostra uma página amigável quando a internet cai, em vez da tela de erro do navegador,
+ * e recebe os avisos do pedido no celular do cliente.
  */
 const OFFLINE = '/offline.html';
 const CACHE = 'painel-offline-v1';
@@ -17,6 +18,38 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
+  );
+});
+
+// Aviso do pedido no celular do cliente ("Seu pedido saiu para entrega")
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Seu pedido', {
+      body: data.body || '',
+      icon: data.icon || undefined,
+      tag: data.tag || undefined,
+      renotify: !!data.tag,
+      data: { url: data.url || '/' },
+    }),
+  );
+});
+
+// Tocou no aviso: abre (ou traz para frente) o acompanhamento do pedido
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.split('?')[0] === url.split('?')[0]);
+      if (open) return open.focus();
+      return self.clients.openWindow(url);
+    }),
   );
 });
 
