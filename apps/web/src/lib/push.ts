@@ -35,6 +35,36 @@ async function registration() {
   return reg;
 }
 
+/**
+ * "Registration failed - push service error": o navegador não conseguiu falar com o serviço de avisos
+ * (inscrição antiga presa, Brave sem os serviços do Google, aparelho sem Google Play...).
+ * Limpa a inscrição antiga e tenta mais uma vez antes de desistir.
+ */
+async function subscribeWithRetry(reg: ServiceWorkerRegistration, key: Uint8Array<ArrayBuffer>) {
+  const opts = { userVisibleOnly: true, applicationServerKey: key };
+  try {
+    return await reg.pushManager.subscribe(opts);
+  } catch {
+    await (await reg.pushManager.getSubscription())?.unsubscribe().catch(() => false);
+    await new Promise((r) => setTimeout(r, 1000));
+    try {
+      return await reg.pushManager.subscribe(opts);
+    } catch (e) {
+      throw new Error(friendlyError(e));
+    }
+  }
+}
+
+function friendlyError(e: unknown) {
+  const brave = !!(navigator as Navigator & { brave?: unknown }).brave;
+  if (brave) return 'No Brave, ative "Usar serviços do Google para mensagens push" nas configurações de privacidade e tente de novo.';
+  const msg = e instanceof Error ? e.message : '';
+  if (/push service|registration/i.test(msg)) {
+    return 'Este navegador não conseguiu ligar os avisos. Abra o pedido no Google Chrome atualizado e tente de novo. Enquanto isso, esta página continua mostrando cada etapa.';
+  }
+  return 'Não foi possível ligar os avisos agora. Tente de novo em instantes.';
+}
+
 /** Pede a permissão (precisa vir de um toque) e inscreve o aparelho no pedido. */
 export async function enablePush(tenantKey: string, orderId: string): Promise<PushState> {
   if (!pushSupported()) return pushState(orderId);
@@ -53,7 +83,7 @@ export async function enablePush(tenantKey: string, orderId: string): Promise<Pu
     await sub.unsubscribe();
     sub = null;
   }
-  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+  sub ??= await subscribeWithRetry(reg, keyBytes(publicKey));
   const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
 
   const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${orderId}/push`, {
