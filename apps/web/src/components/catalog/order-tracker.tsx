@@ -5,6 +5,7 @@ import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
 import { myOrders, summarize } from '@/lib/my-orders';
+import { ChevronLeft } from 'lucide-react';
 import { AppBackLink } from './app-back-link';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
@@ -84,7 +85,17 @@ export function OrderTracker({
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">
-      <AppBackLink base={base} className="w-fit" />
+      {/* volta ao cardápio sem rolar a página (e "Lojas" no app instalado) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <AppBackLink base={base} className="w-fit" />
+        <a
+          href={`${base}/${order.storeSlug}`}
+          className="inline-flex w-fit items-center gap-0.5 rounded-full bg-white py-1.5 pl-2 pr-3 text-sm font-medium text-zinc-800 shadow-sm ring-1 ring-zinc-200 hover:ring-zinc-400"
+        >
+          <ChevronLeft aria-hidden className="h-4 w-4" />
+          Voltar ao cardápio
+        </a>
+      </div>
       <header className="flex items-center gap-3">
         {branding.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
