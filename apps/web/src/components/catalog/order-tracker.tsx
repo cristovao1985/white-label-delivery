@@ -5,8 +5,9 @@ import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
 import { myOrders, summarize } from '@/lib/my-orders';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Gamepad2 } from 'lucide-react';
 import { AppBackLink } from './app-back-link';
+import { MemoryGame } from './memory-game';
 import { PushCard } from './push-card';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
@@ -26,6 +27,7 @@ export function OrderTracker({
   base: string;
 }) {
   const [order, setOrder] = useState(initial);
+  const [playing, setPlaying] = useState(false);
   const finished = order.status === 'completed' || order.status === 'cancelled';
 
   // atualiza enquanto o pedido estiver em andamento (mais rápido quando já está com o entregador)
@@ -158,6 +160,18 @@ export function OrderTracker({
         <>
           <PushCard tenantKey={tenantKey} orderId={order.id} />
           <WhatsAppOrderCard order={order} storeLabel={branding.displayName} highlight={justPlaced} />
+          {/* passatempo enquanto espera (sem prêmio; fecha quando quiser) */}
+          <button
+            onClick={() => setPlaying(true)}
+            className="flex items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-zinc-200 hover:ring-zinc-400"
+          >
+            <Gamepad2 aria-hidden strokeWidth={1.75} className="h-6 w-6 shrink-0 text-zinc-700" />
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="block font-semibold">Jogar enquanto espera</span>
+              <span className="block text-zinc-600">Jogo da memória com o cardápio da loja.</span>
+            </span>
+            <span className="shrink-0 text-sm font-medium text-zinc-800">Jogar</span>
+          </button>
         </>
       )}
 
@@ -231,6 +245,17 @@ export function OrderTracker({
           Fazer outro pedido
         </a>
       </div>
+
+      {playing && (
+        <MemoryGame
+          tenantKey={tenantKey}
+          storeSlug={order.storeSlug}
+          branding={branding}
+          orderNumber={order.number}
+          statusText={order.status === 'cancelled' ? 'Pedido cancelado' : (heading ?? '')}
+          onClose={() => setPlaying(false)}
+        />
+      )}
     </div>
   );
 }
