@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { Alert, Button, Modal } from '@/components/ui';
 import { api, type Menu } from '@/lib/api';
+import { readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
 import { downloadCsv, menuToSheet, readSheet, SHEET_TEMPLATE, type ParsedSheet } from '@/lib/menu-sheet';
 
 interface Summary {
@@ -12,6 +13,10 @@ interface Summary {
   productsCreated: number;
   productsUpdated: number;
   sizesCreated: number;
+  groupsCreated: string[];
+  optionsSaved: number;
+  neighborhoodsCreated: number;
+  neighborhoodsUpdated: number;
   errors: { line: number; message: string }[];
   warnings: { line: number; message: string }[];
 }
@@ -43,6 +48,8 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
   const [error, setError] = useState('');
   const [fileName, setFileName] = useState('');
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
+  /** arquivo de outra plataforma (Sisfood, Anota AI) já convertido */
+  const [platform, setPlatform] = useState<PlatformImport | null>(null);
   const [check, setCheck] = useState<Summary | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
 
@@ -65,6 +72,21 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
     setCheck(null);
     setDone(null);
     setFileName(file.name);
+    setPlatform(null);
+    if (/\.json$/i.test(file.name)) {
+      setSheet(null);
+      try {
+        const p = readPlatformJson(await readText(file));
+        if (!p.rows.length) throw new Error('Não encontramos produtos neste arquivo.');
+        const parsed: ParsedSheet = { rows: p.rows, problems: [], ignored: [] };
+        setPlatform(p);
+        setSheet(parsed);
+        await send(parsed, true, p);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+      return;
+    }
     if (!/\.(csv|txt|tsv)$/i.test(file.name)) {
       setSheet(null);
       setError('Envie a planilha em CSV. No Excel: Arquivo > Salvar como > "CSV (separado por vírgulas ou ponto e vírgula)". No Google Planilhas: Arquivo > Fazer download > CSV.');
@@ -76,11 +98,12 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
     await send(parsed, true);
   }
 
-  async function send(parsed: ParsedSheet, dryRun: boolean) {
+  async function send(parsed: ParsedSheet, dryRun: boolean, extra: PlatformImport | null = platform) {
     setBusy(true);
     setError('');
     try {
-      const r = await api<Summary>(`/stores/${storeId}/menu/import`, { method: 'POST', json: { rows: parsed.rows, dryRun } });
+      const json = { rows: parsed.rows, dryRun, ...(extra ? { groups: extra.groups, categoryGroups: extra.categoryGroups, neighborhoods: extra.neighborhoods } : {}) };
+      const r = await api<Summary>(`/stores/${storeId}/menu/import`, { method: 'POST', json });
       if (dryRun) setCheck(r);
       else {
         setDone(r);
@@ -134,6 +157,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
             <li>Preço: 22,90 ou R$ 22,90. Pizza e açaí: deixe o preço vazio e preencha &ldquo;precos_por_tamanho&rdquo;, ex.: Média=39,90 | Grande=49,90.</li>
             <li>Complementos: nomes dos grupos que já existem em Complementos, separados por |.</li>
             <li>Foto: link que comece com https:// (opcional).</li>
+            <li>Vindo do Sisfood ou do Anota AI? Envie o arquivo .json do cardápio digital: importamos produtos, pizzas com preço por tamanho, complementos e bairros com a taxa.</li>
           </ul>
           <div className="flex flex-wrap gap-2">
             <Button variant="ghost" onClick={() => downloadCsv('modelo-cardapio.csv', SHEET_TEMPLATE)}>
@@ -143,7 +167,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
               <Upload className="mr-1.5 h-4 w-4" /> Escolher planilha
               <input
                 type="file"
-                accept=".csv,.txt,.tsv,text/csv"
+                accept=".csv,.txt,.tsv,.json,text/csv,application/json"
                 className="hidden"
                 onChange={(e) => {
                   pick(e.target.files?.[0]);
@@ -161,6 +185,16 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
           <Problems title="Corrija a planilha e envie de novo" kind="error" items={sheet.problems} />
         )}
         {sheet && !sheet.problems.length && !sheet.rows.length && <Alert>A planilha não tem produtos.</Alert>}
+        {platform && (
+          <p className="text-xs text-zinc-600">
+            Arquivo do <b>{platform.platform}</b>: {platform.rows.length} produtos, {platform.groups.length} grupos de complementos e {platform.neighborhoods.length} bairros.
+          </p>
+        )}
+        {platform?.notes.map((n) => (
+          <p key={n} className="text-xs text-amber-800">
+            {n}
+          </p>
+        ))}
         {sheet && sheet.ignored.length > 0 && <p className="text-xs text-zinc-500">Colunas ignoradas: {sheet.ignored.join(', ')}</p>}
         {busy && !check && !done && <p className="text-zinc-500">Conferindo a planilha…</p>}
 
@@ -178,6 +212,9 @@ function Result({ s, preview = false }: { s: Summary; preview?: boolean }) {
     s.productsUpdated && `${s.productsUpdated} ${s.productsUpdated === 1 ? 'atualizado' : 'atualizados'}`,
     s.categoriesCreated.length && `${s.categoriesCreated.length} ${s.categoriesCreated.length === 1 ? 'categoria nova' : 'categorias novas'} (${s.categoriesCreated.join(', ')})`,
     s.sizesCreated && `${s.sizesCreated} ${s.sizesCreated === 1 ? 'tamanho novo' : 'tamanhos novos'}`,
+    s.groupsCreated?.length && `${s.groupsCreated.length} ${s.groupsCreated.length === 1 ? 'grupo de complementos novo' : 'grupos de complementos novos'}`,
+    s.neighborhoodsCreated && `${s.neighborhoodsCreated} ${s.neighborhoodsCreated === 1 ? 'bairro novo' : 'bairros novos'}`,
+    s.neighborhoodsUpdated && `taxa de ${s.neighborhoodsUpdated} ${s.neighborhoodsUpdated === 1 ? 'bairro atualizada' : 'bairros atualizada'}`,
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-3">
@@ -197,7 +234,8 @@ function Problems({ title, kind, items }: { title: string; kind: 'error' | 'warn
       <ul className="max-h-56 overflow-auto text-xs">
         {items.slice(0, 200).map((p, i) => (
           <li key={i}>
-            <b>Linha {p.line}:</b> {p.message}
+            {p.line > 0 && <b>Linha {p.line}: </b>}
+            {p.message}
           </li>
         ))}
         {items.length > 200 && <li>…e mais {items.length - 200}</li>}

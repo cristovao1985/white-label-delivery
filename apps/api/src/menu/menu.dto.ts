@@ -152,8 +152,41 @@ export class ImportRowDto {
   @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @MaxLength(80, { each: true }) optionGroups?: string[];
 }
 
+
+export class ImportOptionDto {
+  @IsString() @MinLength(1) @MaxLength(120) name: string;
+  @IsOptional() @IsString() @MaxLength(300) description?: string;
+  @IsInt() @Min(0) @Max(100_000_000) priceCents: number;
+  @IsOptional() @IsBoolean() isAvailable?: boolean;
+  /** preço da opção em cada tamanho (borda R$ 8 na média, R$ 12 na grande) */
+  @IsOptional() @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ImportSizePriceDto) sizePrices?: ImportSizePriceDto[];
+}
+
+/** Grupo de complementos vindo de outra plataforma (cria se não existir; opções iguais são atualizadas). */
+export class ImportGroupDto {
+  @IsString() @MinLength(1) @MaxLength(80) name: string;
+  @IsInt() @Min(0) @Max(99) minSelect: number;
+  @IsInt() @Min(1) @Max(99) maxSelect: number;
+  @IsArray() @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => ImportOptionDto) options: ImportOptionDto[];
+}
+
+/** Bordas, massas e adicionais que valem para a categoria de pizza inteira. */
+export class ImportCategoryGroupsDto {
+  @IsString() @MinLength(1) @MaxLength(80) category: string;
+  @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) groups: string[];
+}
+
+export class ImportNeighborhoodDto {
+  @IsString() @MinLength(1) @MaxLength(120) name: string;
+  @IsInt() @Min(0) @Max(10_000_000) feeCents: number;
+}
+
 export class ImportMenuDto {
   @IsArray() @ArrayMaxSize(3000) @ValidateNested({ each: true }) @Type(() => ImportRowDto) rows: ImportRowDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => ImportGroupDto) groups?: ImportGroupDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ImportCategoryGroupsDto) categoryGroups?: ImportCategoryGroupsDto[];
+  /** bairros de entrega com a taxa (na cidade da loja) */
+  @IsOptional() @IsArray() @ArrayMaxSize(1000) @ValidateNested({ each: true }) @Type(() => ImportNeighborhoodDto) neighborhoods?: ImportNeighborhoodDto[];
   /** true: só confere e mostra o que vai acontecer, sem gravar */
   @IsOptional() @IsBoolean() dryRun?: boolean;
 }

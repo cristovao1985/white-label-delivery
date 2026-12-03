@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../common/auth-user';
 import { isImageRef } from '../common/image-ref';
 import { DatabaseService, Trx } from '../db/database.service';
-import { ImportMenuDto, ImportRowDto } from './menu.dto';
+import { ImportMenuDto } from './menu.dto';
 
 export interface ImportMessage {
   line: number;
@@ -16,6 +16,10 @@ export interface ImportSummary {
   productsCreated: number;
   productsUpdated: number;
   sizesCreated: number;
+  groupsCreated: string[];
+  optionsSaved: number;
+  neighborhoodsCreated: number;
+  neighborhoodsUpdated: number;
   errors: ImportMessage[];
   warnings: ImportMessage[];
 }
@@ -53,7 +57,7 @@ export class MenuImportService {
   async import(user: AuthUser, storeId: string, dto: ImportMenuDto): Promise<ImportSummary> {
     try {
       return await this.database.withTenant(user, async (trx) => {
-        const summary = await this.run(trx, user, storeId, dto.rows);
+        const summary = await this.run(trx, user, storeId, dto);
         if (dto.dryRun || summary.errors.length) throw new Rollback(summary);
         return { ...summary, applied: true };
       });
@@ -63,11 +67,12 @@ export class MenuImportService {
     }
   }
 
-  private async run(trx: Trx, user: AuthUser, storeId: string, rows: ImportRowDto[]): Promise<ImportSummary> {
-    const store = await trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst();
+  private async run(trx: Trx, user: AuthUser, storeId: string, dto: ImportMenuDto): Promise<ImportSummary> {
+    const rows = dto.rows;
+    const store = await trx.selectFrom('stores').select(['id', 'city']).where('id', '=', storeId).executeTakeFirst();
     if (!store) throw new NotFoundException('Loja não encontrada');
 
-    const s: ImportSummary = { applied: false, categoriesCreated: [], productsCreated: 0, productsUpdated: 0, sizesCreated: 0, errors: [], warnings: [] };
+    const s: ImportSummary = { applied: false, categoriesCreated: [], productsCreated: 0, productsUpdated: 0, sizesCreated: 0, groupsCreated: [], optionsSaved: 0, neighborhoodsCreated: 0, neighborhoodsUpdated: 0, errors: [], warnings: [] };
     const tenantId = user.tenantId;
 
     const [cats, prods, groups, prodSorts] = await Promise.all([
@@ -91,6 +96,43 @@ export class MenuImportService {
       prodByName.set(`${p.categoryId}|${key(p.name)}`, { id: p.id, categoryId: p.categoryId });
     }
     const groupByName = new Map(groups.map((g) => [key(g.name), g.id]));
+    /** preços por tamanho das opções de cada grupo importado: grupo -> opção -> [{size, priceCents}] */
+    const optionSizePrices = new Map<string, { optionId: string; sizePrices: { size: string; priceCents: number }[] }[]>();
+
+    // ---- grupos de complementos (de outra plataforma): cria o que falta, atualiza opções com o mesmo nome
+    for (const g of dto.groups ?? []) {
+      if (g.minSelect > g.maxSelect) {
+        s.errors.push({ line: 0, message: `Grupo "${g.name}": o mínimo é maior que o máximo` });
+        continue;
+      }
+      let groupId = groupByName.get(key(g.name));
+      if (!groupId) {
+        const created = await trx
+          .insertInto('optionGroups')
+          .values({ tenantId, storeId, name: g.name.trim(), minSelect: g.minSelect, maxSelect: g.maxSelect })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        groupId = created.id;
+        groupByName.set(key(g.name), groupId);
+        s.groupsCreated.push(g.name.trim());
+      }
+      const existing = await trx.selectFrom('options').select(['id', 'name', 'sortOrder']).where('groupId', '=', groupId).execute();
+      const optByName = new Map(existing.map((o) => [key(o.name), o.id]));
+      let sort = Math.max(-1, ...existing.map((o) => o.sortOrder)) + 1;
+      const withSizes: { optionId: string; sizePrices: { size: string; priceCents: number }[] }[] = [];
+      for (const o of g.options) {
+        const values = { name: o.name.trim(), description: o.description?.trim() || null, priceCents: o.priceCents, isAvailable: o.isAvailable ?? true };
+        let optionId = optByName.get(key(o.name));
+        if (optionId) await trx.updateTable('options').set(values).where('id', '=', optionId).execute();
+        else {
+          optionId = (await trx.insertInto('options').values({ ...values, tenantId, groupId, sortOrder: sort++ }).returning('id').executeTakeFirstOrThrow()).id;
+          optByName.set(key(o.name), optionId);
+        }
+        s.optionsSaved++;
+        if (o.sizePrices?.length) withSizes.push({ optionId, sizePrices: o.sizePrices });
+      }
+      optionSizePrices.set(groupId, withSizes);
+    }
     const sizeCache = new Map<string, Map<string, string>>(); // categoria -> nome do tamanho -> id
     const sizeNext = new Map<string, number>();
 
@@ -240,6 +282,61 @@ export class MenuImportService {
             .insertInto('productOptionGroups')
             .values(unique.map((groupId, i) => ({ tenantId, productId, groupId, sortOrder: i })))
             .execute();
+        }
+      }
+    }
+
+    // ---- bordas/massas/adicionais da categoria de pizza (com preço por tamanho)
+    for (const cg of dto.categoryGroups ?? []) {
+      const cat = catByName.get(key(cg.category));
+      if (!cat) {
+        s.warnings.push({ line: 0, message: `Categoria "${cg.category}" não encontrada para ligar os complementos` });
+        continue;
+      }
+      const ids = cg.groups.map((n) => groupByName.get(key(n))).filter((x): x is string => !!x);
+      if (cat.kind !== 'pizza') {
+        s.warnings.push({ line: 0, message: `"${cg.category}" não tem tamanhos: complementos da categoria ignorados` });
+        continue;
+      }
+      await trx.deleteFrom('categoryOptionGroups').where('categoryId', '=', cat.id).execute();
+      if (ids.length) {
+        await trx
+          .insertInto('categoryOptionGroups')
+          .values([...new Set(ids)].map((groupId, i) => ({ tenantId, categoryId: cat.id, groupId, sortOrder: i })))
+          .execute();
+      }
+      const sizes = new Map(
+        (await trx.selectFrom('categorySizes').select(['id', 'name']).where('categoryId', '=', cat.id).execute()).map((x) => [key(x.name), x.id]),
+      );
+      for (const gid of ids) {
+        for (const o of optionSizePrices.get(gid) ?? []) {
+          for (const sp of o.sizePrices) {
+            const sizeId = sizes.get(key(sp.size));
+            if (!sizeId) continue;
+            await trx.deleteFrom('optionSizePrices').where('optionId', '=', o.optionId).where('sizeId', '=', sizeId).execute();
+            await trx.insertInto('optionSizePrices').values({ tenantId, optionId: o.optionId, sizeId, priceCents: sp.priceCents }).execute();
+          }
+        }
+      }
+    }
+
+    // ---- bairros de entrega (na cidade da loja): mesmo nome = atualiza a taxa
+    if (dto.neighborhoods?.length) {
+      const current = await trx.selectFrom('deliveryNeighborhoods').select(['id', 'name', 'city']).where('storeId', '=', storeId).execute();
+      const byName = new Map(current.filter((n) => key(n.city) === key(store.city)).map((n) => [key(n.name), n.id]));
+      for (const n of dto.neighborhoods) {
+        const id = byName.get(key(n.name));
+        if (id) {
+          await trx.updateTable('deliveryNeighborhoods').set({ feeCents: n.feeCents, isActive: true }).where('id', '=', id).execute();
+          s.neighborhoodsUpdated++;
+        } else {
+          const c = await trx
+            .insertInto('deliveryNeighborhoods')
+            .values({ tenantId, storeId, name: n.name.trim(), city: store.city, feeCents: n.feeCents })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          byName.set(key(n.name), c.id);
+          s.neighborhoodsCreated++;
         }
       }
     }
