@@ -310,18 +310,6 @@ export function OrderDetailModal({
           </div>
         </section>
 
-        {order.review && (
-          <section className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-            <p className="flex items-center gap-2 font-medium">
-              Avaliação do cliente:
-              <span className="text-amber-500" aria-label={`${order.review.rating} de 5 estrelas`}>
-                {'★'.repeat(order.review.rating)}
-                <span className="text-zinc-300">{'★'.repeat(5 - order.review.rating)}</span>
-              </span>
-            </p>
-            {order.review.comment && <p className="mt-1 italic text-zinc-700">“{order.review.comment}”</p>}
-          </section>
-        )}
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
         <Alert>{error}</Alert>
 

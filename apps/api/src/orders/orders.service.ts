@@ -142,8 +142,7 @@ export class OrdersService {
         .where('h.orderId', '=', id)
         .orderBy('h.id')
         .execute();
-      const review = await trx.selectFrom('orderReviews').select(['rating', 'comment', 'createdAt']).where('orderId', '=', id).executeTakeFirst();
-      return { ...withItems, history, review: review ?? null };
+      return { ...withItems, history };
     });
   }
 

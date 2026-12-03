@@ -8,7 +8,8 @@ interface ReviewsReport {
   count: number;
   average: number | null;
   byRating: { rating: number; count: number }[];
-  latest: { orderId: string; number: number; customerName: string; rating: number; comment: string | null; createdAt: string }[];
+  /** anônimas: só a nota, o comentário e o dia */
+  latest: { rating: number; comment: string | null; day: string }[];
 }
 
 const stars = (n: number) => (
@@ -43,7 +44,7 @@ export function ReviewsSection({ storeId, from, to }: { storeId: string; from: s
     <Card title="Avaliações dos clientes">
       {r.count === 0 ? (
         <p className="py-6 text-center text-sm text-zinc-500">
-          Nenhuma avaliação neste período. O cliente avalia no acompanhamento do pedido, depois que ele é concluído.
+          Nenhuma avaliação neste período. O cliente avalia no acompanhamento do pedido, depois que ele é concluído. As avaliações são anônimas.
         </p>
       ) : (
         <div className="flex flex-col gap-5">
@@ -78,14 +79,11 @@ export function ReviewsSection({ storeId, from, to }: { storeId: string; from: s
               </label>
             </div>
             <ul className="divide-y divide-zinc-100 text-sm">
-              {list.map((x) => (
-                <li key={x.orderId} className="flex flex-col gap-0.5 py-2">
+              {list.map((x, i) => (
+                <li key={i} className="flex flex-col gap-0.5 py-2">
                   <div className="flex flex-wrap items-center gap-x-2">
                     {stars(x.rating)}
-                    <span className="font-medium">{x.customerName}</span>
-                    <span className="text-xs text-zinc-500">
-                      pedido #{x.number} · {new Date(x.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                    </span>
+                    <span className="text-xs text-zinc-500">{x.day.slice(8, 10)}/{x.day.slice(5, 7)}</span>
                   </div>
                   {x.comment && <p className="text-zinc-700">“{x.comment}”</p>}
                 </li>

@@ -179,9 +179,9 @@ export class ReportsService {
       const base = () => trx.selectFrom('orderReviews as r').where('r.storeId', '=', storeId).where(sql<boolean>`${day} BETWEEN ${start} AND ${end}`);
       const [byRating, latest] = await Promise.all([
         base().select(['r.rating', sql<number>`count(*)::int`.as('count')]).groupBy('r.rating').execute(),
+        // anônimo: sem nome, sem número do pedido e sem horário (só o dia)
         base()
-          .innerJoin('orders as o', 'o.id', 'r.orderId')
-          .select(['r.orderId', 'o.number', 'o.customerName', 'r.rating', 'r.comment', 'r.createdAt'])
+          .select(['r.rating', 'r.comment', day.as('day')])
           .orderBy('r.createdAt', 'desc')
           .limit(50)
           .execute(),
@@ -194,7 +194,7 @@ export class ReportsService {
         count,
         average: count ? Math.round((sum / count) * 10) / 10 : null,
         byRating: [5, 4, 3, 2, 1].map((rating) => ({ rating, count: byRating.find((r) => r.rating === rating)?.count ?? 0 })),
-        latest: latest.map(({ customerName, ...r }) => ({ ...r, customerName: customerName.split(' ')[0] })),
+        latest,
       };
     });
   }

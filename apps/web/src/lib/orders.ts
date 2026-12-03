@@ -69,8 +69,6 @@ export interface OrderDetail extends BoardOrder {
   locationSource?: 'geocoded' | 'approximate' | 'manual' | 'gps' | null;
   deliveryLat?: number | null;
   deliveryLng?: number | null;
-  /** estrelas do cliente depois da entrega */
-  review?: { rating: number; comment: string | null; createdAt: string } | null;
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedByName: string | null }[];
 }
 
