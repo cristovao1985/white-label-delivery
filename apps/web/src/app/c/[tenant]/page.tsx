@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { ActiveOrderBanner } from '@/components/catalog/my-orders';
 import { brandStyle, fetchPublic, type PublicTenant } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
 
@@ -38,6 +39,9 @@ async function StoreList({ params }: { params: PageProps<'/c/[tenant]'>['params'
         <p className="mt-1 text-white/70">Escolha a unidade mais perto de você</p>
       </header>
       <ul className="mx-auto -mt-6 flex max-w-xl flex-col gap-3 px-4 pb-10">
+        <li className="empty:hidden">
+          <ActiveOrderBanner tenantKey={tenant} base={base} className="" />
+        </li>
         {data.stores.map((s) => (
           <li key={s.slug}>
             <Link href={`${base}/${s.slug}`} className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-200 hover:ring-brand">

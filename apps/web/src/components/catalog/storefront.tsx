@@ -13,6 +13,8 @@ import { sizedLabels } from '@/lib/sized';
 import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { AppBackLink } from './app-back-link';
 import { ProductSheet } from './product-sheet';
+import { ActiveOrderBanner, MyOrdersButton, MyOrdersSheet } from './my-orders';
+import { repriceLines } from '@/lib/my-orders';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -22,6 +24,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const [selected, setSelected] = useState<PublicProduct | null>(null);
   const [pizza, setPizza] = useState<{ categoryId: string; sizeId?: string; flavorId?: string } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
 
@@ -50,6 +53,11 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
     <>
       <header className="relative">
         <AppBackLink base={base} className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10" />
+        <MyOrdersButton
+          tenantKey={tenantKey}
+          onOpen={() => setOrdersOpen(true)}
+          className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10"
+        />
         <div
           className="h-36 bg-brand-secondary bg-cover bg-center sm:h-48"
           style={branding.coverUrl ? { backgroundImage: `url(${branding.coverUrl})` } : undefined}
@@ -167,6 +175,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
       </nav>
 
       <main className="mx-auto max-w-3xl px-4 pb-32 pt-4">
+        <ActiveOrderBanner tenantKey={tenantKey} base={base} />
         {/* cupons que a loja divulga: o cliente aplica na finalização do pedido */}
         {(menu.coupons?.length ?? 0) > 0 && (
           <div className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
@@ -341,6 +350,29 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           />
         );
       })()}
+
+      {ordersOpen && (
+        <MyOrdersSheet
+          tenantKey={tenantKey}
+          base={base}
+          storeSlug={store.slug}
+          canOrder={canOrder}
+          onClose={() => setOrdersOpen(false)}
+          onReorder={(order) => {
+            const { lines, dropped } = repriceLines(order.lines, menu);
+            lines.forEach((l) => cart.add(l));
+            setOrdersOpen(false);
+            if (lines.length) setCartOpen(true);
+            const msg = !lines.length
+              ? 'Os itens desse pedido não estão disponíveis hoje'
+              : dropped.length
+                ? `Indisponível hoje: ${dropped.join(', ')}`
+                : `${lines.reduce((n, l) => n + l.quantity, 0)} item(ns) na sacola, com os preços de hoje`;
+            setToast(msg);
+            setTimeout(() => setToast(''), dropped.length || !lines.length ? 4500 : 2500);
+          }}
+        />
+      )}
 
       {cartOpen && <CartSheet menu={menu} cart={cart} tenantKey={tenantKey} base={base} onClose={() => setCartOpen(false)} />}
     </>

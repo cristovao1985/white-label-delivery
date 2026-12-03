@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { savedCustomer, type useCart } from '@/lib/cart';
 import { PUBLIC_API_URL, type PublicMenu } from '@/lib/catalog';
+import { myOrders, summarize } from '@/lib/my-orders';
 import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
 import { CouponField } from './coupon-field';
 import { Stepper } from './product-sheet';
@@ -171,6 +172,19 @@ export function CartSheet({
         ...(type === 'delivery'
           ? { zipCode: form.zipCode, street: form.street, number: form.number, complement: form.complement, reference: form.reference, neighborhoodId: form.neighborhoodId }
           : {}),
+      });
+      // lembra o pedido neste aparelho: dá para voltar ao acompanhamento e pedir de novo
+      myOrders.save(tenantKey, {
+        id: data.id,
+        number: data.number,
+        storeSlug: store.slug,
+        storeName: store.name,
+        placedAt: new Date().toISOString(),
+        totalCents: data.totalCents ?? total,
+        status: 'placed',
+        type,
+        summary: summarize(cart.lines.map((l) => ({ quantity: l.quantity, name: l.flavorNames?.length ? `${l.name} (${l.flavorNames.join(', ')})` : l.name }))),
+        lines: cart.lines,
       });
       cart.clear();
       router.push(`${base}/pedido/${data.id}?novo=1`);

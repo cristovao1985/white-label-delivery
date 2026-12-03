@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
+import { myOrders, summarize } from '@/lib/my-orders';
 import { AppBackLink } from './app-back-link';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
@@ -45,6 +46,21 @@ export function OrderTracker({
     );
     return () => clearInterval(t);
   }, [finished, onTheWay, order.id, tenantKey]);
+
+  // guarda/atualiza em "Meus pedidos" (também quando o pedido é aberto pelo link)
+  useEffect(() => {
+    myOrders.save(tenantKey, {
+      id: order.id,
+      number: order.number,
+      storeSlug: order.storeSlug,
+      storeName: order.storeName,
+      placedAt: order.placedAt,
+      totalCents: order.totalCents,
+      status: order.status,
+      type: order.type,
+      summary: summarize(order.items),
+    });
+  }, [order, tenantKey]);
 
   const route = order.type === 'delivery' && order.status === 'dispatch' ? order.route : null;
   const waiting = route ? !route.started : false;
