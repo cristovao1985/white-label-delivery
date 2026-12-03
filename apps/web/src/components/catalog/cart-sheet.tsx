@@ -1,16 +1,19 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { savedCustomer, type useCart } from '@/lib/cart';
-import { PUBLIC_API_URL, type PublicMenu } from '@/lib/catalog';
+import { PUBLIC_API_URL, type LoyaltyStatus, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { myOrders, summarize } from '@/lib/my-orders';
 import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
 import { CouponField } from './coupon-field';
 import { Stepper } from './product-sheet';
 import { MyLocationButton, type CustomerLocation, type FoundAddress } from './my-location';
 import { Sheet } from './sheet';
+import { LoyaltyCheckout } from './loyalty';
+import { SchedulePicker } from './schedule-picker';
+import { Upsell, pickSuggestions } from './upsell';
 
 type OrderType = 'delivery' | 'pickup' | 'dine_in';
 type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card';
@@ -31,12 +34,15 @@ export function CartSheet({
   tenantKey,
   base,
   onClose,
+  onOpenProduct,
 }: {
   menu: PublicMenu;
   cart: ReturnType<typeof useCart>;
   tenantKey: string;
   base: string;
   onClose: () => void;
+  /** "Peça também" de produto com escolha obrigatória: abre a ficha dele */
+  onOpenProduct: (p: PublicProduct) => void;
 }) {
   const { store, neighborhoods } = menu;
   const router = useRouter();
@@ -72,6 +78,36 @@ export function CartSheet({
   const [couponError, setCouponError] = useState('');
   /** GPS do cliente ("estou no endereço de entrega"): só neste pedido, não fica salvo */
   const [location, setLocation] = useState<CustomerLocation | null>(null);
+  // sugestões calculadas ao abrir a sacola (não somem ao adicionar, para o cliente ver o ✓)
+  const [suggestions] = useState(() => pickSuggestions(menu, cart.lines));
+  // agendamento: loja fechada agora só aceita agendado
+  const canSchedule = !!store.acceptsScheduled;
+  const [when, setWhen] = useState<'now' | 'later'>(store.isOpenNow ? 'now' : 'later');
+  const [slot, setSlot] = useState({ at: '', label: '' });
+  // cartão fidelidade: selos do telefone digitado
+  const phoneDigits = form.phone.replace(/\D/g, '');
+  const [loyalty, setLoyalty] = useState<{ phone: string; status: LoyaltyStatus | null } | null>(null);
+  const [useReward, setUseReward] = useState(false);
+  useEffect(() => {
+    if (!menu.loyalty || phoneDigits.length < 10) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/loyalty`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: phoneDigits }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { loyalty: LoyaltyStatus | null } | null) => alive && d && setLoyalty({ phone: phoneDigits, status: d.loyalty }))
+        .catch(() => {});
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [menu.loyalty, phoneDigits, tenantKey]);
+  const loyaltyStatus = loyalty?.phone === phoneDigits ? loyalty.status : null;
+  const rewardOn = useReward && !!loyaltyStatus?.available && !coupon;
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -79,7 +115,7 @@ export function CartSheet({
   const fee = hood?.feeCents ?? 0;
   // cupom: recalculado aqui quando o pedido muda; a API confere de novo ao gravar
   const couponIssue = coupon ? couponProblem(coupon, cart.subtotalCents, fee, type) : null;
-  const discount = coupon && !couponIssue ? couponDiscount(coupon, cart.subtotalCents, fee) : 0;
+  const discount = coupon && !couponIssue ? couponDiscount(coupon, cart.subtotalCents, fee) : rewardOn ? Math.min(loyaltyStatus!.rewardCents, cart.subtotalCents) : 0;
   const total = cart.subtotalCents + fee - discount;
   const minOrder = type === 'delivery' ? (hood?.minOrderCents ?? store.minOrderCents) : store.minOrderCents;
   const belowMin = cart.subtotalCents < minOrder;
@@ -114,6 +150,7 @@ export function CartSheet({
     if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
     const changeForCents = payment === 'cash' && needsChange ? parseBRL(changeFor) : undefined;
     if (changeForCents !== undefined && changeForCents <= total) return setError('O troco precisa ser para um valor maior que o total');
+    if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
 
     setSending(true);
     try {
@@ -144,6 +181,8 @@ export function CartSheet({
           options: l.options.map((o) => ({ optionId: o.optionId, quantity: o.quantity })),
         })),
         ...(coupon && !couponIssue ? { couponCode: coupon.code } : {}),
+        ...(rewardOn ? { useLoyaltyReward: true } : {}),
+        ...(when === 'later' && slot.at ? { scheduledFor: slot.at } : {}),
         expectedTotalCents: total,
       };
       const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/stores/${store.slug}/orders`, {
@@ -233,6 +272,7 @@ export function CartSheet({
             ))}
           </ul>
           {cart.lines.length === 0 && <p className="px-5 py-10 text-center text-zinc-500">Sua sacola está vazia.</p>}
+          {cart.lines.length > 0 && <Upsell products={suggestions} menu={menu} onAdd={cart.add} onOpen={onOpenProduct} />}
           <footer className="sticky bottom-0 border-t border-zinc-200 bg-white p-4">
             <div className="mb-3 flex justify-between text-sm">
               <span className="text-zinc-500">Subtotal</span>
@@ -240,10 +280,10 @@ export function CartSheet({
             </div>
             <button
               onClick={() => setStep('checkout')}
-              disabled={!cart.lines.length || !store.isOpenNow}
+              disabled={!cart.lines.length || (!store.isOpenNow && !canSchedule)}
               className="w-full rounded-xl bg-brand py-3 font-medium text-brand-contrast disabled:opacity-50"
             >
-              {store.isOpenNow ? 'Continuar' : 'Loja fechada no momento'}
+              {store.isOpenNow ? 'Continuar' : canSchedule ? 'Continuar e agendar' : 'Loja fechada no momento'}
             </button>
           </footer>
         </>
@@ -256,11 +296,36 @@ export function CartSheet({
               <Section title="Como você quer receber?">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {modes.map(([id, label]) => (
-                    <Choice key={id} checked={type === id} onSelect={() => setType(id)} name="type">
+                    <Choice
+                      key={id}
+                      checked={type === id}
+                      onSelect={() => {
+                        setType(id);
+                        // os horários mudam com a modalidade (entrega leva mais tempo)
+                        setSlot({ at: '', label: '' });
+                      }}
+                      name="type"
+                    >
                       {label}
                     </Choice>
                   ))}
                 </div>
+              </Section>
+            )}
+
+            {canSchedule && (
+              <Section title={type === 'delivery' ? 'Quando você quer receber?' : 'Quando você vem buscar?'}>
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  <Choice checked={when === 'now'} onSelect={() => store.isOpenNow && setWhen('now')} name="when" disabled={!store.isOpenNow}>
+                    {store.isOpenNow ? 'O quanto antes' : 'Agora (fechada)'}
+                  </Choice>
+                  <Choice checked={when === 'later'} onSelect={() => setWhen('later')} name="when">
+                    Agendar
+                  </Choice>
+                </div>
+                {when === 'later' && (
+                  <SchedulePicker tenantKey={tenantKey} storeSlug={store.slug} type={type} value={slot.at} onChange={(at, label) => setSlot({ at, label })} />
+                )}
               </Section>
             )}
 
@@ -308,7 +373,7 @@ export function CartSheet({
 
             {type === 'pickup' && (
               <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
-                Retire em <strong>{store.street}, {store.number}</strong> · {store.neighborhood}. Fica pronto em {store.pickupTimeMin}–{store.pickupTimeMax} min.
+                Retire em <strong>{store.street}, {store.number}</strong> · {store.neighborhood}.{when === 'now' && ` Fica pronto em ${store.pickupTimeMin}–${store.pickupTimeMax} min.`}
               </p>
             )}
 
@@ -354,6 +419,24 @@ export function CartSheet({
               )}
             </Section>
 
+            {loyaltyStatus && (
+              <Section title="Cartão fidelidade">
+                <LoyaltyCheckout
+                  status={loyaltyStatus}
+                  using={rewardOn}
+                  subtotalCents={cart.subtotalCents}
+                  onUse={(v) => {
+                    setUseReward(v);
+                    // prêmio e cupom não se somam: usar o prêmio tira o cupom
+                    if (v) {
+                      setCoupon(null);
+                      setCouponError('');
+                    }
+                  }}
+                />
+              </Section>
+            )}
+
             <Section title="Cupom de desconto">
               <CouponField
                 tenantKey={tenantKey}
@@ -369,6 +452,7 @@ export function CartSheet({
                 onApply={(c) => {
                   setCoupon(c);
                   setCouponError('');
+                  if (c) setUseReward(false);
                 }}
                 error={couponError}
                 onError={setCouponError}
@@ -384,8 +468,11 @@ export function CartSheet({
             <dl className="mb-3 flex flex-col gap-1 text-sm">
               <Row label="Subtotal" value={formatBRL(cart.subtotalCents)} />
               {type === 'delivery' && <Row label="Taxa de entrega" value={hood ? (fee ? formatBRL(fee) : 'Grátis') : 'escolha o bairro'} />}
-              {discount > 0 && <Row label={`Desconto (${coupon?.code})`} value={<span className="text-emerald-700">− {formatBRL(discount)}</span>} />}
+              {discount > 0 && (
+                <Row label={rewardOn ? 'Cartão fidelidade' : `Desconto (${coupon?.code})`} value={<span className="text-emerald-700">− {formatBRL(discount)}</span>} />
+              )}
               <Row label={<strong>Total</strong>} value={<strong>{formatBRL(total)}</strong>} />
+              {when === 'later' && slot.label && <Row label="Agendado para" value={slot.label} />}
             </dl>
             {belowMin && <p className="mb-2 text-sm text-amber-700">Pedido mínimo: {formatBRL(minOrder)}</p>}
             {error && <p className="mb-2 whitespace-pre-line rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -408,10 +495,24 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Choice({ checked, onSelect, name, children }: { checked: boolean; onSelect: () => void; name: string; children: ReactNode }) {
+function Choice({
+  checked,
+  onSelect,
+  name,
+  disabled,
+  children,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  name: string;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <label className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm ${checked ? 'border-brand bg-brand/5 font-medium' : 'border-zinc-200'}`}>
-      <input type="radio" name={name} checked={checked} onChange={onSelect} className="h-4 w-4 accent-[var(--brand-primary)]" />
+    <label
+      className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm ${checked ? 'border-brand bg-brand/5 font-medium' : 'border-zinc-200'} ${disabled ? 'cursor-not-allowed text-zinc-400' : 'cursor-pointer'}`}
+    >
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onSelect} className="h-4 w-4 accent-[var(--brand-primary)]" />
       {children}
     </label>
   );

@@ -9,9 +9,24 @@ import { ChevronLeft, Gamepad2 } from 'lucide-react';
 import { AppBackLink } from './app-back-link';
 import { MemoryGame } from './memory-game';
 import { PushCard } from './push-card';
+import { ReviewCard } from './review-card';
+import { Stamps } from './loyalty';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
 const noop = () => () => {};
+
+/** "hoje às 19:30", "amanhã às 12:00", "sáb. 06/12 às 19:30" */
+function scheduledText(iso: string) {
+  const d = new Date(iso);
+  const day = (offset: number) => new Date(new Date().setHours(0, 0, 0, 0) + offset * 86_400_000).toDateString();
+  const label =
+    d.toDateString() === day(0)
+      ? 'hoje'
+      : d.toDateString() === day(1)
+        ? 'amanhã'
+        : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(',', '');
+  return `${label} às ${time(iso)}`;
+}
 
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -132,7 +147,12 @@ export function OrderTracker({
               </p>
             )}
             {waiting && <p className="mt-2 text-sm text-zinc-600">Seu pedido está pronto e vai sair com o entregador em instantes.</p>}
-            {!finished && order.estimatedDeliveryAt && (
+            {!finished && order.scheduledFor && order.status === 'placed' && (
+              <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-900 ring-1 ring-sky-200">
+                Agendado para {scheduledText(order.scheduledFor)} · a loja prepara perto do horário
+              </p>
+            )}
+            {!finished && order.estimatedDeliveryAt && !(order.scheduledFor && order.status === 'placed') && (
               <p className="text-sm text-zinc-600">
                 Previsão: até {time(order.estimatedDeliveryAt)} · esta página atualiza sozinha
               </p>
@@ -175,6 +195,24 @@ export function OrderTracker({
         </>
       )}
 
+      {/* pedido concluído: estrelas para a loja (até 7 dias) */}
+      {order.status === 'completed' && (order.review || order.canReview) && (
+        <ReviewCard tenantKey={tenantKey} orderId={order.id} review={order.review ?? null} onSaved={(review) => setOrder((o) => ({ ...o, review, canReview: false }))} />
+      )}
+
+      {order.loyalty && order.status !== 'cancelled' && (
+        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-zinc-200">
+          <p className="font-semibold">Cartão fidelidade</p>
+          <Stamps done={order.loyalty.stamps} total={order.loyalty.ordersRequired} />
+          <p className="text-zinc-600">
+            {order.loyalty.available > 0
+              ? `Você tem ${formatBRL(order.loyalty.rewardCents)} de desconto para usar no próximo pedido!`
+              : `${order.loyalty.stamps} de ${order.loyalty.ordersRequired} pedidos. Ao completar, ganhe ${formatBRL(order.loyalty.rewardCents)} de desconto.`}
+            {order.status !== 'completed' && ' Este pedido conta quando for concluído.'}
+          </p>
+        </section>
+      )}
+
       <section className="rounded-2xl bg-white p-5 text-sm shadow-sm ring-1 ring-zinc-200">
         <h2 className="mb-3 font-semibold">Resumo</h2>
         <ul className="flex flex-col gap-2">
@@ -209,7 +247,7 @@ export function OrderTracker({
           )}
           {order.discountCents > 0 && (
             <div className="flex justify-between text-emerald-700">
-              <dt>Desconto{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
+              <dt>{order.loyaltyReward ? 'Cartão fidelidade' : `Desconto${order.couponCode ? ` (${order.couponCode})` : ''}`}</dt>
               <dd>− {formatBRL(order.discountCents)}</dd>
             </div>
           )}

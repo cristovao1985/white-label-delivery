@@ -43,6 +43,10 @@ export interface BoardOrder {
   estimatedReadyAt: string | null;
   estimatedDeliveryAt: string | null;
   updatedAt: string;
+  /** pedido agendado pelo cliente: quando ele quer receber/retirar */
+  scheduledFor?: string | null;
+  /** usou o prêmio do cartão fidelidade (valor em discountCents) */
+  loyaltyReward?: boolean;
   /** entregador da rota (null = ainda não saiu ou não é entrega) */
   courierName: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */
@@ -65,6 +69,8 @@ export interface OrderDetail extends BoardOrder {
   locationSource?: 'geocoded' | 'approximate' | 'manual' | 'gps' | null;
   deliveryLat?: number | null;
   deliveryLng?: number | null;
+  /** estrelas do cliente depois da entrega */
+  review?: { rating: number; comment: string | null; createdAt: string } | null;
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedByName: string | null }[];
 }
 
@@ -133,6 +139,23 @@ export function formatPhone(raw: string | null) {
 }
 
 export const minutesSince =(iso: string, now: number) => Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
+/** "hoje 19:30", "amanhã 12:00", "sáb. 06/12 19:30" */
+export function scheduleLabel(iso: string, now = Date.now()) {
+  const d = new Date(iso);
+  const day = (t: number) => new Date(t).toDateString();
+  const prefix =
+    day(d.getTime()) === day(now)
+      ? 'hoje'
+      : day(d.getTime()) === day(now + 86_400_000)
+        ? 'amanhã'
+        : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(',', '');
+  return `${prefix} ${clock(iso)}`;
+}
+
+/** Desconto do pedido: cupom, cartão fidelidade ou manual */
+export const discountLabel = (o: Pick<BoardOrder, 'couponCode' | 'loyaltyReward'>) =>
+  o.loyaltyReward ? 'Desconto (cartão fidelidade)' : o.couponCode ? `Desconto (cupom ${o.couponCode})` : 'Desconto';
+
 export const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 
 // ------------------------------------------------------------------ tempo real

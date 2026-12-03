@@ -167,4 +167,35 @@ export class ReportsService {
       };
     });
   }
+
+  /** Avaliações dos clientes no período: média, quantas de cada nota e os comentários mais recentes. */
+  reviews(user: AuthUser, storeId: string, from?: string, to?: string) {
+    return this.database.withTenant(user, async (trx) => {
+      const clock = await this.storeClock(trx, storeId);
+      const end = to ?? clock.today;
+      const start = from ?? addDays(end, -29);
+      if (start > end) throw new BadRequestException('A data inicial é depois da final');
+      const day = clock.dayOf(sql.ref('r.created_at'));
+      const base = () => trx.selectFrom('orderReviews as r').where('r.storeId', '=', storeId).where(sql<boolean>`${day} BETWEEN ${start} AND ${end}`);
+      const [byRating, latest] = await Promise.all([
+        base().select(['r.rating', sql<number>`count(*)::int`.as('count')]).groupBy('r.rating').execute(),
+        base()
+          .innerJoin('orders as o', 'o.id', 'r.orderId')
+          .select(['r.orderId', 'o.number', 'o.customerName', 'r.rating', 'r.comment', 'r.createdAt'])
+          .orderBy('r.createdAt', 'desc')
+          .limit(50)
+          .execute(),
+      ]);
+      const count = byRating.reduce((n, r) => n + r.count, 0);
+      const sum = byRating.reduce((n, r) => n + r.rating * r.count, 0);
+      return {
+        from: start,
+        to: end,
+        count,
+        average: count ? Math.round((sum / count) * 10) / 10 : null,
+        byRating: [5, 4, 3, 2, 1].map((rating) => ({ rating, count: byRating.find((r) => r.rating === rating)?.count ?? 0 })),
+        latest: latest.map(({ customerName, ...r }) => ({ ...r, customerName: customerName.split(' ')[0] })),
+      };
+    });
+  }
 }

@@ -145,6 +145,8 @@ export interface Store extends StoreSummary {
   pizzaPricing?: PizzaPricing;
   /** aparece no marketplace da plataforma */
   showInMarketplace?: boolean;
+  /** aceita pedido agendado */
+  acceptsScheduled?: boolean;
   isOpenNow: boolean;
   openingHours: OpeningHour[];
   specialHours: SpecialHour[];

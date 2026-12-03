@@ -241,6 +241,17 @@ export interface IntegrationEvents {
   tenantId: string;
 }
 
+export interface LoyaltyPrograms {
+  createdAt: Generated<Timestamp>;
+  isActive: Generated<boolean>;
+  minOrderCents: Generated<number>;
+  ordersRequired: number;
+  rewardCents: number;
+  startsAt: Generated<Timestamp>;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface OptionGroups {
   id: Generated<string>;
   maxSelect: Generated<number>;
@@ -294,6 +305,15 @@ export interface OrderItems {
   unitPriceCents: number;
 }
 
+export interface OrderReviews {
+  comment: string | null;
+  createdAt: Generated<Timestamp>;
+  orderId: string;
+  rating: number;
+  storeId: string;
+  tenantId: string;
+}
+
 export interface Orders {
   cancelledAt: Timestamp | null;
   cancelReason: string | null;
@@ -320,12 +340,14 @@ export interface Orders {
   id: Generated<string>;
   isPaid: Generated<boolean>;
   kanbanPosition: Generated<number>;
+  loyaltyReward: Generated<boolean>;
   neighborhoodId: string | null;
   notes: string | null;
   number: number;
   paymentMethod: PaymentMethod | null;
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
+  scheduledFor: Timestamp | null;
   status: Generated<OrderStatus>;
   storeId: string;
   subtotalCents: Generated<number>;
@@ -482,6 +504,7 @@ export interface Stores {
   acceptsDelivery: Generated<boolean>;
   acceptsDineIn: Generated<boolean>;
   acceptsPickup: Generated<boolean>;
+  acceptsScheduled: Generated<boolean>;
   city: string;
   complement: string | null;
   createdAt: Generated<Timestamp>;
@@ -581,11 +604,13 @@ export interface DB {
   geographyColumns: GeographyColumns;
   geometryColumns: GeometryColumns;
   integrationEvents: IntegrationEvents;
+  loyaltyPrograms: LoyaltyPrograms;
   optionGroups: OptionGroups;
   options: Options;
   optionSizePrices: OptionSizePrices;
   orderItemOptions: OrderItemOptions;
   orderItems: OrderItems;
+  orderReviews: OrderReviews;
   orders: Orders;
   orderStatusHistory: OrderStatusHistory;
   passwordResetTokens: PasswordResetTokens;

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { ValidateCouponDto } from '../coupons/coupons.dto';
-import { PlaceOrderDto } from './catalog.dto';
+import { LoyaltyCheckDto, PlaceOrderDto, ReviewDto, SlotsQueryDto } from './catalog.dto';
 import { CatalogService } from './catalog.service';
 
 /**
@@ -10,6 +10,9 @@ import { CatalogService } from './catalog.service';
  */
 /** Evita tentar códigos de cupom no chute: 30 tentativas a cada 10 minutos por IP. */
 const couponLimit = limiter(30, 10 * 60 * 1000);
+/** Consulta de selos por telefone: o mesmo limite (não vira lista de clientes). */
+const loyaltyLimit = limiter(30, 10 * 60 * 1000);
+const reviewLimit = limiter(10, 10 * 60 * 1000);
 
 @Controller('public/catalog/:tenant')
 export class CatalogController {
@@ -25,6 +28,12 @@ export class CatalogController {
     return this.catalog.getStoreMenu(tenant, store);
   }
 
+  /** Dias e horários para agendar o pedido */
+  @Get('stores/:store/slots')
+  getSlots(@Param('tenant') tenant: string, @Param('store') store: string, @Query() q: SlotsQueryDto) {
+    return this.catalog.getSlots(tenant, store, q.type);
+  }
+
   @Post('stores/:store/orders')
   placeOrder(@Param('tenant') tenant: string, @Param('store') store: string, @Body() dto: PlaceOrderDto) {
     return this.catalog.placeOrder(tenant, store, dto);
@@ -37,9 +46,22 @@ export class CatalogController {
     return this.catalog.validateCoupon(tenant, store, dto);
   }
 
+  @Post('loyalty')
+  @HttpCode(200)
+  loyaltyCheck(@Param('tenant') tenant: string, @Body() dto: LoyaltyCheckDto, @Ip() ip: string) {
+    loyaltyLimit(ip);
+    return this.catalog.loyaltyCheck(tenant, dto.phone);
+  }
+
   @Get('orders/:id')
   getOrder(@Param('tenant') tenant: string, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.catalog.getOrder(tenant, id);
+  }
+
+  @Post('orders/:id/review')
+  reviewOrder(@Param('tenant') tenant: string, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ReviewDto, @Ip() ip: string) {
+    reviewLimit(ip);
+    return this.catalog.reviewOrder(tenant, id, dto);
   }
 }
 

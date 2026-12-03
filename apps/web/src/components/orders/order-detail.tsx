@@ -14,13 +14,16 @@ import {
   STATUS_LABEL,
   TYPE_LABEL,
   clock,
+  discountLabel,
   formatPhone,
+  scheduleLabel,
   type BoardOrder,
   type OrderDetail as Detail,
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
 import { whatsappLink } from '@/lib/whatsapp';
+import { CalendarClock } from 'lucide-react';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
 
@@ -225,7 +228,14 @@ export function OrderDetailModal({
             ) : (
               <p className="text-zinc-600">Cliente retira no balcão</p>
             )}
-            {order.estimatedDeliveryAt && <p className="mt-1 text-xs text-zinc-500">Prometido até {clock(order.estimatedDeliveryAt)}</p>}
+            {order.scheduledFor ? (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1 text-sm font-semibold text-sky-900 ring-1 ring-sky-200">
+                <CalendarClock aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+                Agendado para {scheduleLabel(order.scheduledFor)}
+              </p>
+            ) : (
+              order.estimatedDeliveryAt && <p className="mt-1 text-xs text-zinc-500">Prometido até {clock(order.estimatedDeliveryAt)}</p>
+            )}
             {order.type === 'delivery' && (
               <p className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="text-zinc-500">{order.status === 'completed' ? 'Entregue por:' : 'Entregador:'}</span>
@@ -277,7 +287,7 @@ export function OrderDetailModal({
         <section className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3">
           <Line label="Subtotal" value={formatBRL(order.subtotalCents)} />
           {order.deliveryFeeCents > 0 && <Line label="Taxa de entrega" value={formatBRL(order.deliveryFeeCents)} />}
-          {order.discountCents > 0 && <Line label={order.couponCode ? `Desconto (cupom ${order.couponCode})` : 'Desconto'} value={`− ${formatBRL(order.discountCents)}`} />}
+          {order.discountCents > 0 && <Line label={discountLabel(order)} value={`− ${formatBRL(order.discountCents)}`} />}
           <Line label={<strong>Total</strong>} value={<strong>{formatBRL(order.totalCents)}</strong>} />
           <div className="mt-1 flex items-center justify-between border-t border-zinc-200 pt-2">
             <span>
@@ -300,6 +310,18 @@ export function OrderDetailModal({
           </div>
         </section>
 
+        {order.review && (
+          <section className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+            <p className="flex items-center gap-2 font-medium">
+              Avaliação do cliente:
+              <span className="text-amber-500" aria-label={`${order.review.rating} de 5 estrelas`}>
+                {'★'.repeat(order.review.rating)}
+                <span className="text-zinc-300">{'★'.repeat(5 - order.review.rating)}</span>
+              </span>
+            </p>
+            {order.review.comment && <p className="mt-1 italic text-zinc-700">“{order.review.comment}”</p>}
+          </section>
+        )}
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
         <Alert>{error}</Alert>
 
@@ -379,11 +401,12 @@ export async function printOrder(o: BoardOrder, storeName: string, { courierQr =
   </style></head><body>
   <h1>#${o.number}</h1><h2>${esc(storeName)} · ${esc(CHANNEL[o.channel].label)}<br>${new Date(o.placedAt).toLocaleString('pt-BR')}</h2>
   <hr><div class="big">${esc(TYPE_LABEL[o.type])}</div>
+  ${o.scheduledFor ? `<div class="big">AGENDADO: ${esc(scheduleLabel(o.scheduledFor))}</div>` : ''}
   <div>${esc(o.customerName)}${o.customerPhone ? ` · ${esc(formatPhone(o.customerPhone))}` : ''}</div><div>${addr}</div>
   <hr>${items}<hr>
   <div class="row"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
   ${o.deliveryFeeCents ? `<div class="row"><span>Entrega</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
-  ${o.discountCents ? `<div class="row"><span>Desconto${o.couponCode ? ` (${esc(o.couponCode)})` : ''}</span><span>- ${money(o.discountCents)}</span></div>` : ''}
+  ${o.discountCents ? `<div class="row"><span>${esc(discountLabel(o))}</span><span>- ${money(o.discountCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
   <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}

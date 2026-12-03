@@ -2,7 +2,8 @@
 
 import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
-import { CHANNEL, NEXT, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, type BoardOrder } from '@/lib/orders';
+import { CalendarClock, Gift } from 'lucide-react';
+import { CHANNEL, NEXT, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -34,6 +35,8 @@ export function OrderCard({
   const late = active && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
   const next = NEXT[order.status];
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
+  // agendado e ainda não começou: mostra o horário marcado no lugar do tempo de espera
+  const scheduledAhead = !!order.scheduledFor && (order.status === 'placed' || order.status === 'preparing');
 
   if (compact) {
     return (
@@ -67,10 +70,17 @@ export function OrderCard({
             {channel.label}
             {order.externalDisplayId ? ` ${order.externalDisplayId}` : ''}
           </span>
-          <span className={`ml-auto text-xs tabular-nums ${late ? 'font-semibold text-red-600' : 'text-zinc-500'}`} title={`Feito às ${clock(order.placedAt)}`}>
-            {late && <TriangleAlert aria-hidden strokeWidth={2} className="mr-0.5 inline h-3.5 w-3.5 align-[-2px]" />}
-            {elapsed} min
-          </span>
+          {scheduledAhead ? (
+            <span className="ml-auto flex items-center gap-1 rounded-md bg-sky-100 px-1.5 py-0.5 text-xs font-semibold text-sky-900" title={`Feito às ${clock(order.placedAt)}`}>
+              <CalendarClock aria-hidden strokeWidth={2} className="h-3.5 w-3.5" />
+              {scheduleLabel(order.scheduledFor!, now)}
+            </span>
+          ) : (
+            <span className={`ml-auto text-xs tabular-nums ${late ? 'font-semibold text-red-600' : 'text-zinc-500'}`} title={`Feito às ${clock(order.placedAt)}`}>
+              {late && <TriangleAlert aria-hidden strokeWidth={2} className="mr-0.5 inline h-3.5 w-3.5 align-[-2px]" />}
+              {elapsed} min
+            </span>
+          )}
         </header>
         <div className="flex items-center justify-between gap-2">
           <span className="truncate font-medium">{order.customerName}</span>
@@ -113,6 +123,11 @@ export function OrderCard({
           <span className="text-zinc-500">
             {itemCount} item(ns) · {order.paymentMethod ? PAYMENT_LABEL[order.paymentMethod] : '—'}
             {order.isPaid && <span className="ml-1 font-medium text-emerald-700">· pago</span>}
+            {order.loyaltyReward && (
+              <span className="ml-1 inline-flex items-center gap-0.5 font-medium text-zinc-700" title="Usou o prêmio do cartão fidelidade">
+                · <Gift aria-hidden strokeWidth={1.75} className="h-3 w-3" /> fidelidade
+              </span>
+            )}
           </span>
           <span className="font-semibold">{formatBRL(order.totalCents)}</span>
         </footer>

@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Select, Swit
 import { api, centsToInput, formatBRL, parseBRL, type StoreSummary } from '@/lib/api';
 import type { CouponType } from '@/lib/coupons';
 import { useStoreScope } from '@/lib/permissions';
+import { LoyaltySettings } from './loyalty-settings';
 
 export interface Coupon {
   id: string;
@@ -89,13 +90,15 @@ export function CouponsView() {
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-xl font-semibold md:text-2xl">Cupons</h1>
+          <h1 className="text-xl font-semibold md:text-2xl">Cupons e fidelidade</h1>
           <p className="text-sm text-zinc-500">O cliente digita o código ao finalizar o pedido no catálogo. O desconto é conferido pelo sistema.</p>
         </div>
         <Button className="ml-auto" onClick={() => setEditing('new')}>
           + Novo cupom
         </Button>
       </header>
+
+      <LoyaltySettings />
 
       {error && <Alert>{error}</Alert>}
       {!coupons && !error && <p className="text-zinc-500">Carregando…</p>}

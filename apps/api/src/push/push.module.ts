@@ -108,7 +108,7 @@ function message(o: OrderSnapshot, stage: Stage): string | null {
     case 'next':
       return `${courier ?? 'O entregador'} está a caminho de você! Seu pedido ${n} é a próxima entrega.`;
     case 'completed':
-      return o.type === 'delivery' ? `Pedido ${n} entregue. Bom apetite!` : `Pedido ${n} finalizado. Obrigado pela preferência!`;
+      return o.type === 'delivery' ? `Pedido ${n} entregue. Bom apetite! Toque para contar como foi.` : `Pedido ${n} finalizado. Obrigado! Toque para contar como foi.`;
     case 'cancelled':
       return `Seu pedido ${n} foi cancelado.${o.cancelReason ? ` Motivo: ${o.cancelReason}` : ''}`;
     default:

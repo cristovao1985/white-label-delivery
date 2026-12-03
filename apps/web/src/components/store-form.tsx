@@ -67,6 +67,7 @@ const EMPTY: StorePayload = {
   minOrderCents: 0,
   pizzaPricing: 'highest',
   showInMarketplace: false,
+  acceptsScheduled: false,
 };
 
 export function StoreForm({
@@ -285,6 +286,16 @@ export function StoreForm({
                 <option value="average">Cobrar pela média dos sabores</option>
               </select>
             </Field>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <Checkbox
+                label="Aceitar pedidos agendados"
+                checked={form.acceptsScheduled ?? false}
+                onChange={(e) => set('acceptsScheduled', e.target.checked)}
+              />
+              <span className="pl-6 text-xs text-zinc-500">
+                O cliente escolhe o dia e o horário (até 7 dias, dentro do funcionamento), inclusive com a loja fechada. O pedido chega na hora com o horário marcado.
+              </span>
+            </div>
             <div className="flex flex-col gap-1 sm:col-span-5">
               <Checkbox
                 label="Aparecer no marketplace"

@@ -28,6 +28,8 @@ export interface PublicStoreSummary {
   minOrderCents: number;
   isPaused: boolean;
   isOpenNow: boolean;
+  /** aceita pedido agendado (dá para agendar mesmo fechada) */
+  acceptsScheduled?: boolean;
 }
 
 export interface PublicTenant {
@@ -95,6 +97,22 @@ export interface PublicMenu {
   neighborhoods: PublicNeighborhood[];
   /** cupons que a loja mostra no catálogo */
   coupons?: PublicCoupon[];
+  /** produtos mais vendidos da loja (para o "Peça também") */
+  popular?: string[];
+  /** cartão fidelidade da marca (null = não usa) */
+  loyalty?: LoyaltyRules | null;
+}
+
+export interface LoyaltyRules {
+  ordersRequired: number;
+  rewardCents: number;
+  minOrderCents: number;
+}
+
+/** Selos de um telefone: stamps = pedidos contados para o próximo prêmio; available = prêmios para usar */
+export interface LoyaltyStatus extends LoyaltyRules {
+  stamps: number;
+  available: number;
 }
 
 export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
@@ -122,6 +140,13 @@ export interface PublicOrder {
   completedAt: string | null;
   cancelledAt: string | null;
   estimatedDeliveryAt: string | null;
+  /** pedido agendado: quando o cliente quer receber/retirar */
+  scheduledFor?: string | null;
+  /** usou o prêmio do cartão fidelidade (o valor está em discountCents) */
+  loyaltyReward?: boolean;
+  review?: { rating: number; comment: string | null } | null;
+  canReview?: boolean;
+  loyalty?: LoyaltyStatus | null;
   storeName: string;
   storeSlug: string;
   storePhone: string | null;

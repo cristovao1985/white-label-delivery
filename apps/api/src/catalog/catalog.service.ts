@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DatabaseService, Trx } from '../db/database.service';
-import { isOpenAt } from '../stores/opening-hours';
+import { isOpenAt, localParts } from '../stores/opening-hours';
+import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
-import { PlaceOrderDto } from './catalog.dto';
+import { PlaceOrderDto, ReviewDto } from './catalog.dto';
 import { CartError, priceCart } from './pricing';
 import { loadPricingData } from './pricing-data';
 import { insertOrderItems } from '../orders/order-items';
@@ -31,9 +32,23 @@ const PUBLIC_STORE_COLUMNS = [
   'minOrderCents',
   'isPaused',
   'pizzaPricing',
+  'acceptsScheduled',
 ] as const;
 
 const onlyDigits = (s: string) => s.replace(/\D/g, '');
+
+// pedido agendado: horários de 30 em 30 minutos, até 7 dias à frente
+const SLOT_MIN = 30;
+const MAX_DAYS = 7;
+const DAY_MS = 86_400_000;
+type OrderType = 'delivery' | 'pickup' | 'dine_in';
+type StoreTimes = { deliveryTimeMin: number; deliveryTimeMax: number; pickupTimeMin: number; pickupTimeMax: number };
+
+/** Minutos até ficar pronto (ready) e até chegar/ser retirado (done), pela modalidade. */
+const leadTimes = (store: StoreTimes, type: OrderType) =>
+  type === 'delivery' ? { ready: store.deliveryTimeMin, done: store.deliveryTimeMax } : { ready: store.pickupTimeMin, done: store.pickupTimeMax };
+
+const pad = (n: number) => String(n).padStart(2, '0');
 
 @Injectable()
 export class CatalogService {
@@ -196,6 +211,23 @@ export class CatalogService {
         : [[], [], [], []];
       const pricesOf = (productId: string) => Object.fromEntries(sizePrices.filter((x) => x.productId === productId).map((x) => [x.sizeId, x.priceCents]));
 
+      // "Peça também" no carrinho: os mais vendidos da loja (60 dias) · cartão fidelidade da marca
+      const [popular, loyalty] = await Promise.all([
+        trx
+          .selectFrom('orderItems as i')
+          .innerJoin('orders as o', 'o.id', 'i.orderId')
+          .select(['i.productId', sql<number>`sum(i.quantity)::int`.as('sold')])
+          .where('o.storeId', '=', store.id)
+          .where('o.status', '<>', 'cancelled')
+          .where('o.placedAt', '>', sql<Date>`now() - interval '60 days'`)
+          .where('i.productId', 'is not', null)
+          .groupBy('i.productId')
+          .orderBy('sold', 'desc')
+          .limit(30)
+          .execute(),
+        activeProgram(trx),
+      ]);
+
       const { id, ...publicStore } = store;
       return {
         tenantSlug: tenant.slug,
@@ -236,6 +268,8 @@ export class CatalogService {
         })),
         neighborhoods,
         coupons: await this.publicCoupons(trx, id),
+        popular: popular.map((p) => p.productId as string),
+        loyalty: loyalty ? { ordersRequired: loyalty.ordersRequired, rewardCents: loyalty.rewardCents, minOrderCents: loyalty.minOrderCents } : null,
       };
     });
   }
@@ -285,6 +319,56 @@ export class CatalogService {
     });
   }
 
+  // ------------------------------------------------------- pedido agendado
+
+  /**
+   * Horário possível para agendar: dá tempo de preparar (a partir de agora) e a loja
+   * está aberta tanto quando a cozinha começa quanto na hora marcada.
+   */
+  private slotOk(
+    store: StoreTimes & { timezone: string },
+    h: Awaited<ReturnType<CatalogService['hours']>>,
+    type: OrderType,
+    at: Date,
+    now = Date.now(),
+  ) {
+    const { ready, done } = leadTimes(store, type);
+    const t = at.getTime();
+    // 5 min de folga: o cliente escolheu o horário e demorou um pouco para enviar
+    if (Number.isNaN(t) || t < now + (done - 5) * 60_000 || t > now + MAX_DAYS * DAY_MS) return false;
+    const open = (ms: number) => isOpenAt(new Date(ms), store.timezone, h.shifts, h.special);
+    return open(t - 60_000) && open(t - ready * 60_000);
+  }
+
+  /** Dias e horários que o cliente pode escolher (vazio se a loja não aceita agendamento). */
+  async getSlots(key: string, storeSlug: string, type: OrderType) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const store = await this.findStore(trx, storeSlug);
+      if (!store.acceptsScheduled) return { days: [] };
+      const h = await this.hours(trx, [store.id]);
+      const tz = store.timezone;
+      const now = Date.now();
+      const step = SLOT_MIN * 60_000;
+      const today = localParts(new Date(now), tz).date;
+      const tomorrow = localParts(new Date(now + DAY_MS), tz).date;
+      const weekday = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'short', day: '2-digit', month: '2-digit' });
+      const days = new Map<string, { date: string; label: string; times: { at: string; label: string }[] }>();
+      for (let t = Math.ceil((now + leadTimes(store, type).done * 60_000) / step) * step; t <= now + MAX_DAYS * DAY_MS; t += step) {
+        const at = new Date(t);
+        if (!this.slotOk(store, h, type, at, now)) continue;
+        const { date, minutes } = localParts(at, tz);
+        let day = days.get(date);
+        if (!day) {
+          day = { date, label: date === today ? 'Hoje' : date === tomorrow ? 'Amanhã' : weekday.format(at), times: [] };
+          days.set(date, day);
+        }
+        day.times.push({ at: at.toISOString(), label: `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}` });
+      }
+      return { days: [...days.values()] };
+    });
+  }
+
   // ---------------------------------------------------------------- pedido
 
   async placeOrder(key: string, storeSlug: string, dto: PlaceOrderDto) {
@@ -293,8 +377,14 @@ export class CatalogService {
       const store = await this.findStore(trx, storeSlug);
       const h = await this.hours(trx, [store.id]);
 
-      // 1. loja aberta e modalidade aceita
-      if (!this.isOpen(store, h)) throw new UnprocessableEntityException('A loja está fechada no momento');
+      // 1. loja aberta (ou horário agendado válido) e modalidade aceita
+      const scheduledFor = dto.scheduledFor ? new Date(dto.scheduledFor) : null;
+      if (scheduledFor) {
+        if (!store.acceptsScheduled) throw new UnprocessableEntityException('Esta loja não aceita pedidos agendados');
+        if (!this.slotOk(store, h, dto.type, scheduledFor)) throw new UnprocessableEntityException('Este horário não está mais disponível. Escolha outro.');
+      } else if (!this.isOpen(store, h)) {
+        throw new UnprocessableEntityException(store.acceptsScheduled ? 'A loja está fechada agora: escolha um horário para agendar' : 'A loja está fechada no momento');
+      }
       const accepts = { delivery: store.acceptsDelivery, pickup: store.acceptsPickup, dine_in: store.acceptsDineIn }[dto.type];
       if (!accepts) throw new UnprocessableEntityException('A loja não aceita esta modalidade de pedido');
 
@@ -334,6 +424,19 @@ export class CatalogService {
 
       // cupom: regras conferidas aqui, com o cupom travado até o pedido ser gravado (limite de usos)
       const phone = onlyDigits(dto.customer.phone);
+      if (dto.useLoyaltyReward && dto.couponCode?.trim()) {
+        throw new BadRequestException('Use o cupom ou o prêmio do cartão fidelidade: os dois juntos não dá');
+      }
+      // prêmio do cartão fidelidade: um pedido por vez para o mesmo telefone (não usa o mesmo prêmio duas vezes)
+      let loyaltyCents = 0;
+      if (dto.useLoyaltyReward) {
+        const program = await activeProgram(trx);
+        if (!program) throw new UnprocessableEntityException('O cartão fidelidade não está mais ativo');
+        await sql`SELECT pg_advisory_xact_lock(hashtext(${`loyalty:${tenant.id}:${phone}`}))`.execute(trx);
+        const status = await loyaltyStatus(trx, program, phone);
+        if (!status.available) throw new UnprocessableEntityException('Este telefone ainda não tem prêmio do cartão fidelidade');
+        loyaltyCents = Math.min(program.rewardCents, cart.subtotalCents);
+      }
       const coupon = dto.couponCode?.trim()
         ? await evaluateCoupon(trx, {
             storeId: store.id,
@@ -345,7 +448,7 @@ export class CatalogService {
             lock: true,
           })
         : null;
-      const discountCents = coupon?.discountCents ?? 0;
+      const discountCents = coupon?.discountCents ?? loyaltyCents;
 
       const totalCents = cart.subtotalCents + deliveryFeeCents - discountCents;
       if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
@@ -364,10 +467,12 @@ export class CatalogService {
         .executeTakeFirstOrThrow();
 
       // 5. pedido
-      const now = Date.now();
+      // agendado: a previsão é o horário escolhido (pronto um pouco antes, na entrega)
+      const now = scheduledFor ? scheduledFor.getTime() : Date.now();
       const minutes = (m: number) => new Date(now + m * 60_000);
-      const readyIn = dto.type === 'delivery' ? store.deliveryTimeMin : store.pickupTimeMin;
-      const doneIn = dto.type === 'delivery' ? store.deliveryTimeMax + extraTimeMin : store.pickupTimeMax;
+      const lead = leadTimes(store, dto.type);
+      const readyIn = scheduledFor ? -(lead.done - lead.ready) : lead.ready;
+      const doneIn = scheduledFor ? 0 : lead.done + (dto.type === 'delivery' ? extraTimeMin : 0);
       const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${store.id}) AS n`
         .execute(trx)
         .then((r) => r.rows[0]);
@@ -410,6 +515,8 @@ export class CatalogService {
           notes: dto.notes?.trim() || null,
           estimatedReadyAt: minutes(readyIn),
           estimatedDeliveryAt: minutes(doneIn),
+          scheduledFor,
+          loyaltyReward: loyaltyCents > 0 && !coupon,
         })
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow();
@@ -464,6 +571,9 @@ export class CatalogService {
           'o.completedAt',
           'o.cancelledAt',
           'o.estimatedDeliveryAt',
+          'o.scheduledFor',
+          'o.loyaltyReward',
+          'o.customerPhone',
           's.name as storeName',
           's.slug as storeSlug',
           's.phone as storePhone',
@@ -516,11 +626,63 @@ export class CatalogService {
           };
         }
       }
+      // avaliação (pedido concluído) e selos do cartão fidelidade deste telefone
+      const { customerPhone, ...publicOrder } = order;
+      const [review, program] = await Promise.all([
+        trx.selectFrom('orderReviews').select(['rating', 'comment']).where('orderId', '=', orderId).executeTakeFirst(),
+        activeProgram(trx),
+      ]);
+      const loyalty = program && customerPhone ? await loyaltyStatus(trx, program, customerPhone) : null;
       return {
-        ...order,
+        ...publicOrder,
+        review: review ?? null,
+        canReview: !review && this.canReview(order),
+        loyalty,
         route,
         items: items.map(({ id, ...i }) => ({ ...i, options: options.filter((o) => o.orderItemId === id).map(({ orderItemId: _o, ...o }) => o) })),
       };
+    });
+  }
+
+  // ------------------------------------------------------------- avaliação
+
+  /** Dá para avaliar até 7 dias depois de concluído. */
+  private canReview(o: { status: string; completedAt: Date | null }) {
+    return o.status === 'completed' && !!o.completedAt && Date.now() - new Date(o.completedAt).getTime() < 7 * DAY_MS;
+  }
+
+  /** Estrelas e comentário do cliente (uma vez por pedido; só a loja vê). */
+  async reviewOrder(key: string, orderId: string, dto: ReviewDto) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const order = await trx
+        .selectFrom('orders')
+        .select(['storeId', 'status', 'completedAt'])
+        .where('id', '=', orderId)
+        .where('channel', '=', 'catalog')
+        .executeTakeFirst();
+      if (!order) throw new NotFoundException('Pedido não encontrado');
+      if (!this.canReview(order)) throw new UnprocessableEntityException('Este pedido não pode mais ser avaliado');
+      const saved = await trx
+        .insertInto('orderReviews')
+        .values({ orderId, tenantId: tenant.id, storeId: order.storeId, rating: dto.rating, comment: dto.comment?.trim() || null })
+        .onConflict((oc) => oc.column('orderId').doNothing())
+        .returning(['rating', 'comment'])
+        .executeTakeFirst();
+      if (!saved) throw new ConflictException('Este pedido já foi avaliado');
+      return saved;
+    });
+  }
+
+  // ------------------------------------------------------ cartão fidelidade
+
+  /** Selos do telefone digitado no carrinho (null = a marca não tem cartão fidelidade). */
+  async loyaltyCheck(key: string, phone: string) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const program = await activeProgram(trx);
+      const digits = onlyDigits(phone);
+      return { loyalty: program && digits.length >= 10 ? await loyaltyStatus(trx, program, digits) : null };
     });
   }
 

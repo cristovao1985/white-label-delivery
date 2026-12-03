@@ -3,7 +3,9 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
+  IsISO8601,
   IsInt,
   IsLatitude,
   IsLongitude,
@@ -72,4 +74,21 @@ export class PlaceOrderDto {
   @IsOptional() @IsString() @MaxLength(40) couponCode?: string;
   /** Total que o cliente viu na tela. Se o preço mudou, o pedido é recusado para ele revisar. */
   @IsOptional() @IsInt() @Min(0) expectedTotalCents?: number;
+  /** Pedido agendado: quando o cliente quer receber/retirar (vazio = o quanto antes) */
+  @IsOptional() @IsISO8601() scheduledFor?: string;
+  /** Usar o prêmio do cartão fidelidade (conferido aqui pelo telefone) */
+  @IsOptional() @IsBoolean() useLoyaltyReward?: boolean;
+}
+
+export class SlotsQueryDto {
+  @IsIn(['delivery', 'pickup', 'dine_in']) type: 'delivery' | 'pickup' | 'dine_in';
+}
+
+export class ReviewDto {
+  @IsInt() @Min(1) @Max(5) rating: number;
+  @IsOptional() @IsString() @MaxLength(500) comment?: string;
+}
+
+export class LoyaltyCheckDto {
+  @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Telefone inválido' }) phone: string;
 }

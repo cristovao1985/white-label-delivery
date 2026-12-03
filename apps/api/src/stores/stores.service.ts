@@ -40,6 +40,7 @@ const STORE_COLUMNS = [
   'isActive',
   'pizzaPricing',
   'showInMarketplace',
+  'acceptsScheduled',
 ] as const;
 
 const NEIGHBORHOOD_COLUMNS = ['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin', 'isActive'] as const;

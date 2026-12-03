@@ -27,6 +27,11 @@ export class ReportsController {
   sales(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query() q: SalesQueryDto) {
     return this.reports.sales(user, storeId, q.from?.slice(0, 10), q.to?.slice(0, 10));
   }
+
+  @Get('reviews')
+  reviews(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query() q: SalesQueryDto) {
+    return this.reports.reviews(user, storeId, q.from?.slice(0, 10), q.to?.slice(0, 10));
+  }
 }
 
 @Module({ controllers: [ReportsController], providers: [ReportsService] })

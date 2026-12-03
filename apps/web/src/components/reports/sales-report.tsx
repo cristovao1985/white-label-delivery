@@ -7,6 +7,7 @@ import { CHANNEL, TYPE_LABEL } from '@/lib/orders';
 import { addDays, change, shortDay, type SalesMetrics, type SalesReport } from '@/lib/reports';
 import { SalesChart, type ChartMetric } from './sales-chart';
 import { PeakSection } from './peak-charts';
+import { ReviewsSection } from './reviews-section';
 
 const PERIODS = [
   { id: '7', label: '7 dias', days: 7 },
@@ -178,6 +179,7 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
             <Breakdown title="Por tipo" rows={report.byType} label={(r) => TYPE_LABEL[r.type]} total={t.revenueCents} />
           </div>
           <PeakSection report={report} />
+          <ReviewsSection storeId={storeId} from={report.from} to={report.to} />
 
           <p className="text-xs text-zinc-500">
             Faturamento soma os pedidos em andamento e concluídos, com taxa de entrega. Pedidos cancelados ficam de fora e aparecem à parte.

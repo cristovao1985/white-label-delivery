@@ -50,6 +50,8 @@ export class CreateStoreDto {
   @IsOptional() @IsIn(['highest', 'average']) pizzaPricing?: 'highest' | 'average';
   /** aparece no marketplace da plataforma (busca por cidade) */
   @IsOptional() @IsBoolean() showInMarketplace?: boolean;
+  /** aceita pedido agendado (dia e horário escolhidos pelo cliente) */
+  @IsOptional() @IsBoolean() acceptsScheduled?: boolean;
 }
 
 export class UpdateStoreDto extends PartialType(CreateStoreDto) {

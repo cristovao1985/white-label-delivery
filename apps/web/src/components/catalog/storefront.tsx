@@ -13,6 +13,7 @@ import { sizedLabels } from '@/lib/sized';
 import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { AppBackLink } from './app-back-link';
 import { ProductSheet } from './product-sheet';
+import { LoyaltyBanner } from './loyalty';
 import { ActiveOrderBanner, MyOrdersButton, MyOrdersSheet } from './my-orders';
 import { repriceLines } from '@/lib/my-orders';
 
@@ -29,7 +30,10 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const [toast, setToast] = useState('');
 
   const groupsById = useMemo(() => new Map(optionGroups.map((g) => [g.id, g])), [optionGroups]);
-  const canOrder = store.isOpenNow;
+  // fechada, mas aceita agendamento: dá para montar a sacola e agendar
+  const canOrder = store.isOpenNow || !!store.acceptsScheduled;
+  // produto aberto pelo "Peça também": depois de adicionar, volta para a sacola
+  const [backToCart, setBackToCart] = useState(false);
 
   const term = search.trim().toLowerCase();
   const visible = term
@@ -137,8 +141,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           </div>
           {!store.isOpenNow && (
             <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              {store.isPaused ? 'A loja pausou os pedidos por alguns instantes.' : 'A loja está fechada agora.'} Você pode ver o cardápio, mas
-              não dá para finalizar pedidos.
+              {store.isPaused ? 'A loja pausou os pedidos por alguns instantes.' : 'A loja está fechada agora.'}{' '}
+              {store.acceptsScheduled ? 'Você pode agendar seu pedido para quando ela estiver aberta.' : 'Você pode ver o cardápio, mas não dá para finalizar pedidos.'}
               {store.openingHours.length > 0 && (
                 <span className="mt-1 block text-amber-800/80">
                   Horários:{' '}
@@ -152,6 +156,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               )}
             </div>
           )}
+          {menu.loyalty && <LoyaltyBanner rules={menu.loyalty} />}
           {modes.length > 0 && <p className="mt-2 text-xs text-zinc-400">{modes.join(' · ')}</p>}
         </div>
       </header>
@@ -319,10 +324,16 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           product={selected}
           groups={selected.optionGroupIds.map((id) => groupsById.get(id)).filter((g): g is NonNullable<typeof g> => !!g)}
           canOrder={canOrder}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            if (backToCart) setCartOpen(true);
+            setBackToCart(false);
+          }}
           onAdd={(line) => {
             cart.add(line);
             setSelected(null);
+            if (backToCart) setCartOpen(true);
+            setBackToCart(false);
             setToast(`${line.quantity}x ${line.name} na sacola`);
             setTimeout(() => setToast(''), 2000);
           }}
@@ -374,7 +385,20 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
         />
       )}
 
-      {cartOpen && <CartSheet menu={menu} cart={cart} tenantKey={tenantKey} base={base} onClose={() => setCartOpen(false)} />}
+      {cartOpen && (
+        <CartSheet
+          menu={menu}
+          cart={cart}
+          tenantKey={tenantKey}
+          base={base}
+          onClose={() => setCartOpen(false)}
+          onOpenProduct={(p) => {
+            setCartOpen(false);
+            setBackToCart(true);
+            setSelected(p);
+          }}
+        />
+      )}
     </>
   );
 }

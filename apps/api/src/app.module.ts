@@ -16,10 +16,11 @@ import { ReportsModule } from './reports/reports.module';
 import { RoutingModule } from './routing/routing.module';
 import { TeamModule } from './team/team.module';
 import { PushModule } from './push/push.module';
+import { LoyaltyModule } from './loyalty/loyalty.module';
 import { StoresModule } from './stores/stores.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule],
   controllers: [HealthController],
 })
 export class AppModule {}
