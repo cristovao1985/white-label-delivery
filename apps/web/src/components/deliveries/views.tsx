@@ -12,6 +12,7 @@ import { CourierModal } from './courier-modal';
 import { printRoute } from './print-route';
 import { routeWhatsAppUrl } from './dispatch-modal';
 import { OrganizeRouteModal } from './organize-route-modal';
+import { useStoreScope } from '@/lib/permissions';
 
 // ====================================================================== agora
 
@@ -289,6 +290,8 @@ export function ListView({ stores }: { stores: StoreSummary[] }) {
   }, [load]);
 
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? '';
+  // gerente de algumas lojas: entregador que atende todas fica só para ver (a API confere o resto)
+  const restricted = !!useStoreScope();
 
   return (
     <div className="flex flex-col gap-4">
@@ -308,11 +311,22 @@ export function ListView({ stores }: { stores: StoreSummary[] }) {
                 </div>
               </div>
               <div className="text-zinc-600 first-letter:uppercase">{describePay(c.payType, c.payValue)}</div>
-              {stores.length > 1 && <div className="text-xs text-zinc-500">{c.storeIds.length ? c.storeIds.map(storeName).join(', ') : 'Todas as lojas'}</div>}
+              {(stores.length > 1 || restricted) && (
+                <div className="text-xs text-zinc-500">
+                  {c.storeIds.length ? c.storeIds.map(storeName).join(', ') : 'Todas as lojas'}
+                  {c.otherStores ? ' e outras lojas' : ''}
+                </div>
+              )}
               {!c.isActive && <Badge>Inativo</Badge>}
-              <Button variant="ghost" className="py-1" onClick={() => setEditing(c)}>
-                Editar
-              </Button>
+              {restricted && (!c.storeIds.length || c.otherStores) ? (
+                <span className="text-xs text-zinc-500" title="Também atende lojas que você não cuida: quem altera é o dono">
+                  Só o dono altera
+                </span>
+              ) : (
+                <Button variant="ghost" className="py-1" onClick={() => setEditing(c)}>
+                  Editar
+                </Button>
+              )}
             </li>
           ))}
           {couriers?.length === 0 && <li className="py-6 text-center text-zinc-400">Nenhum entregador cadastrado.</li>}

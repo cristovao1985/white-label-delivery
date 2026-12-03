@@ -5,6 +5,7 @@ import { Alert, Button, Checkbox, Field, Input, Modal, Select } from '@/componen
 import { api, centsToInput, parseBRL, type StoreSummary } from '@/lib/api';
 import { FULL_FEE, PAY_LABEL, VEHICLE_LABEL, ruleOf, type Courier, type PayRule, type Vehicle } from '@/lib/deliveries';
 import { formatPhone } from '@/lib/orders';
+import { useStoreScope } from '@/lib/permissions';
 
 export function CourierModal({
   courier,
@@ -17,6 +18,8 @@ export function CourierModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  // cuida só de algumas lojas: o entregador atende só elas
+  const restricted = !!useStoreScope();
   const [form, setForm] = useState({
     name: courier?.name ?? '',
     phone: formatPhone(courier?.phone ?? ''),
@@ -32,8 +35,8 @@ export function CourierModal({
         : centsToInput(courier.payValue)
       : '',
     isActive: courier?.isActive ?? true,
-    allStores: !courier || courier.storeIds.length === 0,
-    storeIds: courier?.storeIds ?? [],
+    allStores: !restricted && (!courier || courier.storeIds.length === 0),
+    storeIds: courier?.storeIds ?? (restricted ? stores.map((s) => s.id) : []),
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -150,7 +153,7 @@ export function CourierModal({
         {stores.length > 1 && (
           <fieldset className="rounded-xl border border-zinc-200 p-4">
             <legend className="px-1 text-sm font-medium">Lojas</legend>
-            <Checkbox label="Atende todas as lojas" checked={form.allStores} onChange={(e) => set('allStores', e.target.checked)} />
+            {!restricted && <Checkbox label="Atende todas as lojas" checked={form.allStores} onChange={(e) => set('allStores', e.target.checked)} />}
             {!form.allStores && (
               <div className="mt-3 flex flex-wrap gap-4">
                 {stores.map((s) => (

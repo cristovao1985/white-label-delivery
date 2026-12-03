@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, Modal, Select, Switch } from '@/components/ui';
 import { api, centsToInput, formatBRL, parseBRL, type StoreSummary } from '@/lib/api';
 import type { CouponType } from '@/lib/coupons';
+import { useStoreScope } from '@/lib/permissions';
 
 export interface Coupon {
   id: string;
@@ -54,6 +55,9 @@ export function CouponsView() {
   const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
+  // gerente que cuida só de algumas lojas: cupom de todas as lojas (ou de outras) fica só para ver
+  const scope = useStoreScope();
+  const editable = (c: Coupon) => !scope || (!!c.storeIds?.length && c.storeIds.every((id) => scope.includes(id)));
 
   useEffect(() => {
     let alive = true;
@@ -79,7 +83,7 @@ export function CouponsView() {
     }
   }
 
-  const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? 'loja removida';
+  const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? (scope ? 'outra loja' : 'loja removida');
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -133,12 +137,18 @@ export function CouponsView() {
                       .join(' · ')}
                   </p>
                 </div>
+                {!editable(c) ? (
+                  <span className="text-xs text-zinc-500" title="Vale em lojas que você não cuida: quem altera é o dono">
+                    Só o dono altera
+                  </span>
+                ) : (
                 <div className="flex items-center gap-2">
                   <Switch label={c.isActive ? 'Desativar cupom' : 'Ativar cupom'} checked={c.isActive} onChange={(v) => toggle(c, v)} />
                   <Button variant="ghost" className="py-1 text-xs" onClick={() => setEditing(c)}>
                     Editar
                   </Button>
                 </div>
+                )}
               </div>
               {c.uses > 0 && (
                 <dl className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-zinc-50 p-3 text-center text-sm">
@@ -167,6 +177,7 @@ export function CouponsView() {
         <CouponModal
           coupon={editing === 'new' ? null : editing}
           stores={stores}
+          restricted={!!scope}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -178,7 +189,20 @@ export function CouponsView() {
   );
 }
 
-function CouponModal({ coupon, stores, onClose, onSaved }: { coupon: Coupon | null; stores: StoreSummary[]; onClose: () => void; onSaved: () => void }) {
+function CouponModal({
+  coupon,
+  stores,
+  restricted,
+  onClose,
+  onSaved,
+}: {
+  coupon: Coupon | null;
+  stores: StoreSummary[];
+  /** cuida só de algumas lojas: o cupom vale só nelas */
+  restricted: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [f, setF] = useState(() => ({
     code: coupon?.code ?? '',
     description: coupon?.description ?? '',
@@ -192,8 +216,8 @@ function CouponModal({ coupon, stores, onClose, onSaved }: { coupon: Coupon | nu
     usageLimit: coupon?.usageLimit ? String(coupon.usageLimit) : '',
     perCustomerLimit: coupon ? (coupon.perCustomerLimit ? String(coupon.perCustomerLimit) : '') : '1',
     firstOrderOnly: coupon?.firstOrderOnly ?? false,
-    allStores: !coupon?.storeIds?.length,
-    storeIds: coupon?.storeIds ?? [],
+    allStores: !restricted && !coupon?.storeIds?.length,
+    storeIds: coupon?.storeIds ?? (restricted ? stores.map((s) => s.id) : []),
     isPublic: coupon?.isPublic ?? false,
     isActive: coupon?.isActive ?? true,
   }));
@@ -338,9 +362,9 @@ function CouponModal({ coupon, stores, onClose, onSaved }: { coupon: Coupon | nu
         {stores.length > 1 && (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium text-zinc-700">Lojas</legend>
-            <Checkbox label="Vale em todas as lojas" checked={f.allStores} onChange={(e) => set('allStores', e.target.checked)} />
+            {!restricted && <Checkbox label="Vale em todas as lojas" checked={f.allStores} onChange={(e) => set('allStores', e.target.checked)} />}
             {!f.allStores && (
-              <div className="flex flex-wrap gap-x-5 gap-y-2 pl-6">
+              <div className={`flex flex-wrap gap-x-5 gap-y-2 ${restricted ? '' : 'pl-6'}`}>
                 {stores.map((s) => (
                   <Checkbox
                     key={s.id}

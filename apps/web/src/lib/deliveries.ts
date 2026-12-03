@@ -14,6 +14,8 @@ export interface Courier {
   payValue: number;
   isActive: boolean;
   storeIds: string[];
+  /** só para quem cuida de algumas lojas: também atende lojas que essa pessoa não vê */
+  otherStores?: boolean;
 }
 
 export interface RouteStop {

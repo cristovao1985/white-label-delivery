@@ -19,6 +19,7 @@ import { sql } from 'kysely';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
+import { assertOwnStores, defaultOwnStores } from '../common/store-scope';
 import { describeCoupon } from './coupon-rules';
 import { CreateCouponDto, UpdateCouponDto } from './coupons.dto';
 
@@ -97,8 +98,10 @@ export class CouponsService {
 
   create(user: AuthUser, dto: CreateCouponDto) {
     this.validate(dto);
+    const wanted = defaultOwnStores(user, dto.storeIds);
+    assertOwnStores(user, wanted, 'cupom');
     return this.database.withTenant(user, async (trx) => {
-      const storeIds = await this.checkStores(trx, dto.storeIds);
+      const storeIds = await this.checkStores(trx, wanted);
       try {
         return await trx
           .insertInto('coupons')
@@ -114,8 +117,10 @@ export class CouponsService {
 
   update(user: AuthUser, id: string, dto: UpdateCouponDto) {
     return this.database.withTenant(user, async (trx) => {
-      const current = await trx.selectFrom('coupons').select(['type', 'value']).where('id', '=', id).executeTakeFirst();
+      const current = await trx.selectFrom('coupons').select(['type', 'value', 'storeIds']).where('id', '=', id).executeTakeFirst();
       if (!current) throw new NotFoundException('Cupom não encontrado');
+      assertOwnStores(user, current.storeIds, 'cupom');
+      if ('storeIds' in dto) assertOwnStores(user, dto.storeIds, 'cupom');
       this.validate(dto, current);
       const v = this.values(dto);
       if ('storeIds' in dto) v.storeIds = await this.checkStores(trx, dto.storeIds);
@@ -131,7 +136,10 @@ export class CouponsService {
   /** Cupom já usado não é apagado (some do histórico): desative-o. */
   remove(user: AuthUser, id: string) {
     return this.database.withTenant(user, async (trx) => {
-      const used = await trx.selectFrom('orders').select('id').where('couponId', '=', id).limit(1).executeTakeFirst();
+      const current = await trx.selectFrom('coupons').select('storeIds').where('id', '=', id).executeTakeFirst();
+      if (!current) throw new NotFoundException('Cupom não encontrado');
+      assertOwnStores(user, current.storeIds, 'cupom');
+      const used =await trx.selectFrom('orders').select('id').where('couponId', '=', id).limit(1).executeTakeFirst();
       if (used) throw new ConflictException('Este cupom já foi usado em pedidos. Desative-o em vez de excluir.');
       const r = await trx.deleteFrom('coupons').where('id', '=', id).executeTakeFirst();
       if (!r.numDeletedRows) throw new NotFoundException('Cupom não encontrado');

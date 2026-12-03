@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
+import { assertOwnStores, defaultOwnStores } from '../common/store-scope';
 import { DatabaseService, Trx } from '../db/database.service';
 import { CreateCourierDto, CreatePaymentDto, DispatchDto, OrganizeRouteDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
 import { closeRoutes, recalcRouteFees, refreshPendingCourierFees, removeFromRoute, startRouteTx } from './delivery-sync';
@@ -41,12 +42,25 @@ export class DeliveriesService {
         trx.selectFrom('couriers').select(COURIER_COLUMNS).orderBy('isActive', 'desc').orderBy('name').execute(),
         trx.selectFrom('courierStores').select(['courierId', 'storeId']).execute(),
       ]);
-      return couriers.map((c) => ({ ...c, storeIds: links.filter((l) => l.courierId === c.id).map((l) => l.storeId) }));
+      // quem cuida só de algumas lojas não vê os vínculos com as outras: avisa que o entregador é compartilhado
+      const outside = new Set<string>();
+      if (user.storeIds) {
+        const mine = new Set(user.storeIds);
+        const all = await this.database.withTenant({ tenantId: user.tenantId }, (t) => t.selectFrom('courierStores').select(['courierId', 'storeId']).execute());
+        all.filter((l) => !mine.has(l.storeId)).forEach((l) => outside.add(l.courierId));
+      }
+      return couriers.map((c) => ({
+        ...c,
+        storeIds: links.filter((l) => l.courierId === c.id).map((l) => l.storeId),
+        ...(user.storeIds ? { otherStores: outside.has(c.id) } : {}),
+      }));
     });
   }
 
   createCourier(user: AuthUser, dto: CreateCourierDto) {
-    const { storeIds, ...data } = normalizePay(dto);
+    const { storeIds: asked, ...data } = normalizePay(dto);
+    const storeIds = defaultOwnStores(user, asked) ?? undefined;
+    assertOwnStores(user, storeIds, 'entregador');
     return this.database.withTenant(user, async (trx) => {
       const c = await trx
         .insertInto('couriers')
@@ -58,8 +72,16 @@ export class DeliveriesService {
     });
   }
 
-  updateCourier(user: AuthUser, id: string, dto: UpdateCourierDto) {
+  async updateCourier(user: AuthUser, id: string, dto: UpdateCourierDto) {
     const { storeIds, ...data } = normalizePay(dto);
+    if (user.storeIds) {
+      // vê todos os vínculos (inclusive de lojas que este usuário não acessa)
+      const links = await this.database.withTenant({ tenantId: user.tenantId }, (trx) =>
+        trx.selectFrom('courierStores').select('storeId').where('courierId', '=', id).execute(),
+      );
+      assertOwnStores(user, links.map((l) => l.storeId), 'entregador');
+      if (storeIds) assertOwnStores(user, storeIds, 'entregador');
+    }
     return this.database.withTenant(user, async (trx) => {
       if (Object.keys(data).length) {
         const res = await trx

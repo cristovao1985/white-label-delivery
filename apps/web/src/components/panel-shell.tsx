@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { auth } from '@/lib/api';
-import { can, pagePermission, ROLE_LABEL, type Permission, type Role } from '@/lib/permissions';
+import { can, pagePermission, ROLE_LABEL, useStoreScope, type Permission, type Role } from '@/lib/permissions';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
 import { InstallAppButton, PwaSetup } from './install-app';
@@ -75,11 +75,12 @@ function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const role = useSyncExternalStore(auth.subscribe, () => auth.role, () => null);
+  const restricted = !!useStoreScope();
 
   const nav = (
     <>
       <nav className="flex flex-col gap-1">
-        {NAV.filter((item) => can(role, item.perm)).map((item) => {
+        {NAV.filter((item) => can(role, item.perm, restricted)).map((item) => {
           const active = item.href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(item.href);
           return (
             <Link
@@ -171,13 +172,24 @@ function Shell({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1 p-4 md:p-8">
           {(() => {
             const need = pagePermission(pathname);
-            if (!need || can(role, need)) return children;
+            if (!need || can(role, need, restricted)) return children;
             return (
               <div className="mx-auto mt-10 max-w-md rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-zinc-200">
-                <p className="font-semibold">Seu perfil não acessa esta tela</p>
-                <p className="mt-1 text-sm text-zinc-600">
-                  {role ? `Perfil: ${ROLE_LABEL[role as Role] ?? role}. ` : ''}Se precisar, peça ao dono do negócio para mudar o seu acesso em Equipe.
-                </p>
+                {can(role, need) ? (
+                  <>
+                    <p className="font-semibold">Esta tela vale para todas as lojas</p>
+                    <p className="mt-1 text-sm text-zinc-600">
+                      Você cuida só de algumas lojas. Quem altera isso é o dono do negócio ou quem acessa todas as lojas.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold">Seu perfil não acessa esta tela</p>
+                    <p className="mt-1 text-sm text-zinc-600">
+                      {role ? `Perfil: ${ROLE_LABEL[role as Role] ?? role}. ` : ''}Se precisar, peça ao dono do negócio para mudar o seu acesso em Equipe.
+                    </p>
+                  </>
+                )}
                 <Link href="/painel/pedidos" className="mt-4 inline-block text-sm font-medium text-brand hover:underline">
                   Ir para os pedidos
                 </Link>

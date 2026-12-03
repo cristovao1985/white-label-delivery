@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { auth } from './api';
+import { api, auth } from './api';
 
 /**
  * O que cada perfil faz no painel. A API confere as mesmas regras (o painel só esconde o que não pode).
@@ -38,8 +38,51 @@ const RULES: Record<Permission, Role[]> = {
   team: ['owner'],
 };
 
+/** O que vale para a marca inteira: só quem acessa todas as lojas mexe. */
+const WHOLE_BRAND: Permission[] = ['branding'];
+
 /** Sem perfil conhecido (token antigo): trata como dono e deixa a API decidir. */
-export const can = (role: string | null, p: Permission) => !role || RULES[p].includes(role as Role);
+export const can = (role: string | null, p: Permission, restricted = false) =>
+  (!role || RULES[p].includes(role as Role)) && !(restricted && WHOLE_BRAND.includes(p));
+
+// ---- lojas de quem está no painel (Maria cuida só da loja 1)
+// null = acessa todas · lista = só essas · undefined = ainda carregando
+type Scope = { token: string | null; storeIds: string[] | null | undefined };
+let scope: Scope = { token: null, storeIds: undefined };
+const scopeListeners = new Set<() => void>();
+
+function loadScope() {
+  const token = auth.token;
+  if (scope.token === token) return;
+  scope = { token, storeIds: token ? undefined : null };
+  if (!token) return;
+  api<{ storeIds?: string[] }>('/auth/me')
+    .then((me) => me.storeIds ?? null)
+    .catch(() => null) // na dúvida, deixa a API decidir
+    .then((storeIds) => {
+      if (scope.token !== token) return;
+      scope = { token, storeIds };
+      scopeListeners.forEach((l) => l());
+    });
+}
+
+function subscribeScope(cb: () => void) {
+  scopeListeners.add(cb);
+  const off = auth.subscribe(() => {
+    loadScope();
+    cb();
+  });
+  loadScope();
+  return () => {
+    scopeListeners.delete(cb);
+    off();
+  };
+}
+
+/** Lojas que o usuário acessa (null = todas; undefined = carregando). */
+export function useStoreScope() {
+  return useSyncExternalStore(subscribeScope, () => scope.storeIds, () => undefined);
+}
 
 /** Telas do painel e a permissão de cada uma (a mais específica primeiro). */
 export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
@@ -68,7 +111,8 @@ export function useRole() {
 
 export function useCan() {
   const role = useRole();
-  return (p: Permission) => can(role, p);
+  const restricted = !!useStoreScope();
+  return (p: Permission) => can(role, p, restricted);
 }
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', kitchen: 'Cozinha' };

@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
 import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AllowPendingPassword, AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { IsImageRef } from '../common/image-ref';
+import { isStoreRestricted } from '../common/store-scope';
 import { DatabaseService } from '../db/database.service';
 
 export class UpdateBrandingDto {
@@ -45,6 +46,8 @@ export class BrandingService {
   }
 
   update(user: AuthUser, dto: UpdateBrandingDto) {
+    // logo, cores e nome valem para todas as lojas da marca
+    if (isStoreRestricted(user)) throw new ForbiddenException('A identidade visual vale para todas as lojas: só quem acessa todas pode alterar');
     return this.database.withTenant(user, (trx) =>
       trx
         .updateTable('tenantBranding')
