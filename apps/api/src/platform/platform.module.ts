@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, CreateClientDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -85,6 +85,20 @@ export class PlatformController {
   @UseGuards(PlatformAuthGuard)
   resetOwnerPassword(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string) {
     return this.platform.resetOwnerPassword(admin.adminId, id);
+  }
+
+  /** E-mail e WhatsApp com que o dono entra no painel. */
+  @Get('tenants/:id/owner-login')
+  @UseGuards(PlatformAuthGuard)
+  getOwnerLogin(@Param('id', Uuid) id: string) {
+    return this.platform.getOwnerLogin(id);
+  }
+
+  /** Troca o login do dono (a senha continua a mesma). */
+  @Put('tenants/:id/owner-login')
+  @UseGuards(PlatformAuthGuard)
+  setOwnerLogin(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: OwnerLoginDto) {
+    return this.platform.setOwnerLogin(admin.adminId, id, dto);
   }
 
   @Get('tenants/:id/access-log')

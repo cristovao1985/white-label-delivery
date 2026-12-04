@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Switch, Textarea } from '@/components/ui';
 import { auth } from '@/lib/api';
+import { formatPhone } from '@/lib/orders';
 import { loginLines } from '@/lib/whatsapp';
 import { STATUS_LABEL, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
@@ -271,8 +272,94 @@ Ao entrar, o sistema pede para você criar uma senha nova.`;
   );
 }
 
+/** "5587991412275" (como fica guardado) -> "(87) 99141-2275" */
+const showPhone = (p: string | null) => (p ? formatPhone(p.replace(/^55(?=\d{10,11}$)/, '')) : '');
+
+/** Troca o e-mail e/ou WhatsApp com que o dono entra no painel. A senha continua a mesma. */
+function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
+  const [current, setCurrent] = useState<{ name: string; email: string | null; phone: string | null } | null>(null);
+  const [form, setForm] = useState({ email: '', phone: '' });
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    platformApi<{ name: string; email: string | null; phone: string | null }>(`/platform/tenants/${tenant.id}/owner-login`)
+      .then((o) => {
+        if (!alive) return;
+        setCurrent(o);
+        setForm({ email: o.email ?? '', phone: showPhone(o.phone) });
+      })
+      .catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [tenant.id]);
+
+  async function save() {
+    setError('');
+    if (!form.email.trim() && !form.phone.trim()) return setError('Informe o e-mail ou o WhatsApp: é o login do dono');
+    setBusy(true);
+    try {
+      const o = await platformApi<{ name: string; email: string | null; phone: string | null }>(`/platform/tenants/${tenant.id}/owner-login`, {
+        method: 'PUT',
+        json: { email: form.email.trim() || undefined, phone: form.phone.trim() || undefined },
+      });
+      setCurrent(o);
+      setForm({ email: o.email ?? '', phone: showPhone(o.phone) });
+      setSaved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={`Login do dono · ${tenant.name}`}
+      onClose={onClose}
+      footer={
+        saved ? (
+          <Button onClick={onClose}>Concluir</Button>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button onClick={save} disabled={busy || !current}>
+              {busy ? 'Salvando…' : 'Salvar'}
+            </Button>
+          </>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4 text-sm">
+        {!current && !error && <p className="text-zinc-500">Carregando…</p>}
+        {current && (
+          <>
+            <p className="text-zinc-600">
+              Dono: <strong>{current.name}</strong>. Ele entra no painel com o e-mail ou o WhatsApp abaixo. A senha não muda.
+            </p>
+            <Field label="E-mail" hint="Deixe vazio para entrar só pelo WhatsApp">
+              <Input type="email" value={form.email} disabled={saved} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="dono@email.com" />
+            </Field>
+            <Field label="WhatsApp" hint="Com DDD. Deixe vazio para entrar só pelo e-mail">
+              <Input type="tel" value={form.phone} disabled={saved} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="(87) 99999-0000" />
+            </Field>
+          </>
+        )}
+        {saved && <Alert kind="success">Login alterado. O login antigo deixou de valer; avise o cliente. A troca fica registrada no histórico.</Alert>}
+        <Alert>{error}</Alert>
+      </div>
+    </Modal>
+  );
+}
+
 export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
   const [error, setError] = useState('');
+  const [loginOf, setLoginOf] = useState<PlatformTenant | null>(null);
   const [newPassword, setNewPassword] = useState<{ data: Parameters<typeof NewPasswordModal>[0]['data']; phone: string | null } | null>(null);
   if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
 
@@ -362,6 +449,9 @@ Motivo (opcional, fica registrado):`);
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => resetPassword(t)}>
                       Redefinir senha
                     </Button>
+                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setLoginOf(t)}>
+                      Alterar login
+                    </Button>
                   </span>
                 </td>
               </tr>
@@ -369,6 +459,7 @@ Motivo (opcional, fica registrado):`);
           </tbody>
         </table>
       </div>
+      {loginOf && <OwnerLoginModal tenant={loginOf} onClose={() => setLoginOf(null)} />}
       {newPassword && <NewPasswordModal data={newPassword.data} phone={newPassword.phone} onClose={() => setNewPassword(null)} />}
     </div>
   );

@@ -52,6 +52,12 @@ export class UpdateTenantDto {
   @IsBoolean() isActive: boolean;
 }
 
+/** Login do dono (e-mail e/ou WhatsApp): vazio = sem esse login. Pelo menos um dos dois. */
+export class OwnerLoginDto {
+  @Transform(trimOrUndefined) @IsOptional() @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) email?: string;
+  @Transform(trimOrUndefined) @IsOptional() @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe o WhatsApp com DDD' }) phone?: string;
+}
+
 /** "Novo cliente" pela plataforma: empresa + dono (com senha de primeiro acesso) + primeira loja, de uma vez. */
 export class CreateClientDto {
   // empresa

@@ -6,7 +6,7 @@ import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { sql } from 'kysely';
 import { normalizePhone } from '../common/phone';
-import { ApproveRequestDto, CreateClientDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
+import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
 
 /** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
 const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
@@ -256,6 +256,58 @@ export class PlatformService {
       .values({ adminId, tenantId, reason: 'Senha do dono redefinida pela plataforma', expiresAt: new Date() })
       .execute();
     return { tenantName: tenant.name, slug: tenant.slug, ownerName: owner.name, ownerEmail: owner.email, ownerPhone: owner.phone, temporaryPassword: password };
+  }
+
+  /** Dono atual do cliente (para a tela "Alterar login"). */
+  private owner(tenantId: string) {
+    return this.database.withTenant({ tenantId }, (trx) =>
+      trx.selectFrom('users').select(['id', 'name', 'email', 'phone']).where('role', '=', 'owner').where('isActive', '=', true).orderBy('createdAt').executeTakeFirst(),
+    );
+  }
+
+  async getOwnerLogin(tenantId: string) {
+    const owner = await this.owner(tenantId);
+    if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
+    return { name: owner.name, email: owner.email, phone: owner.phone };
+  }
+
+  /**
+   * Troca o e-mail e/ou o WhatsApp com que o dono entra no painel (pedido do cliente ao suporte).
+   * A senha continua a mesma. Fica registrado no histórico de acessos da plataforma.
+   */
+  async setOwnerLogin(adminId: string, tenantId: string, dto: OwnerLoginDto) {
+    const tenant = await this.database.db.selectFrom('tenants').select('id').where('id', '=', tenantId).executeTakeFirst();
+    if (!tenant) throw new NotFoundException('Cliente não encontrado');
+    const email = dto.email?.toLowerCase() ?? null;
+    const phone = dto.phone ? normalizePhone(dto.phone) : null;
+    if (dto.phone && !phone) throw new BadRequestException('Informe o WhatsApp com DDD');
+    if (!email && !phone) throw new BadRequestException('Informe o e-mail ou o WhatsApp: é o login do dono');
+
+    const owner = await this.owner(tenantId);
+    if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
+    if (email === owner.email && phone === owner.phone) return this.getOwnerLogin(tenantId);
+
+    await this.database.withTenant({ tenantId }, async (trx) => {
+      // e-mail e WhatsApp são o login: não podem ser de outra pessoa da mesma marca
+      const taken = await trx
+        .selectFrom('users')
+        .select(['email', 'phone'])
+        .where('id', '!=', owner.id)
+        .where((eb) => eb.or([...(email ? [eb('email', '=', email)] : []), ...(phone ? [eb('phone', '=', phone)] : [])]))
+        .executeTakeFirst();
+      if (taken) {
+        throw new ConflictException(
+          email && taken.email === email ? 'Este e-mail já é o login de outra pessoa da equipe deste cliente' : 'Este WhatsApp já é o login de outra pessoa da equipe deste cliente',
+        );
+      }
+      await trx.updateTable('users').set({ email, phone }).where('id', '=', owner.id).execute();
+    });
+    const changed = [email !== owner.email && 'e-mail', phone !== owner.phone && 'WhatsApp'].filter(Boolean).join(' e ');
+    await this.database.db
+      .insertInto('platformAccessLog')
+      .values({ adminId, tenantId, reason: `Login do dono alterado pela plataforma (${changed})`, expiresAt: new Date() })
+      .execute();
+    return this.getOwnerLogin(tenantId);
   }
 
   /** Últimos acessos de suporte ao cliente. */
