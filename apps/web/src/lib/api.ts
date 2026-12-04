@@ -192,6 +192,8 @@ export interface Product {
   optionGroupIds: string[];
   /** só em categoria de pizza: { sizeId: centavos } */
   sizePrices?: Record<string, number>;
+  /** só em categoria de pizza: preço promocional por tamanho { sizeId: centavos } */
+  sizePromoPrices?: Record<string, number>;
 }
 
 export interface PizzaSize {

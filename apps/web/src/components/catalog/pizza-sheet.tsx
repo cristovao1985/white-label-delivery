@@ -21,6 +21,8 @@ export interface PizzaCategoryData {
     imageUrl?: string | null;
     isAvailable: boolean;
     sizePrices?: Record<string, number>;
+    /** tamanhos em promoção: { sizeId: preço normal } */
+    sizeRegularPrices?: Record<string, number>;
   }[];
   categoryGroupIds?: string[];
 }
@@ -238,7 +240,14 @@ export function PizzaSheet({
                     {notInSize && <span className="text-xs text-zinc-500">não disponível neste tamanho</span>}
                     {!p.isAvailable && <span className="text-xs text-red-600">{allowUnavailable ? 'marcado como esgotado' : 'esgotado'}</span>}
                   </span>
-                  {price !== undefined && <span className="shrink-0 text-sm text-zinc-700">{formatBRL(price)}</span>}
+                  {price !== undefined && (
+                    <span className="shrink-0 text-right text-sm text-zinc-700">
+                      {p.sizeRegularPrices?.[sizeId] !== undefined && (
+                        <span className="block text-xs text-zinc-400 line-through">{formatBRL(p.sizeRegularPrices[sizeId])}</span>
+                      )}
+                      <span className={p.sizeRegularPrices?.[sizeId] !== undefined ? 'font-semibold text-emerald-700' : ''}>{formatBRL(price)}</span>
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -252,11 +261,21 @@ export function PizzaSheet({
         const invalid = showErrors && total < g.minSelect;
         return (
           <section key={g.id} className="border-t border-zinc-100">
-            <header className={`px-5 py-3 ${invalid ? 'bg-red-50' : 'bg-zinc-50'}`}>
-              <h3 className="font-medium">
-                {gi + 3}. {g.name}
-              </h3>
-              <p className="text-xs text-zinc-500">{describeGroupRule(g)}</p>
+            <header className={`flex items-center justify-between gap-3 px-5 py-3 ${invalid ? 'bg-red-50' : 'bg-zinc-50'}`}>
+              <div>
+                <h3 className="font-medium">
+                  {gi + 3}. {g.name}
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  {describeGroupRule(g)}
+                  {g.maxSelect > 1 && ` · ${total}/${g.maxSelect}`}
+                </p>
+              </div>
+              {g.minSelect > 0 && (
+                <span className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold uppercase ${total >= g.minSelect ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-800 text-white'}`}>
+                  {total >= g.minSelect ? 'OK' : 'Obrigatório'}
+                </span>
+              )}
             </header>
             <ul className="divide-y divide-zinc-100">
               {g.options.map((o) => {

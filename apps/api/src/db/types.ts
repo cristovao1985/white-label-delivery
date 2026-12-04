@@ -427,6 +427,7 @@ export interface Products {
 export interface ProductSizePrices {
   priceCents: number;
   productId: string;
+  promoPriceCents: number | null;
   sizeId: string;
   tenantId: string;
 }

@@ -50,7 +50,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
         trx
           .selectFrom('productSizePrices as psp')
           .innerJoin('products as p', 'p.id', 'psp.productId')
-          .select(['psp.productId', 'psp.sizeId', 'psp.priceCents'])
+          .select(['psp.productId', 'psp.sizeId', 'psp.priceCents', 'psp.promoPriceCents'])
           .where('p.categoryId', 'in', catIds)
           .execute(),
         trx.selectFrom('categoryOptionGroups').select(['categoryId', 'groupId']).where('categoryId', 'in', catIds).orderBy('sortOrder').execute(),
@@ -122,7 +122,8 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
                 name: f.name,
                 isAvailable: f.isAvailable,
                 showInCatalog: f.showInCatalog,
-                prices: Object.fromEntries(sizePrices.filter((p) => p.productId === f.id).map((p) => [p.sizeId, p.priceCents])),
+                // em promoção, cobra o preço promocional
+                prices: Object.fromEntries(sizePrices.filter((p) => p.productId === f.id).map((p) => [p.sizeId, p.promoPriceCents ?? p.priceCents])),
               },
             ]),
         ),

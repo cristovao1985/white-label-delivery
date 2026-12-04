@@ -48,8 +48,10 @@ export interface PublicProduct {
   serves: number | null;
   isAvailable: boolean;
   optionGroupIds: string[];
-  /** só em categoria de pizza: { sizeId: centavos } */
+  /** só em categoria de pizza: { sizeId: centavos } (já com a promoção, quando há) */
   sizePrices?: Record<string, number>;
+  /** só os tamanhos em promoção: { sizeId: preço normal } (aparece riscado) */
+  sizeRegularPrices?: Record<string, number>;
 }
 
 export interface PublicOptionGroup {

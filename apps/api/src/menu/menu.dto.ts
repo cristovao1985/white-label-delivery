@@ -105,6 +105,8 @@ export class FlavorDto {
   @IsOptional() @IsBoolean() isAvailable?: boolean;
   /** { sizeId: centavos | null } — null ou ausente = não vende nesse tamanho */
   @IsObject() prices: Record<string, number | null>;
+  /** { sizeId: centavos | null } — preço promocional por tamanho; ausente = mantém as promoções salvas */
+  @IsOptional() @IsObject() promoPrices?: Record<string, number | null>;
 }
 
 export class SaveFlavorsDto {

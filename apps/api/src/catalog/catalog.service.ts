@@ -197,7 +197,7 @@ export class CatalogService {
             trx
               .selectFrom('productSizePrices as psp')
               .innerJoin('categorySizes as s', 's.id', 'psp.sizeId')
-              .select(['psp.productId', 'psp.sizeId', 'psp.priceCents'])
+              .select(['psp.productId', 'psp.sizeId', 'psp.priceCents', 'psp.promoPriceCents'])
               .where('s.categoryId', 'in', pizzaIds)
               .execute(),
             trx.selectFrom('categoryOptionGroups').select(['categoryId', 'groupId']).where('categoryId', 'in', pizzaIds).orderBy('sortOrder').execute(),
@@ -209,7 +209,11 @@ export class CatalogService {
               .execute(),
           ])
         : [[], [], [], []];
-      const pricesOf = (productId: string) => Object.fromEntries(sizePrices.filter((x) => x.productId === productId).map((x) => [x.sizeId, x.priceCents]));
+      // sizePrices = preço cobrado (a promoção, quando há); sizeRegularPrices = o normal, só dos tamanhos em promoção (aparece riscado)
+      const pricesOf = (productId: string) =>
+        Object.fromEntries(sizePrices.filter((x) => x.productId === productId).map((x) => [x.sizeId, x.promoPriceCents ?? x.priceCents]));
+      const regularOf = (productId: string) =>
+        Object.fromEntries(sizePrices.filter((x) => x.productId === productId && x.promoPriceCents != null).map((x) => [x.sizeId, x.priceCents]));
 
       // "Peça também" no carrinho: os mais vendidos da loja (60 dias) · cartão fidelidade da marca
       const [popular, loyalty] = await Promise.all([
@@ -245,7 +249,7 @@ export class CatalogService {
               .map(({ categoryId: _c, ...p }) => ({
                 ...p,
                 optionGroupIds: links.filter((l) => l.productId === p.id).map((l) => l.groupId),
-                ...(c.kind === 'pizza' ? { sizePrices: pricesOf(p.id) } : {}),
+                ...(c.kind === 'pizza' ? { sizePrices: pricesOf(p.id), sizeRegularPrices: regularOf(p.id) } : {}),
               }))
               // sabor de pizza sem preço em nenhum tamanho não aparece
               .filter((p) => c.kind !== 'pizza' || Object.keys(p.sizePrices ?? {}).length > 0),

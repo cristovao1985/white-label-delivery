@@ -24,6 +24,8 @@ interface FlavorRow {
   isAvailable: boolean;
   /** sizeId -> "59,90" (vazio = não vende nesse tamanho) */
   prices: Record<string, string>;
+  /** sizeId -> "49,90" (vazio = sem promoção nesse tamanho) */
+  promos: Record<string, string>;
 }
 
 let seq = 0;
@@ -38,7 +40,11 @@ const toRows = (c: Category): FlavorRow[] =>
     imageUrl: p.imageUrl ?? '',
     isAvailable: p.isAvailable,
     prices: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePrices?.[s.id] !== undefined ? centsToInput(p.sizePrices[s.id]) : ''])),
+    promos: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePromoPrices?.[s.id] !== undefined ? centsToInput(p.sizePromoPrices[s.id]) : ''])),
   }));
+
+/** tem preço promocional em algum tamanho */
+const hasPromo = (r: FlavorRow) => Object.values(r.promos).some((v) => v.trim());
 
 /** Editor de categoria com tamanhos e sabores (pizza, açaí, sorvete, bebidas…): tamanhos, tabela de escolhas × preços, complementos por tamanho. */
 export function PizzaEditor({
@@ -72,6 +78,9 @@ export function PizzaEditor({
   /** linha com a janela de foto aberta */
   const [photoKey, setPhotoKey] = useState<string | null>(null);
   const photoRow = rows.find((r) => r.key === photoKey);
+  /** linha com a janela de promoção aberta */
+  const [promoKey, setPromoKey] = useState<string | null>(null);
+  const promoRow = rows.find((r) => r.key === promoKey);
 
   // recarregou o cardápio (ex.: tamanhos mudaram): reconstrói a tabela se não houver edição pendente
   const [prevCategory, setPrevCategory] = useState(category);
@@ -93,7 +102,7 @@ export function PizzaEditor({
 
   function addRow() {
     const key = k();
-    setRows((r) => [...r, { key, name: '', description: '', imageUrl: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])) }]);
+    setRows((r) => [...r, { key, name: '', description: '', imageUrl: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])), promos: {} }]);
     setFilter(''); // o filtro esconderia a linha nova (ainda sem nome)
     setFocusKey(key);
     setDirty(true);
@@ -132,6 +141,7 @@ export function PizzaEditor({
       r.map((x) => ({
         ...x,
         prices: Object.fromEntries(Object.entries(x.prices).map(([sid, p]) => [sid, p ? centsToInput(Math.round(parseBRL(p) * (1 + pct / 100))) : ''])),
+        promos: Object.fromEntries(Object.entries(x.promos).map(([sid, p]) => [sid, p.trim() ? centsToInput(Math.round(parseBRL(p) * (1 + pct / 100))) : ''])),
       })),
     );
     setDirty(true);
@@ -156,6 +166,7 @@ export function PizzaEditor({
             imageUrl: r.imageUrl.trim() || null,
             isAvailable: r.isAvailable,
             prices: Object.fromEntries(sizes.map((s) => [s.id, r.prices[s.id]?.trim() ? parseBRL(r.prices[s.id]) : null])),
+            promoPrices: Object.fromEntries(sizes.map((s) => [s.id, r.prices[s.id]?.trim() && r.promos[s.id]?.trim() ? parseBRL(r.promos[s.id]) : null])),
           })),
         },
       });
@@ -277,6 +288,7 @@ export function PizzaEditor({
                   <ActionsMenu
                     label={`Ações de ${r.name || one}`}
                     actions={[
+                      { label: hasPromo(r) ? 'Editar promoção' : 'Preço promocional', onClick: () => setPromoKey(r.key) },
                       !!r.id && !!onMove && { label: dirty ? 'Mover (salve a tabela antes)' : 'Mover para outra categoria', onClick: () => !dirty && onMove!({ id: r.id!, name: r.name }) },
                       { label: 'Excluir', onClick: () => removeRow(r), danger: true },
                     ]}
@@ -293,6 +305,7 @@ export function PizzaEditor({
                         placeholder="—"
                         className="w-full rounded-md border border-zinc-200 px-2 py-1.5 text-right text-base tabular-nums text-zinc-900 outline-none focus:border-brand"
                       />
+                      <PromoTag value={r.promos[s.id]} price={r.prices[s.id]} />
                     </label>
                   ))}
                 </div>
@@ -319,7 +332,7 @@ export function PizzaEditor({
                   <th className="w-12 px-2 py-2 text-center font-medium" title="Disponível">
                     Disp.
                   </th>
-                  <th className="w-20" />
+                  <th className="w-32" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
@@ -370,12 +383,20 @@ export function PizzaEditor({
                           placeholder="—"
                           className="w-full rounded-md border border-zinc-200 px-2 py-1 text-right tabular-nums outline-none focus:border-brand"
                         />
+                        <PromoTag value={r.promos[s.id]} price={r.prices[s.id]} />
                       </td>
                     ))}
                     <td className="px-2 text-center">
                       <Switch label={r.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={r.isAvailable} onChange={(v) => update(r.key, { isAvailable: v })} />
                     </td>
                     <td className="whitespace-nowrap pr-2 text-right">
+                      <button
+                        onClick={() => setPromoKey(r.key)}
+                        title="Preço promocional por tamanho"
+                        className={`px-1 text-xs hover:underline ${hasPromo(r) ? 'font-medium text-emerald-700' : 'text-zinc-500 hover:text-brand'}`}
+                      >
+                        Promoção
+                      </button>
                       {r.id && onMove && (
                         <button
                           onClick={() => onMove({ id: r.id!, name: r.name })}
@@ -427,6 +448,19 @@ export function PizzaEditor({
       {/* ---------------------------------------------- bordas e adicionais */}
       {sizes.length > 0 && <CategoryGroups category={category} sizes={sizes} optionGroups={optionGroups} onChanged={onChanged} />}
 
+      {promoRow && (
+        <PromoModal
+          row={promoRow}
+          sizes={sizes}
+          onClose={() => setPromoKey(null)}
+          onApply={(promos) => {
+            update(promoRow.key, { promos });
+            setPromoKey(null);
+            setOk('Promoção aplicada. Clique em Salvar tabela para valer no cardápio.');
+          }}
+        />
+      )}
+
       {photoRow && (
         <Modal
           title={`Foto de ${photoRow.name || one}`}
@@ -455,7 +489,7 @@ export function PizzaEditor({
               for (const p of parsed) {
                 const existing = next.find((r) => r.name.trim().toLowerCase() === p.name.toLowerCase());
                 if (existing) Object.assign(existing, { prices: { ...existing.prices, ...p.prices } });
-                else next.push({ key: k(), name: p.name, description: p.description, imageUrl: '', isAvailable: true, prices: p.prices });
+                else next.push({ key: k(), name: p.name, description: p.description, imageUrl: '', isAvailable: true, prices: p.prices, promos: {} });
               }
               return next.map((r) => ({ ...r }));
             });
@@ -470,6 +504,79 @@ export function PizzaEditor({
 }
 
 // ------------------------------------------------------------------ tamanhos
+
+/** "promo R$ 49,90" em verde embaixo do preço do tamanho */
+function PromoTag({ value, price }: { value?: string; price?: string }) {
+  if (!value?.trim() || !price?.trim()) return null;
+  return <span className="mt-0.5 block text-right text-[11px] font-medium text-emerald-700">promo {formatBRL(parseBRL(value))}</span>;
+}
+
+/** Preço promocional de um sabor em cada tamanho. Vale depois de "Salvar tabela". */
+function PromoModal({ row, sizes, onClose, onApply }: { row: FlavorRow; sizes: PizzaSize[]; onClose: () => void; onApply: (promos: Record<string, string>) => void }) {
+  const sold = sizes.filter((s) => row.prices[s.id]?.trim());
+  const [promos, setPromos] = useState<Record<string, string>>(() => Object.fromEntries(sold.map((s) => [s.id, row.promos[s.id] ?? ''])));
+  const [error, setError] = useState('');
+
+  function apply() {
+    for (const s of sold) {
+      const v = promos[s.id]?.trim();
+      if (!v) continue;
+      const promo = parseBRL(v);
+      if (!Number.isFinite(promo) || promo < 0) return setError(`Preço promocional inválido em ${s.name}`);
+      if (promo >= parseBRL(row.prices[s.id])) return setError(`A promoção de ${s.name} precisa ser menor que o preço normal (${formatBRL(parseBRL(row.prices[s.id]))})`);
+    }
+    onApply(Object.fromEntries(sold.map((s) => [s.id, promos[s.id]?.trim() ?? ''])));
+  }
+
+  return (
+    <Modal
+      title={`Promoção · ${row.name || 'sem nome'}`}
+      onClose={onClose}
+      footer={
+        <>
+          {hasPromo(row) && (
+            <Button variant="danger" className="mr-auto" onClick={() => onApply({})}>
+              Tirar promoção
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={apply} disabled={!sold.length}>
+            Aplicar
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-zinc-600">
+          Informe o preço promocional dos tamanhos em promoção. No cardápio o preço normal aparece riscado e o cliente paga o promocional. Deixe vazio o tamanho
+          sem promoção.
+        </p>
+        {sold.length === 0 ? (
+          <p className="text-sm text-zinc-500">Informe o preço normal de pelo menos um tamanho primeiro.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {sold.map((s) => (
+              <label key={s.id} className="flex flex-col gap-1 text-sm">
+                <span className="font-medium">{s.name}</span>
+                <span className="text-xs text-zinc-500">normal {formatBRL(parseBRL(row.prices[s.id]))}</span>
+                <Input
+                  inputMode="decimal"
+                  placeholder="sem promoção"
+                  value={promos[s.id] ?? ''}
+                  onChange={(e) => setPromos((p) => ({ ...p, [s.id]: e.target.value }))}
+                  className="text-right"
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </Modal>
+  );
+}
 
 function SizesEditor({
   categoryId,

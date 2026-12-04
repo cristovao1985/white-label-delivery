@@ -33,7 +33,10 @@ interface FormLine extends CartLine {
 function pizzaLinePrice(menu: Menu, pizza: { categoryId: string; sizeId: string; flavorIds: string[] }, options: { optionId: string; quantity: number }[]) {
   const cat = menu.categories.find((c) => c.id === pizza.categoryId);
   if (!cat?.sizes?.some((s) => s.id === pizza.sizeId)) return null;
-  const prices = pizza.flavorIds.map((id) => cat.products.find((p) => p.id === id)?.sizePrices?.[pizza.sizeId]);
+  const prices = pizza.flavorIds.map((id) => {
+    const p = cat.products.find((x) => x.id === id);
+    return p?.sizePromoPrices?.[pizza.sizeId] ?? p?.sizePrices?.[pizza.sizeId];
+  });
   if (prices.some((p) => p === undefined)) return null;
   const opts = menu.optionGroups.flatMap((g) => g.options);
   const extra = options.reduce(
@@ -485,7 +488,16 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
         if (!cat) return null;
         return (
           <PizzaSheet
-            category={{ ...cat, sizes: cat.sizes ?? [] }}
+            category={{
+              ...cat,
+              sizes: cat.sizes ?? [],
+              // preço cobrado = promoção, quando há (igual à API)
+              products: cat.products.map((p) => ({
+                ...p,
+                sizePrices: { ...p.sizePrices, ...p.sizePromoPrices },
+                sizeRegularPrices: Object.fromEntries(Object.keys(p.sizePromoPrices ?? {}).map((sid) => [sid, p.sizePrices?.[sid] ?? 0])),
+              })),
+            }}
             groups={menu.optionGroups.map((g) => ({
               ...g,
               options: g.options.map((o) => ({ ...o, sizePrices: cat.optionSizePrices?.[o.id] })),

@@ -248,7 +248,11 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                           .filter((sz) => p.sizePrices?.[sz.id] !== undefined)
                           .map((sz) => (
                             <span key={sz.id} className="block">
-                              <span className="text-zinc-400">{sz.name}</span> {formatBRL(p.sizePrices![sz.id])}
+                              <span className="text-zinc-400">{sz.name}</span>{' '}
+                              {p.sizeRegularPrices?.[sz.id] !== undefined && (
+                                <span className="text-zinc-400 line-through">{formatBRL(p.sizeRegularPrices[sz.id])}</span>
+                              )}{' '}
+                              <span className={p.sizeRegularPrices?.[sz.id] !== undefined ? 'font-semibold text-emerald-700' : ''}>{formatBRL(p.sizePrices![sz.id])}</span>
                             </span>
                           ))}
                       </span>

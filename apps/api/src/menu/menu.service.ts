@@ -71,7 +71,7 @@ export class MenuService {
             trx
               .selectFrom('productSizePrices as psp')
               .innerJoin('categorySizes as s', 's.id', 'psp.sizeId')
-              .select(['psp.productId', 'psp.sizeId', 'psp.priceCents'])
+              .select(['psp.productId', 'psp.sizeId', 'psp.priceCents', 'psp.promoPriceCents'])
               .where('s.categoryId', 'in', pizzaIds)
               .execute(),
             trx.selectFrom('categoryOptionGroups').select(['categoryId', 'groupId']).where('categoryId', 'in', pizzaIds).orderBy('sortOrder').execute(),
@@ -93,6 +93,9 @@ export class MenuService {
               ...p,
               optionGroupIds: groupIdsByProduct.get(p.id) ?? [],
               sizePrices: Object.fromEntries(sizePrices.filter((s) => s.productId === p.id).map((s) => [s.sizeId, s.priceCents])),
+              sizePromoPrices: Object.fromEntries(
+                sizePrices.filter((s) => s.productId === p.id && s.promoPriceCents != null).map((s) => [s.sizeId, s.promoPriceCents!]),
+              ),
             })),
           ...(c.kind === 'pizza'
             ? {
@@ -366,8 +369,9 @@ export class MenuService {
   saveFlavors(user: AuthUser, categoryId: string, dto: SaveFlavorsDto) {
     return this.database.withTenant(user, async (trx) => {
       const cat = await this.assertPizzaCategory(trx, categoryId);
-      const sizes = await trx.selectFrom('categorySizes').select('id').where('categoryId', '=', categoryId).execute();
+      const sizes = await trx.selectFrom('categorySizes').select(['id', 'name']).where('categoryId', '=', categoryId).execute();
       const sizeIds = new Set(sizes.map((s) => s.id));
+      const sizeName = new Map(sizes.map((s) => [s.id, s.name]));
       if (!sizeIds.size) throw new BadRequestException('Cadastre os tamanhos antes dos sabores');
 
       let sortOrder = await this.nextSortOrder(trx, 'products', cat.storeId, categoryId);
@@ -375,6 +379,14 @@ export class MenuService {
         for (const [sid, price] of Object.entries(f.prices)) {
           if (!sizeIds.has(sid)) throw new BadRequestException('Tamanho inválido na tabela de preços');
           if (price != null && (!Number.isInteger(price) || price < 0)) throw new BadRequestException(`Preço inválido em "${f.name}"`);
+        }
+        for (const [sid, promo] of Object.entries(f.promoPrices ?? {})) {
+          if (promo == null) continue;
+          if (!sizeIds.has(sid)) throw new BadRequestException('Tamanho inválido na promoção');
+          if (!Number.isInteger(promo) || promo < 0) throw new BadRequestException(`Preço promocional inválido em "${f.name}"`);
+          const price = f.prices[sid];
+          if (price == null) throw new BadRequestException(`"${f.name}" não é vendido no tamanho ${sizeName.get(sid)}: informe o preço antes da promoção`);
+          if (promo >= price) throw new BadRequestException(`A promoção de "${f.name}" (${sizeName.get(sid)}) precisa ser menor que o preço normal`);
         }
         if (f.imageUrl && !isImageRef(f.imageUrl.trim())) throw new BadRequestException(`Foto inválida ou grande demais em "${f.name}"`);
         const valid = Object.values(f.prices).filter((p): p is number => p != null);
@@ -415,10 +427,19 @@ export class MenuService {
           productId = p.id;
         }
 
+        // promoção: a enviada; sem o campo (app antigo), mantém a salva enquanto continuar menor que o preço
+        const saved = f.promoPrices
+          ? null
+          : new Map(
+              (await trx.selectFrom('productSizePrices').select(['sizeId', 'promoPriceCents']).where('productId', '=', productId).execute()).map((x) => [x.sizeId, x.promoPriceCents]),
+            );
         await trx.deleteFrom('productSizePrices').where('productId', '=', productId).execute();
         const rows = Object.entries(f.prices)
           .filter((e): e is [string, number] => e[1] != null)
-          .map(([sizeId, priceCents]) => ({ tenantId: user.tenantId, productId: productId!, sizeId, priceCents }));
+          .map(([sizeId, priceCents]) => {
+            const promo = saved ? (saved.get(sizeId) ?? null) : (f.promoPrices![sizeId] ?? null);
+            return { tenantId: user.tenantId, productId: productId!, sizeId, priceCents, promoPriceCents: promo != null && promo < priceCents ? promo : null };
+          });
         if (rows.length) await trx.insertInto('productSizePrices').values(rows).execute();
       }
       return { saved: dto.flavors.length };
