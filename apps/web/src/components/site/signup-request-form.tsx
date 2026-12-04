@@ -78,7 +78,7 @@ export function SignupRequestForm() {
           </Select>
         </Field>
       </div>
-      <div className="grid grid-cols-[1fr_6rem] gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
         <Field label="Segmento">
           <Input required minLength={2} maxLength={60} value={form.segment} onChange={set('segment')} list="segmentos-cadastro" placeholder="Escolha ou digite" />
           <datalist id="segmentos-cadastro">

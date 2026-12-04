@@ -187,7 +187,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </label>
-          {!term && categories.length > 1 && (
+          {!term && categories.length > 0 && (
             <div ref={chipsRef} className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
               {[{ id: '', name: 'Todos' }, ...categories].map((c) => {
                 const active = activeCat === c.id;

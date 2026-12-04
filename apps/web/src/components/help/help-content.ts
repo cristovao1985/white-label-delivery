@@ -1,4 +1,4 @@
-import { BarChart3, ImageIcon, KeyRound, LayoutDashboard, Palette, Route, ShoppingBag, Store, TicketPercent, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BarChart3, ImageIcon, KeyRound, LayoutDashboard, Palette, Route, ShoppingBag, Store, TicketPercent, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 /**
  * Conteúdo da central de ajuda do painel. Texto simples para a busca funcionar;
@@ -67,12 +67,13 @@ export const HELP_SECTIONS: HelpSection[] = [
     intro: 'É a cara do seu catálogo: o cliente vê o seu nome, o seu logo e as suas cores, não as nossas.',
     topics: [
       {
-        title: 'Logo, capa e cores',
+        title: 'Logo, capa, frase e cores',
         items: [
-          '**Nome exibido**, **logo** e **capa** do catálogo.',
+          '**Nome exibido**, **logo** e **capa** do catálogo. A capa aparece larga no topo, com a logo e o nome numa etiqueta no canto.',
+          '**Frase da loja** (opcional, até 80 letras): aparece abaixo do nome no catálogo. Ex.: "Feito com carinho, para adoçar seus dias."',
           '**Cor principal** (botões e destaques) e **cor secundária** (menu e rodapé). As artes do Divulgar usam essas cores.',
         ],
-        tip: 'Use um logo quadrado e com fundo, que aparece bem em telas pequenas e nas artes.',
+        tip: 'Use um logo quadrado e com fundo, que aparece bem em telas pequenas e nas artes. Na capa, deixe o canto de baixo à esquerda livre: é onde fica a etiqueta com a logo.',
       },
     ],
   },
@@ -92,6 +93,15 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Operação**: entrega, retirada e consumo no local, tempos de preparo e entrega, pedido mínimo e a regra do meio a meio (pelo sabor mais caro ou pela média).',
           '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo.',
         ],
+      },
+      {
+        title: 'Pedido agendado',
+        items: [
+          'Em **Lojas → Dados → Operação**, marque **Aceitar pedidos agendados** (vale só para essa loja).',
+          'Na finalização, o cliente escolhe **O quanto antes** ou um dia e horário: até 7 dias, de 30 em 30 minutos, dentro do horário de funcionamento. Dá para agendar mesmo com a loja fechada.',
+          'O pedido entra no quadro na hora, com o **horário marcado** em destaque no card, na comanda e no acompanhamento do cliente.',
+        ],
+        tip: 'Bom para encomendas (bolo, salgados para festa) e para quem quer garantir o almoço do dia seguinte.',
       },
       {
         title: 'Horários de funcionamento',
@@ -119,13 +129,15 @@ export const HELP_SECTIONS: HelpSection[] = [
     intro: 'Categorias, produtos, complementos e, para quem vende em tamanhos, categorias com tamanhos e sabores (pizza, açaí, bebidas).',
     topics: [
       {
-        title: 'Produtos e complementos',
+        title: 'Produtos, complementos e selos',
         steps: [
           'Crie as categorias na ordem em que o cliente deve ver.',
           'Cadastre os produtos com foto, descrição, preço e, se quiser, preço promocional (menor que o normal).',
           'Crie **grupos de complementos** (ex.: Adicionais, Ponto da carne): obrigatório ou opcional, com mínimo e máximo de escolhas. O mesmo grupo pode ser usado em vários produtos.',
         ],
+        tip: 'Quer obrigar uma escolha (massa fina, média ou grossa; ponto da carne)? Crie o grupo com a regra **Obrigatório: escolher exatamente 1**. No catálogo ele aparece como OBRIGATÓRIO, e o botão do produto leva o cliente até a escolha que falta.',
         items: [
+          '**Selo no cardápio**: Promoção, Mais vendido, Novo, Especial da casa ou um texto seu (até 20 letras). Aparece em destaque no card do produto.',
           '**Marcar como esgotado** tira o produto da venda até você liberar de novo. A cozinha e o atendente também podem fazer isso.',
           '**Mover** troca o produto de categoria sem precisar apagar e cadastrar de novo.',
           'Produto escondido do catálogo continua disponível para lançar no balcão.',
@@ -137,8 +149,19 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Crie a categoria com o tipo **Com tamanhos e sabores** e escolha um modelo pronto (Pizza P/M/G, Copos 300/500/700 ml…) ou monte os seus.',
           'Em cada tamanho, diga quantos sabores o cliente pode escolher (meio a meio, três sabores…).',
           'Preencha a **tabela de sabores**: uma linha por sabor, um preço por tamanho. Dá para **colar do Excel** e usar **Reajustar %** para mudar todos os preços de uma vez.',
-          'Bordas e adicionais valem para a categoria inteira, com preço por tamanho.',
+          'Bordas e adicionais valem para a categoria inteira, com preço por tamanho. A seção **Complementos da categoria** aparece depois que os tamanhos estão cadastrados.',
+          '**Preço promocional por tamanho**: toque em **Promoção** na linha do sabor, informe o preço promocional dos tamanhos em promoção e clique em **Salvar tabela**. No catálogo o preço normal aparece riscado e o cliente paga o promocional.',
         ],
+      },
+      {
+        title: 'Importar o cardápio (planilha, Anota AI, Sisfood e outros)',
+        steps: [
+          'Em Cardápio, toque em **Importar / exportar planilha**.',
+          'Envie a planilha no nosso modelo (CSV do Excel) ou o arquivo .json do cardápio de outra plataforma: Anota AI, Sisfood ou outro cardápio digital com nome e preço dos produtos.',
+          'Confira o resumo: quantos produtos, categorias e complementos entram, e os avisos (ex.: produto repetido no arquivo).',
+          'Toque em **Importar**. Produto com o mesmo nome na mesma categoria é atualizado. Nada é apagado.',
+        ],
+        tip: '**Baixar cardápio (CSV)** gera a planilha com tudo o que está cadastrado: serve para conferir preços no Excel ou copiar o cardápio para outra loja.',
       },
     ],
   },
@@ -224,13 +247,53 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    id: 'equipe',
+    icon: Users,
+    title: 'Equipe e permissões',
+    where: 'Menu → Equipe',
+    href: '/painel/equipe',
+    intro: 'Cada pessoa entra com o próprio login e vê só o que a função permite, nas lojas em que trabalha.',
+    topics: [
+      {
+        title: 'Cadastrar alguém da equipe',
+        steps: [
+          'Toque em **+ Adicionar pessoa** e informe nome, WhatsApp (serve de login) e, se quiser, e-mail.',
+          'Escolha a função: **Gerente**, **Atendente** ou **Cozinha**.',
+          'Marque **Todas as lojas** ou só as lojas em que a pessoa trabalha.',
+          'Passe a **senha de primeiro acesso**: no primeiro login, a pessoa cria a própria senha.',
+        ],
+        items: [
+          '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, relatórios), menos cadastrar a equipe, que é só do dono.',
+          '**Atendente**: lança e movimenta pedidos e despacha as entregas, sem ver faturamento nem mudar configurações.',
+          '**Cozinha**: vê os pedidos e imprime a comanda.',
+          'Quem acessa só algumas lojas não altera o que vale para a marca inteira (identidade visual e cartão fidelidade).',
+          'Saiu da empresa? **Desative** o acesso: o histórico de pedidos continua.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'cupons',
     icon: TicketPercent,
-    title: 'Cupons',
-    where: 'Menu → Cupons',
+    title: 'Cupons e fidelidade',
+    where: 'Menu → Cupons e fidelidade',
     href: '/painel/cupons',
-    intro: 'Descontos que o cliente aplica ao finalizar o pedido no seu catálogo.',
+    intro: 'Descontos que o cliente aplica ao finalizar o pedido e o cartão fidelidade, que faz o cliente voltar a pedir pelo seu link.',
     topics: [
+      {
+        title: 'Cartão fidelidade',
+        steps: [
+          'Toque em **Ligar** no Cartão fidelidade.',
+          'Defina quantos **pedidos para ganhar** (de 2 a 50), o **prêmio** em R$ de desconto e, se quiser, um **pedido mínimo** para o pedido contar.',
+          'Pronto: vale para todas as lojas da marca, contando a partir do dia em que foi ligado.',
+        ],
+        items: [
+          'Os pedidos são contados pelo **telefone** do cliente, e só contam os concluídos.',
+          'Na finalização, ao digitar o telefone, o cliente vê quantos selos já tem. Com o prêmio disponível, ele escolhe usar ali mesmo.',
+          'O prêmio não se soma a cupom. Pedido cancelado devolve o prêmio.',
+          'Só quem acessa todas as lojas pode ligar ou alterar o cartão.',
+        ],
+      },
       {
         title: 'Criar um cupom de desconto',
         items: [
@@ -279,6 +342,14 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Se a loja fecha depois da meia-noite, o pedido da madrugada conta para a noite anterior.',
         ],
       },
+      {
+        title: 'Avaliações dos clientes',
+        items: [
+          'Depois que o pedido é concluído, o cliente pode dar de 1 a 5 estrelas e deixar um comentário (até 7 dias depois).',
+          'Em **Relatórios → Avaliações dos clientes**: a nota média, quantas avaliações de cada nota e os comentários mais recentes.',
+          'As avaliações são **anônimas**: aparecem sem nome, número do pedido e horário, só com o dia. Não existe página pública de avaliações, só a loja vê.',
+        ],
+      },
     ],
   },
   {
@@ -290,10 +361,14 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Como o cliente pede',
         steps: [
-          'Abre o seu link, escolhe os produtos e os complementos e vai para a sacola.',
+          'Abre o seu link. No topo vê a capa, se a loja está aberta, o tempo de entrega e o horário de hoje. Busca o produto ou toca na categoria.',
+          'Escolhe os produtos e os complementos (o botão mostra qual escolha obrigatória falta) e vai para a sacola. Lá aparecem o **Peça também**, com os mais vendidos da loja, e o cupom.',
+          'Finaliza em **3 passos**: **Seus dados** (o telefone vem primeiro e já puxa o nome e o último bairro de quem já pediu), **Entrega** e **Pagamento**.',
           'Na entrega, pode tocar em **Estou no endereço de entrega**: o celular manda a localização exata, e o pedido aparece com **Localização enviada pelo cliente**. A rota e o QR do entregador vão direto ao ponto.',
           'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga com Pix, dinheiro (com troco) ou cartão na entrega.',
-          'Aplica o cupom, se tiver, e acompanha o pedido numa página que atualiza sozinha.',
+          'Se a loja aceita, escolhe **O quanto antes** ou agenda um dia e horário.',
+          'Acompanha o pedido numa página que atualiza sozinha. Tocando em **Ligar avisos**, recebe um aviso no celular a cada etapa. Enquanto espera, tem um jogo da memória com o seu cardápio.',
+          'Com o pedido concluído, a mesma página pede a **avaliação** (estrelas e comentário).',
           'Na página do pedido, o cliente pode tocar em **Enviar no WhatsApp**: abre a conversa com a sua loja com o resumo do pedido pronto. Para isso, cadastre o telefone/WhatsApp em Lojas → Dados.',
         ],
         tip: 'Coloque o QR Code do cardápio nos pedidos que saem pelo iFood: o cliente volta pelo seu link, e você não paga comissão.',
@@ -313,5 +388,10 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   },
   { q: 'O endereço do cliente caiu no lugar errado do mapa. E agora?', a: 'Na ordem da rota, toque em "ajustar" no pedido e cole o link do Google Maps do endereço certo. A rota é recalculada.' },
   { q: 'O motoboy marcou "Entreguei" por engano.', a: 'No quadro, volte o pedido de Concluído para Entrega. A parada volta a ficar pendente na rota.' },
+  {
+    q: 'O cliente não recebe o aviso no celular.',
+    a: 'O cliente precisa tocar em "Ligar avisos" no acompanhamento do pedido e permitir. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
+  },
+  { q: 'Posso ver quem deu nota baixa?', a: 'Não. As avaliações são anônimas para o cliente se sentir à vontade: a loja vê a nota, o comentário e o dia, sem nome nem número do pedido.' },
   { q: 'O som de pedido novo não toca.', a: 'Os navegadores só liberam o som depois de um toque na página. Toque em qualquer lugar do painel ao abrir, e mantenha o volume ligado.' },
 ];

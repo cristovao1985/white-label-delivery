@@ -2,14 +2,15 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { BarChart3, ImageIcon, TicketPercent } from 'lucide-react';
-import { BoardPreview, GrowthPreview, MODULES, ROUTE_POINTS, RoutePreview, STEPS } from '@/components/site/business';
+import { BoardPreview, GrowthPreview, LOYALTY_POINTS, LoyaltyPreview, MODULES, ROUTE_POINTS, RoutePreview, STEPS } from '@/components/site/business';
 import { SignupRequestForm } from '@/components/site/signup-request-form';
 import { SiteShell } from '@/components/site/site-shell';
 import { PLATFORM_NAME } from '@/lib/platform';
 
 export const metadata: Metadata = {
   title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
-  description: 'Cardápio online com a sua marca, pedidos num só quadro, cupons de desconto, artes para redes sociais, rotas de entrega para o motoboy e relatórios.',
+  description:
+    'Cardápio online com a sua marca, pedidos num só quadro, cartão fidelidade, pedido agendado, cupons, artes para redes sociais, rotas de entrega para o motoboy e relatórios.',
   icons: { icon: '/oxe-icon.svg' },
 };
 
@@ -22,7 +23,10 @@ const FAQ = [
     q: 'Como o motoboy sabe a ordem das entregas?',
     a: 'O sistema monta a ordem mais curta saindo da loja, e você pode mudar quem recebe primeiro. A rota sai impressa e numerada (com endereço, telefone, valor a cobrar e troco) e também vai pelo WhatsApp, com o mapa de cada parada e o botão "Entreguei".',
   },
-  { q: 'Tenho mais de uma loja. Atende?', a: 'Sim. Cada loja tem endereço, horários, bairros de entrega e cardápio próprios, tudo numa conta só.' },
+  { q: 'Já uso Anota AI ou Sisfood. Preciso cadastrar tudo de novo?', a: 'Não. Você exporta o cardápio de lá e importa aqui: produtos, fotos, preços, complementos e, quando o arquivo traz, os bairros com a taxa. Também dá para importar uma planilha do Excel.' },
+  { q: 'Dá para aceitar encomendas para outro dia?', a: 'Sim. Ligando o pedido agendado na loja, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. O pedido chega na hora com o horário marcado.' },
+  { q: 'Como faço o cliente voltar a pedir?', a: 'Com o cartão fidelidade (a cada tantos pedidos, um desconto), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },
+  { q: 'Tenho mais de uma loja. Atende?', a: 'Sim. Cada loja tem endereço, horários, bairros de entrega e cardápio próprios, tudo numa conta só. Cada pessoa da equipe vê só as lojas em que trabalha.' },
   { q: 'Funciona no celular?', a: 'O painel e o catálogo funcionam no celular, no tablet e no computador, sem instalar nada.' },
   { q: 'Quanto custa?', a: 'Depende do número de lojas e dos módulos. Preencha o formulário e enviamos uma proposta para o seu caso.' },
 ];
@@ -39,7 +43,8 @@ export default function ForBusinessPage() {
               Seu delivery com a <span className="rounded-lg bg-brand px-2 text-brand-contrast">sua marca</span>.
             </h1>
             <p className="max-w-xl text-lg text-zinc-600">
-              Cardápio online, pedidos num só quadro, cupons, artes para o Instagram, rotas de entrega e relatórios. No seu endereço, com seu logo e suas cores.
+              Cardápio online, pedidos num só quadro, cartão fidelidade, cupons, artes para o Instagram, rotas de entrega e relatórios. No seu endereço, com seu logo e
+              suas cores.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link href="#solicitar" className="rounded-xl bg-brand px-6 py-3 font-semibold text-brand-contrast shadow-sm hover:brightness-95">
@@ -84,7 +89,7 @@ export default function ForBusinessPage() {
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 lg:grid-cols-2">
           <RoutePreview />
           <div className="flex min-w-0 flex-col gap-5">
-            <span className="w-fit rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold uppercase text-white">Novidade</span>
+            <span className="w-fit rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold uppercase text-white">Entregas</span>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">O motoboy sai sabendo a ordem certa</h2>
             <p className="text-lg text-zinc-600">
               Junte os pedidos, veja a rota mais curta, ajuste quem recebe primeiro e imprima. Menos volta, menos ligação perguntando o endereço e cobrança certa
@@ -142,6 +147,34 @@ export default function ForBusinessPage() {
             </p>
           </div>
           <GrowthPreview />
+        </div>
+      </section>
+
+      {/* destaque: o cliente volta (fidelidade, peça também, agendado, aviso, avaliação) */}
+      <section id="fidelizar" className="scroll-mt-16 overflow-hidden py-16 sm:py-20">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 lg:grid-cols-2">
+          <LoyaltyPreview />
+          <div className="flex min-w-0 flex-col gap-5">
+            <span className="w-fit rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold uppercase text-white">Novidade</span>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Quem pede uma vez, volta a pedir</h2>
+            <p className="text-lg text-zinc-600">
+              Cartão fidelidade, sugestões na sacola, encomenda com hora marcada e aviso no celular. Seu cliente tem motivos para pedir de novo pelo seu link, não
+              pelo aplicativo.
+            </p>
+            <ul className="flex flex-col gap-4">
+              {LOYALTY_POINTS.map((p) => (
+                <li key={p.title} className="flex gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-contrast">
+                    <p.icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+                  </span>
+                  <span>
+                    <strong className="block text-zinc-900">{p.title}</strong>
+                    <span className="text-sm text-zinc-600">{p.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 

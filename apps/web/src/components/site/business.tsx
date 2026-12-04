@@ -1,7 +1,11 @@
 import {
   BarChart3,
+  BellRing,
   Bike,
+  CalendarClock,
   CheckCircle2,
+  FileUp,
+  Gift,
   Globe,
   ImageIcon,
   LayoutDashboard,
@@ -12,7 +16,8 @@ import {
   QrCode,
   Route,
   Search,
-  Smartphone,
+  Sparkles,
+  Star,
   TicketPercent,
   UtensilsCrossed,
   type LucideIcon,
@@ -27,12 +32,18 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   {
     icon: Globe,
     title: 'Catálogo online com a sua marca',
-    text: 'Seu logo, suas cores e seu endereço: suamarca.com.br ou um subdomínio pronto. Entrega, retirada e pedido na mesa.',
+    text: 'Seu logo, sua capa e suas cores em suamarca.com.br ou num endereço pronto. Busca, categorias em botões e finalização em 3 passos que lembra o cliente pelo telefone.',
   },
   {
     icon: UtensilsCrossed,
     title: 'Cardápio completo',
-    text: 'Complementos obrigatórios e opcionais, tamanhos e sabores com meio a meio (pizza, açaí, bebidas), fotos e preços colados do Excel.',
+    text: 'Complementos obrigatórios, tamanhos e sabores com meio a meio, preço promocional (também por tamanho) e selos como Promoção e Mais vendido.',
+  },
+  {
+    icon: FileUp,
+    title: 'Traga o cardápio que você já tem',
+    text: 'Importe do Anota AI, do Sisfood, de um arquivo JSON ou de uma planilha do Excel: produtos, fotos, complementos e bairros sem digitar de novo.',
+    badge: 'Novo',
   },
   {
     icon: LayoutDashboard,
@@ -40,26 +51,48 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
     text: 'Pedido, Fazendo, Entrega e Concluído. Arrastar entre colunas, comanda impressa na térmica e aviso de pedido novo em qualquer tela.',
   },
   {
-    icon: TicketPercent,
-    title: 'Cupons de desconto',
-    text: 'Percentual, valor fixo ou frete grátis. Pedido mínimo, validade, limite por cliente e só no primeiro pedido.',
-  },
-  {
-    icon: ImageIcon,
-    title: 'Artes para redes sociais',
-    text: 'Produto em destaque, promoção, cupom e frete grátis com a sua marca, prontos para Instagram, Facebook e WhatsApp.',
-    badge: 'Novo',
-  },
-  {
     icon: Plug,
     title: 'Todos os canais num quadro',
     text: 'Pedidos do site, WhatsApp, telefone e balcão juntos. Os do iFood e outros apps o atendente lança em segundos.',
   },
   {
+    icon: Gift,
+    title: 'Cartão fidelidade',
+    text: 'A cada tantos pedidos, o cliente ganha um desconto. Ele vê quantos selos já tem ao digitar o telefone na sacola. Liga e desliga quando quiser.',
+    badge: 'Novo',
+  },
+  {
+    icon: TicketPercent,
+    title: 'Cupons de desconto',
+    text: 'Percentual, valor fixo ou frete grátis. Pedido mínimo, validade, limite por cliente e só no primeiro pedido.',
+  },
+  {
+    icon: Sparkles,
+    title: '"Peça também" na sacola',
+    text: 'Antes de fechar, o cliente vê os mais vendidos da loja que ainda não pegou, como bebida e sobremesa. Um toque e entra no pedido.',
+    badge: 'Novo',
+  },
+  {
+    icon: CalendarClock,
+    title: 'Pedido agendado',
+    text: 'Se a loja quiser, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. Bom para encomendas e almoço do dia seguinte.',
+    badge: 'Novo',
+  },
+  {
+    icon: Star,
+    title: 'Acompanhamento e avaliação',
+    text: 'O cliente acompanha o pedido com aviso no celular a cada etapa e avalia depois da entrega. As avaliações são anônimas e só a loja vê.',
+    badge: 'Novo',
+  },
+  {
+    icon: ImageIcon,
+    title: 'Artes para redes sociais',
+    text: 'Produto em destaque, promoção, cupom e frete grátis com a sua marca, prontos para Instagram, Facebook e WhatsApp.',
+  },
+  {
     icon: Route,
     title: 'Rota de entrega organizada',
     text: 'Ordem mais curta das entregas, você define quem recebe primeiro e imprime a rota para o motoboy. Comanda com QR que abre o mapa.',
-    badge: 'Novo',
   },
   {
     icon: Bike,
@@ -68,24 +101,28 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   },
   {
     icon: MapPinned,
-    title: 'Várias lojas e áreas de entrega',
-    text: 'Horários que viram a madrugada, bairros com taxa e tempo próprios, loja pausada com um clique.',
+    title: 'Várias lojas e equipe',
+    text: 'Horários que viram a madrugada, bairros com taxa própria e loja pausada com um clique. Gerente, atendente e cozinha só veem as lojas em que trabalham.',
   },
   {
     icon: BarChart3,
     title: 'Relatórios que respondem',
-    text: 'Quanto vendi hoje, evolução por dia, horários de pico, dias mais fortes, mais vendidos e o resultado de cada cupom.',
+    text: 'Quanto vendi hoje, horários de pico, dias mais fortes, mais vendidos, resultado de cada cupom e a nota que os clientes dão.',
   },
   {
     icon: Search,
     title: 'Vitrine no marketplace',
-    text: 'Se quiser, sua loja aparece na busca da cidade: clientes acham você pelo nome ou pelo produto.',
+    text: 'Se quiser, sua loja aparece na busca da cidade: clientes acham você pelo nome ou pelo produto. Tudo funciona no celular, sem instalar nada.',
   },
-  {
-    icon: Smartphone,
-    title: 'Tudo pelo celular',
-    text: 'Catálogo e painel funcionam no celular, no tablet e no computador, sem instalar nada.',
-  },
+];
+
+/** Pontos da seção "o cliente volta" (fidelidade, peça também, agendado, aviso, avaliação). */
+export const LOYALTY_POINTS: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: Gift, title: 'Cartão fidelidade', text: 'O cliente junta pedidos pelo telefone e ganha desconto. Um motivo a mais para pedir no seu link, não no aplicativo.' },
+  { icon: Sparkles, title: 'Peça também', text: 'Bebida e sobremesa aparecem na sacola antes de fechar, e o ticket médio sobe sem esforço do atendente.' },
+  { icon: CalendarClock, title: 'Pedido agendado', text: 'Encomenda para amanhã ou para o fim de semana, com dia e horário, mesmo com a loja fechada.' },
+  { icon: BellRing, title: 'Aviso no celular', text: 'Pedido aceito, saiu para entrega, chegou: o cliente fica sabendo sem precisar ligar para a loja.' },
+  { icon: Star, title: 'Avaliação depois da entrega', text: 'Uma nota de 1 a 5 e um comentário. É anônimo, só a loja vê, e a média aparece nos relatórios.' },
 ];
 
 export const STEPS = [
@@ -246,3 +283,51 @@ export function GrowthPreview() {
   );
 }
 
+
+/** Ilustração (só visual, dados fictícios): sacola com o cartão fidelidade, o "Peça também" e o aviso no celular. */
+export function LoyaltyPreview() {
+  return (
+    <div aria-hidden className="relative mx-auto flex w-full max-w-md items-start justify-center gap-4 py-4">
+      <div className="flex w-60 shrink-0 flex-col gap-2 rounded-[1.6rem] bg-zinc-100 p-3 text-[11px] shadow-2xl ring-8 ring-zinc-900">
+        <p className="text-sm font-semibold text-zinc-900">Sua sacola</p>
+        <div className="flex justify-between rounded-xl bg-white p-2 shadow-sm">
+          <span>1× Pizza Grande Calabresa</span>
+          <span className="font-semibold">R$ 59,90</span>
+        </div>
+        <div className="rounded-xl bg-white p-2 shadow-sm">
+          <p className="mb-1.5 font-semibold text-zinc-900">Peça também</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[['Coca 2 L', 'R$ 14,00'], ['Pudim', 'R$ 10,00']].map(([n, p]) => (
+              <div key={n} className="rounded-lg bg-zinc-50 p-1.5 ring-1 ring-zinc-200">
+                <span className="mb-1 block h-8 rounded bg-zinc-200" />
+                <p className="font-medium">{n}</p>
+                <p className="text-zinc-500">{p} <span className="float-right font-bold text-[#c62828]">+</span></p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-xl bg-[#c62828]/10 p-2 ring-1 ring-[#c62828]/30">
+          <p className="font-semibold text-zinc-900">Cartão fidelidade · 7 de 10</p>
+          <div className="mt-1.5 grid grid-cols-10 gap-0.5">
+            {Array.from({ length: 10 }, (_, i) => (
+              <span key={i} className={`aspect-square rounded-full ${i < 7 ? 'bg-[#c62828]' : 'bg-white ring-1 ring-zinc-300'}`} />
+            ))}
+          </div>
+          <p className="mt-1 text-zinc-600">Faltam 3 pedidos para ganhar R$ 20,00</p>
+        </div>
+        <p className="rounded-xl bg-[#c62828] py-2 text-center text-xs font-semibold text-white">Continuar · R$ 59,90</p>
+      </div>
+      {/* aviso no celular */}
+      <div className="mt-12 hidden w-44 shrink-0 flex-col gap-2 sm:flex">
+        <div className="rounded-2xl bg-white/95 p-2.5 text-[10px] shadow-xl ring-1 ring-zinc-200">
+          <p className="font-semibold text-zinc-900">Bella Pizza · agora</p>
+          <p className="text-zinc-600">Seu pedido saiu para entrega! 🛵</p>
+        </div>
+        <div className="rounded-2xl bg-white/95 p-2.5 text-[10px] shadow-xl ring-1 ring-zinc-200">
+          <p className="font-semibold text-zinc-900">Como foi o pedido?</p>
+          <p className="text-base leading-none text-amber-400">★★★★★</p>
+        </div>
+      </div>
+    </div>
+  );
+}
