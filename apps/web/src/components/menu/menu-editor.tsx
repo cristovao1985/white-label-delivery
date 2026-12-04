@@ -306,10 +306,11 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                             </div>
                             <button onClick={() => setProductModal({ product: p, categoryId: c.id })} className="min-w-0 flex-1 text-left">
                               <span className={`block truncate font-medium ${p.isAvailable ? '' : 'text-zinc-400'}`}>{p.name}</span>
-                              {(!p.isAvailable || !p.showInCatalog || p.optionGroupIds.length > 0) && (
+                              {(!p.isAvailable || !p.showInCatalog || p.optionGroupIds.length > 0 || p.badge) && (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                                   {!p.isAvailable && <Badge tone="red">Esgotado</Badge>}
                                   {!p.showInCatalog && <Badge>Fora do catálogo</Badge>}
+                                  {p.badge && <Badge tone="amber">{p.badge}</Badge>}
                                   {p.optionGroupIds.length > 0 && (
                                     <Badge tone="brand">
                                       {p.optionGroupIds.length} {p.optionGroupIds.length === 1 ? 'complemento' : 'complementos'}

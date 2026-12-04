@@ -45,6 +45,8 @@ export interface PublicProduct {
   imageUrl: string | null;
   priceCents: number;
   promoPriceCents: number | null;
+  /** selo no card ("Promoção", "Mais vendido", "Novo"…) */
+  badge?: string | null;
   serves: number | null;
   isAvailable: boolean;
   optionGroupIds: string[];

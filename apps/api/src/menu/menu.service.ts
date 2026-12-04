@@ -23,6 +23,7 @@ const PRODUCT_COLUMNS = [
   'imageUrl',
   'priceCents',
   'promoPriceCents',
+  'badge',
   'sku',
   'serves',
   'showInCatalog',

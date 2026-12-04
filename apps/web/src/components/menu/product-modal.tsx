@@ -6,6 +6,9 @@ import { ImageField } from './image-field';
 import { moveHint } from './move-modal';
 import { api, centsToInput, describeGroupRule, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
 
+/** selos prontos; a loja também pode escrever o seu */
+const BADGES = ['Promoção', 'Mais vendido', 'Novo', 'Especial da casa'];
+
 export function ProductModal({
   storeId,
   product,
@@ -32,6 +35,8 @@ export function ProductModal({
     imageUrl: product?.imageUrl ?? '',
     price: centsToInput(product?.priceCents),
     promo: centsToInput(product?.promoPriceCents),
+    // selo igual a um pronto (sem diferenciar maiúsculas) vira o pronto: "Mais Vendido" → "Mais vendido"
+    badge: BADGES.find((b) => b.toLowerCase() === (product?.badge ?? '').toLowerCase()) ?? product?.badge ?? '',
     sku: product?.sku ?? '',
     serves: product?.serves ? String(product.serves) : '',
     showInCatalog: product?.showInCatalog ?? true,
@@ -65,6 +70,7 @@ export function ProductModal({
         imageUrl: form.imageUrl.trim() || null,
         priceCents: parseBRL(form.price),
         promoPriceCents: form.promo ? parseBRL(form.promo) : null,
+        badge: form.badge.trim() || null,
         sku: form.sku.trim() || null,
         serves: form.serves ? Number(form.serves) : null,
         showInCatalog: form.showInCatalog,
@@ -120,6 +126,27 @@ export function ProductModal({
             <Input inputMode="decimal" placeholder="—" value={form.promo} onChange={(e) => set('promo', e.target.value)} />
           </Field>
         </div>
+        <Field label="Selo no cardápio" hint="Destaque no card do produto (opcional)">
+          <div className="flex flex-wrap items-center gap-2">
+            {['', ...BADGES].map((b) => (
+              <button
+                key={b || 'none'}
+                type="button"
+                onClick={() => set('badge', b)}
+                className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ${form.badge === b ? 'bg-brand text-brand-contrast ring-brand' : 'bg-white text-zinc-700 ring-zinc-300 hover:ring-zinc-500'}`}
+              >
+                {b || 'Sem selo'}
+              </button>
+            ))}
+            <Input
+              value={BADGES.some((b) => b.toLowerCase() === form.badge.toLowerCase()) ? '' : form.badge}
+              onChange={(e) => set('badge', e.target.value.slice(0, 20))}
+              placeholder="Outro texto (até 20 letras)"
+              aria-label="Selo personalizado"
+              className="w-48 py-1 text-sm"
+            />
+          </div>
+        </Field>
         <Field label="Descrição">
           <Textarea
             value={form.description}

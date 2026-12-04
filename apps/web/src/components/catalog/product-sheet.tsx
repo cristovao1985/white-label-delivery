@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { describeGroupRule, formatBRL } from '@/lib/api';
+import { chooseLabel, describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import type { PublicOptionGroup, PublicProduct } from '@/lib/catalog';
 import { Sheet } from './sheet';
@@ -28,7 +28,6 @@ export function ProductSheet({
   const [picks, setPicks] = useState<Picks>({});
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState('');
-  const [showErrors, setShowErrors] = useState(false);
 
   const groupTotal = (g: PublicOptionGroup) => g.options.reduce((n, o) => n + (picks[o.id] ?? 0), 0);
   const missing = groups.filter((g) => groupTotal(g) < g.minSelect);
@@ -58,9 +57,9 @@ export function ProductSheet({
   const unit = (product.promoPriceCents ?? product.priceCents) + chosen.reduce((n, o) => n + o.priceCents * o.quantity, 0);
 
   function add() {
+    // falta escolha obrigatória: o botão leva até ela (o texto do botão já diz qual é)
     if (missing.length) {
-      setShowErrors(true);
-      document.getElementById(`grp-${missing[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById(`grp-${missing[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     onAdd({ productId: product.id, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, quantity, notes, options: chosen });
@@ -84,10 +83,9 @@ export function ProductSheet({
 
       {groups.map((g) => {
         const total = groupTotal(g);
-        const invalid = showErrors && total < g.minSelect;
         return (
           <section key={g.id} id={`grp-${g.id}`} className="border-t border-zinc-100">
-            <header className={`flex items-center justify-between px-5 py-3 ${invalid ? 'bg-red-50' : 'bg-zinc-50'}`}>
+            <header className={`flex items-center justify-between px-5 py-3 bg-zinc-50`}>
               <div>
                 <h3 className="font-medium">{g.name}</h3>
                 <p className="text-xs text-zinc-500">
@@ -169,8 +167,18 @@ export function ProductSheet({
           disabled={!canOrder || (!product.isAvailable && !allowUnavailable)}
           className="flex flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
         >
-          <span>{!product.isAvailable && !allowUnavailable ? 'Esgotado' : canOrder ? (product.isAvailable ? 'Adicionar' : 'Adicionar (esgotado)') : 'Loja fechada'}</span>
-          <span>{formatBRL(unit * quantity)}</span>
+          <span className="min-w-0 truncate text-left">
+            {!product.isAvailable && !allowUnavailable
+              ? 'Esgotado'
+              : !canOrder
+                ? 'Loja fechada'
+                : missing.length
+                  ? chooseLabel(missing[0].name)
+                  : product.isAvailable
+                    ? 'Adicionar'
+                    : 'Adicionar (esgotado)'}
+          </span>
+          <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>
         </button>
       </footer>
     </Sheet>

@@ -157,7 +157,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
             <li>Preço: 22,90 ou R$ 22,90. Pizza e açaí: deixe o preço vazio e preencha &ldquo;precos_por_tamanho&rdquo;, ex.: Média=39,90 | Grande=49,90.</li>
             <li>Complementos: nomes dos grupos que já existem em Complementos, separados por |.</li>
             <li>Foto: link que comece com https:// (opcional).</li>
-            <li>Vindo do Sisfood ou do Anota AI? Envie o arquivo .json do cardápio digital: importamos produtos, pizzas com preço por tamanho, complementos e bairros com a taxa.</li>
+            <li>Vindo do Sisfood, do Anota AI ou de outro cardápio digital? Envie o arquivo .json do cardápio: importamos produtos, pizzas com preço por tamanho, complementos e bairros com a taxa (o que o arquivo tiver).</li>
           </ul>
           <div className="flex flex-wrap gap-2">
             <Button variant="ghost" onClick={() => downloadCsv('modelo-cardapio.csv', SHEET_TEMPLATE)}>

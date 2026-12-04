@@ -1,5 +1,8 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+
+/** texto curto: espaços extras saem; vazio vira null (sem selo) */
+const badgeText = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() || null : value);
 import {
   ArrayMaxSize,
   IsArray,
@@ -52,6 +55,8 @@ export class CreateProductDto {
   @IsOptional() @IsInt() @Min(1) @Max(100) serves?: number | null;
   @IsOptional() @IsBoolean() showInCatalog?: boolean;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
+  /** selo no card do catálogo ("Promoção", "Mais vendido", "Novo"…); null = sem selo */
+  @IsOptional() @Transform(badgeText) @IsString() @MaxLength(20) badge?: string | null;
   /** Grupos de complementos, na ordem em que aparecem para o cliente. */
   @IsOptional() @IsArray() @IsUUID('all', { each: true }) @ArrayMaxSize(30) optionGroupIds?: string[];
 }
@@ -148,6 +153,7 @@ export class ImportRowDto {
   @IsOptional() @IsBoolean() isAvailable?: boolean;
   @IsOptional() @IsBoolean() showInCatalog?: boolean;
   @IsOptional() @IsString() @MaxLength(2000) imageUrl?: string;
+  @IsOptional() @Transform(badgeText) @IsString() @MaxLength(20) badge?: string | null;
   /** pizza/açaí: preço por tamanho */
   @IsOptional() @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ImportSizePriceDto) sizePrices?: ImportSizePriceDto[];
   /** nomes dos grupos de complementos já cadastrados na loja */

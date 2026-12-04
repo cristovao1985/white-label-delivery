@@ -62,17 +62,26 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           onOpen={() => setOrdersOpen(true)}
           className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10"
         />
-        <div
-          className="h-36 bg-brand-secondary bg-cover bg-center sm:h-48"
-          style={branding.coverUrl ? { backgroundImage: `url(${branding.coverUrl})` } : undefined}
-        />
+        {/* com capa: arte grande (2:1 no celular, 3:1 no computador), sem cortar demais; sem capa: faixa na cor da marca */}
+        {branding.coverUrl ? (
+          <div className="mx-auto max-w-3xl sm:px-4 sm:pt-4">
+            <div
+              role="img"
+              aria-label={`Capa de ${branding.displayName}`}
+              className="aspect-[2/1] max-h-80 w-full bg-brand-secondary bg-cover bg-center sm:aspect-[3/1] sm:rounded-3xl sm:shadow-sm"
+              style={{ backgroundImage: `url(${branding.coverUrl})` }}
+            />
+          </div>
+        ) : (
+          <div className="h-28 bg-brand-secondary sm:h-36" />
+        )}
         <div className="mx-auto max-w-3xl px-4">
-          <div className="-mt-10 flex items-end gap-4">
+          <div className={`flex items-end gap-4 ${branding.coverUrl ? '-mt-12 sm:ml-4' : '-mt-10'}`}>
             {branding.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={branding.logoUrl} alt="" className="h-20 w-20 rounded-2xl border-4 border-white bg-white object-contain shadow" />
+              <img src={branding.logoUrl} alt="" className="h-24 w-24 rounded-3xl border-4 border-white bg-white object-contain shadow-md" />
             ) : (
-              <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-brand text-3xl font-bold text-brand-contrast shadow">
+              <div className="flex h-24 w-24 items-center justify-center rounded-3xl border-4 border-white bg-brand text-4xl font-bold text-brand-contrast shadow-md">
                 {branding.displayName[0]}
               </div>
             )}
@@ -267,8 +276,13 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                 <li key={p.id}>
                   <button
                     onClick={() => setSelected(p)}
-                    className={`flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${p.isAvailable ? '' : 'opacity-60'}`}
+                    className={`relative flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${p.isAvailable ? '' : 'opacity-60'}`}
                   >
+                    {p.badge && (
+                      <span className="absolute -top-2 right-3 z-[1] rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-contrast shadow-sm">
+                        {p.badge}
+                      </span>
+                    )}
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="font-medium">{p.name}</span>
                       {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}

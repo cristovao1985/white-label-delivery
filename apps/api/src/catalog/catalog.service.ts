@@ -153,7 +153,7 @@ export class CatalogService {
           .execute(),
         trx
           .selectFrom('products')
-          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'serves', 'isAvailable'])
+          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable'])
           .where('storeId', '=', store.id)
           .where('showInCatalog', '=', true)
           .orderBy('sortOrder')

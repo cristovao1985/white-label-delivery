@@ -33,6 +33,8 @@ export interface SheetRow {
   isAvailable?: boolean;
   showInCatalog?: boolean;
   imageUrl?: string;
+  /** selo no card do catálogo (só vem de arquivo de outra plataforma) */
+  badge?: string | null;
   sizePrices?: { size: string; priceCents: number }[];
   optionGroups?: string[];
 }

@@ -406,6 +406,7 @@ export interface ProductOptionGroups {
 }
 
 export interface Products {
+  badge: string | null;
   categoryId: string;
   createdAt: Generated<Timestamp>;
   description: string | null;

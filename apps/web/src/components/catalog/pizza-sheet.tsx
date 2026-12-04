@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Check } from '@/components/icons';
-import { describeGroupRule, formatBRL } from '@/lib/api';
+import { chooseLabel, describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { sizedLabels } from '@/lib/sized';
 import { Stepper } from './product-sheet';
@@ -129,8 +129,10 @@ export function PizzaSheet({
   const list = category.products.filter((p) => !term || p.name.toLowerCase().includes(term));
 
   function add() {
+    // falta escolha: o botão leva até ela (o texto do botão já diz qual é)
     if (!flavors.length || missingGroups.length) {
       setShowErrors(true);
+      document.getElementById(!flavors.length ? 'pz-flavors' : `pz-grp-${missingGroups[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     onAdd({
@@ -195,7 +197,7 @@ export function PizzaSheet({
       </section>
 
       {/* sabores */}
-      <section className="border-t border-zinc-100">
+      <section id="pz-flavors" className="scroll-mt-2 border-t border-zinc-100">
         <header className={`flex items-center justify-between gap-3 px-5 py-3 ${showErrors && !flavors.length ? 'bg-red-50' : 'bg-zinc-50'}`}>
           <div>
             <h3 className="font-medium">2. {max > 1 ? `${L.many} (${flavorIds.length}/${max})` : L.one}</h3>
@@ -260,7 +262,7 @@ export function PizzaSheet({
         const total = groupTotal(g);
         const invalid = showErrors && total < g.minSelect;
         return (
-          <section key={g.id} className="border-t border-zinc-100">
+          <section key={g.id} id={`pz-grp-${g.id}`} className="scroll-mt-2 border-t border-zinc-100">
             <header className={`flex items-center justify-between gap-3 px-5 py-3 ${invalid ? 'bg-red-50' : 'bg-zinc-50'}`}>
               <div>
                 <h3 className="font-medium">
@@ -339,8 +341,10 @@ export function PizzaSheet({
             disabled={!canOrder}
             className="flex flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
           >
-            <span>{canOrder ? 'Adicionar' : 'Loja fechada'}</span>
-            <span>{formatBRL(unit * quantity)}</span>
+            <span className="min-w-0 truncate text-left">
+              {!canOrder ? 'Loja fechada' : !flavors.length ? `Escolha: ${max > 1 ? L.many : L.one}` : missingGroups.length ? chooseLabel(missingGroups[0].name) : 'Adicionar'}
+            </span>
+            <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>
           </button>
         </div>
       </footer>

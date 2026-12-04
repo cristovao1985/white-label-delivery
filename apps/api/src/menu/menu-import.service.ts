@@ -208,6 +208,7 @@ export class MenuImportService {
         ...(r.serves !== undefined ? { serves: r.serves } : {}),
         ...(r.isAvailable !== undefined ? { isAvailable: r.isAvailable } : {}),
         ...(r.showInCatalog !== undefined ? { showInCatalog: r.showInCatalog } : {}),
+        ...(r.badge !== undefined ? { badge: r.badge } : {}),
         ...(!isPizza && r.promoPriceCents !== undefined ? { promoPriceCents: r.promoPriceCents } : {}),
       };
 

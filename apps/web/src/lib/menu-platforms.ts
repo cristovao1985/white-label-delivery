@@ -2,7 +2,8 @@ import type { SheetRow } from './menu-sheet';
 
 /**
  * Cardápio exportado de outras plataformas (o JSON do cardápio digital) → o formato da importação.
- * Suportados: Sisfood e Anota AI. O resultado passa pela mesma conferência da planilha antes de gravar.
+ * Suportados: Sisfood, Anota AI, lista de itens com complementos (menu_items/addon_groups)
+ * e, como último recurso, qualquer lista simples de produtos com nome e preço. O resultado passa pela mesma conferência da planilha antes de gravar.
  */
 
 export interface ImportGroup {
@@ -49,7 +50,12 @@ export function readPlatformJson(raw: string): PlatformImport {
   }
   if (json?.menu?.products && json?.company) return fromSisfood(json);
   if (json?.data?.menu?.menu && json?.data?.establishment) return fromAnotaAi(json.data);
-  throw new Error('Não reconhecemos este arquivo. Por enquanto importamos o cardápio do Sisfood e do Anota AI (ou a planilha CSV no nosso modelo).');
+  const list = findItemList(json);
+  if (list?.some((it) => Array.isArray(it?.menu_item_addons) || typeof it?.categories?.slug === 'string')) return fromMenuItems(list);
+  if (list) return fromGenericList(list);
+  throw new Error(
+    'Não reconhecemos este arquivo. Importamos o cardápio do Sisfood, do Anota AI, listas de produtos em JSON (com nome e preço) ou a planilha CSV no nosso modelo.',
+  );
 }
 
 // ------------------------------------------------------------------ Sisfood
@@ -198,4 +204,160 @@ function fromAnotaAi(d: any): PlatformImport {
   const neighborhoods = regions.filter((r) => r.active !== false).map((r) => ({ name: tidy(r.name, 120), feeCents: cents(r.price) ?? 0 })).filter((n) => n.name);
   if (regions.some((r) => /\//.test(r.name ?? ''))) notes.push('Algumas regiões de entrega juntam vários bairros num nome só: confira em Lojas > Bairros depois de importar.');
   return { platform: 'Anota AI', rows, groups: [...groups.values()], categoryGroups, neighborhoods, notes };
+}
+
+// ------------------------------------------------------- listas de itens
+
+const NAME_KEYS = ['name', 'nome', 'title', 'titulo', 'título', 'produto'];
+const PRICE_KEYS = ['price', 'preco', 'preço', 'valor', 'value', 'price_cents'];
+const pick = (o: any, keys: string[]) => {
+  for (const k of keys) if (o?.[k] != null && o[k] !== '') return o[k];
+  return undefined;
+};
+const looksLikeItem = (o: any) => o && typeof o === 'object' && typeof pick(o, NAME_KEYS) === 'string' && pick(o, PRICE_KEYS) != null;
+
+/** A lista de produtos: o próprio arquivo ou a primeira lista dentro dele (items, produtos, data…). */
+function findItemList(json: any, depth = 0): any[] | null {
+  if (Array.isArray(json)) return json.filter(looksLikeItem).length >= Math.max(1, json.length / 2) ? json : null;
+  if (!json || typeof json !== 'object' || depth > 2) return null;
+  for (const v of Object.values(json)) {
+    const found = findItemList(v, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** "bolo-de-pote" → "Bolo de pote" */
+const fromSlug = (slug: string) => {
+  const t = slug.replace(/[-_]+/g, ' ').trim();
+  return t ? t[0].toLocaleUpperCase('pt-BR') + t.slice(1) : '';
+};
+
+const categoryOf = (it: any): string => {
+  const c = it.category ?? it.categoria ?? it.categories ?? it.category_name ?? it.categoria_nome;
+  if (typeof c === 'string') return tidy(c, 80);
+  if (c && typeof c === 'object') return tidy(c.name ?? c.nome ?? c.title, 80) || fromSlug(text(c.slug, 80));
+  return '';
+};
+
+/** Remove produto repetido (mesmo nome na mesma categoria) e avisa. */
+function dedupe(rows: SheetRow[], notes: string[]) {
+  const seen = new Set<string>();
+  const out: SheetRow[] = [];
+  const dup: string[] = [];
+  for (const r of rows) {
+    const key = `${r.category.toLowerCase()}|${r.name.toLowerCase()}`;
+    if (seen.has(key)) dup.push(r.name);
+    else {
+      seen.add(key);
+      out.push(r);
+    }
+  }
+  if (dup.length) notes.push(`Produtos repetidos no arquivo entraram uma vez só: ${[...new Set(dup)].join(', ')}.`);
+  return out;
+}
+
+/**
+ * Lista de itens com categoria por slug e complementos em menu_item_addons → addons → addon_groups
+ * (cardápios digitais feitos sobre Supabase).
+ */
+function fromMenuItems(list: any[]): PlatformImport {
+  const notes: string[] = [];
+  const items = [...list].filter(looksLikeItem).sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+  // categorias na ordem do primeiro item de cada uma
+  const catOrder = new Map<string, number>();
+  for (const it of items) {
+    const c = categoryOf(it) || 'Outros';
+    if (!catOrder.has(c)) catOrder.set(c, catOrder.size);
+  }
+
+  const groups = new Map<string, ImportGroup & { order: number }>();
+  const usedNames = new Set<string>();
+  const rows: SheetRow[] = [];
+  let line = 1;
+  let skippedGroups = 0;
+  for (const it of items) {
+    const name = tidy(pick(it, NAME_KEYS), 120);
+    const price = cents(pick(it, PRICE_KEYS));
+    if (!name || price == null) continue;
+    const category = categoryOf(it) || 'Outros';
+
+    // complementos do item, agrupados pelo grupo de origem
+    const itemGroups = new Map<string, number>();
+    const links = [...(it.menu_item_addons ?? [])].sort((a: any, b: any) => (Number(a?.addons?.sort_order) || 0) - (Number(b?.addons?.sort_order) || 0));
+    for (const link of links) {
+      const a = link?.addons;
+      const g = a?.addon_groups;
+      if (!a || !g?.id) continue;
+      if (g.is_active === false) {
+        skippedGroups++;
+        continue;
+      }
+      let group = groups.get(g.id);
+      if (!group) {
+        const label = tidy(g.name, 80) || 'Complementos';
+        let gname = label;
+        if (usedNames.has(gname.toLowerCase())) gname = `${label} (${category})`.slice(0, 80);
+        for (let i = 2; usedNames.has(gname.toLowerCase()); i++) gname = `${label} ${i}`;
+        usedNames.add(gname.toLowerCase());
+        const max = Math.max(1, Number(g.max_select) || 1);
+        group = { name: gname, minSelect: Math.min(max, Math.max(0, Number(g.min_select) || 0)), maxSelect: max, options: [], order: Number(g.sort_order) || 0 };
+        groups.set(g.id, group);
+      }
+      const oname = tidy(a.name, 120);
+      if (oname && !group.options.some((o) => o.name.toLowerCase() === oname.toLowerCase())) {
+        group.options.push({ name: oname, priceCents: cents(a.price) ?? 0, isAvailable: a.is_active !== false });
+      }
+      itemGroups.set(group.name, group.order);
+    }
+
+    rows.push({
+      line: ++line,
+      category,
+      name,
+      description: text(it.description ?? it.descricao, 1000),
+      priceCents: price,
+      imageUrl: httpsUrl(it.image_url ?? it.image ?? it.imagem ?? it.foto),
+      isAvailable: !it.is_sold_out && it.is_active !== false,
+      ...(tidy(it.badge_text ?? it.tag, 20) ? { badge: tidy(it.badge_text ?? it.tag, 20) } : {}),
+      ...(itemGroups.size ? { optionGroups: [...itemGroups].sort((x, y) => x[1] - y[1]).map(([n]) => n) } : {}),
+    });
+  }
+  rows.sort((a, b) => (catOrder.get(a.category) ?? 999) - (catOrder.get(b.category) ?? 999));
+  if (skippedGroups) notes.push('Complementos de grupos desativados não foram importados.');
+  return {
+    platform: 'cardápio digital (lista de itens)',
+    rows: dedupe(rows, notes),
+    groups: [...groups.values()].map((g) => ({ name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, options: g.options })),
+    categoryGroups: [],
+    neighborhoods: [],
+    notes,
+  };
+}
+
+/** Qualquer lista simples: nome, preço e, se tiver, categoria, descrição e foto. */
+function fromGenericList(list: any[]): PlatformImport {
+  const notes: string[] = ['Arquivo lido como lista simples de produtos: complementos e tamanhos não são importados.'];
+  const rows: SheetRow[] = [];
+  let line = 1;
+  for (const it of list) {
+    if (!looksLikeItem(it)) continue;
+    const name = tidy(pick(it, NAME_KEYS), 120);
+    const raw = pick(it, PRICE_KEYS);
+    const price = 'price_cents' in it && typeof it.price_cents === 'number' ? it.price_cents : cents(raw);
+    if (!name || price == null) continue;
+    const promoRaw = it.promo_price ?? it.preco_promocional ?? it.promotional_price;
+    const promo = promoRaw == null || promoRaw === '' ? null : cents(promoRaw);
+    rows.push({
+      line: ++line,
+      category: categoryOf(it) || 'Outros',
+      name,
+      description: text(it.description ?? it.descricao ?? it.descrição, 1000),
+      priceCents: price,
+      promoPriceCents: promo != null && promo < price ? promo : null,
+      imageUrl: httpsUrl(it.image_url ?? it.image ?? it.imagem ?? it.foto),
+      isAvailable: !(it.is_sold_out || it.esgotado || it.out) && it.is_active !== false && it.ativo !== false,
+    });
+  }
+  return { platform: 'lista de produtos', rows: dedupe(rows, notes), groups: [], categoryGroups: [], neighborhoods: [], notes };
 }
