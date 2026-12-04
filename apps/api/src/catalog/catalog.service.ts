@@ -71,7 +71,7 @@ export class CatalogService {
   private branding(trx: Trx, tenantId: string) {
     return trx
       .selectFrom('tenantBranding')
-      .select(['displayName', 'logoUrl', 'faviconUrl', 'coverUrl', 'primaryColor', 'secondaryColor', 'fontFamily'])
+      .select(['displayName', 'tagline', 'logoUrl', 'faviconUrl', 'coverUrl', 'primaryColor', 'secondaryColor', 'fontFamily'])
       .where('tenantId', '=', tenantId)
       .executeTakeFirstOrThrow();
   }

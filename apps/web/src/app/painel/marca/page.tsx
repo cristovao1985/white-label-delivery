@@ -6,7 +6,7 @@ import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { api, type Branding } from '@/lib/api';
 import { applyBrandColors, useBrand } from '@/lib/brand';
 
-type Form = { displayName: string; logoUrl: string; coverUrl: string; primaryColor: string; secondaryColor: string };
+type Form = { displayName: string; tagline: string; logoUrl: string; coverUrl: string; primaryColor: string; secondaryColor: string };
 
 export default function BrandingPage() {
   const { branding, reload } = useBrand();
@@ -17,6 +17,7 @@ export default function BrandingPage() {
 function BrandingForm({ branding, reload }: { branding: Branding; reload: () => Promise<void> }) {
   const [form, setForm] = useState<Form>({
     displayName: branding.displayName,
+    tagline: branding.tagline ?? '',
     logoUrl: branding.logoUrl ?? '',
     coverUrl: branding.coverUrl ?? '',
     primaryColor: branding.primaryColor,
@@ -42,7 +43,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
     try {
       await api<Branding>('/branding', {
         method: 'PUT',
-        json: { ...form, logoUrl: form.logoUrl || null, coverUrl: form.coverUrl || null },
+        json: { ...form, tagline: form.tagline.trim() || null, logoUrl: form.logoUrl || null, coverUrl: form.coverUrl || null },
       });
       await reload();
       setMsg({ error: '', ok: 'Identidade visual salva!' });
@@ -61,6 +62,9 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
           <div className="flex flex-col gap-4">
             <Field label="Nome exibido">
               <Input required value={form.displayName} onChange={set('displayName')} />
+            </Field>
+            <Field label="Frase da loja" hint={`Opcional. Aparece abaixo do nome no catálogo. ${form.tagline.length}/80`}>
+              <Input value={form.tagline} maxLength={80} onChange={set('tagline')} placeholder="ex.: Feito com carinho, para adoçar seus dias." />
             </Field>
             <Field label="Logo" hint="Quadrado, de preferência PNG com fundo transparente. É reduzido para 512 px.">
               <ImageField kind="logo" value={form.logoUrl} onChange={(v) => setForm((f) => ({ ...f, logoUrl: v }))} />
@@ -106,6 +110,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
               </div>
             )}
             <strong>{form.displayName}</strong>
+            {form.tagline.trim() && <span className="-mt-2 text-center text-xs text-zinc-500">{form.tagline.trim()}</span>}
             <div className="mt-2 w-full rounded-xl border border-zinc-100 p-3 text-sm">
               <div className="flex justify-between">
                 <span>X-Burger</span>

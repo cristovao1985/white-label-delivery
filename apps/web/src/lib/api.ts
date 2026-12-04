@@ -109,6 +109,8 @@ export interface Branding {
   logoUrl: string | null;
   faviconUrl: string | null;
   coverUrl: string | null;
+  /** frase curta abaixo do nome no catálogo */
+  tagline?: string | null;
   primaryColor: string;
   secondaryColor: string;
   fontFamily: string | null;

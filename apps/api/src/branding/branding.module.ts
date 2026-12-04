@@ -1,5 +1,6 @@
 import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
-import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AllowPendingPassword, AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { IsImageRef } from '../common/image-ref';
@@ -12,6 +13,12 @@ export class UpdateBrandingDto {
   @IsOptional() @IsImageRef() logoUrl?: string | null;
   @IsOptional() @IsUrl({ require_tld: false }) faviconUrl?: string | null;
   @IsOptional() @IsImageRef() coverUrl?: string | null;
+  /** frase curta abaixo do nome no catálogo; vazio = sem frase */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() || null : value))
+  @IsString()
+  @MaxLength(80)
+  tagline?: string | null;
   @IsOptional() @IsHexColor() primaryColor?: string;
   @IsOptional() @IsHexColor() secondaryColor?: string;
   @IsOptional() @IsString() fontFamily?: string | null;
@@ -23,6 +30,7 @@ const BRANDING_COLUMNS = [
   'logoUrl',
   'faviconUrl',
   'coverUrl',
+  'tagline',
   'primaryColor',
   'secondaryColor',
   'fontFamily',

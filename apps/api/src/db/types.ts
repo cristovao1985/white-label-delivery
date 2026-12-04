@@ -554,6 +554,7 @@ export interface TenantBranding {
   logoUrl: string | null;
   primaryColor: Generated<string>;
   secondaryColor: Generated<string>;
+  tagline: string | null;
   tenantId: string;
   updatedAt: Generated<Timestamp>;
 }

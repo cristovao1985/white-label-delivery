@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { TicketPercent } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LayoutGrid, Search, TicketPercent } from 'lucide-react';
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
+import { Sheet } from './sheet';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
@@ -28,6 +29,33 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
+  const [infoOpen, setInfoOpen] = useState(false);
+  /** categoria em que o cliente está rolando ('' = topo) */
+  const [activeCat, setActiveCat] = useState('');
+  const navRef = useRef<HTMLElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const catKey = categories.map((c) => c.id).join(',');
+
+  // marca a categoria visível e mantém o botão dela à vista na faixa
+  useEffect(() => {
+    const ids = catKey.split(',').filter(Boolean);
+    const onScroll = () => {
+      const navBottom = navRef.current?.getBoundingClientRect().bottom ?? 0;
+      let current = '';
+      for (const id of ids) {
+        const el = document.getElementById(`cat-${id}`);
+        if (el && el.getBoundingClientRect().top - navBottom <= 24) current = id;
+      }
+      setActiveCat((prev) => (prev === current ? prev : current));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [catKey]);
+  useEffect(() => {
+    const box = chipsRef.current;
+    const chip = box?.querySelector<HTMLElement>(`[data-cat="${activeCat || 'todos'}"]`);
+    if (box && chip) box.scrollTo({ left: chip.offsetLeft - 16, behavior: 'smooth' });
+  }, [activeCat]);
 
   const groupsById = useMemo(() => new Map(optionGroups.map((g) => [g.id, g])), [optionGroups]);
   // fechada, mas aceita agendamento: dá para montar a sacola e agendar
@@ -62,133 +90,128 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           onOpen={() => setOrdersOpen(true)}
           className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10"
         />
-        {/* com capa: arte grande (2:1 no celular, 3:1 no computador), sem cortar demais; sem capa: faixa na cor da marca */}
-        {branding.coverUrl ? (
-          <div className="mx-auto max-w-3xl sm:px-4 sm:pt-4">
-            <div
-              role="img"
-              aria-label={`Capa de ${branding.displayName}`}
-              className="aspect-[2/1] max-h-80 w-full bg-brand-secondary bg-cover bg-center sm:aspect-[3/1] sm:rounded-3xl sm:shadow-sm"
-              style={{ backgroundImage: `url(${branding.coverUrl})` }}
+        {/* capa (ou faixa na cor da marca) com a logo e o nome em cima, no canto */}
+        <div className="mx-auto max-w-3xl sm:px-4 sm:pt-4">
+          <div className="relative overflow-hidden sm:rounded-3xl sm:shadow-sm">
+            {branding.coverUrl ? (
+              <div
+                role="img"
+                aria-label={`Capa de ${branding.displayName}`}
+                className="aspect-[2/1] max-h-80 w-full bg-brand-secondary bg-cover bg-center sm:aspect-[3/1]"
+                style={{ backgroundImage: `url(${branding.coverUrl})` }}
+              />
+            ) : (
+              <div className="h-28 bg-brand-secondary sm:h-32" />
+            )}
+            <div className="absolute bottom-3 left-3 flex max-w-[85%] items-center gap-2 rounded-full bg-white/95 py-1 pl-1 pr-4 shadow-md backdrop-blur">
+              {branding.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={branding.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white object-contain" />
+              ) : (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-bold text-brand-contrast">
+                  {branding.displayName[0]}
+                </span>
+              )}
+              <span className="min-w-0 leading-tight">
+                <h1 className="truncate text-sm font-semibold">{branding.displayName}</h1>
+                {/* abaixo do nome: a frase da loja; sem frase, o nome da unidade quando é curto (o completo fica em Informações) */}
+                {branding.tagline ? (
+                  <span className="line-clamp-2 text-[11px] text-zinc-500">{branding.tagline}</span>
+                ) : store.name && store.name !== branding.displayName && store.name.length <= 24 && (
+                  <span className="block truncate text-[11px] text-zinc-500">{store.name}</span>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-3xl px-4">
+          {/* o essencial em uma faixa: aberto?, quanto demora, horário de hoje */}
+          <div className="mt-3 grid grid-cols-3 divide-x divide-zinc-200 rounded-2xl bg-white py-2.5 shadow-sm ring-1 ring-zinc-200">
+            <InfoCell
+              icon={<span className={`h-2.5 w-2.5 rounded-full ${store.isOpenNow ? 'bg-emerald-500' : store.isPaused ? 'bg-amber-500' : 'bg-zinc-400'}`} />}
+              title={store.isOpenNow ? 'Aberto' : store.isPaused ? 'Pausado' : 'Fechado'}
+              sub="agora"
+              tone={store.isOpenNow ? 'text-emerald-700' : 'text-zinc-700'}
+            />
+            {store.acceptsDelivery ? (
+              <InfoCell icon={<Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />} title={`${store.deliveryTimeMin}–${store.deliveryTimeMax} min`} sub="entrega" />
+            ) : store.acceptsPickup ? (
+              <InfoCell icon={<ShoppingBag aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />} title={`${store.pickupTimeMin}–${store.pickupTimeMax} min`} sub="retirada" />
+            ) : (
+              <InfoCell icon={<ShoppingBag aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />} title={modes[0] || '—'} sub="atendimento" />
+            )}
+            <InfoCell
+              icon={<Clock aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />}
+              title={hoursToday.length ? `${hoursToday[0].opensAt}–${hoursToday[hoursToday.length - 1].closesAt}` : 'Fechado'}
+              sub="hoje"
             />
           </div>
-        ) : (
-          <div className="h-28 bg-brand-secondary sm:h-36" />
-        )}
-        <div className="mx-auto max-w-3xl px-4">
-          <div className={`flex items-end gap-4 ${branding.coverUrl ? '-mt-12 sm:ml-4' : '-mt-10'}`}>
-            {branding.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={branding.logoUrl} alt="" className="h-24 w-24 rounded-3xl border-4 border-white bg-white object-contain shadow-md" />
-            ) : (
-              <div className="flex h-24 w-24 items-center justify-center rounded-3xl border-4 border-white bg-brand text-4xl font-bold text-brand-contrast shadow-md">
-                {branding.displayName[0]}
-              </div>
-            )}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold">{branding.displayName}</h1>
-            <span className="text-zinc-400">·</span>
-            <span className="text-zinc-600">{store.name}</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium ${store.isOpenNow ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-200 text-zinc-700'}`}
-            >
-              {store.isOpenNow ? 'Aberto agora' : store.isPaused ? 'Pausado' : 'Fechado'}
+          <button
+            type="button"
+            onClick={() => setInfoOpen(true)}
+            className="mt-2 flex w-full items-center gap-1.5 px-1 text-left text-xs text-zinc-500 hover:text-zinc-800"
+          >
+            <MapPin aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">
+              {store.street}, {store.number} · {store.neighborhood}
             </span>
-          </div>
-          {/* endereço e telefone logo abaixo do nome da loja */}
-          <div className="mt-2 flex flex-col gap-1.5 text-sm text-zinc-700">
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.street}, ${store.number}, ${store.neighborhood}, ${store.city} - ${store.state}`)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-start gap-2 hover:underline"
-            >
-              <MapPin aria-hidden strokeWidth={1.75} className="mt-0.5 h-4 w-4 shrink-0 text-zinc-700" />
-              <span>
-                {store.street}, {store.number} · {store.neighborhood}, {store.city}/{store.state}
-              </span>
-            </a>
-            {phoneDigits && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <a href={`tel:${phoneDigits}`} className="flex items-center gap-2 hover:underline">
-                  <Phone aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
-                  {formatPhone(store.phone)}
-                </a>
-                {storeWhatsapp && (
-                <a
-                  href={storeWhatsapp}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 text-zinc-600 hover:underline"
-                >
-                  <MessageCircle aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
-                  WhatsApp
-                </a>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-zinc-200 pt-3 text-sm text-zinc-700">
-            {store.acceptsDelivery && (
-              <span className="flex items-center gap-1.5">
-                <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
-                Entrega {store.deliveryTimeMin}–{store.deliveryTimeMax} min
-              </span>
-            )}
-            {store.acceptsPickup && (
-              <span className="flex items-center gap-1.5">
-                <ShoppingBag aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
-                Retirada {store.pickupTimeMin}–{store.pickupTimeMax} min
-              </span>
-            )}
-            {store.minOrderCents > 0 && <span>Pedido mínimo {formatBRL(store.minOrderCents)}</span>}
-            <span className="flex items-center gap-1.5 text-zinc-500">
-              <Clock aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
-              Hoje: {hoursToday.length ? hoursToday.map((h) => `${h.opensAt}–${h.closesAt}`).join(', ') : 'fechado'}
-            </span>
-          </div>
+            <span className="shrink-0 font-medium text-brand">Informações ›</span>
+          </button>
           {!store.isOpenNow && (
-            <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <div className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {store.isPaused ? 'A loja pausou os pedidos por alguns instantes.' : 'A loja está fechada agora.'}{' '}
-              {store.acceptsScheduled ? 'Você pode agendar seu pedido para quando ela estiver aberta.' : 'Você pode ver o cardápio, mas não dá para finalizar pedidos.'}
+              {store.acceptsScheduled ? 'Você pode agendar seu pedido para quando ela estiver aberta.' : 'Você pode ver o cardápio, mas não dá para finalizar pedidos.'}{' '}
               {store.openingHours.length > 0 && (
-                <span className="mt-1 block text-amber-800/80">
-                  Horários:{' '}
-                  {WEEKDAYS.map((d, i) => {
-                    const s = store.openingHours.filter((h) => h.weekday === i);
-                    return s.length ? `${d} ${s.map((h) => `${h.opensAt}–${h.closesAt}`).join(', ')}` : null;
-                  })
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <button type="button" onClick={() => setInfoOpen(true)} className="font-medium underline">
+                  Ver horários
+                </button>
               )}
             </div>
           )}
           {menu.loyalty && <LoyaltyBanner rules={menu.loyalty} />}
-          {modes.length > 0 && <p className="mt-2 text-xs text-zinc-400">{modes.join(' · ')}</p>}
         </div>
       </header>
 
-      <nav className="sticky top-0 z-20 mt-4 border-b border-zinc-200 bg-zinc-50/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-2 overflow-x-auto px-4 py-2">
-          <input
-            type="search"
-            placeholder="Buscar no cardápio"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-40 shrink-0 rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-brand"
-          />
-          {!term &&
-            categories.map((c) => (
-              <a key={c.id} href={`#cat-${c.id}`} className="shrink-0 rounded-full px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-200">
-                {c.name}
-              </a>
-            ))}
+      {/* busca larga e categorias em botões; a categoria em que o cliente está fica marcada */}
+      <nav ref={navRef} className="sticky top-0 z-20 mt-3 border-b border-zinc-200 bg-zinc-50/95 backdrop-blur">
+        <div className="mx-auto max-w-3xl px-4 pb-2 pt-2.5">
+          <label className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-zinc-200 focus-within:ring-brand">
+            <Search aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-400" />
+            <input
+              type="search"
+              placeholder="Buscar no cardápio…"
+              aria-label="Buscar no cardápio"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            />
+          </label>
+          {!term && categories.length > 1 && (
+            <div ref={chipsRef} className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+              {[{ id: '', name: 'Todos' }, ...categories].map((c) => {
+                const active = activeCat === c.id;
+                return (
+                  <a
+                    key={c.id || 'todos'}
+                    data-cat={c.id || 'todos'}
+                    href={c.id ? `#cat-${c.id}` : '#cardapio'}
+                    onClick={() => setActiveCat(c.id)}
+                    className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition ${
+                      active ? 'bg-brand text-brand-contrast ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:ring-zinc-400'
+                    }`}
+                  >
+                    {!c.id && <LayoutGrid aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5" />}
+                    {c.name}
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-4 pb-32 pt-4">
+      <main id="cardapio" className="mx-auto max-w-3xl scroll-mt-40 px-4 pb-32 pt-2">
         <ActiveOrderBanner tenantKey={tenantKey} base={base} />
         {/* cupons que a loja divulga: o cliente aplica na finalização do pedido */}
         {(menu.coupons?.length ?? 0) > 0 && (
@@ -205,7 +228,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           </div>
         )}
         {visible.map((c) => (
-          <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-16 pb-6">
+          <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pb-6">
             <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
             {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
             {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && (
@@ -331,6 +354,78 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
         </div>
       )}
 
+      {infoOpen && (
+        <Sheet onClose={() => setInfoOpen(false)} label="Informações da loja">
+          <div className="flex flex-col gap-4 p-5 text-sm text-zinc-700">
+            <div>
+              <h2 className="text-lg font-semibold text-zinc-900">{branding.displayName}</h2>
+              {branding.tagline && <p className="italic text-zinc-600">{branding.tagline}</p>}
+              {store.name && store.name !== branding.displayName && <p className="text-zinc-500">{store.name}</p>}
+            </div>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.street}, ${store.number}, ${store.neighborhood}, ${store.city} - ${store.state}`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-start gap-2 hover:underline"
+            >
+              <MapPin aria-hidden strokeWidth={1.75} className="mt-0.5 h-4 w-4 shrink-0 text-zinc-700" />
+              <span>
+                {store.street}, {store.number} · {store.neighborhood}, {store.city}/{store.state}
+              </span>
+            </a>
+            {phoneDigits && (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                <a href={`tel:${phoneDigits}`} className="flex items-center gap-2 hover:underline">
+                  <Phone aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
+                  {formatPhone(store.phone)}
+                </a>
+                {storeWhatsapp && (
+                  <a href={storeWhatsapp} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 hover:underline">
+                    <MessageCircle aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-700" />
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            )}
+            <div className="flex flex-col gap-1.5 border-t border-zinc-100 pt-3">
+              {store.acceptsDelivery && (
+                <span className="flex items-center gap-2">
+                  <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                  Entrega em {store.deliveryTimeMin}–{store.deliveryTimeMax} min
+                </span>
+              )}
+              {store.acceptsPickup && (
+                <span className="flex items-center gap-2">
+                  <ShoppingBag aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                  Retirada em {store.pickupTimeMin}–{store.pickupTimeMax} min
+                </span>
+              )}
+              {store.minOrderCents > 0 && <span>Pedido mínimo {formatBRL(store.minOrderCents)}</span>}
+              {modes.length > 0 && <span className="text-zinc-500">{modes.join(' · ')}</span>}
+            </div>
+            {store.openingHours.length > 0 && (
+              <div className="border-t border-zinc-100 pt-3">
+                <h3 className="mb-1.5 flex items-center gap-2 font-medium text-zinc-900">
+                  <Clock aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                  Horários
+                </h3>
+                <ul className="flex flex-col gap-1">
+                  {WEEKDAYS.map((d, i) => {
+                    const list = store.openingHours.filter((h) => h.weekday === i);
+                    return (
+                      <li key={d} className={`flex justify-between ${i === today ? 'font-semibold text-zinc-900' : ''}`}>
+                        <span>{d}</span>
+                        <span>{list.length ? list.map((h) => `${h.opensAt}–${h.closesAt}`).join(', ') : 'Fechado'}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        </Sheet>
+      )}
+
       {toast && (
         <div role="status" className="fixed inset-x-0 top-4 z-50 mx-auto w-fit rounded-full bg-zinc-900 px-4 py-2 text-sm text-white shadow-lg">
           {toast}
@@ -418,5 +513,18 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
         />
       )}
     </>
+  );
+}
+
+/** Uma coluna da faixa de informações do topo: ícone + valor + legenda. */
+function InfoCell({ icon, title, sub, tone = 'text-zinc-900' }: { icon: ReactNode; title: string; sub: string; tone?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center justify-center px-1 text-center">
+      <span className={`flex items-center gap-1.5 text-sm font-semibold ${tone}`}>
+        {icon}
+        <span className="truncate">{title}</span>
+      </span>
+      <span className="text-[11px] text-zinc-500">{sub}</span>
+    </div>
   );
 }
