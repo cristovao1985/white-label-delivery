@@ -2,11 +2,21 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ImageField } from '@/components/menu/image-field';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, Field, Input } from '@/components/ui';
 import { api, type Branding } from '@/lib/api';
 import { applyBrandColors, useBrand } from '@/lib/brand';
 
-type Form = { displayName: string; tagline: string; logoUrl: string; coverUrl: string; primaryColor: string; secondaryColor: string };
+type Form = {
+  displayName: string;
+  tagline: string;
+  logoUrl: string;
+  coverUrl: string;
+  primaryColor: string;
+  secondaryColor: string;
+  menuLayout: 'list' | 'grid';
+  showPromos: boolean;
+  showPopular: boolean;
+};
 
 export default function BrandingPage() {
   const { branding, reload } = useBrand();
@@ -22,6 +32,9 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
     coverUrl: branding.coverUrl ?? '',
     primaryColor: branding.primaryColor,
     secondaryColor: branding.secondaryColor,
+    menuLayout: branding.menuLayout ?? 'list',
+    showPromos: branding.showPromos ?? true,
+    showPopular: branding.showPopular ?? true,
   });
   const [msg, setMsg] = useState({ error: '', ok: '' });
 
@@ -72,6 +85,45 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
             <Field label="Capa do catálogo" hint="Foto larga (ex.: fachada, mesa posta, seus produtos). Aparece no topo do catálogo.">
               <ImageField kind="cover" value={form.coverUrl} onChange={(v) => setForm((f) => ({ ...f, coverUrl: v }))} />
             </Field>
+          </div>
+        </Card>
+        <Card title="Aparência do cardápio">
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {LAYOUTS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, menuLayout: l.id }))}
+                  aria-pressed={form.menuLayout === l.id}
+                  className={`flex gap-3 rounded-xl p-3 text-left ring-1 transition ${
+                    form.menuLayout === l.id ? 'bg-brand/5 ring-2 ring-brand' : 'bg-white ring-zinc-200 hover:ring-zinc-400'
+                  }`}
+                >
+                  <LayoutSketch kind={l.id} />
+                  <span className="min-w-0">
+                    <span className="block font-medium">{l.label}</span>
+                    <span className="block text-xs text-zinc-500">{l.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-zinc-700">Destaques no topo do cardápio</span>
+              <Checkbox
+                label="Promoções (produtos com preço promocional ou selo Promoção)"
+                checked={form.showPromos}
+                onChange={(e) => setForm((f) => ({ ...f, showPromos: e.target.checked }))}
+              />
+              <Checkbox
+                label="Mais pedidos (os mais vendidos da loja nos últimos 60 dias)"
+                checked={form.showPopular}
+                onChange={(e) => setForm((f) => ({ ...f, showPopular: e.target.checked }))}
+              />
+            </div>
+            <p className="text-xs text-zinc-500">
+              Vale para todas as lojas da marca. Na grade, cada categoria usa a foto que você escolher no Cardápio ou, sem foto, a do primeiro produto.
+            </p>
           </div>
         </Card>
         <Card title="Cores">
@@ -125,5 +177,37 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
         </div>
       </aside>
     </div>
+  );
+}
+
+const LAYOUTS: { id: 'list' | 'grid'; label: string; hint: string }[] = [
+  { id: 'list', label: 'Lista', hint: 'Categorias e produtos numa página só.' },
+  { id: 'grid', label: 'Categorias em grade', hint: 'Cartões com foto; tocar abre a categoria.' },
+];
+
+/** Desenho simples de cada formato (só visual). */
+function LayoutSketch({ kind }: { kind: 'list' | 'grid' }) {
+  return (
+    <span aria-hidden className="flex h-16 w-12 shrink-0 flex-col gap-1 rounded-md bg-zinc-100 p-1 ring-1 ring-zinc-200">
+      {kind === 'list' ? (
+        <>
+          <span className="h-1.5 w-6 rounded bg-zinc-300" />
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="flex gap-0.5">
+              <span className="h-2.5 flex-1 rounded-sm bg-white" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-zinc-300" />
+            </span>
+          ))}
+          <span className="h-1.5 w-5 rounded bg-zinc-300" />
+          <span className="h-2.5 rounded-sm bg-white" />
+        </>
+      ) : (
+        <span className="grid flex-1 grid-cols-2 gap-1">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="rounded-sm bg-zinc-300" />
+          ))}
+        </span>
+      )}
+    </span>
   );
 }

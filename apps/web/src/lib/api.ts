@@ -113,6 +113,11 @@ export interface Branding {
   coverUrl: string | null;
   /** frase curta abaixo do nome no catálogo */
   tagline?: string | null;
+  /** aparência do cardápio: lista (padrão) ou categorias em grade */
+  menuLayout?: 'list' | 'grid';
+  /** destaques no topo do cardápio */
+  showPromos?: boolean;
+  showPopular?: boolean;
   primaryColor: string;
   secondaryColor: string;
   fontFamily: string | null;
@@ -223,6 +228,8 @@ export interface Category {
   itemLabel?: string | null;
   /** Sabor, Produto ou Opção */
   choiceLabel?: string;
+  /** foto da categoria (grade do cardápio); null = usa a do primeiro produto */
+  imageUrl?: string | null;
   products: Product[];
   /** só em categoria de pizza */
   sizes?: PizzaSize[];

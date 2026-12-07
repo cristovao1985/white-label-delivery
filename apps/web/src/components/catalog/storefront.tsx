@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LayoutGrid, Search, TicketPercent } from 'lucide-react';
+import { ChevronDown, ChevronLeft, LayoutGrid, Search, TicketPercent } from 'lucide-react';
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
+import { CategoryGrid, ItemCard, ItemsRow, popularItems, promoItems, type MenuItem } from './menu-highlights';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
@@ -36,6 +37,32 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const navRef = useRef<HTMLElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const catKey = categories.map((c) => c.id).join(',');
+  /** formato escolhido pela loja: lista (padrão) ou categorias em grade */
+  const grid = branding.menuLayout === 'grid';
+  /** o que está na tela: início, uma categoria (grade) ou todas as promoções */
+  const [view, setView] = useState<{ kind: 'home' } | { kind: 'category'; id: string } | { kind: 'promos' }>({ kind: 'home' });
+  const promos = useMemo(() => promoItems(categories), [categories]);
+  const popular = useMemo(() => popularItems(categories, menu.popular), [categories, menu.popular]);
+
+  // abrir categoria ou promoções entra no histórico: o voltar do celular volta para o início, sem sair do cardápio
+  const go = (next: { kind: 'category'; id: string } | { kind: 'promos' }) => {
+    window.history.pushState({ dwlView: next }, '');
+    setView(next);
+    setSearch('');
+    requestAnimationFrame(() => document.getElementById('cardapio')?.scrollIntoView({ block: 'start' }));
+  };
+  // trocar de categoria pelo seletor: substitui no histórico (o voltar continua levando para a grade)
+  const switchCategory = (id: string) => {
+    const next = { kind: 'category' as const, id };
+    window.history.replaceState({ dwlView: next }, '');
+    setView(next);
+    requestAnimationFrame(() => document.getElementById('cardapio')?.scrollIntoView({ block: 'start' }));
+  };
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => setView((e.state as { dwlView?: typeof view } | null)?.dwlView ?? { kind: 'home' });
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // veio de um link marcado (?origem=instagram): guarda para o pedido
   useEffect(() => rememberSource(tenantKey), [tenantKey]);
@@ -84,6 +111,153 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const hoursToday = store.openingHours.filter((h) => h.weekday === today);
   const phoneDigits = onlyDigits(store.phone);
   const storeWhatsapp = whatsappLink(store.phone);
+
+  // a seção de uma categoria (produtos ou tamanhos e sabores): lista, busca e tela da categoria
+  const renderCategory = (c: (typeof categories)[number]) => (
+        <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pb-6">
+          <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
+          {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
+          {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && (
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {c.sizes!.map((sz) => {
+                const from = Math.min(...c.products.map((p) => p.sizePrices?.[sz.id]).filter((x): x is number => x !== undefined));
+                if (!Number.isFinite(from)) return null;
+                return (
+                  <button
+                    key={sz.id}
+                    onClick={() => setPizza({ categoryId: c.id, sizeId: sz.id })}
+                    className="rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand"
+                  >
+                    <span className="block font-semibold">
+                      {sizedLabels(c).item} {sz.name}
+                    </span>
+                    <span className="block text-xs text-zinc-500">
+                      {[sz.slices ? `${sz.slices} fatias` : '', sizedLabels(c).mixes ? sizedLabels(c).count(sz.maxFlavors) : ''].filter(Boolean).join(' · ')}
+                    </span>
+                    <span className="mt-1 block text-sm">
+                      <span className="text-zinc-500">a partir de </span>
+                      <span className="font-semibold">{formatBRL(from)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {c.kind === 'pizza' && (
+            <ul className="divide-y divide-zinc-100 rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200">
+              {c.products.map((p) => (
+                <li key={p.id}>
+                  <button
+                    onClick={() => setPizza({ categoryId: c.id, flavorId: p.id })}
+                    disabled={!p.isAvailable}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50"
+                  >
+                    {p.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{p.name}</span>
+                      {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}
+                      {!p.isAvailable && <span className="text-xs font-medium text-red-600">Esgotado</span>}
+                    </span>
+                    <span className="shrink-0 text-right text-xs text-zinc-600">
+                      {(c.sizes ?? [])
+                        .filter((sz) => p.sizePrices?.[sz.id] !== undefined)
+                        .map((sz) => (
+                          <span key={sz.id} className="block">
+                            <span className="text-zinc-400">{sz.name}</span>{' '}
+                            {p.sizeRegularPrices?.[sz.id] !== undefined && (
+                              <span className="text-zinc-400 line-through">{formatBRL(p.sizeRegularPrices[sz.id])}</span>
+                            )}{' '}
+                            <span className={p.sizeRegularPrices?.[sz.id] !== undefined ? 'font-semibold text-emerald-700' : ''}>{formatBRL(p.sizePrices![sz.id])}</span>
+                          </span>
+                        ))}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {c.kind !== 'pizza' && (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {c.products.map((p) => (
+              <li key={p.id}>
+                <button
+                  onClick={() => setSelected(p)}
+                  className={`relative flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${p.isAvailable ? '' : 'opacity-60'}`}
+                >
+                  {p.badge && (
+                    <span className="absolute -top-2 right-3 z-[1] rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-contrast shadow-sm">
+                      {p.badge}
+                    </span>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium">{p.name}</span>
+                    {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}
+                    <span className="mt-auto pt-2 text-sm">
+                      {!p.isAvailable ? (
+                        <span className="font-medium text-red-600">Esgotado</span>
+                      ) : p.promoPriceCents != null ? (
+                        <>
+                          <span className="font-semibold text-emerald-700">{formatBRL(p.promoPriceCents)}</span>{' '}
+                          <span className="text-zinc-400 line-through">{formatBRL(p.priceCents)}</span>
+                        </>
+                      ) : (
+                        <span className="font-semibold">
+                          {p.optionGroupIds.length > 0 && <span className="font-normal text-zinc-500">a partir de </span>}
+                          {formatBRL(p.priceCents)}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  {p.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.imageUrl} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+          )}
+        </section>
+  );
+
+  // o que aparece no meio da página
+  const openItem = (i: MenuItem) => (i.c.kind === 'pizza' ? setPizza({ categoryId: i.c.id, flavorId: i.p.id }) : setSelected(i.p));
+  const viewCategory = view.kind === 'category' ? categories.find((c) => c.id === view.id) : undefined;
+  const backBar = (label: string) => (
+    <div className="flex items-center gap-2 pb-1 pt-4">
+      <button type="button" onClick={() => history.back()} className="flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-medium ring-1 ring-zinc-200 hover:ring-zinc-400">
+        <ChevronLeft aria-hidden className="h-4 w-4" /> Voltar
+      </button>
+      <h2 className="min-w-0 truncate text-lg font-semibold">{label}</h2>
+    </div>
+  );
+  const content = term ? (
+    visible.map(renderCategory)
+  ) : view.kind === 'promos' ? (
+    <>
+      {backBar('Promoções')}
+      <ul className="grid grid-cols-2 gap-3 pb-6 sm:grid-cols-3">
+        {promos.map((i) => (
+          <li key={`${i.c.id}-${i.p.id}`}>
+            <ItemCard item={i} onOpen={openItem} className="h-full w-full" />
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : viewCategory ? (
+    <>
+      {renderCategory(viewCategory)}
+    </>
+  ) : (
+    <>
+      {branding.showPromos !== false && <ItemsRow title="Promoções" items={promos.slice(0, 12)} onOpen={openItem} onSeeAll={promos.length > 2 ? () => go({ kind: 'promos' }) : undefined} />}
+      {branding.showPopular !== false && <ItemsRow title="Mais pedidos" items={popular} onOpen={openItem} />}
+      {grid ? <CategoryGrid categories={categories} onOpen={(c) => go({ kind: 'category', id: c.id })} /> : visible.map(renderCategory)}
+    </>
+  );
 
   return (
     <>
@@ -191,16 +365,51 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </label>
-          {!term && categories.length > 0 && (
+          {/* grade: dentro da categoria, um seletor para trocar sem voltar (no início, a própria grade já mostra as categorias) */}
+          {!term && grid && viewCategory && (
+            <div className="mt-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => history.back()}
+                aria-label="Voltar para as categorias"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-zinc-200 hover:ring-zinc-400"
+              >
+                <ChevronLeft aria-hidden className="h-5 w-5" />
+              </button>
+              <label className="relative flex min-w-0 flex-1 items-center">
+                <span className="sr-only">Categoria</span>
+                <LayoutGrid aria-hidden strokeWidth={1.75} className="pointer-events-none absolute left-3 h-4 w-4 text-brand" />
+                <select
+                  value={viewCategory.id}
+                  onChange={(e) => switchCategory(e.target.value)}
+                  className="h-10 w-full appearance-none rounded-xl bg-white pl-9 pr-9 text-sm font-semibold ring-1 ring-zinc-200 focus:outline-none focus:ring-brand"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.products.length})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden className="pointer-events-none absolute right-3 h-4 w-4 text-zinc-500" />
+              </label>
+            </div>
+          )}
+          {!term && !grid && categories.length > 0 && (
             <div ref={chipsRef} className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
               {[{ id: '', name: 'Todos' }, ...categories].map((c) => {
-                const active = activeCat === c.id;
+                const active = grid ? (view.kind === 'category' ? view.id === c.id : !c.id && view.kind === 'home') : activeCat === c.id;
                 return (
                   <a
                     key={c.id || 'todos'}
                     data-cat={c.id || 'todos'}
                     href={c.id ? `#cat-${c.id}` : '#cardapio'}
-                    onClick={() => setActiveCat(c.id)}
+                    onClick={(e) => {
+                      if (!grid) return setActiveCat(c.id);
+                      // grade: o botão abre a categoria (Todos volta para o início)
+                      e.preventDefault();
+                      if (c.id) go({ kind: 'category', id: c.id });
+                      else if (view.kind !== 'home') history.back();
+                    }}
                     className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition ${
                       active ? 'bg-brand text-brand-contrast ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:ring-zinc-400'
                     }`}
@@ -231,115 +440,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             ))}
           </div>
         )}
-        {visible.map((c) => (
-          <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pb-6">
-            <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
-            {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
-            {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && (
-              <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {c.sizes!.map((sz) => {
-                  const from = Math.min(...c.products.map((p) => p.sizePrices?.[sz.id]).filter((x): x is number => x !== undefined));
-                  if (!Number.isFinite(from)) return null;
-                  return (
-                    <button
-                      key={sz.id}
-                      onClick={() => setPizza({ categoryId: c.id, sizeId: sz.id })}
-                      className="rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand"
-                    >
-                      <span className="block font-semibold">
-                        {sizedLabels(c).item} {sz.name}
-                      </span>
-                      <span className="block text-xs text-zinc-500">
-                        {[sz.slices ? `${sz.slices} fatias` : '', sizedLabels(c).mixes ? sizedLabels(c).count(sz.maxFlavors) : ''].filter(Boolean).join(' · ')}
-                      </span>
-                      <span className="mt-1 block text-sm">
-                        <span className="text-zinc-500">a partir de </span>
-                        <span className="font-semibold">{formatBRL(from)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {c.kind === 'pizza' && (
-              <ul className="divide-y divide-zinc-100 rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200">
-                {c.products.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      onClick={() => setPizza({ categoryId: c.id, flavorId: p.id })}
-                      disabled={!p.isAvailable}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 disabled:opacity-50"
-                    >
-                      {p.imageUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{p.name}</span>
-                        {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}
-                        {!p.isAvailable && <span className="text-xs font-medium text-red-600">Esgotado</span>}
-                      </span>
-                      <span className="shrink-0 text-right text-xs text-zinc-600">
-                        {(c.sizes ?? [])
-                          .filter((sz) => p.sizePrices?.[sz.id] !== undefined)
-                          .map((sz) => (
-                            <span key={sz.id} className="block">
-                              <span className="text-zinc-400">{sz.name}</span>{' '}
-                              {p.sizeRegularPrices?.[sz.id] !== undefined && (
-                                <span className="text-zinc-400 line-through">{formatBRL(p.sizeRegularPrices[sz.id])}</span>
-                              )}{' '}
-                              <span className={p.sizeRegularPrices?.[sz.id] !== undefined ? 'font-semibold text-emerald-700' : ''}>{formatBRL(p.sizePrices![sz.id])}</span>
-                            </span>
-                          ))}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {c.kind !== 'pizza' && (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {c.products.map((p) => (
-                <li key={p.id}>
-                  <button
-                    onClick={() => setSelected(p)}
-                    className={`relative flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${p.isAvailable ? '' : 'opacity-60'}`}
-                  >
-                    {p.badge && (
-                      <span className="absolute -top-2 right-3 z-[1] rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-contrast shadow-sm">
-                        {p.badge}
-                      </span>
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium">{p.name}</span>
-                      {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}
-                      <span className="mt-auto pt-2 text-sm">
-                        {!p.isAvailable ? (
-                          <span className="font-medium text-red-600">Esgotado</span>
-                        ) : p.promoPriceCents != null ? (
-                          <>
-                            <span className="font-semibold text-emerald-700">{formatBRL(p.promoPriceCents)}</span>{' '}
-                            <span className="text-zinc-400 line-through">{formatBRL(p.priceCents)}</span>
-                          </>
-                        ) : (
-                          <span className="font-semibold">
-                            {p.optionGroupIds.length > 0 && <span className="font-normal text-zinc-500">a partir de </span>}
-                            {formatBRL(p.priceCents)}
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                    {p.imageUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            )}
-          </section>
-        ))}
+        {content}
         {visible.length === 0 && (
           <p className="py-16 text-center text-zinc-500">{term ? 'Nada encontrado.' : 'O cardápio ainda está sendo montado.'}</p>
         )}

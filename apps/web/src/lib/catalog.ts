@@ -93,6 +93,8 @@ export interface PublicMenu {
     kind: 'standard' | 'pizza';
     itemLabel?: string | null;
     choiceLabel?: string;
+    /** foto da categoria (grade); null = usa a do primeiro produto */
+    imageUrl?: string | null;
     products: PublicProduct[];
     sizes?: { id: string; name: string; slices: number | null; maxFlavors: number }[];
     categoryGroupIds?: string[];

@@ -71,7 +71,7 @@ export class CatalogService {
   private branding(trx: Trx, tenantId: string) {
     return trx
       .selectFrom('tenantBranding')
-      .select(['displayName', 'tagline', 'logoUrl', 'faviconUrl', 'coverUrl', 'primaryColor', 'secondaryColor', 'fontFamily'])
+      .select(['displayName', 'tagline', 'logoUrl', 'faviconUrl', 'coverUrl', 'primaryColor', 'secondaryColor', 'fontFamily', 'menuLayout', 'showPromos', 'showPopular'])
       .where('tenantId', '=', tenantId)
       .executeTakeFirstOrThrow();
   }
@@ -146,7 +146,7 @@ export class CatalogService {
         this.hours(trx, [store.id]),
         trx
           .selectFrom('categories')
-          .select(['id', 'name', 'description', 'kind', 'itemLabel', 'choiceLabel'])
+          .select(['id', 'name', 'description', 'kind', 'itemLabel', 'choiceLabel', 'imageUrl'])
           .where('storeId', '=', store.id)
           .where('isActive', '=', true)
           .orderBy('sortOrder')

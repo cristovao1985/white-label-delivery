@@ -33,6 +33,8 @@ export class CreateCategoryDto {
   @IsOptional() @IsString() @MaxLength(40) itemLabel?: string | null;
   /** como chamar as escolhas da tabela */
   @IsOptional() @IsIn(['Sabor', 'Produto', 'Opção']) choiceLabel?: 'Sabor' | 'Produto' | 'Opção';
+  /** foto da categoria (grade do cardápio): link https:// ou imagem em base64; null = usa a do primeiro produto */
+  @IsOptional() @IsImageRef() imageUrl?: string | null;
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

@@ -14,7 +14,7 @@ import {
   UpdateProductDto,
 } from './menu.dto';
 
-const CATEGORY_COLUMNS = ['id', 'name', 'description', 'sortOrder', 'isActive', 'kind', 'itemLabel', 'choiceLabel'] as const;
+const CATEGORY_COLUMNS = ['id', 'name', 'description', 'sortOrder', 'isActive', 'kind', 'itemLabel', 'choiceLabel', 'imageUrl'] as const;
 const PRODUCT_COLUMNS = [
   'id',
   'categoryId',

@@ -1,6 +1,6 @@
 import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsHexColor, IsObject, IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsHexColor, IsIn, IsObject, IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AllowPendingPassword, AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { IsImageRef } from '../common/image-ref';
@@ -19,6 +19,11 @@ export class UpdateBrandingDto {
   @IsString()
   @MaxLength(80)
   tagline?: string | null;
+  /** aparência do cardápio: lista (padrão) ou categorias em grade */
+  @IsOptional() @IsIn(['list', 'grid']) menuLayout?: 'list' | 'grid';
+  /** destaques no topo do cardápio */
+  @IsOptional() @IsBoolean() showPromos?: boolean;
+  @IsOptional() @IsBoolean() showPopular?: boolean;
   @IsOptional() @IsHexColor() primaryColor?: string;
   @IsOptional() @IsHexColor() secondaryColor?: string;
   @IsOptional() @IsString() fontFamily?: string | null;
@@ -31,6 +36,9 @@ const BRANDING_COLUMNS = [
   'faviconUrl',
   'coverUrl',
   'tagline',
+  'menuLayout',
+  'showPromos',
+  'showPopular',
   'primaryColor',
   'secondaryColor',
   'fontFamily',

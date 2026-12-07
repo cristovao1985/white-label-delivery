@@ -61,6 +61,7 @@ export interface Categories {
   choiceLabel: Generated<string>;
   description: string | null;
   id: Generated<string>;
+  imageUrl: string | null;
   isActive: Generated<boolean>;
   itemLabel: string | null;
   kind: Generated<CategoryKind>;
@@ -560,8 +561,11 @@ export interface TenantBranding {
   faviconUrl: string | null;
   fontFamily: string | null;
   logoUrl: string | null;
+  menuLayout: Generated<string>;
   primaryColor: Generated<string>;
   secondaryColor: Generated<string>;
+  showPopular: Generated<boolean>;
+  showPromos: Generated<boolean>;
   tagline: string | null;
   tenantId: string;
   updatedAt: Generated<Timestamp>;

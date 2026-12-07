@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card, Input, Switch } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Modal, Switch } from '@/components/ui';
+import { ImageField } from './image-field';
 import { api, describeGroupRule, formatBRL, type Category, type Menu, type OptionGroup, type Product } from '@/lib/api';
 import { OptionGroupModal } from './option-group-modal';
 import { MoveModal } from './move-modal';
@@ -28,6 +29,8 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   /** produto ou sabor sendo movido para outra categoria */
   const [moving, setMoving] = useState<{ id: string; name: string; categoryId: string } | null>(null);
   const [groupModal, setGroupModal] = useState<GroupModalState>(null);
+  /** categoria com a janela de foto aberta */
+  const [photoOf, setPhotoOf] = useState<Category | null>(null);
   const [newCategory, setNewCategory] = useState('');
   /** "+ Sabor" no cabeçalho: avisa o editor da categoria de pizza para criar uma linha */
   const [addFlavor, setAddFlavor] = useState<Record<string, number>>({});
@@ -97,7 +100,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
     );
   };
 
-  const patchCategory = (c: Category, patch: Partial<Pick<Category, 'name' | 'isActive'>>) => {
+  const patchCategory = (c: Category, patch: Partial<Pick<Category, 'name' | 'isActive' | 'imageUrl'>>) => {
     setMenu({
       ...menu,
       categories: menu.categories.map((x) => (x.id === c.id ? { ...x, ...patch } : x)),
@@ -249,6 +252,10 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                     <span className={`text-zinc-400 transition ${opened ? 'rotate-90' : ''}`} aria-hidden>
                       ▸
                     </span>
+                    {c.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.imageUrl} alt="" className="h-7 w-7 shrink-0 rounded-md object-cover ring-1 ring-zinc-200" />
+                    )}
                     <h3 className={`text-base font-semibold ${c.isActive ? '' : 'text-zinc-400'}`}>{c.name}</h3>
                     <span className="text-xs text-zinc-400">{c.products.length}</span>
                   </button>
@@ -277,6 +284,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                         ci > 0 && { label: 'Subir', onClick: () => moveCategory(ci, -1) },
                         ci < menu.categories.length - 1 && { label: 'Descer', onClick: () => moveCategory(ci, 1) },
                         { label: 'Renomear', onClick: () => renameCategory(c) },
+                        { label: c.imageUrl ? 'Trocar foto da categoria' : 'Foto da categoria', onClick: () => setPhotoOf(c) },
                         { label: 'Excluir', onClick: () => deleteCategory(c), danger: true },
                       ]}
                     />
@@ -404,6 +412,16 @@ export function MenuEditor({ storeId }: { storeId: string }) {
         </div>
       )}
 
+      {photoOf && (
+        <CategoryPhotoModal
+          category={photoOf}
+          onClose={() => setPhotoOf(null)}
+          onSave={(imageUrl) => {
+            patchCategory(photoOf, { imageUrl });
+            setPhotoOf(null);
+          }}
+        />
+      )}
       {moving && (
         <MoveModal
           productId={moving.id}
@@ -448,5 +466,37 @@ export function MenuEditor({ storeId }: { storeId: string }) {
         />
       )}
     </div>
+  );
+}
+
+/** Foto da categoria: aparece no cartão da grade do cardápio. Sem foto, a grade usa a do primeiro produto. */
+function CategoryPhotoModal({ category, onClose, onSave }: { category: Category; onClose: () => void; onSave: (imageUrl: string | null) => void }) {
+  const [value, setValue] = useState(category.imageUrl ?? '');
+  const fallback = category.products.find((p) => p.imageUrl)?.imageUrl;
+  return (
+    <Modal
+      title={`Foto da categoria · ${category.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={() => onSave(value.trim() || null)}>Salvar</Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm">
+        <p className="text-zinc-600">
+          Aparece no cartão da categoria quando o cardápio está no formato <strong>Categorias em grade</strong> (Identidade visual → Aparência do cardápio).
+        </p>
+        <ImageField value={value} onChange={setValue} />
+        {!value && (
+          <p className="text-xs text-zinc-500">
+            {fallback ? 'Sem foto própria: a grade usa a foto do primeiro produto da categoria.' : 'Sem foto: a grade mostra o nome da categoria na cor da marca.'}
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 }

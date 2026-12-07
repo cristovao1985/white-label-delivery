@@ -75,6 +75,17 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
         tip: 'Use um logo quadrado e com fundo, que aparece bem em telas pequenas e nas artes. Na capa, deixe o canto de baixo à esquerda livre: é onde fica a etiqueta com a logo.',
       },
+      {
+        title: 'Aparência do cardápio: lista ou categorias em grade',
+        items: [
+          'Em **Identidade visual → Aparência do cardápio**, escolha o formato: **Lista** (categorias e produtos numa página só, com botões para pular) ou **Categorias em grade** (cartões grandes com foto; tocar abre só os produtos daquela categoria).',
+          'Na grade, cada categoria usa a foto escolhida em **Cardápio → ⋯ da categoria → Foto da categoria**. Sem foto, usa a do primeiro produto da categoria.',
+          '**Destaques no topo**: ligue **Promoções** (produtos com preço promocional ou selo Promoção, com o desconto em %, e o botão Ver todas) e **Mais pedidos** (os mais vendidos da loja nos últimos 60 dias). Aparecem nos dois formatos.',
+          'O botão voltar do celular volta da categoria (ou das promoções) para o início do cardápio, sem sair dele. A busca procura em todas as categorias.',
+          'Vale para todas as lojas da marca. A tela Cardápio mostra o formato atual, com um atalho para trocar.',
+        ],
+        tip: 'Cardápio grande e com boas fotos: a grade fica mais bonita e fácil de navegar. Cardápio pequeno: a lista mostra tudo de uma vez.',
+      },
     ],
   },
   {

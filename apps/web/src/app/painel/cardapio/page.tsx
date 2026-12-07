@@ -61,10 +61,14 @@ export default function MenuPage() {
           </a>
         )}
       </header>
-      <div className="-mt-2 flex">
+      <div className="-mt-2 flex flex-wrap items-center gap-2">
         <Button variant="ghost" className="px-3 py-1.5 text-sm" onClick={() => setSheetOpen(true)}>
           Importar / exportar planilha
         </Button>
+        {/* atalho: o formato do cardápio fica na Identidade visual */}
+        <Link href="/painel/marca" className="ml-auto text-xs text-zinc-500 hover:text-zinc-800 hover:underline">
+          Formato do cardápio: <strong>{branding?.menuLayout === 'grid' ? 'Categorias em grade' : 'Lista'}</strong> · alterar
+        </Link>
       </div>
       {storeId && <MenuEditor key={storeId + version} storeId={storeId} />}
       {sheetOpen && store && <MenuSheetModal storeId={store.id} storeName={store.name} onClose={() => setSheetOpen(false)} onImported={() => setVersion((v) => v + 1)} />}
