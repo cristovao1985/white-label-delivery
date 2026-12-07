@@ -9,6 +9,7 @@ import { StoreForm } from '@/components/store-form';
 import { Alert, Button } from '@/components/ui';
 import { api, type Store } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
+import { catalogUrl } from '@/lib/catalog-link';
 
 const TABS = [
   { id: 'dados', label: 'Dados e endereço' },
@@ -54,7 +55,7 @@ function StoreDetail() {
           </span>
           {branding?.slug && (
             <a
-              href={`/c/${branding.slug}/${store.slug}`}
+              href={catalogUrl(branding, store.slug)}
               target="_blank"
               rel="noreferrer"
               className="ml-auto text-sm font-medium text-brand hover:underline"

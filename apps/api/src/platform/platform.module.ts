@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, TenantDomainDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -111,6 +111,13 @@ export class PlatformController {
   @UseGuards(PlatformAuthGuard)
   accessLog(@Param('id', Uuid) id: string) {
     return this.platform.accessLog(id);
+  }
+
+  /** Endereço do catálogo (subdomínio ou domínio próprio); o painel do cliente passa a gerar os links com ele. */
+  @Put('tenants/:id/domain')
+  @UseGuards(PlatformAuthGuard)
+  setDomain(@Param('id', Uuid) id: string, @Body() dto: TenantDomainDto) {
+    return this.platform.setTenantDomain(id, dto.domain ?? null);
   }
 
   @Patch('tenants/:id')

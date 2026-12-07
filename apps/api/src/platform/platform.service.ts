@@ -345,6 +345,23 @@ export class PlatformService {
       .execute();
   }
 
+  async setTenantDomain(id: string, domain: string | null) {
+    if (domain) {
+      const root = (process.env.ROOT_DOMAIN ?? '').toLowerCase();
+      // subdomínio da plataforma: o nome antes do domínio tem que ser o endereço do cliente (é assim que o site acha a loja)
+      if (root && domain.endsWith(`.${root}`)) {
+        const t = await this.database.db.selectFrom('tenants').select('slug').where('id', '=', id).executeTakeFirst();
+        if (!t) throw new NotFoundException('Cliente não encontrado');
+        if (domain !== `${t.slug}.${root}`) throw new BadRequestException(`No domínio da plataforma, o endereço tem que ser ${t.slug}.${root}`);
+      }
+      const taken = await this.database.db.selectFrom('tenants').select('id').where('customDomain', '=', domain).where('id', '<>', id).executeTakeFirst();
+      if (taken) throw new ConflictException('Este endereço já é de outro cliente');
+    }
+    const row = await this.database.db.updateTable('tenants').set({ customDomain: domain }).where('id', '=', id).returning(['id', 'customDomain']).executeTakeFirst();
+    if (!row) throw new NotFoundException('Cliente não encontrado');
+    return row;
+  }
+
   async setTenantActive(id: string, isActive: boolean) {
     const row = await this.database.db.updateTable('tenants').set({ isActive }).where('id', '=', id).returning(['id', 'isActive']).executeTakeFirst();
     if (!row) throw new NotFoundException('Cliente não encontrado');

@@ -105,6 +105,8 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 
 export interface Branding {
   slug?: string;
+  /** endereço do catálogo (subdomínio ou domínio próprio), definido pela plataforma */
+  customDomain?: string | null;
   displayName: string;
   logoUrl: string | null;
   faviconUrl: string | null;

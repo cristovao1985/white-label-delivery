@@ -47,7 +47,7 @@ export class BrandingService {
         .selectFrom('tenantBranding as b')
         .innerJoin('tenants as t', 't.id', 'b.tenantId')
         .select(BRANDING_COLUMNS.map((c) => `b.${c}` as const))
-        .select('t.slug')
+        .select(['t.slug', 't.customDomain'])
         .where('b.tenantId', '=', tenantId)
         .executeTakeFirstOrThrow(),
     );

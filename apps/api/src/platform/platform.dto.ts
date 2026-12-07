@@ -68,6 +68,25 @@ export class UpdateTenantDto {
   @IsBoolean() isActive: boolean;
 }
 
+/**
+ * Endereço do catálogo do cliente: subdomínio da plataforma (ps-delivery.oxedelivery.com) ou domínio próprio
+ * (pedidos.psdelivery.com.br). Vazio = sem endereço curto (os links usam /c/{endereço}).
+ */
+export class TenantDomainDto {
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, '')
+          .replace(/[/?#].*$/, '') || null
+      : value,
+  )
+  @IsOptional()
+  @Matches(/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/, { message: 'Endereço inválido. Ex.: sualoja.oxedelivery.com' })
+  domain?: string | null;
+}
+
 /** Login do dono (e-mail e/ou WhatsApp): vazio = sem esse login. Pelo menos um dos dois. */
 export class OwnerLoginDto {
   @Transform(trimOrUndefined) @IsOptional() @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) email?: string;

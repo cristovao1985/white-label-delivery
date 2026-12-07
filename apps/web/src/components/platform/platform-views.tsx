@@ -311,6 +311,81 @@ Ao entrar, o sistema pede para você criar uma senha nova.`;
 const showPhone = (p: string | null) => (p ? formatPhone(p.replace(/^55(?=\d{10,11}$)/, '')) : '');
 
 /** Troca o e-mail e/ou WhatsApp com que o dono entra no painel. A senha continua a mesma. */
+/**
+ * Endereço do catálogo do cliente: subdomínio da plataforma ou domínio próprio. Com ele, o painel do cliente
+ * gera os links curtos (Divulgar, QR Code, Ver catálogo). Só salvar depois de o endereço abrir com HTTPS.
+ */
+function DomainModal({ tenant, onClose, onSaved }: { tenant: PlatformTenant; onClose: () => void; onSaved: () => void }) {
+  const root = typeof window === 'undefined' ? '' : window.location.hostname.replace(/^(www|app)\./, '');
+  const suggestion = root && !root.includes('localhost') ? `${tenant.slug}.${root}` : '';
+  const [domain, setDomain] = useState(tenant.customDomain ?? suggestion);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(value: string | null) {
+    setBusy(true);
+    setError('');
+    try {
+      await platformApi(`/platform/tenants/${tenant.id}/domain`, { method: 'PUT', json: { domain: value } });
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const clean = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  return (
+    <Modal
+      title={`Endereço do catálogo · ${tenant.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          {tenant.customDomain && (
+            <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => confirm('Voltar aos links /c/…? O endereço curto deixa de ser usado nos links do painel.') && save(null)}>
+              Remover
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button disabled={busy || !clean} onClick={() => save(clean)}>
+            {busy ? 'Salvando…' : 'Salvar'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4 text-sm">
+        <Field label="Endereço" hint={suggestion ? `Subdomínio da plataforma: ${suggestion} · ou o domínio do cliente (ex.: pedidos.sualoja.com.br)` : 'ex.: pedidos.sualoja.com.br'}>
+          <Input value={domain} onChange={(e) => setDomain(e.target.value)} autoCapitalize="none" placeholder={suggestion || 'pedidos.sualoja.com.br'} />
+        </Field>
+        <ol className="list-decimal space-y-1 pl-5 text-zinc-600">
+          <li>
+            No Easypanel, adicione <strong>{clean || 'o endereço'}</strong> no serviço do site (HTTPS ligado, porta 3000).
+          </li>
+          <li>
+            Domínio do cliente: ele aponta o domínio para o IP do servidor. Subdomínio da plataforma: o curinga <code>*</code> do DNS já cobre.
+          </li>
+          <li>
+            Abra{' '}
+            {clean ? (
+              <a href={`https://${clean}`} target="_blank" rel="noreferrer" className="text-amber-700 underline">
+                https://{clean}
+              </a>
+            ) : (
+              'o endereço'
+            )}{' '}
+            e confira se carrega o catálogo com o cadeado.
+          </li>
+          <li>Salve aqui: o painel do cliente passa a gerar os links curtos (Divulgar, QR Code, Ver catálogo). Os links antigos continuam funcionando.</li>
+        </ol>
+        {error && <Alert>{error}</Alert>}
+      </div>
+    </Modal>
+  );
+}
+
 function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
   const [current, setCurrent] = useState<{ name: string; email: string | null; phone: string | null } | null>(null);
   const [form, setForm] = useState({ email: '', phone: '' });
@@ -395,6 +470,7 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
 export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
   const [error, setError] = useState('');
   const [loginOf, setLoginOf] = useState<PlatformTenant | null>(null);
+  const [domainOf, setDomainOf] = useState<PlatformTenant | null>(null);
   const [newPassword, setNewPassword] = useState<{ data: Parameters<typeof NewPasswordModal>[0]['data']; phone: string | null } | null>(null);
   if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
 
@@ -459,8 +535,13 @@ Motivo (opcional, fica registrado):`);
               <tr key={t.id} className={t.isActive ? '' : 'text-zinc-400'}>
                 <td className="px-4 py-2.5">
                   <span className="font-medium">{t.name}</span>
-                  <a href={`/c/${t.slug}`} target="_blank" rel="noreferrer" className="block text-xs text-amber-700 hover:underline">
-                    {t.customDomain ?? t.slug}
+                  <a
+                    href={t.customDomain ? `https://${t.customDomain}` : `/c/${t.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-xs text-amber-700 hover:underline"
+                  >
+                    {t.customDomain ?? `/c/${t.slug}`}
                   </a>
                 </td>
                 <td className="px-4 py-2.5">
@@ -487,6 +568,9 @@ Motivo (opcional, fica registrado):`);
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setLoginOf(t)}>
                       Alterar login
                     </Button>
+                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setDomainOf(t)}>
+                      Endereço
+                    </Button>
                   </span>
                 </td>
               </tr>
@@ -495,6 +579,16 @@ Motivo (opcional, fica registrado):`);
         </table>
       </div>
       {loginOf && <OwnerLoginModal tenant={loginOf} onClose={() => setLoginOf(null)} />}
+      {domainOf && (
+        <DomainModal
+          tenant={domainOf}
+          onClose={() => setDomainOf(null)}
+          onSaved={() => {
+            setDomainOf(null);
+            onChanged();
+          }}
+        />
+      )}
       {newPassword && <NewPasswordModal data={newPassword.data} phone={newPassword.phone} onClose={() => setNewPassword(null)} />}
     </div>
   );

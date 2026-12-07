@@ -7,6 +7,7 @@ import { api, auth, centsToInput, parseBRL, type Branding, type Menu, type Produ
 import { ART_SIZE, ART_TEMPLATES, brl, type ArtFormat, type ArtRequest, type ArtTemplate } from '@/lib/art';
 import type { CouponType } from '@/lib/coupons';
 import { SOURCES, withSource } from '@/lib/order-source';
+import { shortCatalogUrl } from '@/lib/catalog-link';
 
 interface CouponLite {
   id: string;
@@ -129,7 +130,8 @@ export function ArtStudio() {
 
   const products = useMemo(() => (menu?.categories ?? []).flatMap((c) => c.products.filter((p) => p.showInCatalog).map((p) => ({ ...p, category: c.name }))), [menu]);
   const store = stores.find((s) => s.id === storeId);
-  const baseLink = branding?.slug && store && typeof window !== 'undefined' ? `${window.location.origin}/c/${branding.slug}/${store.slug}` : '';
+  // link curto quando o cliente tem endereço próprio (e, com uma loja só, sem o nome da unidade)
+  const baseLink = branding?.slug && store && typeof window !== 'undefined' ? shortCatalogUrl(branding, store.slug, stores.length) : '';
   const link = withSource(baseLink, source || undefined);
   const needsProduct = template === 'produto' || template === 'promocao';
 
