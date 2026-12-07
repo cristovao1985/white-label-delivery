@@ -70,6 +70,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Logo, capa, frase e cores',
         items: [
           '**Nome exibido**, **logo** e **capa** do catálogo. A capa aparece larga no topo, com a logo e o nome numa etiqueta no canto.',
+          'Sem foto de capa? Toque em **Criar capa**: escolha o modelo (fotos do cardápio, cor da marca ou foto em destaque), escreva o texto, escolha as fotos dos produtos e veja como fica no celular e no computador. Depois toque em **Usar como capa** e em **Salvar**. Dá para refazer quando quiser.',
           '**Frase da loja** (opcional, até 80 letras): aparece abaixo do nome no catálogo. Ex.: "Feito com carinho, para adoçar seus dias."',
           '**Cor principal** (botões e destaques) e **cor secundária** (menu e rodapé). As artes do Divulgar usam essas cores.',
         ],

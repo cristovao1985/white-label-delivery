@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Sparkles } from 'lucide-react';
+import { CoverMaker } from '@/components/brand/cover-maker';
 import { ImageField } from '@/components/menu/image-field';
 import { Alert, Button, Card, Checkbox, Field, Input } from '@/components/ui';
 import { api, type Branding } from '@/lib/api';
@@ -37,6 +39,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
     showPopular: branding.showPopular ?? true,
   });
   const [msg, setMsg] = useState({ error: '', ok: '' });
+  const [makingCover, setMakingCover] = useState(false);
 
   // pré-visualização ao vivo no próprio painel
   useEffect(() => {
@@ -85,6 +88,15 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
             <Field label="Capa do catálogo" hint="Foto larga (ex.: fachada, mesa posta, seus produtos). Aparece no topo do catálogo.">
               <ImageField kind="cover" value={form.coverUrl} onChange={(v) => setForm((f) => ({ ...f, coverUrl: v }))} />
             </Field>
+            <div className="-mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-brand/5 p-3">
+              <Sparkles aria-hidden className="h-4 w-4 shrink-0 text-brand" />
+              <span className="min-w-0 flex-1 text-xs text-zinc-600">
+                {form.coverUrl ? 'Quer outra? Monte uma capa com as fotos do seu cardápio e as cores da marca.' : 'Sem foto de capa? Monte uma com as fotos do seu cardápio e as cores da marca.'}
+              </span>
+              <Button type="button" variant="ghost" className="py-1.5 text-xs" onClick={() => setMakingCover(true)}>
+                Criar capa
+              </Button>
+            </div>
           </div>
         </Card>
         <Card title="Aparência do cardápio">
@@ -176,6 +188,19 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
           </div>
         </div>
       </aside>
+
+      {/* fora do formulário: Enter nos campos da capa não salva a identidade visual */}
+      {makingCover && (
+        <CoverMaker
+          brand={form}
+          onClose={() => setMakingCover(false)}
+          onUse={(url) => {
+            setForm((f) => ({ ...f, coverUrl: url }));
+            setMakingCover(false);
+            setMsg({ error: '', ok: 'Capa criada. Clique em Salvar para publicar.' });
+          }}
+        />
+      )}
     </div>
   );
 }
