@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Field, Input, Modal, Switch, Textarea } from '@/c
 import { auth } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { loginLines } from '@/lib/whatsapp';
-import { STATUS_LABEL, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+import { STATUS_LABEL, menuPlatformLabel, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
 const STATUS_TONE: Record<RequestStatus, 'amber' | 'brand' | 'emerald' | 'zinc'> = { new: 'amber', contacted: 'brand', approved: 'emerald', rejected: 'zinc' };
 
@@ -86,6 +86,7 @@ function RequestCard({ request: r, onChanged, onApprove }: { request: SignupRequ
   return (
     <article className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-zinc-200">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        {r.hasLogo && <RequestLogo id={r.id} />}
         <div className="min-w-0 flex-1">
           <h3 className="flex flex-wrap items-center gap-2 font-semibold">
             {r.businessName}
@@ -106,6 +107,16 @@ function RequestCard({ request: r, onChanged, onApprove }: { request: SignupRequ
           {r.email}
         </a>
       </div>
+      {r.menuPlatform && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <strong>Cardápio atual:</strong> {menuPlatformLabel(r.menuPlatform)}
+          {r.menuUrl && (
+            <a href={r.menuUrl} target="_blank" rel="noreferrer noopener" className="min-w-0 truncate underline">
+              {r.menuUrl.replace(/^https?:\/\//, '')}
+            </a>
+          )}
+        </p>
+      )}
       {r.message && <p className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">&ldquo;{r.message}&rdquo;</p>}
       <div className="mt-3 flex flex-col gap-2">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anotações internas (ex.: liguei, vai mandar o cardápio)" className="min-h-14 text-sm" />
@@ -141,6 +152,27 @@ function RequestCard({ request: r, onChanged, onApprove }: { request: SignupRequ
         {error && <Alert>{error}</Alert>}
       </div>
     </article>
+  );
+}
+
+/** Logo enviada no formulário (carregada à parte: pode ser uma imagem grande). */
+function RequestLogo({ id }: { id: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    platformApi<{ logoUrl: string | null }>(`/platform/signup-requests/${id}/logo`)
+      .then((r) => alive && setSrc(r.logoUrl))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  if (!src) return <span className="h-12 w-12 shrink-0 animate-pulse rounded-xl bg-zinc-100" />;
+  return (
+    <a href={src} target="_blank" rel="noreferrer" title="Abrir a logo" download={src.startsWith('data:') ? 'logo' : undefined}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="Logo enviada" className="h-12 w-12 shrink-0 rounded-xl bg-white object-contain ring-1 ring-zinc-200" />
+    </a>
   );
 }
 
@@ -231,7 +263,10 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
             <Input type="email" value={form.ownerEmail} onChange={set('ownerEmail')} />
           </Field>
         </div>
-        <p className="text-xs text-zinc-500">Uma senha provisória é gerada. O cliente cadastra as lojas e o cardápio no painel.</p>
+        <p className="text-xs text-zinc-500">
+          Uma senha provisória é gerada. O cliente cadastra as lojas e o cardápio no painel.
+          {r.hasLogo && ' A logo enviada no formulário já vai para a Identidade visual.'}
+        </p>
         {error && <Alert>{error}</Alert>}
       </div>
     </Modal>

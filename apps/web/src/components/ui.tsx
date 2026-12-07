@@ -95,6 +95,7 @@ export function Modal({
   children,
   footer,
   wide,
+  huge,
   closable = true,
 }: {
   title: string;
@@ -102,6 +103,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** janela bem grande (ex.: entregadores e mapa por cima do quadro de pedidos) */
+  huge?: boolean;
   /** false: sem botão de fechar (nem Esc ou clique fora), ex.: troca de senha obrigatória */
   closable?: boolean;
 }) {
@@ -126,7 +129,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cx('flex min-h-full w-full flex-col bg-white shadow-xl sm:min-h-0 sm:rounded-2xl', wide ? 'sm:max-w-4xl' : 'sm:max-w-2xl')}
+        className={cx('flex min-h-full w-full flex-col bg-white shadow-xl sm:min-h-0 sm:rounded-2xl', huge ? 'sm:max-w-6xl' : wide ? 'sm:max-w-4xl' : 'sm:max-w-2xl')}
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-100 bg-white px-4 py-3 sm:rounded-t-2xl sm:px-6 sm:py-4">
           <h2 className="text-lg font-semibold">{title}</h2>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, MapPin, MessageCircle, Navigation, Phone, Route as RouteIcon, StickyNote } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
 import { contrastColor } from '@/lib/brand';
@@ -10,8 +10,11 @@ import { addressLine, googleMapsUrl, googleRouteUrl, stopPoint, wazeUrl, type Pu
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
 /** Chamadas das páginas do entregador: sem login (o link assinado é a autorização). */
-export async function courierApi<T>(path: string, method: 'GET' | 'POST' = 'GET'): Promise<T> {
-  const r = await fetch(`${API_URL}${path}`, { method });
+export async function courierApi<T>(path: string, method: 'GET' | 'POST' = 'GET', payload?: unknown): Promise<T> {
+  const r = await fetch(`${API_URL}${path}`, {
+    method,
+    ...(payload !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) } : {}),
+  });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.message ?? 'Não foi possível carregar');
   return body as T;
@@ -220,6 +223,12 @@ export function StartRouteButton({ token, onStarted, label = 'Iniciar rota' }: {
   async function start() {
     setBusy(true);
     setError('');
+    // já pede a localização no toque (o navegador só pergunta a partir de um gesto); a página passa a enviar a cada 2 min
+    navigator.geolocation?.getCurrentPosition(
+      () => undefined,
+      () => undefined,
+      { enableHighAccuracy: true, timeout: 20000 },
+    );
     try {
       await courierApi(`/public/link/${encodeURIComponent(token)}/start`, 'POST');
       onStarted();
@@ -237,6 +246,143 @@ export function StartRouteButton({ token, onStarted, label = 'Iniciar rota' }: {
         {busy ? 'Avisando…' : label}
       </button>
       {error && <p className="text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+const SEND_EVERY = 2 * 60 * 1000;
+
+/**
+ * Localização para a loja: enquanto a rota está em andamento e esta página está aberta, manda a posição
+ * a cada 2 minutos (e logo que volta para a tela). Mantém a tela ligada, porque com ela bloqueada o
+ * celular para de enviar. A rota acabou? O servidor responde active: false e o envio para.
+ */
+export function LocationSharer({ token }: { token: string }) {
+  type State = 'off' | 'asking' | 'on' | 'denied' | 'unsupported' | 'ended';
+  const [state, setState] = useState<State>('off');
+  const [enabled, setEnabled] = useState(false);
+  const [sentAt, setSentAt] = useState<Date | null>(null);
+  const last = useRef<GeolocationPosition | null>(null);
+
+  // localização já liberada antes (ex.: tocou em Iniciar rota): começa sozinho
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+    navigator.permissions
+      ?.query({ name: 'geolocation' as PermissionName })
+      .then((p) => {
+        if (p.state === 'granted') setEnabled(true);
+        if (p.state === 'denied') setState('denied');
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || !('geolocation' in navigator)) return;
+    let stopped = false;
+    let lastSend = 0;
+    let lock: { release: () => Promise<void> } | null = null;
+
+    async function send(force = false) {
+      const pos = last.current;
+      if (!pos || stopped || (!force && Date.now() - lastSend < SEND_EVERY - 5000)) return;
+      lastSend = Date.now();
+      try {
+        const r = await courierApi<{ active: boolean }>(`/public/link/${encodeURIComponent(token)}/position`, 'POST', {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy),
+        });
+        if (stopped) return;
+        if (!r.active) {
+          setState('ended');
+          setEnabled(false);
+          return;
+        }
+        setSentAt(new Date());
+      } catch {
+        lastSend = 0; // sem internet: tenta de novo na próxima posição
+      }
+    }
+
+    const watch = navigator.geolocation.watchPosition(
+      (pos) => {
+        const first = !last.current;
+        last.current = pos;
+        setState('on');
+        if (first) void send(true);
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setState('denied');
+          setEnabled(false);
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 60_000 },
+    );
+    const timer = setInterval(() => void send(true), SEND_EVERY);
+
+    // tela ligada enquanto compartilha (o navegador solta ao trocar de app; pede de novo ao voltar)
+    const keepAwake = () => {
+      const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+      wl?.request('screen').then((l) => (lock = l), () => undefined);
+    };
+    keepAwake();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      keepAwake();
+      void send(); // voltou para a página: manda logo, se já passou o tempo
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      stopped = true;
+      navigator.geolocation.clearWatch(watch);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [enabled, token]);
+
+  if (state === 'ended' || state === 'unsupported') return null;
+  // ligado e ainda sem a primeira posição do GPS
+  const shown: State = enabled && state === 'off' ? 'asking' : state;
+  if (state === 'denied') {
+    return (
+      <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        A localização está bloqueada neste navegador. Para a loja acompanhar a entrega no mapa, libere a localização nas configurações do site e recarregue a
+        página.
+      </p>
+    );
+  }
+  if (shown === 'on' || shown === 'asking') {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <span className="relative mt-1 flex h-2.5 w-2.5 shrink-0">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        </span>
+        <span className="flex-1">
+          <strong className="block">{shown === 'asking' ? 'Ligando a localização…' : 'Localização ativa para a loja'}</strong>
+          {sentAt ? `Enviada às ${sentAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. ` : ''}
+          Deixe esta página aberta durante a rota.
+        </span>
+        <button type="button" onClick={() => { setEnabled(false); setState('off'); }} className="shrink-0 text-xs font-medium underline">
+          Parar
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-sm">
+      <p className="text-sm text-zinc-600">A loja acompanha a entrega no mapa, só durante esta rota. Deixe esta página aberta.</p>
+      <button
+        type="button"
+        onClick={() => ('geolocation' in navigator ? setEnabled(true) : setState('unsupported'))}
+        className="flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-base font-semibold text-white"
+      >
+        <MapPin aria-hidden className="h-5 w-5" />
+        Compartilhar minha localização
+      </button>
     </div>
   );
 }

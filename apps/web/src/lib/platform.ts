@@ -118,7 +118,26 @@ export interface SignupRequest {
   tenantId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** enviou logo no formulário (a imagem vem à parte: /platform/signup-requests/:id/logo) */
+  hasLogo?: boolean;
+  menuUrl?: string | null;
+  menuPlatform?: MenuPlatform | null;
 }
+
+/** De onde vem o cardápio que o cliente já usa (formulário de cadastro). */
+export const MENU_PLATFORMS = [
+  { id: 'anotaai', label: 'Anota AI' },
+  { id: 'cardapioweb', label: 'Cardápio Web' },
+  { id: 'ifood', label: 'iFood' },
+  { id: 'ideliv', label: 'iDeliv' },
+  { id: 'goomer', label: 'Goomer' },
+  { id: 'sisfood', label: 'Sisfood' },
+  { id: 'whatsapp', label: 'Catálogo do WhatsApp' },
+  { id: 'other', label: 'Outra plataforma' },
+  { id: 'none', label: 'Ainda não tenho cardápio online' },
+] as const;
+export type MenuPlatform = (typeof MENU_PLATFORMS)[number]['id'];
+export const menuPlatformLabel = (id: string | null | undefined) => MENU_PLATFORMS.find((p) => p.id === id)?.label ?? id ?? '';
 
 export interface PlatformTenant {
   id: string;

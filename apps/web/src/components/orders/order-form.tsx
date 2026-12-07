@@ -138,6 +138,9 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const subtotal = lines.reduce((n, l) => n + l.unitPriceCents * l.quantity, 0);
   const discountCents = discount ? parseBRL(discount) : 0;
   const total = subtotal + fee - discountCents;
+  // resumo do rodapé: "3 itens · 2× X-Burguer, Coca 2 L"
+  const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
+  const itemsSummary = lines.map((l) => `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`).join(', ');
 
   const products = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -213,14 +216,56 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
   if (!menu) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando cardápio…</p>;
 
+  // rodapé do pedido: itens, valores, total e salvar (largura toda, fixo embaixo, no celular e no computador)
+  const summary = (
+    <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
+      <div className="min-w-0 md:flex-1">
+        <p className="truncate text-sm text-zinc-600" title={itemsSummary}>
+          {itemCount ? (
+            <>
+              <strong className="text-zinc-900">
+                {itemCount} {itemCount === 1 ? 'item' : 'itens'}
+              </strong>{' '}
+              · {itemsSummary}
+            </>
+          ) : (
+            'Nenhum item ainda: toque nos produtos para adicionar.'
+          )}
+        </p>
+        <p className="flex flex-wrap gap-x-3 text-xs text-zinc-500">
+          <span>Subtotal {formatBRL(subtotal)}</span>
+          {mode === 'delivery' && <span>Entrega {formatBRL(fee)}</span>}
+          {discountCents > 0 && <span>Desconto − {formatBRL(discountCents)}</span>}
+        </p>
+        {error && (
+          <div className="mt-2">
+            <Alert>{error}</Alert>
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="mr-auto md:mr-0 md:text-right">
+          <div className="text-xs text-zinc-500">Total</div>
+          <div className="text-xl font-semibold tabular-nums">{formatBRL(Math.max(total, 0))}</div>
+        </div>
+        <Button variant="ghost" className="whitespace-nowrap px-3" onClick={() => router.push('/painel/pedidos')}>
+          Cancelar
+        </Button>
+        <Button disabled={saving} onClick={save} className="whitespace-nowrap px-5">
+          {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Lançar pedido'}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="grid gap-4 pb-28 lg:grid-cols-[1fr_420px] lg:pb-0">
+    <div className="grid gap-4 pb-44 md:pb-28 lg:grid-cols-[1fr_420px]">
       {/* -------------------------------------------------- produtos */}
       {/* computador: coluna fixa com rolagem própria (rolar o pedido não move os produtos) */}
-      <section className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start">
+      <section className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-8.5rem)] lg:self-start">
         <Input placeholder="Buscar produto…" value={search} onChange={(e) => setSearch(e.target.value)} />
         {(menu?.categories.length ?? 0) > 1 && (
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+          <div className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:thin]">
             {[{ id: '', name: 'Todas' }, ...(menu?.categories ?? [])].map((c) => (
               <button
                 key={c.id || 'all'}
@@ -318,17 +363,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
         <Card title="Atendimento">
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
-              {MODES.map((m) => (
-                <Choice key={m.id} active={mode === m.id} onClick={() => setMode(m.id)}>
-                  <span className="flex items-center gap-1.5 font-medium">
-                    {m.icon}
-                    {m.label}
-                  </span>
-                  <span className="block text-xs text-zinc-500">{m.hint}</span>
-                </Choice>
-              ))}
-            </div>
+            <ModeSelector value={mode} onChange={setMode} />
             {mode === 'table' && (
               <Field label="Mesa ou comanda">
                 <Input autoFocus value={table} onChange={(e) => setTable(e.target.value)} placeholder="ex.: 12" inputMode="numeric" />
@@ -456,30 +491,9 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           </div>
         </Card>
 
-        {/* resumo: fixo no rodapé no celular */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-white p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] lg:static lg:rounded-xl lg:border lg:p-4 lg:shadow-sm">
-          <dl className="mb-2 hidden text-sm lg:block">
-            <Row label="Subtotal" value={formatBRL(subtotal)} />
-            {mode === 'delivery' && <Row label="Entrega" value={formatBRL(fee)} />}
-            {discountCents > 0 && <Row label="Desconto" value={`− ${formatBRL(discountCents)}`} />}
-          </dl>
-          {error && (
-            <div className="mb-2">
-              <Alert>{error}</Alert>
-            </div>
-          )}
-          <div className="flex items-center gap-3">
-            <div className="flex-1">
-              <div className="text-xs text-zinc-500">Total</div>
-              <div className="text-lg font-semibold">{formatBRL(Math.max(total, 0))}</div>
-            </div>
-            <Button variant="ghost" onClick={() => router.push('/painel/pedidos')}>
-              Cancelar
-            </Button>
-            <Button disabled={saving} onClick={save}>
-              {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Lançar pedido'}
-            </Button>
-          </div>
+        {/* rodapé fixo na largura da página (ao lado do menu lateral); a página tem folga embaixo para nada ficar escondido */}
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_rgba(0,0,0,0.08)] backdrop-blur md:left-60 md:px-8">
+          {summary}
         </div>
       </section>
 
@@ -533,23 +547,47 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   );
 }
 
-function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+/**
+ * Tipo de atendimento: seletor em pílulas com um destaque que desliza até a opção escolhida.
+ * Ícone grande, nome e a dica embaixo da escolhida.
+ */
+function ModeSelector({ value, onChange }: { value: Mode; onChange: (m: Mode) => void }) {
+  const index = Math.max(0, MODES.findIndex((m) => m.id === value));
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-xl border px-3 py-2 text-left text-sm ${active ? 'border-brand bg-brand/10' : 'border-zinc-200 hover:bg-zinc-50'}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd>{value}</dd>
+    <div className="flex flex-col gap-1.5">
+      <div role="radiogroup" aria-label="Tipo de atendimento" className="relative grid grid-cols-4 rounded-2xl bg-zinc-100 p-1 ring-1 ring-inset ring-zinc-200">
+        {/* destaque que desliza */}
+        <span
+          aria-hidden
+          className="absolute inset-y-1 left-1 rounded-xl bg-white shadow-sm ring-1 ring-brand/40 transition-transform duration-300 ease-out"
+          style={{ width: 'calc((100% - 0.5rem) / 4)', transform: `translateX(${index * 100}%)` }}
+        />
+        {MODES.map((m) => {
+          const active = m.id === value;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(m.id)}
+              className={`relative z-10 flex flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-sm font-medium transition-colors ${
+                active ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors [&_svg]:h-5 [&_svg]:w-5 ${
+                  active ? 'bg-brand text-brand-contrast [&_svg]:text-brand-contrast' : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
+                }`}
+              >
+                {m.icon}
+              </span>
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-center text-xs text-zinc-500">{MODES[index].hint}</p>
     </div>
   );
 }

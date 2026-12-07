@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { CourierError, CourierFrame, FullRouteButton, StartRouteButton, StopCard, StoreContact, courierApi } from '@/components/deliveries/courier-pages';
+import { CourierError, CourierFrame, FullRouteButton, LocationSharer, StartRouteButton, StopCard, StoreContact, courierApi } from '@/components/deliveries/courier-pages';
 import type { PublicStop, PublicStore } from '@/lib/routes';
 
 interface RouteData {
@@ -34,6 +34,7 @@ function CourierRoute() {
     <CourierFrame store={data.store} title={`Rota${data.route.courierName ? ` de ${data.route.courierName}` : ''} · ${done} de ${data.stops.length} entregues`}>
       <title>Rota de entrega</title>
       {done < data.stops.length && !data.route.started && <StartRouteButton token={token} onStarted={load} />}
+      {done < data.stops.length && data.route.started && <LocationSharer token={token} />}
       {done < data.stops.length ? (
         <FullRouteButton store={data.store} stops={data.stops} />
       ) : (

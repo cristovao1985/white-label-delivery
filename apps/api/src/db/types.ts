@@ -173,8 +173,12 @@ export interface Customers {
 
 export interface Deliveries {
   assignedAt: Timestamp | null;
+  courierAccuracyM: number | null;
   courierFeeCents: Generated<number>;
   courierId: string | null;
+  courierLat: number | null;
+  courierLng: number | null;
+  courierSeenAt: Timestamp | null;
   createdAt: Generated<Timestamp>;
   departedAt: Timestamp | null;
   finishedAt: Timestamp | null;
@@ -466,6 +470,9 @@ export interface SignupRequests {
   email: string | null;
   handledBy: string | null;
   id: Generated<string>;
+  logoUrl: string | null;
+  menuPlatform: string | null;
+  menuUrl: string | null;
   message: string | null;
   notes: string | null;
   phone: string;

@@ -2,13 +2,18 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Bike } from '@/components/icons';
+import { NowView } from '@/components/deliveries/views';
 import { OrderBoard } from '@/components/orders/order-board';
-import { Alert, Button, Select } from '@/components/ui';
+import { Alert, Button, Modal, Select } from '@/components/ui';
 import { useCan } from '@/lib/permissions';
 import { api, type StoreSummary } from '@/lib/api';
 
 export default function OrdersPage() {
-  const canManage = useCan()('orders.manage');
+  const can = useCan();
+  const canManage = can('orders.manage');
+  /** janela grande com o mapa e os entregadores (sem sair do quadro) */
+  const [couriersOpen, setCouriersOpen] = useState(false);
   const [stores, setStores] = useState<StoreSummary[] | null>(null);
   const [storeId, setStoreId] = useState('');
   const [error, setError] = useState('');
@@ -55,13 +60,26 @@ export default function OrdersPage() {
           <span className="text-zinc-500">{store?.name}</span>
         )}
         {store?.isPaused && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Loja pausada</span>}
-        {canManage && (
-          <Link href={`/painel/pedidos/novo?loja=${storeId}`} className="ml-auto">
-            <Button>+ Novo pedido</Button>
-          </Link>
-        )}
+        <span className="ml-auto flex items-center gap-2">
+          {can('deliveries') && store && (
+            <Button variant="ghost" onClick={() => setCouriersOpen(true)} title="Mapa e entregadores em rota">
+              <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+              <span className="hidden sm:inline">Entregadores</span>
+            </Button>
+          )}
+          {canManage && (
+            <Link href={`/painel/pedidos/novo?loja=${storeId}`}>
+              <Button>+ Novo pedido</Button>
+            </Link>
+          )}
+        </span>
       </header>
       {store && <OrderBoard key={store.id} storeId={store.id} storeName={store.name} />}
+      {couriersOpen && store && (
+        <Modal title={`Entregadores · ${store.name}`} onClose={() => setCouriersOpen(false)} huge>
+          <NowView storeId={store.id} />
+        </Modal>
+      )}
     </div>
   );
 }

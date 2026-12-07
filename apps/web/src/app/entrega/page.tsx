@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { CourierError, CourierFrame, StartRouteButton, StopCard, StoreContact, courierApi } from '@/components/deliveries/courier-pages';
+import { CourierError, CourierFrame, LocationSharer, StartRouteButton, StopCard, StoreContact, courierApi } from '@/components/deliveries/courier-pages';
 import type { PublicStop, PublicStore } from '@/lib/routes';
 
 /** Aberta pelo QR da comanda impressa: dados da entrega, cobrança e rota no mapa. */
@@ -27,6 +27,7 @@ function Delivery() {
       {data.route && !data.route.started && data.stop.status === 'dispatch' && (
         <StartRouteButton token={token} onStarted={load} label="Saí para a entrega" />
       )}
+      {data.route?.started && data.stop.status === 'dispatch' && <LocationSharer token={token} />}
       <StopCard stop={data.stop} store={data.store} token={token} onDelivered={load} />
       <StoreContact store={data.store} />
     </CourierFrame>

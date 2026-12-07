@@ -196,6 +196,40 @@ export class RoutingService {
     });
   }
 
+  /**
+   * Posição do entregador (página da rota aberta, a cada 2 min). Guarda só a última, e só enquanto a rota
+   * está em andamento: com a rota concluída, responde active: false e a página para de enviar.
+   */
+  async savePosition(token: string, latitude: number, longitude: number, accuracy?: number) {
+    const p = await this.verify(token);
+    return this.database.withTenant({ tenantId: p.tid }, async (trx) => {
+      let deliveryId = p.did;
+      if (p.scope === 'delivery') {
+        const r = await trx
+          .selectFrom('deliveryOrders as dor')
+          .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+          .select('d.id')
+          .where('dor.orderId', '=', p.oid!)
+          .where('d.status', 'in', ['assigned', 'on_route'])
+          .executeTakeFirst();
+        if (!r) return { active: false };
+        deliveryId = r.id;
+      }
+      const res = await trx
+        .updateTable('deliveries')
+        .set({
+          courierLat: latitude,
+          courierLng: longitude,
+          courierAccuracyM: accuracy != null ? Math.round(accuracy) : null,
+          courierSeenAt: sql<Date>`now()`,
+        })
+        .where('id', '=', deliveryId!)
+        .where('status', 'in', ['assigned', 'on_route'])
+        .executeTakeFirst();
+      return { active: Number(res.numUpdatedRows) > 0 };
+    });
+  }
+
   /** "Entreguei" na página do entregador: conclui o pedido como no kanban. */
   async markDelivered(token: string, orderId: string) {
     const p = await this.verify(token);

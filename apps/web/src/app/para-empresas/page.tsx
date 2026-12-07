@@ -10,13 +10,21 @@ import { PLATFORM_NAME } from '@/lib/platform';
 export const metadata: Metadata = {
   title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
   description:
-    'Cardápio online com a sua marca, pedidos num só quadro, cartão fidelidade, pedido agendado, cupons, artes para redes sociais, rotas de entrega para o motoboy e relatórios.',
+    'Cardápio online com a sua marca, pedidos num só quadro, cartão fidelidade, pedido agendado, cupons, artes e links por rede, entregador no mapa e relatórios.',
   icons: { icon: '/oxe-icon.svg' },
 };
 
 const FAQ = [
   { q: 'Preciso ter um domínio próprio?', a: 'Não. Sua loja já nasce num endereço pronto. Se tiver um domínio (ex.: pedidos.suamarca.com.br), dá para usar.' },
   { q: 'Funciona junto com o iFood?', a: 'Sim. Os pedidos do iFood e de outros apps são lançados em segundos no mesmo quadro do seu site, WhatsApp e balcão, com a origem marcada em cada pedido.' },
+  {
+    q: 'Consigo ver onde está o entregador?',
+    a: 'Sim. Durante a rota, o celular do motoboy manda a posição a cada 2 minutos e você acompanha no mapa, junto com as entregas que faltam. A localização é usada só durante a entrega.',
+  },
+  {
+    q: 'Dá para saber se o Instagram traz pedidos?',
+    a: 'Sim. Você usa um link do cardápio para cada rede (Instagram, Facebook, Google, WhatsApp, panfleto) e o relatório mostra quantos pedidos e quanto faturou cada uma.',
+  },
   { q: 'Consigo fazer promoções e cupons?', a: 'Sim. Você cria cupons de valor, percentual ou frete grátis, com pedido mínimo, validade e limite por cliente, e acompanha quantos pedidos cada um trouxe.' },
   { q: 'Preciso de designer para divulgar?', a: 'Não. Em Divulgar, você escolhe o produto ou o cupom e o sistema gera a arte com o seu logo e as suas cores, com legenda pronta e QR Code do cardápio.' },
   {
@@ -92,8 +100,8 @@ export default function ForBusinessPage() {
             <span className="w-fit rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold uppercase text-white">Entregas</span>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">O motoboy sai sabendo a ordem certa</h2>
             <p className="text-lg text-zinc-600">
-              Junte os pedidos, veja a rota mais curta, ajuste quem recebe primeiro e imprima. Menos volta, menos ligação perguntando o endereço e cobrança certa
-              em cada porta.
+              Junte os pedidos, veja a rota mais curta, ajuste quem recebe primeiro e imprima. Durante a entrega, acompanhe no mapa onde ele está. Menos volta,
+              menos ligação perguntando o endereço e cobrança certa em cada porta.
             </p>
             <ul className="flex flex-col gap-4">
               {ROUTE_POINTS.map((p) => (
@@ -138,7 +146,7 @@ export default function ForBusinessPage() {
               <li className="flex gap-3">
                 <BarChart3 aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
                 <span>
-                  <strong className="text-white">Resultado medido:</strong> quantos pedidos, clientes e quanto faturou cada cupom.
+                  <strong className="text-white">Resultado medido:</strong> quanto faturou cada cupom e cada rede (Instagram, Facebook, Google…), com um link do cardápio para cada uma.
                 </span>
               </li>
             </ul>

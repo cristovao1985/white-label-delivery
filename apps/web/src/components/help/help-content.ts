@@ -235,6 +235,9 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Com a rota na rua, cada cliente vê quantas entregas faltam antes da dele e, quando for a vez dele, "O entregador está a caminho de você!".',
           'O link da rota (pelo WhatsApp ou pelo QR) mostra as paradas na ordem, o total a cobrar e a rota completa no Google Maps.',
           'Cada **Entreguei** conclui o pedido no seu quadro, sem você precisar mexer. O link da rota vale 24 horas e não dá acesso ao painel.',
+          '**Localização no mapa**: depois de iniciar a rota, a página pede a localização e passa a enviar a posição a cada 2 minutos. Em **Entregadores → Agora**, o mapa mostra a loja, cada entregador e as paradas que faltam.',
+          'A posição só chega com a **página da rota aberta e a tela ligada** (a página mantém a tela acesa). Se o entregador bloquear o celular ou trocar de app, o mapa mostra **sem sinal há X min**.',
+          'A localização é usada só durante a rota: quando a rota termina, o envio para e a posição é apagada.',
         ],
       },
       {
@@ -402,6 +405,14 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   {
     q: 'O cliente não recebe o aviso no celular.',
     a: 'O cliente precisa tocar em "Ligar avisos" no acompanhamento do pedido e permitir. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
+  },
+  {
+    q: 'O entregador aparece como "sem sinal" no mapa.',
+    a: 'A posição só chega com a página da rota aberta e a tela ligada. Peça para ele deixar a rota aberta (a página mantém a tela acesa) e liberar a localização para o site do navegador. Se ele não usa a página da rota, o mapa mostra só as paradas.',
+  },
+  {
+    q: 'O pedido chegou só como "Catálogo", sem a rede.',
+    a: 'O cliente abriu o link sem marcação (ex.: o link antigo da bio). Troque os links em cada rede pelos de Divulgar → Links do cardápio por rede. A marcação vale por 24 horas no celular do cliente.',
   },
   { q: 'Posso ver quem deu nota baixa?', a: 'Não. As avaliações são anônimas para o cliente se sentir à vontade: a loja vê a nota, o comentário e o dia, sem nome nem número do pedido.' },
   { q: 'O som de pedido novo não toca.', a: 'Os navegadores só liberam o som depois de um toque na página. Toque em qualquer lugar do painel ao abrir, e mantenha o volume ligado.' },

@@ -3,11 +3,26 @@
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Input, Select, Textarea } from '@/components/ui';
 import { CircleCheck } from 'lucide-react';
-import { SEGMENTS, UFS } from '@/lib/platform';
+import { MENU_PLATFORMS, SEGMENTS, UFS } from '@/lib/platform';
+import { ImageField } from '@/components/menu/image-field';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
-const EMPTY = { businessName: '', contactName: '', email: '', phone: '', city: '', state: 'SP', segment: '', storesCount: '1', message: '', website: '' };
+const EMPTY = {
+  businessName: '',
+  contactName: '',
+  email: '',
+  phone: '',
+  city: '',
+  state: 'SP',
+  segment: '',
+  storesCount: '1',
+  message: '',
+  logoUrl: '',
+  menuPlatform: '',
+  menuUrl: '',
+  website: '',
+};
 
 /** Formulário "Solicitar acesso": não cria conta, só avisa a plataforma. */
 export function SignupRequestForm() {
@@ -25,7 +40,14 @@ export function SignupRequestForm() {
       const res = await fetch(`${API_URL}/public/signup-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, storesCount: Number(form.storesCount) || 1 }),
+        body: JSON.stringify({
+          ...form,
+          storesCount: Number(form.storesCount) || 1,
+          logoUrl: form.logoUrl || undefined,
+          menuPlatform: form.menuPlatform || undefined,
+          // sem cardápio online: não manda link
+          menuUrl: form.menuPlatform && form.menuPlatform !== 'none' ? form.menuUrl.trim() || undefined : undefined,
+        }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -91,6 +113,26 @@ export function SignupRequestForm() {
           <Input type="number" min={1} max={1000} value={form.storesCount} onChange={set('storesCount')} />
         </Field>
       </div>
+      <Field label="Logo do negócio (opcional)" hint="Do computador ou do celular. Já entra na sua conta quando ela for criada." className="sm:col-span-2">
+        <ImageField kind="logo" value={form.logoUrl} onChange={(v) => setForm((f) => ({ ...f, logoUrl: v }))} />
+      </Field>
+      <Field label="Já tem cardápio online?" hint="Com o link, trazemos seus produtos sem você digitar de novo">
+        <Select value={form.menuPlatform} onChange={set('menuPlatform')}>
+          <option value="">Escolha…</option>
+          {MENU_PLATFORMS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {form.menuPlatform && form.menuPlatform !== 'none' ? (
+        <Field label="Link do cardápio">
+          <Input inputMode="url" maxLength={500} value={form.menuUrl} onChange={set('menuUrl')} placeholder="ex.: pedido.anota.ai/sualoja" autoCapitalize="none" />
+        </Field>
+      ) : (
+        <div className="hidden sm:block" />
+      )}
       <Field label="Quer contar mais alguma coisa? (opcional)" className="sm:col-span-2">
         <Textarea maxLength={1000} value={form.message} onChange={set('message')} placeholder="Ex.: já vendo pelo iFood e quero meu próprio site de pedidos" />
       </Field>

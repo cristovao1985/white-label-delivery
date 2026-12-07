@@ -48,6 +48,12 @@ export class PlatformController {
     return { requests, counts };
   }
 
+  @Get('signup-requests/:id/logo')
+  @UseGuards(PlatformAuthGuard)
+  logo(@Param('id', Uuid) id: string) {
+    return this.platform.requestLogo(id);
+  }
+
   @Patch('signup-requests/:id')
   @UseGuards(PlatformAuthGuard)
   update(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: UpdateRequestDto) {

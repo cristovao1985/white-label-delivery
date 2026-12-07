@@ -36,6 +36,8 @@ const REQUEST_COLUMNS = [
   'tenantId',
   'createdAt',
   'updatedAt',
+  'menuUrl',
+  'menuPlatform',
 ] as const;
 
 @Injectable()
@@ -59,7 +61,14 @@ export class PlatformService {
       .where('email', '=', data.email.toLowerCase())
       .where('status', 'in', ['new', 'contacted'])
       .executeTakeFirst();
-    const values = { ...data, email: data.email.toLowerCase(), message: data.message || null };
+    const values = {
+      ...data,
+      email: data.email.toLowerCase(),
+      message: data.message || null,
+      logoUrl: data.logoUrl || null,
+      menuUrl: data.menuUrl || null,
+      menuPlatform: data.menuPlatform || null,
+    };
     if (open) await this.database.db.updateTable('signupRequests').set(values).where('id', '=', open.id).execute();
     else await this.database.db.insertInto('signupRequests').values(values).execute();
     return { ok: true };
@@ -87,9 +96,22 @@ export class PlatformService {
   // ---------------------------------------------------------- solicitações
 
   listRequests(status?: string) {
-    let q = this.database.db.selectFrom('signupRequests').select(REQUEST_COLUMNS).orderBy('createdAt', 'desc').limit(500);
+    // a logo (pode ser grande) vem à parte, em requestLogo; a lista só diz se tem
+    let q = this.database.db
+      .selectFrom('signupRequests')
+      .select(REQUEST_COLUMNS)
+      .select(sql<boolean>`logo_url is not null`.as('hasLogo'))
+      .orderBy('createdAt', 'desc')
+      .limit(500);
     if (status) q = q.where('status', '=', status as never);
     return q.execute();
+  }
+
+  /** Logo enviada no formulário (imagem ou link). */
+  async requestLogo(id: string) {
+    const r = await this.database.db.selectFrom('signupRequests').select('logoUrl').where('id', '=', id).executeTakeFirst();
+    if (!r) throw new NotFoundException('Solicitação não encontrada');
+    return { logoUrl: r.logoUrl };
   }
 
   async counts() {
@@ -176,7 +198,7 @@ export class PlatformService {
   }
 
   async approve(adminId: string, id: string, dto: ApproveRequestDto) {
-    const request = await this.database.db.selectFrom('signupRequests').select(['id', 'status', 'phone']).where('id', '=', id).executeTakeFirst();
+    const request = await this.database.db.selectFrom('signupRequests').select(['id', 'status', 'phone', 'logoUrl']).where('id', '=', id).executeTakeFirst();
     if (!request) throw new NotFoundException('Solicitação não encontrada');
     if (request.status === 'approved') throw new ConflictException('Esta solicitação já virou cliente');
     if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
@@ -188,7 +210,8 @@ export class PlatformService {
     const passwordHash = await bcrypt.hash(password, 10);
     const owner = await this.database.withTenant({ tenantId }, async (trx) => {
       await trx.insertInto('tenants').values({ id: tenantId, name: dto.businessName, slug: dto.slug }).execute();
-      await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
+      // a logo do formulário já vai para a identidade visual
+      await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName, logoUrl: request.logoUrl ?? null }).execute();
       const u = await trx
         .insertInto('users')
         .values({ tenantId, name: dto.ownerName, email: dto.ownerEmail.toLowerCase(), phone: normalizePhone(request.phone), passwordHash, role: 'owner', mustChangePassword: true })

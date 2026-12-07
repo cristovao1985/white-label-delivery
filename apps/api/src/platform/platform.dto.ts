@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsImageRef } from '../common/image-ref';
 import { SLUG_REGEX } from '../auth/auth.dto';
 import { CreateStoreDto, OpeningHourDto } from '../stores/stores.dto';
 
@@ -10,6 +11,8 @@ const segment = { message: 'Segmento: de 2 a 60 letras' };
 /** campo opcional: texto vazio vira "não informado" */
 const trimOrUndefined = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value);
 export const REQUEST_STATUSES = ['new', 'contacted', 'approved', 'rejected'] as const;
+/** de onde vem o cardápio que o cliente já usa (formulário de cadastro) */
+export const MENU_PLATFORMS = ['anotaai', 'cardapioweb', 'sisfood', 'ifood', 'ideliv', 'goomer', 'whatsapp', 'other', 'none'] as const;
 
 /** Formulário "Quero usar" da landing page. */
 export class SignupRequestDto {
@@ -22,6 +25,19 @@ export class SignupRequestDto {
   @Transform(trim) @IsString() @Length(2, 60, segment) segment: string;
   @IsInt() @Min(1) @Max(1000) storesCount: number;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) message?: string;
+  /** logo do negócio (enviada no formulário, reduzida no navegador) ou link https:// */
+  @IsOptional() @Transform(trimOrUndefined) @IsImageRef() logoUrl?: string;
+  /** link do cardápio que já usa (ex.: pedido.anota.ai/minhaloja): sem https://, completamos */
+  @IsOptional()
+  @Transform(({ value }) => {
+    const v = typeof value === 'string' ? value.trim() : '';
+    if (!v) return undefined;
+    return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  })
+  @IsUrl({ require_tld: true, protocols: ['http', 'https'] }, { message: 'Link do cardápio inválido' })
+  @MaxLength(500)
+  menuUrl?: string;
+  @IsOptional() @IsIn(MENU_PLATFORMS) menuPlatform?: (typeof MENU_PLATFORMS)[number];
   /** armadilha para robôs: campo escondido que pessoas não preenchem */
   @IsOptional() @IsString() website?: string;
 }

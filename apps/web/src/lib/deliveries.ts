@@ -29,6 +29,9 @@ export interface RouteStop {
   isPaid: boolean;
   deliveredAt: string | null;
   stopSequence: number;
+  /** ponto da entrega no mapa (null = endereço não localizado) */
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface Route {
@@ -39,6 +42,8 @@ export interface Route {
   assignedAt: string;
   /** saída (null enquanto aguarda) */
   departedAt: string | null;
+  /** última posição enviada pela página da rota (a cada 2 min); null = o entregador não está compartilhando */
+  position?: { lat: number; lng: number; accuracyM: number | null; seenAt: string } | null;
   orders: RouteStop[];
 }
 
@@ -56,7 +61,11 @@ export interface CourierNow {
 export interface CouriersNow {
   couriers: CourierNow[];
   unassignedRoutes: Route[];
+  store?: { name: string; lat: number | null; lng: number | null };
 }
+
+/** posição com mais de 5 min: o celular provavelmente bloqueou a tela ou saiu da página */
+export const POSITION_STALE_MIN = 5;
 
 export interface ReportLine {
   orderId: string;

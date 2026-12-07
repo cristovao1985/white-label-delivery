@@ -382,7 +382,11 @@ export class DeliveriesService {
   /** Situação dos entregadores da loja: livre ou em rota (com os pedidos) + resumo do dia. */
   now(user: AuthUser, storeId: string) {
     return this.database.withTenant(user, async (trx) => {
-      const store = await trx.selectFrom('stores').select(['id', 'timezone']).where('id', '=', storeId).executeTakeFirst();
+      const store = await trx
+        .selectFrom('stores')
+        .select(['id', 'timezone', 'name', sql<number | null>`ST_Y(location::geometry)`.as('lat'), sql<number | null>`ST_X(location::geometry)`.as('lng')])
+        .where('id', '=', storeId)
+        .executeTakeFirst();
       if (!store) throw new NotFoundException('Loja não encontrada');
       const couriers = await this.availableCouriers(trx, storeId).execute();
 
@@ -396,6 +400,12 @@ export class DeliveriesService {
           'd.assignedAt',
           routeStarted('d').as('started'),
           routeDepartedAt('d').as('departedAt'),
+          'd.courierLat',
+          'd.courierLng',
+          'd.courierAccuracyM',
+          'd.courierSeenAt',
+          sql<number | null>`ST_Y(o.delivery_location::geometry)`.as('lat'),
+          sql<number | null>`ST_X(o.delivery_location::geometry)`.as('lng'),
           'o.id as orderId',
           'o.number',
           'o.customerName',
@@ -435,7 +445,14 @@ export class DeliveriesService {
             started: stops[0].started,
             assignedAt: stops[0].assignedAt,
             departedAt: stops[0].departedAt,
-            orders: stops.map(({ deliveryId: _d, courierId: _c, departedAt: _p, started: _s, assignedAt: _a, ...s }) => s),
+            /** última posição enviada pela página da rota (null = nunca enviou) */
+            position:
+              stops[0].courierLat != null && stops[0].courierLng != null && stops[0].courierSeenAt
+                ? { lat: stops[0].courierLat, lng: stops[0].courierLng, accuracyM: stops[0].courierAccuracyM, seenAt: stops[0].courierSeenAt }
+                : null,
+            orders: stops.map(
+              ({ deliveryId: _d, courierId: _c, departedAt: _p, started: _s, assignedAt: _a, courierLat: _y, courierLng: _x, courierAccuracyM: _m, courierSeenAt: _t, ...s }) => s,
+            ),
           };
         });
       };
@@ -456,6 +473,8 @@ export class DeliveriesService {
           };
         }),
         unassignedRoutes: routesOf(null),
+        /** ponto da loja no mapa do "Agora" */
+        store: { name: store.name, lat: store.lat, lng: store.lng },
       };
     });
   }

@@ -86,13 +86,15 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   },
   {
     icon: ImageIcon,
-    title: 'Artes para redes sociais',
-    text: 'Produto em destaque, promoção, cupom e frete grátis com a sua marca, prontos para Instagram, Facebook e WhatsApp.',
+    title: 'Artes e links por rede',
+    text: 'Artes com a sua marca para Instagram, Facebook e WhatsApp, e um link para cada rede: o relatório mostra quanto vendeu o Instagram, o Facebook, o Google…',
+    badge: 'Novo',
   },
   {
     icon: Route,
-    title: 'Rota de entrega organizada',
-    text: 'Ordem mais curta das entregas, você define quem recebe primeiro e imprime a rota para o motoboy. Comanda com QR que abre o mapa.',
+    title: 'Rota e entregador no mapa',
+    text: 'Ordem mais curta das entregas e rota impressa para o motoboy. Durante a entrega, você vê no mapa onde ele está, atualizado a cada 2 minutos.',
+    badge: 'Novo',
   },
   {
     icon: Bike,
@@ -227,6 +229,7 @@ export const ROUTE_POINTS: { icon: LucideIcon; title: string; text: string }[] =
   { icon: Printer, title: 'Rota impressa', text: 'Folha numerada com endereço, referência, telefone, valor a cobrar e troco, pronta para a térmica.' },
   { icon: QrCode, title: 'QR na comanda', text: 'O entregador aponta a câmera e abre o endereço no Google Maps ou no Waze, com o valor a cobrar.' },
   { icon: CheckCircle2, title: '"Entreguei" pelo celular', text: 'A rota vai pelo WhatsApp. Cada entrega confirmada pelo motoboy conclui o pedido no seu quadro.' },
+  { icon: MapPinned, title: 'Entregador no mapa', text: 'Veja onde cada motoboy está e as paradas que faltam, atualizado a cada 2 minutos enquanto a rota está aberta no celular dele.' },
 ];
 
 /** Ilustração (só visual): arte de stories gerada pelo Divulgar + cupom aplicado na sacola. */

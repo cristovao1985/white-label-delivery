@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsLatitude, IsLongitude, IsUUID } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsLatitude, IsLongitude, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import { limiter } from '../common/rate-limit';
@@ -9,6 +9,8 @@ import { RoutingService } from './routing.service';
 
 const Uuid = new ParseUUIDPipe();
 const publicLimit = limiter(120, 10 * 60 * 1000);
+/** posição do entregador: a página manda a cada 2 min; folga para reabrir e trocar de rede */
+const positionLimit = limiter(60, 10 * 60 * 1000);
 
 class RoutePlanDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @IsUUID('all', { each: true }) orderIds: string[];
@@ -17,6 +19,13 @@ class RoutePlanDto {
 class LocationDto {
   @IsLatitude() latitude: number;
   @IsLongitude() longitude: number;
+}
+
+class CourierPositionDto {
+  @IsLatitude() latitude: number;
+  @IsLongitude() longitude: number;
+  /** precisão do GPS em metros (o celular informa) */
+  @IsOptional() @IsNumber() @Min(0) @Max(100_000) accuracy?: number;
 }
 
 @Controller()
@@ -73,6 +82,14 @@ export class PublicRoutingController {
   start(@Param('token') token: string, @Ip() ip: string) {
     publicLimit(ip);
     return this.routing.startFromLink(token);
+  }
+
+  /** Posição do entregador durante a rota (a cada 2 min, só com a página da rota aberta). */
+  @Post('link/:token/position')
+  @HttpCode(200)
+  position(@Param('token') token: string, @Body() dto: CourierPositionDto, @Ip() ip: string) {
+    positionLimit(ip);
+    return this.routing.savePosition(token, dto.latitude, dto.longitude, dto.accuracy);
   }
 
   @Post('link/:token/orders/:orderId/delivered')

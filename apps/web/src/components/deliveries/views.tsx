@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bike, Check, MessageCircle, Printer } from '@/components/icons';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
-import { VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
+import { POSITION_STALE_MIN, VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
 import { PAYMENT_LABEL, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
 import { getRouteLink } from '@/lib/routes';
 import { whatsappLink } from '@/lib/whatsapp';
@@ -13,6 +13,7 @@ import { printRoute } from './print-route';
 import { routeWhatsAppUrl } from './dispatch-modal';
 import { OrganizeRouteModal } from './organize-route-modal';
 import { useStoreScope } from '@/lib/permissions';
+import { CouriersMap, seenLabel } from './couriers-map';
 
 // ====================================================================== agora
 
@@ -55,6 +56,7 @@ export function NowView({ storeId }: { storeId: string }) {
 
   const onRoute = data.couriers.filter((c) => c.status === 'on_route');
   const free = data.couriers.filter((c) => c.status === 'available');
+  const hasRoutes = onRoute.length > 0 || data.unassignedRoutes.length > 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -63,6 +65,17 @@ export function NowView({ storeId }: { storeId: string }) {
         <Badge tone="amber">{onRoute.length} em rota</Badge>
         <Badge>{data.couriers.reduce((n, c) => n + c.today.deliveries, 0)} entrega(s) hoje</Badge>
       </div>
+      {hasRoutes && (
+        <Card>
+          <div className="flex flex-col gap-2">
+            <CouriersMap data={data} now={now} />
+            <p className="text-xs text-zinc-500">
+              🛵 verde: posição recebida nos últimos {POSITION_STALE_MIN} min · cinza: sem sinal (tela bloqueada ou página da rota fechada). O entregador
+              compartilha pela página da rota, a cada 2 minutos.
+            </p>
+          </div>
+        </Card>
+      )}
       <div className="grid gap-3 lg:grid-cols-2">
         {[...onRoute, ...free].map((c) => {
           const phone = c.phone.replace(/\D/g, '');
@@ -93,6 +106,7 @@ export function NowView({ storeId }: { storeId: string }) {
                 {c.routes.map((r) => (
                   <div key={r.deliveryId} className="flex flex-col gap-1.5">
                     <RouteStatus route={r} now={now} onChanged={load} />
+                    <PositionLine route={r} now={now} />
                     <RouteStops route={r} />
                   </div>
                 ))}
@@ -112,6 +126,7 @@ export function NowView({ storeId }: { storeId: string }) {
             {data.unassignedRoutes.map((r) => (
               <div key={r.deliveryId} className="flex flex-col gap-2">
                 <RouteStatus route={r} now={now} onChanged={load} />
+                <PositionLine route={r} now={now} />
                 <RouteStops route={r} />
                 <RouteActions routes={[r]} onOrganize={() => setOrganizing({ courierId: null, deliveryId: r.deliveryId })} />
               </div>
@@ -132,6 +147,22 @@ export function NowView({ storeId }: { storeId: string }) {
         />
       )}
     </div>
+  );
+}
+
+/** Onde está o entregador: atualizado há X min, sem sinal, ou não compartilhando. */
+function PositionLine({ route, now }: { route: Route; now: number }) {
+  if (!route.started) return null;
+  const p = route.position;
+  if (!p) return <p className="text-xs text-zinc-500">📍 Localização: o entregador não está compartilhando (abre na página da rota).</p>;
+  const stale = minutesSince(p.seenAt, now) >= POSITION_STALE_MIN;
+  return (
+    <p className={`text-xs ${stale ? 'text-amber-700' : 'text-emerald-700'}`}>
+      📍 {stale ? 'Sem sinal: última posição' : 'Localização atualizada'} {seenLabel(p.seenAt, now)} ·{' '}
+      <a href={`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`} target="_blank" rel="noreferrer" className="underline">
+        abrir no Google Maps
+      </a>
+    </p>
   );
 }
 
