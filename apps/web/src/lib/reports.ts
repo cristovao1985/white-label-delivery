@@ -26,7 +26,8 @@ export interface SalesReport {
   days: (SalesMetrics & { day: string })[];
   totals: SalesMetrics & { avgTicketCents: number };
   previous: SalesMetrics & { avgTicketCents: number; from: string; to: string };
-  byChannel: (SalesMetrics & { channel: OrderChannel })[];
+  /** source: de qual link veio o pedido do catálogo (instagram, facebook…) */
+  byChannel: (SalesMetrics & { channel: OrderChannel; source: string | null })[];
   byType: (SalesMetrics & { type: 'delivery' | 'pickup' | 'dine_in' })[];
   /** 24 posições, hora do relógio da loja */
   byHour: (SalesMetrics & { hour: number })[];

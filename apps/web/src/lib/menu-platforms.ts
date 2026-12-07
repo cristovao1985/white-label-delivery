@@ -2,7 +2,7 @@ import type { SheetRow } from './menu-sheet';
 
 /**
  * Cardápio exportado de outras plataformas (o JSON do cardápio digital) → o formato da importação.
- * Suportados: Sisfood, Anota AI, lista de itens com complementos (menu_items/addon_groups)
+ * Suportados: Sisfood, Anota AI, Cardápio Web (lista de categorias com itens e add_ons), lista de itens com complementos (menu_items/addon_groups)
  * e, como último recurso, qualquer lista simples de produtos com nome e preço. O resultado passa pela mesma conferência da planilha antes de gravar.
  */
 
@@ -10,7 +10,15 @@ export interface ImportGroup {
   name: string;
   minSelect: number;
   maxSelect: number;
-  options: { name: string; description?: string; priceCents: number; isAvailable?: boolean; sizePrices?: { size: string; priceCents: number }[] }[];
+  options: {
+    name: string;
+    description?: string;
+    priceCents: number;
+    isAvailable?: boolean;
+    /** quantas vezes a mesma opção pode ser escolhida (ex.: 2× bacon) */
+    maxQuantity?: number;
+    sizePrices?: { size: string; priceCents: number }[];
+  }[];
 }
 
 export interface PlatformImport {
@@ -50,6 +58,9 @@ export function readPlatformJson(raw: string): PlatformImport {
   }
   if (json?.menu?.products && json?.company) return fromSisfood(json);
   if (json?.data?.menu?.menu && json?.data?.establishment) return fromAnotaAi(json.data);
+  // lista de categorias com os produtos dentro (Cardápio Web e parecidos)
+  const cats = Array.isArray(json) ? json : Array.isArray(json?.categories) ? json.categories : null;
+  if (cats?.length && cats.every((c: any) => c && typeof c.name === 'string' && Array.isArray(c.items))) return fromCategoryList(cats);
   const list = findItemList(json);
   if (list?.some((it) => Array.isArray(it?.menu_item_addons) || typeof it?.categories?.slug === 'string')) return fromMenuItems(list);
   if (list) return fromGenericList(list);
@@ -360,4 +371,90 @@ function fromGenericList(list: any[]): PlatformImport {
     });
   }
   return { platform: 'lista de produtos', rows: dedupe(rows, notes), groups: [], categoryGroups: [], neighborhoods: [], notes };
+}
+
+// ------------------------------------------------- Cardápio Web (categorias com itens)
+
+/** "Delicie-se com o *PS Classic*" → sem os asteriscos de negrito do WhatsApp */
+const plain = (v: unknown, max: number) => text(v, max).replace(/\*([^*\n]+)\*/g, '$1');
+const byPosition = (a: any, b: any) => (Number(a?.position) || 0) - (Number(b?.position) || 0);
+
+/**
+ * Lista de categorias, cada uma com seus itens; complementos em add_ons → subitems
+ * (Cardápio Web). SINGLE = escolhe 1, MULTIPLE = várias sem repetir, SUMMABLE = pode repetir a opção.
+ */
+function fromCategoryList(cats: any[]): PlatformImport {
+  const notes: string[] = [];
+  const rows: SheetRow[] = [];
+  const groups = new Map<string, ImportGroup>();
+  const usedNames = new Set<string>();
+  let line = 1;
+  let missing = 0;
+  let hiddenCats = 0;
+  let combos = 0;
+
+  for (const c of [...cats].sort(byPosition)) {
+    const category = tidy(c.name, 80) || 'Outros';
+    const catActive = !c.status || c.status === 'ACTIVE';
+    if (!catActive) hiddenCats++;
+    for (const it of [...(c.items ?? [])].sort(byPosition)) {
+      const name = tidy(it.name, 120);
+      const price = cents(it.price);
+      if (!name || price == null) continue;
+      if (it.combo_steps?.length) combos++;
+      const promo = it.promotional_price_active ? cents(it.promotional_price) : null;
+
+      const itemGroups: string[] = [];
+      for (const a of [...(it.add_ons ?? [])].sort(byPosition)) {
+        if (a?.status && a.status !== 'ACTIVE') continue;
+        const id = String(a.id ?? a.name);
+        let g = groups.get(id);
+        if (!g) {
+          const label = tidy(a.name, 80) || 'Complementos';
+          let gname = label;
+          if (usedNames.has(gname.toLowerCase())) gname = `${label} (${category})`.slice(0, 80);
+          for (let i = 2; usedNames.has(gname.toLowerCase()); i++) gname = `${label} ${i}`;
+          usedNames.add(gname.toLowerCase());
+          const max = Math.min(99, Math.max(1, a.choice_type === 'SINGLE' ? 1 : Number(a.maximum_quantity) || 1));
+          g = { name: gname, minSelect: Math.min(max, Math.max(0, Number(a.minimum_quantity) || 0)), maxSelect: max, options: [] };
+          groups.set(id, g);
+          for (const o of [...(a.subitems ?? [])].sort(byPosition)) {
+            const oname = tidy(o.name, 120);
+            if (!oname || g.options.some((x) => x.name.toLowerCase() === oname.toLowerCase())) continue;
+            // SUMMABLE: a mesma opção pode vir mais de uma vez (até o limite dela ou do grupo)
+            const repeat = a.choice_type === 'SUMMABLE' ? Math.min(max, Math.max(1, Number(o.max_quantity) || max)) : 1;
+            g.options.push({
+              name: oname,
+              description: plain(o.description, 300) || undefined,
+              priceCents: cents(o.price) ?? 0,
+              isAvailable: !o.status || o.status === 'ACTIVE',
+              ...(repeat > 1 ? { maxQuantity: repeat } : {}),
+            });
+          }
+        }
+        if (g.options.length && !itemGroups.includes(g.name)) itemGroups.push(g.name);
+      }
+
+      const available = !it.status || it.status === 'ACTIVE';
+      if (!available) missing++;
+      rows.push({
+        line: ++line,
+        category,
+        name,
+        description: plain(it.description, 1000),
+        priceCents: price,
+        promoPriceCents: promo != null && promo < price ? promo : null,
+        sku: text(it.custom_code, 60) || undefined,
+        imageUrl: httpsUrl(it.image_url),
+        isAvailable: available,
+        ...(catActive ? {} : { showInCatalog: false }),
+        ...(tidy(it.badge, 20) ? { badge: tidy(it.badge, 20) } : {}),
+        ...(itemGroups.length ? { optionGroups: itemGroups.slice(0, 30) } : {}),
+      });
+    }
+  }
+  if (missing) notes.push(`${missing} produto(s) estavam em falta na outra plataforma e entram como esgotados.`);
+  if (hiddenCats) notes.push(`${hiddenCats} categoria(s) estavam desativadas: os produtos delas entram fora do catálogo.`);
+  if (combos) notes.push('Combos montados em etapas não têm as etapas importadas: confira os complementos deles no Cardápio.');
+  return { platform: 'Cardápio Web', rows: dedupe(rows, notes), groups: [...groups.values()], categoryGroups: [], neighborhoods: [], notes };
 }

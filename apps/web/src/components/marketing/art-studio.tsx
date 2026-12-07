@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, Share2 } from 'lucide-react';
+import { Check, Copy, Download, Link2, Share2 } from 'lucide-react';
 import { Alert, Button, Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
 import { api, auth, centsToInput, parseBRL, type Branding, type Menu, type Product, type StoreSummary } from '@/lib/api';
 import { ART_SIZE, ART_TEMPLATES, brl, type ArtFormat, type ArtRequest, type ArtTemplate } from '@/lib/art';
 import type { CouponType } from '@/lib/coupons';
+import { SOURCES, withSource } from '@/lib/order-source';
 
 interface CouponLite {
   id: string;
@@ -93,6 +94,8 @@ export function ArtStudio() {
   const [couponId, setCouponId] = useState('');
   const [f, setF] = useState<Fields>(EMPTY);
   const [showQr, setShowQr] = useState(true);
+  /** onde a arte vai ser postada: o link e o QR saem marcados (?origem=instagram) */
+  const [source, setSource] = useState<string>('instagram');
   const [preview, setPreview] = useState<{ url: string; blob: Blob } | null>(null);
   const [loadingArt, setLoadingArt] = useState(false);
   const [error, setError] = useState('');
@@ -126,7 +129,8 @@ export function ArtStudio() {
 
   const products = useMemo(() => (menu?.categories ?? []).flatMap((c) => c.products.filter((p) => p.showInCatalog).map((p) => ({ ...p, category: c.name }))), [menu]);
   const store = stores.find((s) => s.id === storeId);
-  const link = branding?.slug && store && typeof window !== 'undefined' ? `${window.location.origin}/c/${branding.slug}/${store.slug}` : '';
+  const baseLink = branding?.slug && store && typeof window !== 'undefined' ? `${window.location.origin}/c/${branding.slug}/${store.slug}` : '';
+  const link = withSource(baseLink, source || undefined);
   const needsProduct = template === 'produto' || template === 'promocao';
 
   function choose(t: ArtTemplate, pid = productId, cid = couponId) {
@@ -225,6 +229,8 @@ export function ArtStudio() {
 
       {error && <Alert>{error}</Alert>}
 
+      {baseLink && <SourceLinks base={baseLink} />}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         {/* ------------------------------------------------ controles */}
         <div className="flex flex-col gap-5">
@@ -250,6 +256,16 @@ export function ArtStudio() {
                     {ART_SIZE[k].label} · {ART_SIZE[k].hint}
                   </option>
                 ))}
+              </Select>
+            </Field>
+            <Field label="Onde vai postar" hint="O link e o QR saem marcados: o pedido chega com a rede de origem">
+              <Select value={source} onChange={(e) => setSource(e.target.value)}>
+                {SOURCES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+                <option value="">Sem marcação</option>
               </Select>
             </Field>
             {stores.length > 1 && (
@@ -408,5 +424,51 @@ export function ArtStudio() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Links do cardápio marcados por rede: na bio do Instagram, no Facebook, no Google… o relatório mostra quanto cada um vende. */
+function SourceLinks({ base }: { base: string }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState('');
+  function copy(id: string, url: string) {
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(id);
+      setTimeout(() => setCopied((c) => (c === id ? '' : c)), 2000);
+    });
+  }
+  return (
+    <section className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-contrast">
+          <Link2 aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Links do cardápio por rede</span>
+          <span className="block text-sm text-zinc-500">Use um link em cada lugar e veja em Relatórios quanto cada rede vende.</span>
+        </span>
+        <span className="shrink-0 text-sm font-medium text-brand">{open ? 'Fechar' : 'Ver links'}</span>
+      </button>
+      {open && (
+        <ul className="mt-4 divide-y divide-zinc-100 border-t border-zinc-100">
+          {SOURCES.map((s) => {
+            const url = withSource(base, s.id);
+            return (
+              <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                <span className="w-32 shrink-0">
+                  <span className="block text-sm font-medium">{s.label}</span>
+                  <span className="block text-xs text-zinc-500">{s.hint}</span>
+                </span>
+                <code className="min-w-0 flex-1 truncate rounded-lg bg-zinc-50 px-2 py-1.5 text-xs text-zinc-700 ring-1 ring-zinc-200">{url}</code>
+                <Button variant="ghost" className="shrink-0 py-1 text-xs" onClick={() => copy(s.id, url)}>
+                  {copied === s.id ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Copy aria-hidden className="h-3.5 w-3.5" />}
+                  {copied === s.id ? 'Copiado!' : 'Copiar'}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -20,7 +20,7 @@ const MODES: { id: Mode; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'pickup', label: 'Retirada', hint: 'cliente busca', icon: <OrderTypeIcon type="pickup" /> },
   { id: 'delivery', label: 'Entrega', hint: 'levar no endereço', icon: <OrderTypeIcon type="delivery" /> },
 ];
-const MANUAL_CHANNELS: OrderChannel[] = ['counter', 'phone', 'whatsapp', 'ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'];
+const MANUAL_CHANNELS: OrderChannel[] = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'];
 const MARKETPLACES: OrderChannel[] = ['ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'];
 const PAYMENTS: Payment[] = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online'];
 

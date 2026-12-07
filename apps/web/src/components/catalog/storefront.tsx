@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LayoutGrid, Search, TicketPercent } from 'lucide-react';
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
+import { rememberSource } from '@/lib/order-source';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
@@ -35,6 +36,9 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const navRef = useRef<HTMLElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const catKey = categories.map((c) => c.id).join(',');
+
+  // veio de um link marcado (?origem=instagram): guarda para o pedido
+  useEffect(() => rememberSource(tenantKey), [tenantKey]);
 
   // marca a categoria visível e mantém o botão dela à vista na faixa
   useEffect(() => {

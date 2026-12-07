@@ -121,7 +121,13 @@ export class MenuImportService {
       let sort = Math.max(-1, ...existing.map((o) => o.sortOrder)) + 1;
       const withSizes: { optionId: string; sizePrices: { size: string; priceCents: number }[] }[] = [];
       for (const o of g.options) {
-        const values = { name: o.name.trim(), description: o.description?.trim() || null, priceCents: o.priceCents, isAvailable: o.isAvailable ?? true };
+        const values = {
+          name: o.name.trim(),
+          description: o.description?.trim() || null,
+          priceCents: o.priceCents,
+          isAvailable: o.isAvailable ?? true,
+          ...(o.maxQuantity ? { maxQuantity: o.maxQuantity } : {}),
+        };
         let optionId = optByName.get(key(o.name));
         if (optionId) await trx.updateTable('options').set(values).where('id', '=', optionId).execute();
         else {

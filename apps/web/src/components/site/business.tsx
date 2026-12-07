@@ -42,7 +42,7 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   {
     icon: FileUp,
     title: 'Traga o cardápio que você já tem',
-    text: 'Importe do Anota AI, do Sisfood, de um arquivo JSON ou de uma planilha do Excel: produtos, fotos, complementos e bairros sem digitar de novo.',
+    text: 'Importe do Cardápio Web, do Anota AI, do Sisfood, de um arquivo JSON ou de uma planilha do Excel: produtos, fotos, complementos e bairros sem digitar de novo.',
     badge: 'Novo',
   },
   {

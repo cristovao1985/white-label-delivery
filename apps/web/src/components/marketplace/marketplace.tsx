@@ -2,13 +2,38 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bike, Clock, MapPin, Search, ShoppingBag, Store, X } from 'lucide-react';
+import {
+  Bike,
+  Clock,
+  CookingPot,
+  CupSoda,
+  Fish,
+  Hamburger,
+  IceCreamBowl,
+  MapPin,
+  Pizza,
+  Sandwich,
+  Search,
+  ShoppingBag,
+  Store,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { formatBRL } from '@/lib/api';
 import { InstallBanner } from '@/components/install-app';
 import { fetchCities, fetchStores, savedCity, storeHref, type MarketplaceCity, type MarketplaceStore } from '@/lib/marketplace';
 import { PLATFORM_NAME } from '@/lib/platform';
 
-const SUGGESTIONS = ['Pizza', 'Hambúrguer', 'Açaí', 'Lanche', 'Japonês', 'Marmita', 'Bebidas'];
+/** atalhos da busca: o texto vai para a busca; o ícone ajuda a achar sem ler */
+const SUGGESTIONS: { label: string; icon: LucideIcon }[] = [
+  { label: 'Pizza', icon: Pizza },
+  { label: 'Hambúrguer', icon: Hamburger },
+  { label: 'Açaí', icon: IceCreamBowl },
+  { label: 'Lanche', icon: Sandwich },
+  { label: 'Japonês', icon: Fish },
+  { label: 'Marmita', icon: CookingPot },
+  { label: 'Bebidas', icon: CupSoda },
+];
 
 type City = { city: string; state: string };
 
@@ -316,14 +341,21 @@ export function Marketplace() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            {SUGGESTIONS.map((s) => (
+            {SUGGESTIONS.map(({ label, icon: Icon }) => (
               <button
-                key={s}
-                onClick={() => setQuery(s)}
+                key={label}
+                onClick={() => setQuery(label)}
                 disabled={!city}
-                className={`rounded-full px-3 py-1.5 text-sm ring-1 ${query === s ? 'bg-brand text-brand-contrast ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50'}`}
+                className={`group flex items-center gap-1.5 rounded-full py-1.5 pl-2.5 pr-3 text-sm ring-1 transition ${
+                  query === label ? 'bg-brand text-brand-contrast ring-brand' : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50 hover:ring-zinc-300'
+                }`}
               >
-                {s}
+                <Icon
+                  aria-hidden
+                  strokeWidth={1.75}
+                  className={`h-4 w-4 shrink-0 ${query === label ? '' : 'text-zinc-500 group-hover:text-brand group-disabled:group-hover:text-zinc-500'}`}
+                />
+                {label}
               </button>
             ))}
           </div>

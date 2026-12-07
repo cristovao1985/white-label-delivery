@@ -488,6 +488,7 @@ export class CatalogService {
           storeId: store.id,
           number,
           channel: 'catalog',
+          source: dto.source ?? null,
           type: dto.type,
           customerId: customer.id,
           customerName: dto.customer.name.trim(),

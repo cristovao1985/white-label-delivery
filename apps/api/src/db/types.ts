@@ -39,7 +39,7 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
-export type OrderChannel = "aiqfome" | "catalog" | "counter" | "ifood" | "ninety_nine_food" | "other" | "phone" | "rappi" | "whatsapp";
+export type OrderChannel = "aiqfome" | "catalog" | "counter" | "facebook" | "ifood" | "instagram" | "ninety_nine_food" | "other" | "phone" | "rappi" | "whatsapp";
 
 export type OrderStatus = "cancelled" | "completed" | "dispatch" | "placed" | "preparing";
 
@@ -348,6 +348,7 @@ export interface Orders {
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
   scheduledFor: Timestamp | null;
+  source: string | null;
   status: Generated<OrderStatus>;
   storeId: string;
   subtotalCents: Generated<number>;

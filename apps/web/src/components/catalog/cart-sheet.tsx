@@ -15,6 +15,7 @@ import { Sheet } from './sheet';
 import { LoyaltyCheckout } from './loyalty';
 import { SchedulePicker } from './schedule-picker';
 import { Upsell, pickSuggestions } from './upsell';
+import { currentSource } from '@/lib/order-source';
 
 type OrderType = 'delivery' | 'pickup' | 'dine_in';
 type Step = 'cart' | 'dados' | 'entrega' | 'pagamento';
@@ -212,6 +213,7 @@ export function CartSheet({
         ...(coupon && !couponIssue ? { couponCode: coupon.code } : {}),
         ...(rewardOn ? { useLoyaltyReward: true } : {}),
         ...(when === 'later' && slot.at ? { scheduledFor: slot.at } : {}),
+        ...(currentSource(tenantKey) ? { source: currentSource(tenantKey) } : {}),
         expectedTotalCents: total,
       };
       const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/stores/${store.slug}/orders`, {

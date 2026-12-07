@@ -105,7 +105,8 @@ export class ReportsService {
 
       const [byDay, byChannel, byType, previous, byHour, byWeekday, topItems, topFlavors] = await Promise.all([
         base().select([day.as('day'), ...metrics]).where(inRange(start, end)).groupBy(sql`1`).execute(),
-        base().select(['o.channel', ...metrics]).where(inRange(start, end)).groupBy('o.channel').execute(),
+        // origem + de qual link veio (catálogo pelo Instagram, pelo Facebook…)
+        base().select(['o.channel', 'o.source', ...metrics]).where(inRange(start, end)).groupBy(['o.channel', 'o.source']).execute(),
         base().select(['o.type', ...metrics]).where(inRange(start, end)).groupBy('o.type').execute(),
         base().select([...metrics]).where(inRange(prevStart, prevEnd)).executeTakeFirstOrThrow(),
         base().select([hour.as('hour'), ...metrics]).where(inRange(start, end)).groupBy(sql`1`).execute(),

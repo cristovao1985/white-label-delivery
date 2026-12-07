@@ -166,6 +166,8 @@ export class ImportOptionDto {
   @IsOptional() @IsString() @MaxLength(300) description?: string;
   @IsInt() @Min(0) @Max(100_000_000) priceCents: number;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
+  /** quantas vezes o cliente pode escolher a mesma opção (ex.: 2× bacon); ausente = 1 */
+  @IsOptional() @IsInt() @Min(1) @Max(99) maxQuantity?: number;
   /** preço da opção em cada tamanho (borda R$ 8 na média, R$ 12 na grande) */
   @IsOptional() @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ImportSizePriceDto) sizePrices?: ImportSizePriceDto[];
 }

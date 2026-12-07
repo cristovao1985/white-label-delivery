@@ -3,7 +3,7 @@
 import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { CalendarClock, Gift } from 'lucide-react';
-import { CHANNEL, NEXT, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
+import { CHANNEL, NEXT, channelLabel, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -67,7 +67,7 @@ export function OrderCard({
         <header className="flex items-center gap-2">
           <span className="text-base font-semibold">#{order.number}</span>
           <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${channel.className}`}>
-            {channel.label}
+            {channelLabel(order)}
             {order.externalDisplayId ? ` ${order.externalDisplayId}` : ''}
           </span>
           {scheduledAhead ? (

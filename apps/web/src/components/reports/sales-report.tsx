@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Card, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
-import { CHANNEL, TYPE_LABEL } from '@/lib/orders';
+import { TYPE_LABEL, channelLabel } from '@/lib/orders';
 import { addDays, change, shortDay, type SalesMetrics, type SalesReport } from '@/lib/reports';
 import { SalesChart, type ChartMetric } from './sales-chart';
 import { PeakSection } from './peak-charts';
@@ -175,7 +175,7 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
           </Card>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Breakdown title="Por origem" rows={report.byChannel} label={(r) => CHANNEL[r.channel]?.label ?? r.channel} total={t.revenueCents} />
+            <Breakdown title="Por origem" rows={report.byChannel} label={(r) => channelLabel(r)} total={t.revenueCents} />
             <Breakdown title="Por tipo" rows={report.byType} label={(r) => TYPE_LABEL[r.type]} total={t.revenueCents} />
           </div>
           <PeakSection report={report} />

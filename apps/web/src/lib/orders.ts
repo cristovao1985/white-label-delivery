@@ -3,7 +3,20 @@
 import { auth } from './api';
 
 export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
-export type OrderChannel = 'catalog' | 'counter' | 'phone' | 'whatsapp' | 'ifood' | 'ninety_nine_food' | 'rappi' | 'aiqfome' | 'other';
+import { sourceLabel } from './order-source';
+
+export type OrderChannel =
+  | 'catalog'
+  | 'counter'
+  | 'phone'
+  | 'whatsapp'
+  | 'instagram'
+  | 'facebook'
+  | 'ifood'
+  | 'ninety_nine_food'
+  | 'rappi'
+  | 'aiqfome'
+  | 'other';
 
 export interface BoardOrder {
   id: string;
@@ -47,6 +60,8 @@ export interface BoardOrder {
   scheduledFor?: string | null;
   /** usou o prêmio do cartão fidelidade (valor em discountCents) */
   loyaltyReward?: boolean;
+  /** pedido do catálogo: de qual link o cliente veio (instagram, facebook…) */
+  source?: string | null;
   /** entregador da rota (null = ainda não saiu ou não é entrega) */
   courierName: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */
@@ -109,12 +124,18 @@ export const CHANNEL: Record<OrderChannel, { label: string; className: string }>
   counter: { label: 'Balcão', className: 'bg-zinc-200 text-zinc-700' },
   phone: { label: 'Telefone', className: 'bg-sky-100 text-sky-800' },
   whatsapp: { label: 'WhatsApp', className: 'bg-emerald-100 text-emerald-800' },
+  instagram: { label: 'Instagram', className: 'bg-pink-100 text-pink-800' },
+  facebook: { label: 'Facebook', className: 'bg-blue-100 text-blue-800' },
   ifood: { label: 'iFood', className: 'bg-red-600 text-white' },
   ninety_nine_food: { label: '99Food', className: 'bg-yellow-400 text-zinc-900' },
   rappi: { label: 'Rappi', className: 'bg-orange-500 text-white' },
   aiqfome: { label: 'aiqfome', className: 'bg-purple-600 text-white' },
   other: { label: 'Outro', className: 'bg-zinc-200 text-zinc-700' },
 };
+
+/** "Catálogo · Instagram" quando o pedido do catálogo veio de um link marcado */
+export const channelLabel = (o: { channel: OrderChannel; source?: string | null }) =>
+  `${CHANNEL[o.channel]?.label ?? o.channel}${o.source ? ` · ${sourceLabel(o.source)}` : ''}`;
 
 export const TYPE_LABEL = { delivery: 'Entrega', pickup: 'Retirada', dine_in: 'No local' } as const;
 

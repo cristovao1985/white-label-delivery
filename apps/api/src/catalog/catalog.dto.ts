@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -78,6 +78,14 @@ export class PlaceOrderDto {
   @IsOptional() @IsISO8601() scheduledFor?: string;
   /** Usar o prêmio do cartão fidelidade (conferido aqui pelo telefone) */
   @IsOptional() @IsBoolean() useLoyaltyReward?: boolean;
+  /** De qual link o cliente veio (?origem=instagram); inválido ou vazio = sem marcação */
+  @IsOptional()
+  @Transform(({ value }) => {
+    const v = typeof value === 'string' ? value.trim().toLowerCase().slice(0, 30) : '';
+    return /^[a-z0-9_-]+$/.test(v) ? v : undefined;
+  })
+  @IsString()
+  source?: string;
 }
 
 export class SlotsQueryDto {

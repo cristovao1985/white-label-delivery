@@ -23,7 +23,7 @@ const FAQ = [
     q: 'Como o motoboy sabe a ordem das entregas?',
     a: 'O sistema monta a ordem mais curta saindo da loja, e você pode mudar quem recebe primeiro. A rota sai impressa e numerada (com endereço, telefone, valor a cobrar e troco) e também vai pelo WhatsApp, com o mapa de cada parada e o botão "Entreguei".',
   },
-  { q: 'Já uso Anota AI ou Sisfood. Preciso cadastrar tudo de novo?', a: 'Não. Você exporta o cardápio de lá e importa aqui: produtos, fotos, preços, complementos e, quando o arquivo traz, os bairros com a taxa. Também dá para importar uma planilha do Excel.' },
+  { q: 'Já uso Cardápio Web, Anota AI ou Sisfood. Preciso cadastrar tudo de novo?', a: 'Não. Você exporta o cardápio de lá e importa aqui: produtos, fotos, preços, complementos e, quando o arquivo traz, os bairros com a taxa. Também dá para importar uma planilha do Excel.' },
   { q: 'Dá para aceitar encomendas para outro dia?', a: 'Sim. Ligando o pedido agendado na loja, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. O pedido chega na hora com o horário marcado.' },
   { q: 'Como faço o cliente voltar a pedir?', a: 'Com o cartão fidelidade (a cada tantos pedidos, um desconto), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },
   { q: 'Tenho mais de uma loja. Atende?', a: 'Sim. Cada loja tem endereço, horários, bairros de entrega e cardápio próprios, tudo numa conta só. Cada pessoa da equipe vê só as lojas em que trabalha.' },

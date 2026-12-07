@@ -154,10 +154,10 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
-        title: 'Importar o cardápio (planilha, Anota AI, Sisfood e outros)',
+        title: 'Importar o cardápio (planilha, Cardápio Web, Anota AI, Sisfood e outros)',
         steps: [
           'Em Cardápio, toque em **Importar / exportar planilha**.',
-          'Envie a planilha no nosso modelo (CSV do Excel) ou o arquivo .json do cardápio de outra plataforma: Anota AI, Sisfood ou outro cardápio digital com nome e preço dos produtos.',
+          'Envie a planilha no nosso modelo (CSV do Excel) ou o arquivo .json do cardápio de outra plataforma: Cardápio Web, Anota AI, Sisfood ou outro cardápio digital com nome e preço dos produtos.',
           'Confira o resumo: quantos produtos, categorias e complementos entram, e os avisos (ex.: produto repetido no arquivo).',
           'Toque em **Importar**. Produto com o mesmo nome na mesma categoria é atualizado. Nada é apagado.',
         ],
@@ -187,7 +187,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Lançar um pedido (telefone, WhatsApp, balcão, mesa, iFood…)',
         steps: [
           'Toque em **+ Novo pedido** e escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
-          'Escolha a origem. Para pedidos de outros apps (iFood, 99Food, Rappi, aiqfome), informe o código: entram como pagos.',
+          'Escolha a origem (balcão, telefone, WhatsApp, Instagram, Facebook…). Para pedidos de outros apps (iFood, 99Food, Rappi, aiqfome), informe o código: entram como pagos.',
           'Adicione os itens. No painel dá para vender com a loja fechada, item esgotado, bairro fora da lista, mudar a taxa e dar desconto.',
         ],
       },
@@ -323,6 +323,17 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Baixar imagem** ou **Compartilhar** direto do celular, com a legenda pronta e o link do catálogo.',
         ],
       },
+      {
+        title: 'Saber de qual rede vêm os pedidos',
+        items: [
+          'Em **Divulgar → Links do cardápio por rede**, copie o link de cada lugar: Instagram (bio, posts e Stories), Facebook, WhatsApp, Google, TikTok e panfleto/QR.',
+          'Na arte, escolha **Onde vai postar**: o link da legenda e o QR já saem marcados com a rede.',
+          'O pedido feito por esse link chega como **Catálogo · Instagram** (ou a rede do link). Vale por 24 horas depois que o cliente abre o link.',
+          'Pedido que chegou no Direct do Instagram ou no Messenger e foi lançado no painel: escolha a origem **Instagram** ou **Facebook** em + Novo pedido.',
+          'Em **Relatórios → Por origem** aparece quanto cada rede vendeu.',
+        ],
+        tip: 'Troque o link da bio do Instagram pelo link marcado: em poucos dias você sabe quantos pedidos o Instagram traz.',
+      },
     ],
   },
   {
@@ -337,7 +348,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Vendas, horários de pico e mais vendidos',
         items: [
           'Faturamento ou pedidos por dia (7, 30, 90 dias ou mês atual), comparando com o período anterior.',
-          'Divisão por origem (catálogo, balcão, iFood…) e por tipo (entrega, retirada, no local).',
+          'Divisão por origem (catálogo, balcão, iFood, Instagram…) e por tipo (entrega, retirada, no local). Pedido do catálogo feito por link marcado aparece separado, ex.: Catálogo · Instagram.',
           'Horários de pico, média por dia da semana, mais vendidos e sabores mais pedidos.',
           'Se a loja fecha depois da meia-noite, o pedido da madrugada conta para a noite anterior.',
         ],

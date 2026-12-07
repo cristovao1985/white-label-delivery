@@ -87,6 +87,7 @@ const CARD_COLUMNS = [
   'o.updatedAt',
   'o.scheduledFor',
   'o.loyaltyReward',
+  'o.source',
 ] as const;
 
 @Injectable()
@@ -348,7 +349,7 @@ export class OrdersService {
       customerId = c.id;
     }
 
-    const isMarketplace = !['counter', 'phone', 'whatsapp'].includes(dto.channel);
+    const isMarketplace = !['counter', 'phone', 'whatsapp', 'instagram', 'facebook'].includes(dto.channel);
     return {
       items: cart.items,
       extraTimeMin,

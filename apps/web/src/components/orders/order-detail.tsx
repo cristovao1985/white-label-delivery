@@ -13,6 +13,7 @@ import {
   PAYMENT_LABEL,
   STATUS_LABEL,
   TYPE_LABEL,
+  channelLabel,
   clock,
   discountLabel,
   formatPhone,
@@ -132,7 +133,7 @@ export function OrderDetailModal({
     >
       <div className="flex flex-col gap-4 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CHANNEL[order.channel].className}`}>{CHANNEL[order.channel].label}</span>
+          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CHANNEL[order.channel].className}`}>{channelLabel(order)}</span>
           <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{STATUS_LABEL[order.status]}</span>
           <span className="flex items-center gap-1 text-zinc-700">
             <OrderTypeIcon type={order.type} />
@@ -387,7 +388,7 @@ export async function printOrder(o: BoardOrder, storeName: string, { courierQr =
     /* 44 mm: cada quadradinho com ~0,7 mm, lido sem esforço mesmo em impressora térmica */
     .qr { text-align: center; font-size: 11px } .qr img { display: block; width: 44mm; height: 44mm; margin: 0 auto 4px; image-rendering: pixelated }
   </style></head><body>
-  <h1>#${o.number}</h1><h2>${esc(storeName)} · ${esc(CHANNEL[o.channel].label)}<br>${new Date(o.placedAt).toLocaleString('pt-BR')}</h2>
+  <h1>#${o.number}</h1><h2>${esc(storeName)} · ${esc(channelLabel(o))}<br>${new Date(o.placedAt).toLocaleString('pt-BR')}</h2>
   <hr><div class="big">${esc(TYPE_LABEL[o.type])}</div>
   ${o.scheduledFor ? `<div class="big">AGENDADO: ${esc(scheduleLabel(o.scheduledFor))}</div>` : ''}
   <div>${esc(o.customerName)}${o.customerPhone ? ` · ${esc(formatPhone(o.customerPhone))}` : ''}</div><div>${addr}</div>

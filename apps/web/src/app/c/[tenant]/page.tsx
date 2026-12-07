@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { ActiveOrderBanner } from '@/components/catalog/my-orders';
 import { brandStyle, fetchPublic, type PublicTenant } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
+import { cleanSource, withSource } from '@/lib/order-source';
 
 export async function generateMetadata({ params }: PageProps<'/c/[tenant]'>): Promise<Metadata> {
   const { tenant } = await params;
@@ -14,14 +15,17 @@ export async function generateMetadata({ params }: PageProps<'/c/[tenant]'>): Pr
     : { title: 'Loja não encontrada' };
 }
 
-async function StoreList({ params }: { params: PageProps<'/c/[tenant]'>['params'] }) {
+async function StoreList({ params, searchParams }: { params: PageProps<'/c/[tenant]'>['params']; searchParams: PageProps<'/c/[tenant]'>['searchParams'] }) {
   const { tenant } = await params;
+  // link marcado (?origem=instagram): a marcação segue para o cardápio da unidade
+  const sp = await searchParams;
+  const origem = cleanSource(sp.origem ?? sp.utm_source);
   const data = await fetchPublic<PublicTenant>(`/${tenant}`);
   if (!data) notFound();
   const base = await catalogBase(tenant);
 
   // uma loja só: vai direto para o cardápio
-  if (data.stores.length === 1) redirect(`${base}/${data.stores[0].slug}`);
+  if (data.stores.length === 1) redirect(withSource(`${base}/${data.stores[0].slug}`, origem));
 
   const { branding } = data;
   return (
@@ -44,7 +48,7 @@ async function StoreList({ params }: { params: PageProps<'/c/[tenant]'>['params'
         </li>
         {data.stores.map((s) => (
           <li key={s.slug}>
-            <Link href={`${base}/${s.slug}`} className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-200 hover:ring-brand">
+            <Link href={withSource(`${base}/${s.slug}`, origem)} className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-200 hover:ring-brand">
               <div className="flex-1">
                 <div className="font-semibold">{s.name}</div>
                 <div className="text-sm text-zinc-500">
@@ -63,10 +67,10 @@ async function StoreList({ params }: { params: PageProps<'/c/[tenant]'>['params'
   );
 }
 
-export default function TenantPage({ params }: PageProps<'/c/[tenant]'>) {
+export default function TenantPage({ params, searchParams }: PageProps<'/c/[tenant]'>) {
   return (
     <Suspense fallback={<div className="p-10 text-center text-zinc-400">Carregando…</div>}>
-      <StoreList params={params} />
+      <StoreList params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
