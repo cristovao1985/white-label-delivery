@@ -16,6 +16,8 @@ export type Permission =
   | 'coupons'
   | 'marketing'
   | 'reports'
+  | 'cash'
+  | 'cash.manage'
   | 'stores'
   | 'branding'
   | 'team';
@@ -33,6 +35,9 @@ const RULES: Record<Permission, Role[]> = {
   coupons: MANAGERS,
   marketing: MANAGERS,
   reports: MANAGERS,
+  // caixa: atendente abre e lança sangria/reforço; totais, fechamento e consulta com o gerente
+  cash: STAFF,
+  'cash.manage': MANAGERS,
   stores: MANAGERS,
   branding: MANAGERS,
   team: ['owner'],
@@ -94,6 +99,7 @@ export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
   ['/painel/divulgar', 'marketing'],
   ['/painel/entregadores', 'deliveries'],
   ['/painel/relatorios', 'reports'],
+  ['/painel/caixa', 'cash'],
   ['/painel/lojas', 'stores'],
   ['/painel/marca', 'branding'],
   ['/painel/equipe', 'team'],

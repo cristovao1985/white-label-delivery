@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { BrandingModule } from './branding/branding.module';
+import { CashModule } from './cash/cash.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { DatabaseModule } from './db/database.module';
 import { HealthController } from './health.controller';
@@ -20,7 +21,7 @@ import { LoyaltyModule } from './loyalty/loyalty.module';
 import { StoresModule } from './stores/stores.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, CashModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule],
   controllers: [HealthController],
 })
 export class AppModule {}

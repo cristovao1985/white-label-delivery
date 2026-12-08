@@ -14,6 +14,7 @@ import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
 const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' },
+  { href: '/painel/caixa', label: 'Caixa', perm: 'cash' },
   { href: '/painel/cardapio', label: 'Cardápio', perm: 'menu' },
   { href: '/painel/cupons', label: 'Cupons e fidelidade', perm: 'coupons' },
   { href: '/painel/divulgar', label: 'Divulgar', perm: 'marketing' },

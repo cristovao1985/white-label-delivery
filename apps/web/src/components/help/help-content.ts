@@ -1,4 +1,4 @@
-import { BarChart3, ImageIcon, KeyRound, LayoutDashboard, Palette, Route, ShoppingBag, Store, TicketPercent, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BarChart3, Wallet, ImageIcon, KeyRound, LayoutDashboard, Palette, Route, ShoppingBag, Store, TicketPercent, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 /**
  * Conteúdo da central de ajuda do painel. Texto simples para a busca funcionar;
@@ -104,6 +104,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Localização**: use **Buscar pelo endereço**, cole o link do Google Maps da loja ou toque em **Usar minha localização** estando na loja. É o ponto de partida das rotas de entrega.',
           '**Operação**: entrega, retirada e consumo no local, tempos de preparo e entrega, pedido mínimo e a regra do meio a meio (pelo sabor mais caro ou pela média).',
           '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo.',
+          '**Ao receber o pedido**: marque **Pedido do cardápio (app) vai direto para preparo** para o pedido entrar em Em preparo sem o atendente aceitar (o agendado sempre espera). Para o que o atendente lança no painel, **Pedido lançado pelo atendente vai direto para preparo** define o padrão do Novo pedido.',
+          '**Número do pedido recomeça todo dia**: o primeiro pedido do dia é o #1, depois #2, #3… O dia vira às 5h da manhã, então o pedido de madrugada ainda conta no dia anterior. Desmarcado, a numeração segue sem parar.',
         ],
       },
       {
@@ -172,6 +174,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Envie a planilha no nosso modelo (CSV do Excel) ou o arquivo .json do cardápio de outra plataforma: Cardápio Web, Anota AI, Sisfood ou outro cardápio digital com nome e preço dos produtos.',
           'Confira o resumo: quantos produtos, categorias e complementos entram, e os avisos (ex.: produto repetido no arquivo).',
           'Toque em **Importar**. Produto com o mesmo nome na mesma categoria é atualizado. Nada é apagado.',
+          'As fotos que vieram como link de outro site são copiadas para o sistema logo depois (aparece o andamento). Assim continuam no cardápio mesmo se o outro site sair do ar.',
         ],
         tip: '**Baixar cardápio (CSV)** gera a planilha com tudo o que está cadastrado: serve para conferir preços no Excel ou copiar o cardápio para outra loja.',
       },
@@ -189,6 +192,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'O quadro de pedidos',
         items: [
           'Colunas **Pedido → Fazendo → Entrega → Concluído**. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
+          'Quer um quadro mais limpo? Em **Colunas**, escolha quais aparecem (ex.: só Pedido e Concluído). As outras ficam agrupadas acima do quadro com o total: toque para ver a lista, ou solte um card em cima para mover. A escolha vale para o aparelho.',
+          'Cada card mostra o ícone de onde veio o pedido: catálogo, balcão, WhatsApp, Instagram, iFood, 99Food, Quero Delivery…',
+          '**Buscar** (acima do quadro): digite o nome do cliente, a rua ou o bairro, o telefone, a plataforma (iFood, WhatsApp), a forma de pagamento (Pix, dinheiro), "mesa 12" ou o número do pedido (#123). Dá para juntar palavras, ex.: "flores pix". Esc limpa a busca.',
           'Pedido novo toca um som e aparece um aviso em qualquer tela do painel. Se o som não tocar, toque uma vez na tela (regra do navegador).',
           '**Manter tela ligada** (no topo do quadro) impede o celular ou tablet de bloquear com o painel aberto. Com a tela bloqueada, o som de pedido novo não toca. Ideal para o aparelho do balcão, no carregador.',
           'O card fica vermelho quando passa do horário prometido ao cliente.',
@@ -198,8 +204,12 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Lançar um pedido (telefone, WhatsApp, balcão, mesa, iFood…)',
         steps: [
-          'Toque em **+ Novo pedido** e escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
-          'Escolha a origem (balcão, telefone, WhatsApp, Instagram, Facebook…). Para pedidos de outros apps (iFood, 99Food, Rappi, aiqfome), informe o código: entram como pagos.',
+          'Toque em **+ Novo pedido**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
+          'Em Itens, toque em **+ Adicionar produtos**: abre uma janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. A busca procura em todo o cardápio. Toque nos produtos para adicionar e em **Concluir** para voltar.',
+          'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
+          'Digite o **WhatsApp do cliente**: se ele já pediu, aparecem o nome, quantos pedidos fez, quanto gastou e os endereços usados (toque para usar). Vale para pedidos do painel, do catálogo e dos apps.',
+          'Não sabe o número? Digite parte do **nome do cliente**: aparecem quem já pediu na loja com esse nome, com o WhatsApp e quantos pedidos fez. Toque no cliente certo e o painel preenche o resto.',
+          'Escolha a origem (balcão, telefone, WhatsApp, Instagram, Facebook…). Para pedidos de outros apps (iFood, 99Food, Quero Delivery, Rappi, aiqfome), informe o código: entram como pagos.',
           'Adicione os itens. No painel dá para vender com a loja fechada, item esgotado, bairro fora da lista, mudar a taxa e dar desconto.',
         ],
       },
@@ -208,7 +218,10 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'No detalhe do pedido, **Imprimir** sai no formato de impressora térmica (80 mm) ou comum.',
           'Pedido de entrega sai com um **QR para o entregador**: ele aponta a câmera e vê o endereço, a referência, o valor a cobrar e o troco, com botões para Google Maps, Waze, ligar e WhatsApp do cliente, e **Entreguei**.',
+          '**Impressão automática**: no quadro de pedidos do computador da cozinha, ligue **Impressão automática**. Cada pedido que entrar em **Em preparo** sai na impressora sozinho, sem ninguém clicar. Vale só para aquele aparelho e não repete o que já saiu.',
+          'Para sair direto, sem a janela de confirmação: abra o Chrome desse computador com a opção **--kiosk-printing** (no atalho do Chrome, em Propriedades → Destino, coloque --kiosk-printing no final) e deixe a impressora da cozinha como padrão.',
         ],
+        tip: 'Junto com "Pedido do cardápio vai direto para preparo" (Lojas → Dados → Operação), o pedido do app já sai impresso na cozinha assim que o cliente finaliza.',
       },
     ],
   },
@@ -278,8 +291,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Passe a **senha de primeiro acesso**: no primeiro login, a pessoa cria a própria senha.',
         ],
         items: [
-          '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, relatórios), menos cadastrar a equipe, que é só do dono.',
-          '**Atendente**: lança e movimenta pedidos e despacha as entregas, sem ver faturamento nem mudar configurações.',
+          '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, relatórios, fechamento e consulta do caixa), menos cadastrar a equipe, que é só do dono.',
+          '**Atendente**: lança e movimenta pedidos, despacha as entregas, abre o caixa e lança sangrias e reforços, sem ver faturamento, fechar o caixa nem mudar configurações.',
           '**Cozinha**: vê os pedidos e imprime a comanda.',
           'Quem acessa só algumas lojas não altera o que vale para a marca inteira (identidade visual e cartão fidelidade).',
           'Saiu da empresa? **Desative** o acesso: o histórico de pedidos continua.',
@@ -362,7 +375,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Vendas, horários de pico e mais vendidos',
         items: [
-          'Faturamento ou pedidos por dia (7, 30, 90 dias ou mês atual), comparando com o período anterior.',
+          'Faturamento ou pedidos por dia (7, 30, 90 dias, mês atual ou **Período**, com as datas De e Até que você escolher, até 1 ano), comparando com o período anterior de mesmo tamanho.',
           'Divisão por origem (catálogo, balcão, iFood, Instagram…) e por tipo (entrega, retirada, no local). Pedido do catálogo feito por link marcado aparece separado, ex.: Catálogo · Instagram.',
           'Horários de pico, média por dia da semana, mais vendidos e sabores mais pedidos.',
           'Se a loja fecha depois da meia-noite, o pedido da madrugada conta para a noite anterior.',
@@ -374,6 +387,47 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Depois que o pedido é concluído, o cliente pode dar de 1 a 5 estrelas e deixar um comentário (até 7 dias depois).',
           'Em **Relatórios → Avaliações dos clientes**: a nota média, quantas avaliações de cada nota e os comentários mais recentes.',
           'As avaliações são **anônimas**: aparecem sem nome, número do pedido e horário, só com o dia. Não existe página pública de avaliações, só a loja vê.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'caixa',
+    icon: Wallet,
+    title: 'Caixa',
+    where: 'Menu → Caixa',
+    href: '/painel/caixa',
+    intro: 'Abertura com o fundo de troco, sangrias e reforços durante o expediente e fechamento com a conferência do dinheiro. Entram no caixa os pedidos feitos com ele aberto.',
+    topics: [
+      {
+        title: 'Abrir o caixa',
+        steps: [
+          'Em **Caixa**, digite o **fundo de troco** (o dinheiro que já está na gaveta) e toque em **Abrir caixa**.',
+          'Cada loja tem o seu caixa, e só um fica aberto por vez. Atendente, gerente e dono podem abrir.',
+        ],
+      },
+      {
+        title: 'Sangria e reforço',
+        items: [
+          '**Sangria**: dinheiro que saiu da gaveta. Escolha para quê: entregador (dá para escolher qual), fornecedor, despesa da loja, retirada do dono ou outro, e descreva se quiser (ex.: gás, verduras).',
+          '**Reforço**: dinheiro que entrou na gaveta, como troco trazido do banco.',
+          'Lançou errado? O gerente apaga o lançamento enquanto o caixa está aberto.',
+        ],
+      },
+      {
+        title: 'Totais e fechamento (gerente e dono)',
+        items: [
+          'O resumo mostra as vendas do caixa **por forma de pagamento** (dinheiro, Pix, crédito, débito, vale, pago no app) e **por plataforma** (balcão, catálogo, WhatsApp, iFood, 99Food, Quero…), além do que está a receber, cancelados e em andamento.',
+          '**Dinheiro esperado na gaveta** = fundo de troco + vendas em dinheiro + reforços − sangrias.',
+          'Para fechar: toque em **Fechar caixa**, conte o dinheiro da gaveta e digite o total. O painel mostra na hora se bateu, sobrou ou faltou, e guarda tudo no histórico.',
+          'O atendente abre o caixa e lança sangrias e reforços, mas não vê os totais nem fecha.',
+        ],
+      },
+      {
+        title: 'Consultar caixas por período',
+        items: [
+          'Em **Caixa → Consultar caixas**, escolha Hoje, 7 dias, 30 dias, Este mês ou **Período** (datas De e Até).',
+          'Aparecem os caixas do período, com quem abriu e fechou, vendas, sangrias e a diferença na gaveta, e o **total do período** por forma de pagamento e por plataforma. Toque em um caixa para ver o detalhe.',
         ],
       },
     ],

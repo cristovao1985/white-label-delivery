@@ -156,6 +156,12 @@ export interface Store extends StoreSummary {
   showInMarketplace?: boolean;
   /** aceita pedido agendado */
   acceptsScheduled?: boolean;
+  /** número do pedido recomeça do 1 todo dia */
+  dailyOrderNumbers?: boolean;
+  /** pedido do cardápio/app vai direto para preparo */
+  autoPrepareCatalog?: boolean;
+  /** pedido lançado no painel vai direto para preparo */
+  autoPrepareManual?: boolean;
   isOpenNow: boolean;
   openingHours: OpeningHour[];
   specialHours: SpecialHour[];

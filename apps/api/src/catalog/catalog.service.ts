@@ -480,6 +480,9 @@ export class CatalogService {
       const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${store.id}) AS n`
         .execute(trx)
         .then((r) => r.rows[0]);
+      // loja que dispensa o aceite: o pedido já entra em preparo (o agendado espera o atendente)
+      const { autoPrepareCatalog } = await trx.selectFrom('stores').select('autoPrepareCatalog').where('id', '=', store.id).executeTakeFirstOrThrow();
+      const prepareNow = autoPrepareCatalog && !scheduledFor;
 
       const order = await trx
         .insertInto('orders')
@@ -489,6 +492,7 @@ export class CatalogService {
           number,
           channel: 'catalog',
           source: dto.source ?? null,
+          ...(prepareNow ? { status: 'preparing' as const, preparingAt: new Date() } : {}),
           type: dto.type,
           customerId: customer.id,
           customerName: dto.customer.name.trim(),

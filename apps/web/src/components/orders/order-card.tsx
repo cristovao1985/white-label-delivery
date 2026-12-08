@@ -3,6 +3,7 @@
 import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { CalendarClock, Gift } from 'lucide-react';
+import { ChannelIcon } from './channel-icon';
 import { CHANNEL, NEXT, channelLabel, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
@@ -47,6 +48,7 @@ export function OrderCard({
         onClick={onOpen}
         className="flex w-full items-center gap-2 rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm ring-1 ring-zinc-200 hover:ring-zinc-400"
       >
+        <ChannelIcon channel={order.channel} className="h-4 w-4 text-[11px]" title={channel?.label} />
         <span className="font-semibold">#{order.number}</span>
         <span className="min-w-0 flex-1 truncate text-zinc-600">{order.customerName}</span>
         <span className="text-xs text-zinc-400">{clock(order.completedAt ?? order.cancelledAt)}</span>
@@ -66,9 +68,12 @@ export function OrderCard({
       <button onClick={onOpen} className="flex flex-col gap-1.5 text-left">
         <header className="flex items-center gap-2">
           <span className="text-base font-semibold">#{order.number}</span>
-          <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${channel.className}`}>
-            {channelLabel(order)}
-            {order.externalDisplayId ? ` ${order.externalDisplayId}` : ''}
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ChannelIcon channel={order.channel} title={channel?.label} />
+            <span className="truncate text-[11px] font-semibold text-zinc-600">
+              {channelLabel(order)}
+              {order.externalDisplayId ? ` ${order.externalDisplayId}` : ''}
+            </span>
           </span>
           {scheduledAhead ? (
             <span className="ml-auto flex items-center gap-1 rounded-md bg-sky-100 px-1.5 py-0.5 text-xs font-semibold text-sky-900" title={`Feito às ${clock(order.placedAt)}`}>

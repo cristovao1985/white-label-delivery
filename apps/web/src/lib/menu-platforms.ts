@@ -60,13 +60,32 @@ export function readPlatformJson(raw: string): PlatformImport {
   if (json?.data?.menu?.menu && json?.data?.establishment) return fromAnotaAi(json.data);
   // lista de categorias com os produtos dentro (Cardápio Web e parecidos)
   const cats = Array.isArray(json) ? json : Array.isArray(json?.categories) ? json.categories : null;
-  if (cats?.length && cats.every((c: any) => c && typeof c.name === 'string' && Array.isArray(c.items))) return fromCategoryList(cats);
+  if (cats?.length && cats.every((c: any) => c && typeof c.name === 'string' && Array.isArray(c.items))) return withNeighborhoods(fromCategoryList(cats), json);
   const list = findItemList(json);
-  if (list?.some((it) => Array.isArray(it?.menu_item_addons) || typeof it?.categories?.slug === 'string')) return fromMenuItems(list);
-  if (list) return fromGenericList(list);
+  if (list?.some((it) => Array.isArray(it?.menu_item_addons) || typeof it?.categories?.slug === 'string')) return withNeighborhoods(fromMenuItems(list), json);
+  if (list) return withNeighborhoods(fromGenericList(list), json);
   throw new Error(
     'Não reconhecemos este arquivo. Importamos o cardápio do Sisfood, do Anota AI, listas de produtos em JSON (com nome e preço) ou a planilha CSV no nosso modelo.',
   );
+}
+
+/**
+ * Bairros com a taxa numa lista no topo do arquivo ("neighborhoods" ou "bairros"; nome + fee/taxa/price/valor, em reais).
+ * Vale para os formatos que não trazem bairros (lista de categorias, lista de produtos). Nome repetido fica uma vez só.
+ */
+function withNeighborhoods(r: PlatformImport, json: any): PlatformImport {
+  const list = !Array.isArray(json) && (Array.isArray(json?.neighborhoods) ? json.neighborhoods : Array.isArray(json?.bairros) ? json.bairros : null);
+  if (!list || r.neighborhoods.length) return r;
+  const seen = new Set<string>();
+  const neighborhoods: PlatformImport['neighborhoods'] = [];
+  for (const n of list) {
+    const name = tidy(n?.name ?? n?.nome, 120);
+    const fee = cents(n?.fee ?? n?.taxa ?? n?.price ?? n?.valor ?? 0);
+    if (!name || fee == null || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    neighborhoods.push({ name, feeCents: fee });
+  }
+  return { ...r, neighborhoods };
 }
 
 // ------------------------------------------------------------------ Sisfood

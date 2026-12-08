@@ -1,13 +1,14 @@
 'use client';
 
+import { Plus, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
-import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
-import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product } from '@/lib/api';
+import { Alert, Button, Card, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
+import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
 import type { CartLine } from '@/lib/cart';
 import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
@@ -20,8 +21,8 @@ const MODES: { id: Mode; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'pickup', label: 'Retirada', hint: 'cliente busca', icon: <OrderTypeIcon type="pickup" /> },
   { id: 'delivery', label: 'Entrega', hint: 'levar no endereço', icon: <OrderTypeIcon type="delivery" /> },
 ];
-const MANUAL_CHANNELS: OrderChannel[] = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'];
-const MARKETPLACES: OrderChannel[] = ['ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'];
+const MANUAL_CHANNELS: OrderChannel[] = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome', 'other'];
+const MARKETPLACES: OrderChannel[] = ['ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome', 'other'];
 const PAYMENTS: Payment[] = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online'];
 
 interface FormLine extends CartLine {
@@ -65,7 +66,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [picking, setPicking] = useState<Product | null>(null);
   const [pizzaPick, setPizzaPick] = useState<{ categoryId: string; sizeId?: string; flavorId?: string } | null>(null);
   const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState(''); // '' = todas
+  const [categoryId, setCategoryId] = useState(''); // categoria aberta (começa pela primeira)
 
   const [channel, setChannel] = useState<OrderChannel>(order?.channel ?? 'counter');
   const [externalId, setExternalId] = useState(order?.externalDisplayId ?? '');
@@ -91,6 +92,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [isPaid, setIsPaid] = useState(order?.isPaid ?? false);
   const [notes, setNotes] = useState(order?.notes ?? '');
   const [startPreparing, setStartPreparing] = useState(true);
+  /** janela de escolha dos produtos */
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [lines, setLines] = useState<FormLine[]>(() =>
     (order?.items ?? []).map((i) => ({
       key: i.id,
@@ -111,6 +114,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
     Promise.all([api<Menu>(`/stores/${storeId}/menu`), api<Neighborhood[]>(`/stores/${storeId}/neighborhoods`)])
       .then(([m, n]) => {
         setMenu(m);
+        setCategoryId((id) => id || m.categories.find((c) => c.products.length)?.id || m.categories[0]?.id || '');
         setHoods(n);
         // reprecifica pelo cardápio atual e marca produtos removidos
         setLines((ls) =>
@@ -132,6 +136,83 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
       .catch((e) => setError(e.message));
   }, [storeId, order]);
 
+  // pedido novo: "Enviar direto para preparo" começa como a loja configurou
+  useEffect(() => {
+    if (editing) return;
+    api<Store>(`/stores/${storeId}`)
+      .then((s) => setStartPreparing(s.autoPrepareManual ?? true))
+      .catch(() => {});
+  }, [storeId, editing]);
+
+  // cliente pelo WhatsApp: com DDD + número, busca o cadastro e os pedidos anteriores
+  const [lookup, setLookup] = useState<LookupState>({ status: 'idle' });
+  const phoneDigits = phone.replace(/\D/g, '');
+  useEffect(() => {
+    if (phoneDigits.length < 10) {
+      queueMicrotask(() => setLookup({ status: 'idle' }));
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      setLookup({ status: 'loading' });
+      try {
+        const c = await api<CustomerLookup>(`/stores/${storeId}/customers/lookup?phone=${phoneDigits}`);
+        if (!alive) return;
+        setLookup({ status: 'done', customer: c });
+        // pedido novo: preenche o que ainda está vazio (nome e, na entrega, o último endereço)
+        if (!editing && c.found) {
+          if (c.name) setName((n) => n.trim() || c.name!);
+          if (c.addresses[0]) setAddr((a) => (a.street.trim() ? a : addressFields(c.addresses[0], hoods, a)));
+        }
+      } catch {
+        if (alive) setLookup({ status: 'idle' });
+      }
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- busca só quando o número muda
+  }, [phoneDigits, storeId]);
+
+  // cliente pelo nome: enquanto digita o nome (sem WhatsApp ainda), sugere quem já pediu na loja
+  const [nameQuery, setNameQuery] = useState('');
+  const [matches, setMatches] = useState<CustomerMatch[]>([]);
+  const [matchesOpen, setMatchesOpen] = useState(false);
+  const nameTerm = phoneDigits.length >= 10 ? '' : nameQuery.trim();
+  useEffect(() => {
+    if (nameTerm.replace(/\s/g, '').length < 2) {
+      queueMicrotask(() => setMatches([]));
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      try {
+        const r = await api<CustomerMatch[]>(`/stores/${storeId}/customers/search?name=${encodeURIComponent(nameTerm)}`);
+        if (alive) setMatches(r);
+      } catch {
+        if (alive) setMatches([]);
+      }
+    }, 350);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [nameTerm, storeId]);
+
+  function pickCustomer(c: CustomerMatch) {
+    setName(c.name);
+    setPhone(formatPhone(c.phone));
+    setNameQuery('');
+    setMatches([]);
+    setMatchesOpen(false);
+  }
+
+  function applyAddress(a: LookupAddress) {
+    setAddr((cur) => addressFields(a, hoods, cur));
+    setFeeOverride(null);
+  }
+
   const isMarketplace = MARKETPLACES.includes(channel);
   const hood = hoods.find((h) => h.id === addr.neighborhoodId);
   const fee = mode !== 'delivery' ? 0 : feeOverride !== null && feeOverride !== '' ? parseBRL(feeOverride) : (hood?.feeCents ?? 0);
@@ -142,13 +223,16 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const itemsSummary = lines.map((l) => `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`).join(', ');
 
+  const term = search.trim().toLowerCase();
   const products = useMemo(() => {
-    const term = search.trim().toLowerCase();
     return (menu?.categories ?? [])
-      .filter((c) => term || !categoryId || c.id === categoryId) // busca procura em todas as categorias
+      .filter((c) => term || c.id === categoryId) // só a categoria escolhida; a busca procura em todas
       .map((c) => ({ ...c, products: c.products.filter((p) => !term || p.name.toLowerCase().includes(term)) }))
       .filter((c) => c.products.length);
-  }, [menu, search, categoryId]);
+  }, [menu, term, categoryId]);
+
+  /** quantas unidades do produto já estão no pedido (selo no cartão da janela de produtos) */
+  const qtyOf = (id: string) => lines.reduce((n, l) => n + (l.productId === id || l.pizza?.flavorIds.includes(id) ? l.quantity : 0), 0);
 
   function addProduct(p: Product) {
     if (p.optionGroupIds.length) return setPicking(p);
@@ -164,11 +248,12 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
   async function save() {
     setError('');
-    if (!lines.length) return setError('Adicione pelo menos um produto');
-    if (lines.some((l) => l.missing)) return setError('Remova os itens que não estão mais no cardápio');
-    if (mode === 'table' && !table.trim()) return setError('Informe a mesa ou comanda');
-    if (mode === 'delivery' && !addr.neighborhoodId) return setError('Escolha o bairro');
-    if (total < 0) return setError('O desconto é maior que o valor do pedido');
+    const fail = (msg: string) => setError(msg);
+    if (!lines.length) return fail('Adicione pelo menos um produto');
+    if (lines.some((l) => l.missing)) return fail('Remova os itens que não estão mais no cardápio');
+    if (mode === 'table' && !table.trim()) return fail('Informe a mesa ou comanda');
+    if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro');
+    if (total < 0) return fail('O desconto é maior que o valor do pedido');
 
     const body = {
       channel: channel === 'catalog' ? 'counter' : channel, // pedido do catálogo continua do catálogo (a API mantém)
@@ -259,70 +344,17 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   );
 
   return (
-    <div className="grid gap-4 pb-44 md:pb-28 lg:grid-cols-[1fr_420px]">
-      {/* -------------------------------------------------- produtos */}
-      {/* computador: coluna fixa com rolagem própria (rolar o pedido não move os produtos) */}
-      <section className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-8.5rem)] lg:self-start">
-        <Input placeholder="Buscar produto…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        {(menu?.categories.length ?? 0) > 1 && (
-          <div className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:thin]">
-            {[{ id: '', name: 'Todas' }, ...(menu?.categories ?? [])].map((c) => (
-              <button
-                key={c.id || 'all'}
-                type="button"
-                onClick={() => setCategoryId(c.id)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs ${categoryId === c.id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50'}`}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="flex max-h-[45dvh] min-h-0 flex-col gap-3 overflow-y-auto rounded-xl pr-1 [scrollbar-width:thin] lg:max-h-none lg:flex-1">
-          {products.map((c) => (
-            <div key={c.id}>
-              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.name}</h3>
-              {c.kind === 'pizza' && (
-                <div className="mb-2 flex flex-wrap gap-2">
-                  {(c.sizes ?? []).map((sz) => (
-                    <button
-                      key={sz.id}
-                      onClick={() => setPizzaPick({ categoryId: c.id, sizeId: sz.id })}
-                      className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-contrast hover:opacity-90"
-                    >
-                      {sizedLabels(c).item} {sz.name}
-                      {sizedLabels(c).mixes && <span className="block text-xs font-normal opacity-80">{sizedLabels(c).count(sz.maxFlavors)}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
-                {c.products.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      onClick={() => (c.kind === 'pizza' ? setPizzaPick({ categoryId: c.id, flavorId: p.id }) : addProduct(p))}
-                      className="flex h-full w-full flex-col rounded-lg bg-white px-2.5 py-2 text-left text-sm shadow-sm ring-1 ring-zinc-200 hover:ring-brand"
-                    >
-                      <span className="font-medium leading-tight">{p.name}</span>
-                      <span className="mt-auto pt-1 text-zinc-600">
-                        {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
-                        {formatBRL(p.promoPriceCents ?? p.priceCents)}
-                      </span>
-                      {!p.isAvailable && <span className="text-xs font-medium text-red-600">Esgotado</span>}
-                      {!p.showInCatalog && <span className="text-xs text-zinc-400">fora do catálogo</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {products.length === 0 && <p className="py-6 text-center text-sm text-zinc-400">Nenhum produto encontrado.</p>}
-        </div>
-      </section>
-
+    <div className="grid items-start gap-4 pb-44 md:pb-28 lg:grid-cols-2 2xl:grid-cols-3">
       {/* -------------------------------------------------- pedido */}
-      <section className="flex flex-col gap-4">
-        <Card title="Itens">
+      {/* itens, cliente e pagamento lado a lado */}
+        <Card
+          title="Itens"
+          actions={
+            <Button type="button" className="py-1.5" onClick={() => setCatalogOpen(true)}>
+              <Plus aria-hidden className="h-4 w-4" /> Adicionar produtos
+            </Button>
+          }
+        >
           <ul className="divide-y divide-zinc-100">
             {lines.map((l) => (
               <li key={l.key} className="flex items-start gap-3 py-2 text-sm">
@@ -357,10 +389,22 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                 </div>
               </li>
             ))}
-            {lines.length === 0 && <li className="py-4 text-center text-sm text-zinc-400">Toque nos produtos para adicionar.</li>}
+            {lines.length === 0 && (
+              <li className="py-2">
+                <button
+                  type="button"
+                  onClick={() => setCatalogOpen(true)}
+                  className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-zinc-200 py-8 text-sm text-zinc-500 transition hover:border-brand hover:text-zinc-800"
+                >
+                  <Plus aria-hidden className="h-6 w-6" />
+                  Escolher os produtos do pedido
+                </button>
+              </li>
+            )}
           </ul>
         </Card>
 
+        <div className="flex flex-col gap-4 2xl:col-span-2 2xl:grid 2xl:grid-cols-2 2xl:items-start">
         <Card title="Atendimento">
           <div className="flex flex-col gap-4">
             <ModeSelector value={mode} onChange={setMode} />
@@ -370,13 +414,58 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
               </Field>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={mode === 'delivery' ? 'Nome do cliente' : 'Nome do cliente (opcional)'}>
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Field label="WhatsApp do cliente" hint="Com o número, buscamos o cadastro e os pedidos anteriores.">
+                <div className="relative">
+                  <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 90000-0000" className="w-full pl-9!" />
+                </div>
               </Field>
-              <Field label="Telefone (opcional)">
-                <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 90000-0000" />
+              <Field label={mode === 'delivery' ? 'Nome do cliente' : 'Nome do cliente (opcional)'} hint="Ou digite o nome para achar quem já pediu.">
+                <div className="relative">
+                  <Input
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameQuery(e.target.value);
+                      setMatchesOpen(true);
+                    }}
+                    onFocus={() => setMatchesOpen(true)}
+                    onBlur={() => setTimeout(() => setMatchesOpen(false), 150)}
+                    onKeyDown={(e) => e.key === 'Escape' && setMatchesOpen(false)}
+                    autoComplete="off"
+                    role="combobox"
+                    aria-expanded={matchesOpen && matches.length > 0}
+                    aria-controls="clientes-pelo-nome"
+                    className="w-full"
+                  />
+                  {matchesOpen && matches.length > 0 && (
+                    <ul
+                      id="clientes-pelo-nome"
+                      role="listbox"
+                      className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-zinc-200"
+                    >
+                      {matches.map((c) => (
+                        <li key={c.phone} role="option" aria-selected={false}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => pickCustomer(c)}
+                            className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-zinc-100"
+                          >
+                            <span className="text-sm font-medium text-zinc-900">{c.name}</span>
+                            <span className="text-xs text-zinc-500">
+                              {formatPhone(c.phone)} · {c.ordersCount} {c.ordersCount === 1 ? 'pedido' : 'pedidos'}
+                              {c.lastOrderAt ? ` · último ${since(c.lastOrderAt)}` : ''}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </Field>
             </div>
+            <CustomerInfo state={lookup} onUseAddress={applyAddress} showAddresses={mode === 'delivery'} current={addr} />
             {mode === 'delivery' && (
               <div className="grid grid-cols-6 gap-3">
                 <Field label="Rua" className="col-span-4">
@@ -490,12 +579,125 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
             </Field>
           </div>
         </Card>
+        </div>
 
         {/* rodapé fixo na largura da página (ao lado do menu lateral); a página tem folga embaixo para nada ficar escondido */}
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_rgba(0,0,0,0.08)] backdrop-blur md:left-60 md:px-8">
           {summary}
         </div>
-      </section>
+
+      {/* escolha dos produtos: janela grande com as categorias à esquerda */}
+      {catalogOpen && (
+        <Modal
+          title="Escolher produtos"
+          huge
+          onClose={() => setCatalogOpen(false)}
+          footer={
+            <div className="flex w-full items-center gap-3">
+              <span className="mr-auto truncate text-sm text-zinc-600">
+                {itemCount ? <><strong className="text-zinc-900">{itemCount} {itemCount === 1 ? 'item' : 'itens'}</strong> · {formatBRL(subtotal)}</> : 'Toque nos produtos para adicionar.'}
+              </span>
+              <Button type="button" onClick={() => setCatalogOpen(false)}>Concluir</Button>
+            </div>
+          }
+        >
+          <div className="flex min-h-0 flex-col gap-3 sm:grid sm:h-[68dvh] sm:grid-cols-[210px_1fr] sm:gap-4">
+            {/* categorias: coluna à esquerda (no celular, faixa rolável) */}
+            <nav aria-label="Categorias" className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:thin] sm:mx-0 sm:flex-col sm:overflow-y-auto sm:overflow-x-visible sm:px-0 sm:py-0">
+              {menu.categories.map((c) => {
+                const active = !term && categoryId === c.id;
+                const img = c.imageUrl || c.products.find((p) => p.imageUrl)?.imageUrl;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setCategoryId(c.id);
+                      setSearch('');
+                    }}
+                    aria-current={active ? 'true' : undefined}
+                    className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-left text-xs transition sm:rounded-xl sm:px-2 sm:py-2 sm:text-sm ${
+                      active ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {img ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={img} alt="" className="hidden h-9 w-9 shrink-0 rounded-lg object-cover sm:block" />
+                    ) : (
+                      <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold sm:flex ${active ? 'bg-white/15' : 'bg-zinc-100 text-zinc-500'}`}>
+                        {c.name[0]}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 sm:line-clamp-2">{c.name}</span>
+                    <span className={`hidden text-xs sm:inline ${active ? 'text-white/70' : 'text-zinc-400'}`}>{c.products.length}</span>
+                  </button>
+                );
+              })}
+            </nav>
+    
+            <div className="flex min-h-0 flex-col gap-2">
+              <div className="relative">
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <Input placeholder="Buscar em todo o cardápio…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-9!" />
+              </div>
+              <div className="flex max-h-[45dvh] min-h-0 flex-col gap-3 overflow-y-auto rounded-xl pr-1 [scrollbar-width:thin] sm:max-h-none sm:flex-1">
+                {products.map((c) => (
+                  <div key={c.id}>
+                    {term && <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.name}</h3>}
+                    {c.kind === 'pizza' && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {(c.sizes ?? []).map((sz) => (
+                          <button
+                            key={sz.id}
+                            onClick={() => setPizzaPick({ categoryId: c.id, sizeId: sz.id })}
+                            className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-contrast hover:opacity-90"
+                          >
+                            {sizedLabels(c).item} {sz.name}
+                            {sizedLabels(c).mixes && <span className="block text-xs font-normal opacity-80">{sizedLabels(c).count(sz.maxFlavors)}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+                      {c.products.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            onClick={() => (c.kind === 'pizza' ? setPizzaPick({ categoryId: c.id, flavorId: p.id }) : addProduct(p))}
+                            className={`flex h-full w-full flex-col overflow-hidden rounded-xl bg-white text-left text-sm shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${
+                              p.isAvailable ? '' : 'opacity-70'
+                            }`}
+                          >
+                            <span className="relative block aspect-[4/3] w-full bg-zinc-100">
+                              {p.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                              ) : (
+                                <span className="flex h-full w-full items-center justify-center bg-brand/10 text-2xl font-bold text-brand">{p.name[0]}</span>
+                              )}
+                              {qtyOf(p.id) > 0 && <span className="absolute right-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-contrast shadow">{qtyOf(p.id)}</span>}
+                              {!p.isAvailable && <span className="absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Esgotado</span>}
+                            </span>
+                            <span className="flex flex-1 flex-col gap-0.5 px-2.5 py-2">
+                              <span className="line-clamp-2 font-medium leading-tight">{p.name}</span>
+                              <span className="mt-auto pt-1 text-zinc-700">
+                                {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
+                                <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>
+                              </span>
+                              {!p.showInCatalog && <span className="text-xs text-zinc-400">fora do catálogo</span>}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                {products.length === 0 && <p className="py-6 text-center text-sm text-zinc-400">{term ? 'Nenhum produto encontrado.' : 'Nenhum produto nesta categoria.'}</p>}
+              </div>
+            </div>
+          </div>
+    
+        </Modal>
+      )}
 
       {pizzaPick && (() => {
         const cat = menu.categories.find((x) => x.id === pizzaPick.categoryId);
@@ -591,3 +793,104 @@ function ModeSelector({ value, onChange }: { value: Mode; onChange: (m: Mode) =>
     </div>
   );
 }
+
+// ------------------------------------------------------------ cliente pelo WhatsApp
+
+interface LookupAddress {
+  zipCode: string | null;
+  street: string;
+  number: string;
+  complement: string | null;
+  reference: string | null;
+  neighborhood: string;
+}
+interface CustomerLookup {
+  found: boolean;
+  name: string | null;
+  ordersCount: number;
+  cancelledCount: number;
+  totalSpentCents: number;
+  lastOrderAt: string | null;
+  addresses: LookupAddress[];
+}
+interface CustomerMatch {
+  phone: string;
+  name: string;
+  ordersCount: number;
+  lastOrderAt: string | null;
+}
+type LookupState ={ status: 'idle' } | { status: 'loading' } | { status: 'done'; customer: CustomerLookup };
+type AddrForm = { zipCode: string; street: string; number: string; complement: string; reference: string; neighborhoodId: string; neighborhoodName: string };
+
+/** Endereço de um pedido anterior nos campos do formulário (bairro casado pelo nome; senão, "outro"). */
+function addressFields(a: LookupAddress, hoods: Neighborhood[], cur: AddrForm): AddrForm {
+  const match = hoods.find((h) => h.name.toLowerCase() === a.neighborhood.toLowerCase());
+  return {
+    ...cur,
+    zipCode: a.zipCode ?? '',
+    street: a.street,
+    number: a.number,
+    complement: a.complement ?? '',
+    reference: a.reference ?? '',
+    neighborhoodId: match ? match.id : a.neighborhood ? 'other' : '',
+    neighborhoodName: match ? match.name : a.neighborhood,
+  };
+}
+
+const sameAddress = (a: LookupAddress, f: AddrForm) =>
+  a.street.trim().toLowerCase() === f.street.trim().toLowerCase() && a.number.trim() === f.number.trim() && (a.complement ?? '').trim() === f.complement.trim();
+
+/** "hoje", "ontem", "há 5 dias", "há 3 meses" */
+function since(iso: string) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days <= 0) return 'hoje';
+  if (days === 1) return 'ontem';
+  if (days < 45) return `há ${days} dias`;
+  const months = Math.round(days / 30);
+  return months < 12 ? `há ${months} ${months === 1 ? 'mês' : 'meses'}` : `há mais de 1 ano`;
+}
+
+/** Resumo do cliente achado pelo WhatsApp e os últimos endereços para usar com um toque. */
+function CustomerInfo({ state, onUseAddress, showAddresses, current }: { state: LookupState; onUseAddress: (a: LookupAddress) => void; showAddresses: boolean; current: AddrForm }) {
+  if (state.status === 'idle') return null;
+  if (state.status === 'loading') return <p className="-mt-2 text-xs text-zinc-500">Buscando cliente…</p>;
+  const c = state.customer;
+  if (!c.found || (!c.ordersCount && !c.cancelledCount)) {
+    return <p className="-mt-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Cliente novo: primeiro pedido com este número.</p>;
+  }
+  return (
+    <div className="-mt-2 flex flex-col gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-950 ring-1 ring-emerald-100">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <strong>{c.name}</strong>
+        <span>
+          {c.ordersCount} {c.ordersCount === 1 ? 'pedido' : 'pedidos'}
+          {c.lastOrderAt && <span className="text-emerald-800"> · último {since(c.lastOrderAt)}</span>}
+        </span>
+        {c.totalSpentCents > 0 && <span className="text-emerald-800">· gastou {formatBRL(c.totalSpentCents)}</span>}
+        {c.cancelledCount > 0 && <span className="text-amber-800">· {c.cancelledCount} cancelado{c.cancelledCount === 1 ? '' : 's'}</span>}
+      </div>
+      {showAddresses && c.addresses.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-emerald-800">Endereços usados (toque para usar):</span>
+          <div className="flex flex-wrap gap-1.5">
+            {c.addresses.map((a, i) => {
+              const using = sameAddress(a, current);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => onUseAddress(a)}
+                  className={`rounded-lg px-2.5 py-1 text-left text-xs ring-1 transition ${using ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white text-zinc-700 ring-emerald-200 hover:ring-emerald-500'}`}
+                >
+                  {a.street}, {a.number}
+                  {a.complement ? ` (${a.complement})` : ''} – {a.neighborhood}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

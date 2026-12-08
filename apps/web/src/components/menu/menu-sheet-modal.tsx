@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { Alert, Button, Modal } from '@/components/ui';
+import { copyExternalPhotos, type CopyProgress } from '@/components/menu/copy-photos';
 import { api, type Menu } from '@/lib/api';
 import { readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
 import { downloadCsv, menuToSheet, readSheet, SHEET_TEMPLATE, type ParsedSheet } from '@/lib/menu-sheet';
@@ -52,6 +53,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
   const [platform, setPlatform] = useState<PlatformImport | null>(null);
   const [check, setCheck] = useState<Summary | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
+  const [photos, setPhotos] = useState<CopyProgress | null>(null);
 
   async function exportMenu() {
     setError('');
@@ -107,7 +109,15 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
       if (dryRun) setCheck(r);
       else {
         setDone(r);
-        if (r.applied) onImported();
+        if (r.applied) {
+          onImported();
+          // fotos que vieram como link de outro site: copia para dentro do sistema (em segundo plano)
+          if (parsed.rows.some((row) => row.imageUrl && /^https?:\/\//i.test(row.imageUrl))) {
+            copyExternalPhotos(storeId, setPhotos)
+              .then((p) => p.total - p.failed > 0 && onImported())
+              .catch(() => undefined);
+          }
+        }
       }
     } catch (e) {
       setError((e as Error).message);
@@ -156,7 +166,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
           <ul className="list-disc pl-5 text-xs text-zinc-500">
             <li>Preço: 22,90 ou R$ 22,90. Pizza e açaí: deixe o preço vazio e preencha &ldquo;precos_por_tamanho&rdquo;, ex.: Média=39,90 | Grande=49,90.</li>
             <li>Complementos: nomes dos grupos que já existem em Complementos, separados por |.</li>
-            <li>Foto: link que comece com https:// (opcional).</li>
+            <li>Foto: link que comece com https:// (opcional). Depois de importar, as fotos são copiadas para o sistema e não dependem mais do outro site.</li>
             <li>Vindo do Cardápio Web, do Anota AI, do Sisfood ou de outro cardápio digital? Envie o arquivo .json do cardápio: importamos produtos, pizzas com preço por tamanho, complementos e bairros com a taxa (o que o arquivo tiver).</li>
           </ul>
           <div className="flex flex-wrap gap-2">
@@ -200,6 +210,15 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
 
         {check && !done && <Result s={check} preview />}
         {done && <Result s={done} />}
+        {photos && photos.total > 0 && (
+          <p className={`rounded-lg px-3 py-2 text-xs ${photos.done < photos.total ? 'bg-zinc-50 text-zinc-600' : photos.failed ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}`}>
+            {photos.done < photos.total
+              ? `Copiando as fotos para o sistema: ${photos.done} de ${photos.total}… (pode fechar; o que já foi copiado fica salvo)`
+              : photos.failed
+                ? `${photos.total - photos.failed} fotos copiadas. ${photos.failed} não puderam ser copiadas e continuam pelo link do outro site.`
+                : `${photos.total} ${photos.total === 1 ? 'foto copiada' : 'fotos copiadas'} para o sistema: continuam aparecendo mesmo se o outro site sair do ar.`}
+          </p>
+        )}
       </div>
     </Modal>
   );

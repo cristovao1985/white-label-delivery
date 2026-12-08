@@ -352,6 +352,46 @@ export async function printOrder(o: BoardOrder, storeName: string, { courierQr =
   const w = window.open('', '_blank', 'width=360,height=720');
   if (!w) return;
   w.document.write('<p style="font:14px sans-serif;padding:16px">Preparando a impressão…</p>');
+  const html = await ticketHtml(o, storeName, courierQr);
+  w.document.open();
+  w.document.write(html.replace('</body>', '<script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script></body>'));
+  w.document.close();
+}
+
+// impressões automáticas, uma de cada vez (várias juntas embaralham a fila da impressora)
+let autoQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Impressão sem clique (quadro com "Imprimir automaticamente"): monta a comanda num quadro oculto e imprime.
+ * Sem pedir confirmação só no Chrome aberto com --kiosk-printing; nos outros, aparece a janela de impressão.
+ */
+export function printOrderAuto(o: BoardOrder, storeName: string) {
+  autoQueue = autoQueue.then(async () => {
+    const html = await ticketHtml(o, storeName, true);
+    await new Promise<void>((done) => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      frame.onload = () => {
+        try {
+          frame.contentWindow?.focus();
+          frame.contentWindow?.print();
+        } finally {
+          // print() espera a janela fechar; um respiro antes da próxima
+          setTimeout(() => {
+            frame.remove();
+            done();
+          }, 1500);
+        }
+      };
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+    });
+  });
+  return autoQueue;
+}
+
+async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) {
   let qr = '';
   // a comanda da cozinha (preparo) sai sem o QR da entrega
   if (o.type === 'delivery' && courierQr) {
@@ -375,8 +415,7 @@ export async function printOrder(o: BoardOrder, storeName: string, { courierQr =
     : o.tableLabel
       ? `Mesa/comanda ${esc(o.tableLabel)}`
       : 'RETIRADA NO BALCÃO';
-  w.document.open();
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
   <style>
     /* retrato sempre; a largura do papel vem da impressora (térmica 80 mm ou A4) */
     @page { size: portrait; margin: 4mm }
@@ -400,7 +439,5 @@ export async function printOrder(o: BoardOrder, storeName: string, { courierQr =
   <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}
   ${qr ? `<hr><div class="qr"><img src="${qr}" alt=""><b>ENTREGADOR</b>: aponte a câmera<br>endereço, cobrança e rota no mapa</div>` : ''}
-  <script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script>
-  </body></html>`);
-  w.document.close();
+  </body></html>`;
 }

@@ -18,7 +18,7 @@ import {
 } from 'class-validator';
 import { CartItemDto } from '../catalog/catalog.dto';
 
-export const MANUAL_CHANNELS = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'rappi', 'aiqfome', 'other'] as const;
+export const MANUAL_CHANNELS = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome', 'other'] as const;
 export const MANUAL_PAYMENTS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace'] as const;
 
 export class ManualCustomerDto {

@@ -52,6 +52,12 @@ export class CreateStoreDto {
   @IsOptional() @IsBoolean() showInMarketplace?: boolean;
   /** aceita pedido agendado (dia e horário escolhidos pelo cliente) */
   @IsOptional() @IsBoolean() acceptsScheduled?: boolean;
+  /** número do pedido recomeça do 1 todo dia (vira às 5h, fuso da loja) */
+  @IsOptional() @IsBoolean() dailyOrderNumbers?: boolean;
+  /** pedido do cardápio/app vai direto para preparo (agendado continua esperando o aceite) */
+  @IsOptional() @IsBoolean() autoPrepareCatalog?: boolean;
+  /** pedido lançado no painel vai direto para preparo (padrão do formulário) */
+  @IsOptional() @IsBoolean() autoPrepareManual?: boolean;
 }
 
 export class UpdateStoreDto extends PartialType(CreateStoreDto) {

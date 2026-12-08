@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DateRange } from '@/components/date-range';
 import { Alert, Card, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { TYPE_LABEL, channelLabel } from '@/lib/orders';
@@ -14,6 +15,7 @@ const PERIODS = [
   { id: '30', label: '30 dias', days: 30 },
   { id: '90', label: '90 dias', days: 90 },
   { id: 'mes', label: 'Este mês', days: 0 },
+  { id: 'periodo', label: 'Período', days: 0 },
 ] as const;
 type PeriodId = (typeof PERIODS)[number]['id'];
 
@@ -66,15 +68,25 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
   const [metric, setMetric] = useState<ChartMetric>('revenueCents');
   const [report, setReport] = useState<SalesReport | null>(null);
   const [error, setError] = useState('');
+  /** período escolhido à mão (De/Até) */
+  const [custom, setCustom] = useState<[string, string] | null>(null);
+  const [today, setToday] = useState('');
 
   useEffect(() => {
     let alive = true;
     const p = PERIODS.find((x) => x.id === period)!;
     // "hoje" é o dia de operação da loja (fuso e virada de dia dela), por isso vem da API
     const query = (today: string) =>
-      p.id === 'mes' ? `?from=${today.slice(0, 8)}01&to=${today}` : `?from=${addDays(today, -(p.days - 1))}&to=${today}`;
+      p.id === 'periodo' && custom
+        ? `?from=${custom[0]}&to=${custom[1]}`
+        : p.id === 'mes' || p.id === 'periodo'
+          ? `?from=${today.slice(0, 8)}01&to=${today}`
+          : `?from=${addDays(today, -(p.days - 1))}&to=${today}`;
     api<{ day: string }>(`/stores/${storeId}/reports/today`)
-      .then((t) => api<SalesReport>(`/stores/${storeId}/reports/sales${query(t.day)}`))
+      .then((t) => {
+        if (alive) setToday(t.day);
+        return api<SalesReport>(`/stores/${storeId}/reports/sales${query(t.day)}`);
+      })
       .then((r) => {
         if (!alive) return;
         setReport(r);
@@ -84,7 +96,7 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
     return () => {
       alive = false;
     };
-  }, [storeId, period]);
+  }, [storeId, period, custom]);
 
   const t = report?.totals;
   const prev = report?.previous;
@@ -114,6 +126,18 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
           ))}
         </div>
       </header>
+
+      {period === 'periodo' && report && (
+        <div className="-mt-1 flex md:justify-end">
+          <DateRange
+            key={`${report.from}-${report.to}`}
+            from={custom?.[0] ?? report.from}
+            to={custom?.[1] ?? report.to}
+            max={today || undefined}
+            onApply={(a, b) => setCustom([a, b])}
+          />
+        </div>
+      )}
 
       {error && <Alert>{error}</Alert>}
       {!report && !error && <p className="text-zinc-500">Carregando…</p>}

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
-import { Alert } from '@/components/ui';
+import { Alert, Modal } from '@/components/ui';
+import { Columns3, Printer, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useCan } from '@/lib/permissions';
 import {
@@ -13,6 +14,7 @@ import {
   STATUS_LABEL,
   playNewOrderSound,
   SOUND_KEY,
+  matchesSearch,
   setBoardStore,
   subscribeOrders,
   unlockSound,
@@ -21,9 +23,43 @@ import {
 } from '@/lib/orders';
 import { OrderCard } from './order-card';
 import { KeepScreenOnButton } from './keep-screen-on';
-import { OrderDetailModal } from './order-detail';
+import { OrderDetailModal, printOrderAuto } from './order-detail';
 
 /** Som ligado é o padrão; só fica desligado se o usuário desligar ("0"). */
+
+const ALL_STATUSES = COLUMNS.map((c) => c.status);
+/** cor do total de cada status agrupado acima do quadro */
+const STATUS_TONE: Record<OrderStatus, string> = {
+  placed: 'bg-brand text-brand-contrast',
+  preparing: 'bg-amber-100 text-amber-900',
+  dispatch: 'bg-sky-100 text-sky-900',
+  completed: 'bg-emerald-100 text-emerald-800',
+  cancelled: 'bg-red-100 text-red-700',
+};
+const columnsKey = (storeId: string) => `dwl.quadro.colunas.${storeId}`;
+/** impressão automática neste aparelho: guarda desde quando está ligada (só imprime o que entrar em preparo depois) */
+const autoPrintKey = (storeId: string) => `dwl.quadro.imprimir.${storeId}`;
+/** pedidos já impressos automaticamente neste aparelho (não repete ao recarregar) */
+const printedKey = (storeId: string) => `dwl.quadro.impressos.${storeId}`;
+
+function readPrinted(storeId: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(printedKey(storeId)) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+/** Colunas salvas neste aparelho (padrão: todas). */
+function readColumns(storeId: string): OrderStatus[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(columnsKey(storeId)) ?? 'null');
+    const list = Array.isArray(v) ? ALL_STATUSES.filter((s) => v.includes(s)) : [];
+    return list.length ? list : ALL_STATUSES;
+  } catch {
+    return ALL_STATUSES;
+  }
+}
 
 export function OrderBoard({ storeId, storeName }: { storeId: string; storeName: string }) {
   // cozinha: só vê os pedidos e imprime (sem mover, editar ou cancelar)
@@ -42,6 +78,12 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   const [soundReady, setSoundReady] = useState(false);
   const [mobileColumn, setMobileColumn] = useState<OrderStatus>('placed');
   const [toast, setToast] = useState('');
+  /** colunas que aparecem no quadro (o resto fica agrupado acima, com o total) */
+  const [visible, setVisible] = useState<OrderStatus[]>(ALL_STATUSES);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [hiddenOpen, setHiddenOpen] = useState<OrderStatus | null>(null);
+  /** busca: cliente, endereço, plataforma, pagamento, mesa/comanda, número… */
+  const [query, setQuery] = useState('');
   const dragging = useRef<BoardOrder | null>(null);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soundOnRef = useRef(true);
@@ -89,6 +131,54 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       remove();
     };
   }, []);
+
+  // colunas escolhidas neste aparelho para esta loja
+  useEffect(() => {
+    const saved = readColumns(storeId);
+    queueMicrotask(() => {
+      setVisible(saved);
+      setMobileColumn((c) => (saved.includes(c) ? c : saved[0]));
+    });
+  }, [storeId]);
+
+  // impressão automática: ligada neste aparelho, imprime cada pedido que entra em preparo
+  const [autoPrintSince, setAutoPrintSince] = useState<string | null>(null);
+  useEffect(() => {
+    const saved = localStorage.getItem(autoPrintKey(storeId));
+    queueMicrotask(() => setAutoPrintSince(saved));
+  }, [storeId]);
+
+  function toggleAutoPrint() {
+    if (autoPrintSince) {
+      localStorage.removeItem(autoPrintKey(storeId));
+      setAutoPrintSince(null);
+      return;
+    }
+    const since = new Date().toISOString();
+    localStorage.setItem(autoPrintKey(storeId), since);
+    setAutoPrintSince(since);
+  }
+
+  useEffect(() => {
+    if (!autoPrintSince || !orders) return;
+    const since = new Date(autoPrintSince).getTime();
+    const printed = readPrinted(storeId);
+    const due = orders.filter(
+      (o) => o.status === 'preparing' && new Date(o.preparingAt ?? o.placedAt).getTime() >= since && !printed.includes(o.id),
+    );
+    if (!due.length) return;
+    // marca antes de imprimir: outra aba ou um recarregamento não imprime de novo
+    localStorage.setItem(printedKey(storeId), JSON.stringify([...printed, ...due.map((o) => o.id)].slice(-300)));
+    due.sort((a, b) => a.number - b.number).forEach((o) => printOrderAuto(o, storeName));
+  }, [orders, autoPrintSince, storeId, storeName]);
+
+  function toggleColumn(s: OrderStatus) {
+    const next = visible.includes(s) ? visible.filter((x) => x !== s) : ALL_STATUSES.filter((x) => x === s || visible.includes(x));
+    if (!next.length) return; // pelo menos uma coluna
+    setVisible(next);
+    if (!next.includes(mobileColumn)) setMobileColumn(next[0]);
+    localStorage.setItem(columnsKey(storeId), JSON.stringify(next));
+  }
 
   // o aviso global do painel não repete o som/aviso desta loja
   useEffect(() => {
@@ -176,7 +266,56 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
 
   if (!orders) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando pedidos…</p>;
 
-  const count = (s: OrderStatus) => orders.filter((o) => o.status === s).length;
+  const found = query.trim() ? orders.filter((o) => matchesSearch(o, query)) : orders;
+  const count = (s: OrderStatus) => found.filter((o) => o.status === s).length;
+  const shownColumns = COLUMNS.filter((c) => visible.includes(c.status));
+  const hiddenColumns = COLUMNS.filter((c) => !visible.includes(c.status));
+  const isFinished = (s: OrderStatus) => s === 'completed' || s === 'cancelled';
+  const ordersIn = (s: OrderStatus) => {
+    const list = found.filter((o) => o.status === s);
+    // finalizados: o que acabou de ser concluído/cancelado aparece primeiro
+    if (isFinished(s)) list.sort((a, b) => (b.completedAt ?? b.cancelledAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.cancelledAt ?? a.updatedAt));
+    return list;
+  };
+
+  function drop(e: React.DragEvent, to: OrderStatus) {
+    e.preventDefault();
+    setDragOver(null);
+    const o = dragging.current;
+    dragging.current = null;
+    setDragFrom(null);
+    if (o) move(o, to);
+  }
+
+  const card = (o: BoardOrder, finished: boolean) => (
+    <OrderCard
+      key={o.id}
+      order={o}
+      now={now}
+      compact={finished}
+      isNew={newIds.has(o.id) && o.status === 'placed'}
+      busy={busyIds.has(o.id)}
+      readOnly={readOnly}
+      onOpen={() => {
+        setHiddenOpen(null);
+        setDetail({ id: o.id });
+      }}
+      onAdvance={() => {
+        const next = NEXT[o.status];
+        if (next) move(o, next.to);
+      }}
+      onDragEnd={() => {
+        setDragFrom(null);
+        setDragOver(null);
+      }}
+      onDragStart={(e) => {
+        dragging.current = o;
+        setDragFrom(o.status);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', o.id);
+      }}
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -196,16 +335,124 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           {!soundOn ? 'Som desligado' : soundReady ? 'Som ligado' : 'Toque na tela para liberar o som'}
         </button>
         <KeepScreenOnButton />
+        <button
+          onClick={toggleAutoPrint}
+          aria-pressed={!!autoPrintSince}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${
+            autoPrintSince ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:ring-zinc-400'
+          }`}
+          title={
+            autoPrintSince
+              ? 'Este aparelho imprime sozinho cada pedido que entra em preparo. Clique para desligar.'
+              : 'Imprimir sozinho, neste aparelho, cada pedido que entrar em preparo'
+          }
+        >
+          <Printer aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+          {autoPrintSince ? 'Impressão automática ligada' : 'Impressão automática'}
+        </button>
+        <div className="relative">
+          <button
+            onClick={() => setColumnsOpen((v) => !v)}
+            aria-expanded={columnsOpen}
+            className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-zinc-700 ring-1 ring-zinc-200 hover:ring-zinc-400"
+          >
+            <Columns3 aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+            Colunas
+          </button>
+          {columnsOpen && (
+            <>
+              <button aria-label="Fechar" className="fixed inset-0 z-30 cursor-default" onClick={() => setColumnsOpen(false)} />
+              <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl bg-white p-3 shadow-xl ring-1 ring-zinc-200">
+                <p className="mb-2 text-xs text-zinc-500">Colunas do quadro neste aparelho. As outras ficam agrupadas acima, com o total.</p>
+                <ul className="flex flex-col gap-1">
+                  {COLUMNS.map((c) => (
+                    <li key={c.status}>
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-zinc-50">
+                        <input
+                          type="checkbox"
+                          checked={visible.includes(c.status)}
+                          disabled={visible.length === 1 && visible.includes(c.status)}
+                          onChange={() => toggleColumn(c.status)}
+                          className="h-4 w-4 accent-[var(--brand-primary)]"
+                        />
+                        <span className="flex-1">{c.title}</span>
+                        <span className="text-xs text-zinc-400">{count(c.status)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+        </div>
         <span className="hidden text-zinc-400 lg:inline">
           {readOnly ? 'Toque no pedido para ver os itens e imprimir.' : 'Arraste os cards entre as colunas ou use o botão de cada pedido.'}
         </span>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-md">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            placeholder="Buscar: cliente, endereço, iFood, Pix, mesa 12, #123…"
+            aria-label="Buscar pedidos"
+            className="h-10 w-full rounded-xl bg-white pl-9 pr-9 text-sm shadow-sm ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-brand [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery('')}
+              aria-label="Limpar busca"
+              className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            >
+              <X aria-hidden className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        {query.trim() && (
+          <span className="text-sm text-zinc-600">
+            {found.length === 0 ? 'Nenhum pedido encontrado' : `${found.length} ${found.length === 1 ? 'pedido encontrado' : 'pedidos encontrados'}`}
+          </span>
+        )}
+      </div>
+
       {error && <Alert>{error}</Alert>}
+
+      {/* status escondidos do quadro: agrupados aqui, com o total; tocar abre a lista, e dá para soltar um card em cima */}
+      {hiddenColumns.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {hiddenColumns.map((c) => {
+            const n = count(c.status);
+            const canDrop = dragFrom ? ALLOWED[dragFrom].includes(c.status) : false;
+            return (
+              <button
+                key={c.status}
+                onClick={() => setHiddenOpen(c.status)}
+                onDragOver={(e) => {
+                  if (!canDrop) return;
+                  e.preventDefault();
+                  setDragOver(c.status);
+                }}
+                onDragLeave={() => setDragOver((s) => (s === c.status ? null : s))}
+                onDrop={(e) => drop(e, c.status)}
+                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm shadow-sm ring-1 transition ${
+                  dragOver === c.status ? 'bg-brand/15 ring-2 ring-brand' : canDrop ? 'bg-white ring-brand/50' : 'bg-white ring-zinc-200 hover:ring-zinc-400'
+                }`}
+              >
+                <span className="font-medium">{c.title}</span>
+                <span className={`min-w-6 rounded-full px-1.5 text-center text-xs font-semibold ${n ? STATUS_TONE[c.status] : 'bg-zinc-100 text-zinc-400'}`}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* celular: uma coluna por vez */}
       <div className="-mx-4 flex gap-1 overflow-x-auto px-4 md:hidden">
-        {COLUMNS.map((c) => (
+        {shownColumns.map((c) => (
           <button
             key={c.status}
             onClick={() => setMobileColumn(c.status)}
@@ -220,12 +467,12 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col md:grid md:auto-cols-[minmax(250px,1fr)] md:grid-flow-col md:gap-3 md:overflow-x-auto md:pb-2">
-        {COLUMNS.map((col) => {
-          const finished = col.status === 'completed' || col.status === 'cancelled';
-          const list = orders.filter((o) => o.status === col.status);
-          // finalizados: o que acabou de ser concluído/cancelado aparece primeiro
-          if (finished) list.sort((a, b) => (b.completedAt ?? b.cancelledAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.cancelledAt ?? a.updatedAt));
+        {shownColumns.map((col) => {
+          const finished = isFinished(col.status);
+          const list = ordersIn(col.status);
           const canDrop = dragFrom ? ALLOWED[dragFrom].includes(col.status) : false;
+          // com poucas colunas, os finalizados não ficam espremidos
+          const narrow = finished && shownColumns.length > 2;
           return (
             <section
               key={col.status}
@@ -235,17 +482,10 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
                 setDragOver(col.status);
               }}
               onDragLeave={() => setDragOver((s) => (s === col.status ? null : s))}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragOver(null);
-                const o = dragging.current;
-                dragging.current = null;
-                setDragFrom(null);
-                if (o) move(o, col.status);
-              }}
+              onDrop={(e) => drop(e, col.status)}
               className={`min-h-0 flex-col rounded-2xl p-2 transition md:flex ${mobileColumn === col.status ? 'flex flex-1' : 'hidden'} ${
                 dragOver === col.status ? 'bg-brand/15 ring-2 ring-brand' : finished ? 'bg-zinc-100/60' : 'bg-zinc-200/60'
-              } ${finished ? 'md:max-w-72' : ''}`}
+              } ${narrow ? 'md:max-w-72' : ''}`}
             >
               <header className="hidden items-baseline gap-2 px-1 pb-2 pt-1 md:flex">
                 <h2 className="font-semibold">{col.title}</h2>
@@ -253,38 +493,22 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
                 {col.hint && <span className="truncate text-[11px] text-zinc-500">{col.hint}</span>}
               </header>
               <div className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto">
-                {list.map((o) => (
-                  <OrderCard
-                    key={o.id}
-                    order={o}
-                    now={now}
-                    compact={finished}
-                    isNew={newIds.has(o.id) && o.status === 'placed'}
-                    busy={busyIds.has(o.id)}
-                    readOnly={readOnly}
-                    onOpen={() => setDetail({ id: o.id })}
-                    onAdvance={() => {
-                      const next = NEXT[o.status];
-                      if (next) move(o, next.to);
-                    }}
-                    onDragEnd={() => {
-                      setDragFrom(null);
-                      setDragOver(null);
-                    }}
-                    onDragStart={(e) => {
-                      dragging.current = o;
-                      setDragFrom(o.status);
-                      e.dataTransfer.effectAllowed = 'move';
-                      e.dataTransfer.setData('text/plain', o.id);
-                    }}
-                  />
-                ))}
+                {list.map((o) => card(o, finished))}
                 {list.length === 0 && <p className="px-2 py-6 text-center text-xs text-zinc-400">Nenhum pedido</p>}
               </div>
             </section>
           );
         })}
       </div>
+
+      {hiddenOpen && (
+        <Modal title={`${STATUS_LABEL[hiddenOpen]} · ${count(hiddenOpen)}`} onClose={() => setHiddenOpen(null)} wide>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {ordersIn(hiddenOpen).map((o) => card(o, isFinished(hiddenOpen)))}
+          </div>
+          {count(hiddenOpen) === 0 && <p className="py-6 text-center text-sm text-zinc-400">Nenhum pedido</p>}
+        </Modal>
+      )}
 
       {toast && (
         <div role="status" className="fixed inset-x-4 top-16 z-40 rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white shadow-xl md:inset-x-auto md:right-6 md:top-6">

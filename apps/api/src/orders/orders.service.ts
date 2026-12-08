@@ -204,14 +204,15 @@ export class OrdersService {
     const id = await this.database.withTenant(user, async (trx) => {
       const store = await trx
         .selectFrom('stores')
-        .select(['id', 'city', 'state', 'deliveryTimeMin', 'deliveryTimeMax', 'pickupTimeMin', 'pickupTimeMax'])
+        .select(['id', 'city', 'state', 'deliveryTimeMin', 'deliveryTimeMax', 'pickupTimeMin', 'pickupTimeMax', 'autoPrepareManual'])
         .where('id', '=', storeId)
         .executeTakeFirst();
       if (!store) throw new NotFoundException('Loja não encontrada');
 
       const fields = await this.buildOrderFields(trx, user, storeId, store, dto);
       const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${storeId}) AS n`.execute(trx).then((r) => r.rows[0]);
-      const startPreparing = dto.startPreparing ?? true;
+      // sem escolha no formulário, vale a configuração da loja
+      const startPreparing = dto.startPreparing ?? store.autoPrepareManual;
       const now = Date.now();
       const minutes = (m: number) => new Date(now + m * 60_000);
       const extra = fields.extraTimeMin;
@@ -376,6 +377,106 @@ export class OrdersService {
   }
 
   /** Confere se a loja existe para este tenant (usado também pelo stream em tempo real). */
+  /**
+   * Cliente pelo WhatsApp/telefone (Novo pedido): nome, quantos pedidos fez nesta loja (de qualquer canal:
+   * catálogo, balcão, WhatsApp, apps), quanto gastou, o último pedido e os últimos endereços de entrega.
+   * Telefone com ou sem o 55 do país.
+   */
+  customerLookup(user: AuthUser, storeId: string, rawPhone: string) {
+    const digits = rawPhone.replace(/\D/g, '');
+    if (digits.length < 10) throw new BadRequestException('Informe o telefone com DDD');
+    const local = digits.length > 11 && digits.startsWith('55') ? digits.slice(2) : digits;
+    const variants = [local, `55${local}`];
+    return this.database.withTenant(user, async (trx) => {
+      await this.assertStore(trx, storeId);
+      const [customer, stats, recent] = await Promise.all([
+        trx.selectFrom('customers').select(['name', 'phone']).where('phone', 'in', variants).executeTakeFirst(),
+        trx
+          .selectFrom('orders')
+          .select((eb) => [
+            eb.fn.countAll<string>().filterWhere('status', '<>', 'cancelled').as('orders'),
+            eb.fn.countAll<string>().filterWhere('status', '=', 'cancelled').as('cancelled'),
+            eb.fn.sum<string>('totalCents').filterWhere('status', '<>', 'cancelled').as('spent'),
+            eb.fn.max('placedAt').as('lastAt'),
+          ])
+          .where('storeId', '=', storeId)
+          .where('customerPhone', 'in', variants)
+          .executeTakeFirstOrThrow(),
+        trx
+          .selectFrom('orders')
+          .select(['customerName', 'deliveryAddress', 'placedAt'])
+          .where('storeId', '=', storeId)
+          .where('customerPhone', 'in', variants)
+          .orderBy('placedAt', 'desc')
+          .limit(30)
+          .execute(),
+      ]);
+      // últimos endereços de entrega, sem repetir (mesma rua, número e complemento)
+      const addresses: Record<string, string | null>[] = [];
+      const seen = new Set<string>();
+      for (const o of recent) {
+        const a = o.deliveryAddress as Record<string, string | null> | null;
+        if (!a?.street) continue;
+        const k = [a.street, a.number, a.complement].map((v) => (v ?? '').trim().toLowerCase()).join('|');
+        if (seen.has(k)) continue;
+        seen.add(k);
+        addresses.push({
+          zipCode: a.zipCode ?? null,
+          street: a.street,
+          number: a.number ?? '',
+          complement: a.complement ?? null,
+          reference: a.reference ?? null,
+          neighborhood: a.neighborhood ?? '',
+        });
+        if (addresses.length === 3) break;
+      }
+      const name = recent[0]?.customerName ?? customer?.name ?? null;
+      return {
+        found: !!(customer || recent.length),
+        name,
+        ordersCount: Number(stats.orders),
+        cancelledCount: Number(stats.cancelled),
+        totalSpentCents: Number(stats.spent ?? 0),
+        lastOrderAt: stats.lastAt,
+        addresses,
+      };
+    });
+  }
+
+  /**
+   * Clientes pelo nome (Novo pedido): quem já pediu nesta loja com parte do nome digitado, sem acentos.
+   * Um por telefone, com o nome do último pedido, quantos pedidos e a data do último. Até 8, mais recentes primeiro.
+   */
+  customerSearch(user: AuthUser, storeId: string, rawName: string) {
+    const words = rawName.trim().split(/\s+/).filter((w) => w.length > 0).slice(0, 5);
+    if (words.join('').length < 2) throw new BadRequestException('Digite ao menos 2 letras do nome');
+    return this.database.withTenant(user, async (trx) => {
+      await this.assertStore(trx, storeId);
+      let q = trx
+        .selectFrom('orders')
+        .select((eb) => [
+          'customerPhone',
+          sql<string>`(array_agg(customer_name ORDER BY placed_at DESC))[1]`.as('name'),
+          eb.fn.countAll<string>().filterWhere('status', '<>', 'cancelled').as('orders'),
+          eb.fn.max('placedAt').as('lastAt'),
+        ])
+        .where('storeId', '=', storeId)
+        .where('customerPhone', 'is not', null)
+        .where('customerPhone', '<>', '');
+      for (const w of words) {
+        const like = `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+        q = q.where(sql<boolean>`search_norm(customer_name) LIKE search_norm(${like})`);
+      }
+      const rows = await q.groupBy('customerPhone').orderBy(sql`max(placed_at)`, 'desc').limit(8).execute();
+      return rows.map((r) => ({
+        phone: r.customerPhone as string,
+        name: r.name,
+        ordersCount: Number(r.orders),
+        lastOrderAt: r.lastAt,
+      }));
+    });
+  }
+
   assertStoreAccess(user: AuthUser, storeId: string) {
     return this.database.withTenant(user, (trx) => this.assertStore(trx, storeId));
   }

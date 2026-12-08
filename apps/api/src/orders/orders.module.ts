@@ -60,6 +60,20 @@ export class OrdersController {
     return this.orders.createManual(user, storeId, dto);
   }
 
+  /** Novo pedido: busca o cliente pelo WhatsApp (nome, pedidos feitos, últimos endereços) */
+  @Get('stores/:storeId/customers/lookup')
+  @Roles('owner', 'manager', 'attendant')
+  customerLookup(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('phone') phone = '') {
+    return this.orders.customerLookup(user, storeId, String(phone).slice(0, 30));
+  }
+
+  /** Novo pedido: busca clientes que já pediram na loja pelo nome */
+  @Get('stores/:storeId/customers/search')
+  @Roles('owner', 'manager', 'attendant')
+  customerSearch(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('name') name = '') {
+    return this.orders.customerSearch(user, storeId, String(name).slice(0, 60));
+  }
+
   /** Alterar itens, entrega, pagamento (pedido em andamento) */
   @Put('orders/:id')
   @Roles('owner', 'manager', 'attendant')

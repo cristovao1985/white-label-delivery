@@ -39,7 +39,7 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
-export type OrderChannel = "aiqfome" | "catalog" | "counter" | "facebook" | "ifood" | "instagram" | "ninety_nine_food" | "other" | "phone" | "rappi" | "whatsapp";
+export type OrderChannel = "aiqfome" | "catalog" | "counter" | "facebook" | "ifood" | "instagram" | "ninety_nine_food" | "other" | "phone" | "quero" | "rappi" | "whatsapp";
 
 export type OrderStatus = "cancelled" | "completed" | "dispatch" | "placed" | "preparing";
 
@@ -56,6 +56,36 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 export type UserRole = "attendant" | "kitchen" | "manager" | "owner";
 
 export type VehicleType = "bicycle" | "car" | "motorcycle" | "on_foot";
+
+export interface CashMovements {
+  amountCents: number;
+  category: string;
+  courierId: string | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  description: string | null;
+  id: Generated<string>;
+  kind: string;
+  registerId: string;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface CashRegisters {
+  closedAt: Timestamp | null;
+  closedBy: string | null;
+  closingNotes: string | null;
+  countedCashCents: number | null;
+  expectedCashCents: number | null;
+  id: Generated<string>;
+  openedAt: Generated<Timestamp>;
+  openedBy: string | null;
+  openingCents: Generated<number>;
+  openingNotes: string | null;
+  storeId: string;
+  summary: Json | null;
+  tenantId: string;
+}
 
 export interface Categories {
   choiceLabel: Generated<string>;
@@ -507,6 +537,7 @@ export interface StoreOpeningHours {
 }
 
 export interface StoreOrderCounters {
+  businessDate: Timestamp | null;
   lastNumber: Generated<number>;
   storeId: string;
 }
@@ -516,9 +547,12 @@ export interface Stores {
   acceptsDineIn: Generated<boolean>;
   acceptsPickup: Generated<boolean>;
   acceptsScheduled: Generated<boolean>;
+  autoPrepareCatalog: Generated<boolean>;
+  autoPrepareManual: Generated<boolean>;
   city: string;
   complement: string | null;
   createdAt: Generated<Timestamp>;
+  dailyOrderNumbers: Generated<boolean>;
   deliveryTimeMax: Generated<number>;
   deliveryTimeMin: Generated<number>;
   id: Generated<string>;
@@ -604,6 +638,8 @@ export interface UserStores {
 }
 
 export interface DB {
+  cashMovements: CashMovements;
+  cashRegisters: CashRegisters;
   categories: Categories;
   categoryOptionGroups: CategoryOptionGroups;
   categorySizes: CategorySizes;

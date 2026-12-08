@@ -68,6 +68,9 @@ const EMPTY: StorePayload = {
   pizzaPricing: 'highest',
   showInMarketplace: false,
   acceptsScheduled: false,
+  dailyOrderNumbers: false,
+  autoPrepareCatalog: false,
+  autoPrepareManual: true,
 };
 
 export function StoreForm({
@@ -294,6 +297,40 @@ export function StoreForm({
               />
               <span className="pl-6 text-xs text-zinc-500">
                 O cliente escolhe o dia e o horário (até 7 dias, dentro do funcionamento), inclusive com a loja fechada. O pedido chega na hora com o horário marcado.
+              </span>
+            </div>
+            <div className="flex flex-col gap-2 rounded-xl bg-zinc-50 p-3 sm:col-span-5">
+              <span className="text-sm font-medium text-zinc-800">Ao receber o pedido</span>
+              <div className="flex flex-col gap-1">
+                <Checkbox
+                  label="Pedido do cardápio (app) vai direto para preparo"
+                  checked={form.autoPrepareCatalog ?? false}
+                  onChange={(e) => set('autoPrepareCatalog', e.target.checked)}
+                />
+                <span className="pl-6 text-xs text-zinc-500">
+                  Sem esperar o atendente aceitar: o pedido entra em Em preparo e a cozinha já pode imprimir. Desmarcado, ele fica em Novos até alguém
+                  aceitar. Pedido agendado sempre espera o aceite.
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Checkbox
+                  label="Pedido lançado pelo atendente vai direto para preparo"
+                  checked={form.autoPrepareManual ?? true}
+                  onChange={(e) => set('autoPrepareManual', e.target.checked)}
+                />
+                <span className="pl-6 text-xs text-zinc-500">
+                  É o padrão do Novo pedido (balcão, mesa, telefone, WhatsApp, iFood…). O atendente ainda pode mudar em cada pedido.
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <Checkbox
+                label="Número do pedido recomeça todo dia"
+                checked={form.dailyOrderNumbers ?? false}
+                onChange={(e) => set('dailyOrderNumbers', e.target.checked)}
+              />
+              <span className="pl-6 text-xs text-zinc-500">
+                O primeiro pedido do dia é o #1, depois #2, #3… O dia vira às 5h da manhã: pedido de madrugada ainda conta no dia anterior. Desmarcado, a numeração segue sem parar.
               </span>
             </div>
             <div className="flex flex-col gap-1 sm:col-span-5">

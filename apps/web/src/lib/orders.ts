@@ -14,6 +14,7 @@ export type OrderChannel =
   | 'facebook'
   | 'ifood'
   | 'ninety_nine_food'
+  | 'quero'
   | 'rappi'
   | 'aiqfome'
   | 'other';
@@ -128,6 +129,7 @@ export const CHANNEL: Record<OrderChannel, { label: string; className: string }>
   facebook: { label: 'Facebook', className: 'bg-blue-100 text-blue-800' },
   ifood: { label: 'iFood', className: 'bg-red-600 text-white' },
   ninety_nine_food: { label: '99Food', className: 'bg-yellow-400 text-zinc-900' },
+  quero: { label: 'Quero Delivery', className: 'bg-rose-600 text-white' },
   rappi: { label: 'Rappi', className: 'bg-orange-500 text-white' },
   aiqfome: { label: 'aiqfome', className: 'bg-purple-600 text-white' },
   other: { label: 'Outro', className: 'bg-zinc-200 text-zinc-700' },
@@ -287,4 +289,41 @@ export function playNewOrderSound() {
     osc.start(t0 + offset);
     osc.stop(t0 + offset + 0.17);
   });
+}
+
+/** minúsculas e sem acento: "São José" e "sao jose" batem */
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Texto pesquisável do pedido: número, cliente, telefone, endereço, plataforma, pagamento, mesa/comanda, entregador e itens. */
+function searchText(o: BoardOrder) {
+  const a = o.deliveryAddress;
+  return fold(
+    [
+      `#${o.number}`,
+      o.customerName,
+      o.customerPhone ?? '',
+      a ? [a.street, a.number, a.complement, a.neighborhood, a.reference].filter(Boolean).join(' ') : '',
+      CHANNEL[o.channel]?.label ?? o.channel,
+      o.source ? sourceLabel(o.source) : '',
+      o.externalDisplayId ?? '',
+      o.paymentMethod ? PAYMENT_LABEL[o.paymentMethod] : '',
+      o.isPaid ? 'pago' : 'a receber',
+      TYPE_LABEL[o.type],
+      o.tableLabel ? `mesa ${o.tableLabel} comanda ${o.tableLabel}` : '',
+      o.courierName ?? '',
+      o.items.map((i) => i.name).join(' '),
+    ].join(' | '),
+  );
+}
+
+/**
+ * Busca do quadro: cada palavra digitada precisa aparecer no pedido (em qualquer campo).
+ * Número só com dígitos também acha pelo telefone ("9999" acha "(87) 99999-0000").
+ */
+export function matchesSearch(o: BoardOrder, query: string) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = searchText(o);
+  const phone = (o.customerPhone ?? '').replace(/\D/g, '');
+  return words.every((w) => text.includes(w) || (/^\d{3,}$/.test(w) && phone.includes(w)));
 }
