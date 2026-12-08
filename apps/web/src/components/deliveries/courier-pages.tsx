@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, MapPin, MessageCircle, Navigation, Phone, Route as RouteIcon, StickyNote } from '@/components/icons';
-import { formatBRL } from '@/lib/api';
+import { formatBRL, optionLabel } from '@/lib/api';
 import { contrastColor } from '@/lib/brand';
 import { PAYMENT_LABEL, RECEIVE_METHODS, formatPhone, type ReceiveMethod } from '@/lib/orders';
 import { addressLine, googleMapsUrl, googleRouteUrl, stopPoint, wazeUrl, type PublicStop, type PublicStore } from '@/lib/routes';
@@ -157,6 +157,30 @@ export function StopCard({
           <div className="font-semibold">Já pago: não cobrar</div>
         )}
       </div>
+
+      {!!s.items?.length && (
+        <details open={!delivered} className="mt-3 rounded-xl border border-zinc-200 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Itens do pedido ({s.items.reduce((n, i) => n + i.quantity, 0)})
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1.5 text-[15px]">
+            {s.items.map((i, k) => (
+              <li key={k}>
+                <span className="font-medium">
+                  {i.quantity}x {i.name}
+                </span>
+                {i.options.map((op, j) => (
+                  <div key={j} className="pl-4 text-sm text-zinc-600">
+                    - {op.quantity > 1 ? `${op.quantity}x ` : ''}
+                    {optionLabel(op)}
+                  </div>
+                ))}
+                {i.notes && <div className="pl-4 text-sm font-medium text-amber-800">Obs.: {i.notes}</div>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {s.notes && (
         <p className="mt-2 flex gap-2 text-sm text-zinc-700">

@@ -295,7 +295,7 @@ export class RoutingService {
     return s;
   }
 
-  private stops(trx: Trx, by: { orderId: string } | { deliveryId: string }) {
+  private async stops(trx: Trx, by: { orderId: string } | { deliveryId: string }) {
     let qb = trx
       .selectFrom('orders as o')
       .leftJoin('deliveryOrders as dor', 'dor.orderId', 'o.id')
@@ -320,6 +320,44 @@ export class RoutingService {
       ])
       .where('o.type', '=', 'delivery');
     qb = 'orderId' in by ? qb.where('o.id', '=', by.orderId) : qb.where('dor.deliveryId', '=', by.deliveryId).orderBy('dor.stopSequence');
-    return qb.execute();
+    const stops = await qb.execute();
+    return this.withItems(trx, stops);
+  }
+
+  /** Itens de cada parada (sem preços): o entregador confere o que leva, mesmo sem a comanda impressa. */
+  private async withItems<T extends { orderId: string }>(trx: Trx, stops: T[]) {
+    if (!stops.length) return [];
+    const items = await trx
+      .selectFrom('orderItems')
+      .select(['id', 'orderId', 'name', 'quantity', 'notes'])
+      .where(
+        'orderId',
+        'in',
+        stops.map((s) => s.orderId),
+      )
+      .orderBy('id')
+      .execute();
+    const options = items.length
+      ? await trx
+          .selectFrom('orderItemOptions')
+          .select(['orderItemId', 'groupName', 'name', 'quantity'])
+          .where(
+            'orderItemId',
+            'in',
+            items.map((i) => i.id),
+          )
+          .execute()
+      : [];
+    return stops.map((s) => ({
+      ...s,
+      items: items
+        .filter((i) => i.orderId === s.orderId)
+        .map((i) => ({
+          name: i.name,
+          quantity: i.quantity,
+          notes: i.notes,
+          options: options.filter((x) => x.orderItemId === i.id).map(({ orderItemId: _i, ...x }) => x),
+        })),
+    }));
   }
 }
