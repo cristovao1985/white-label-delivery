@@ -1,11 +1,12 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsLatitude, IsLongitude, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import { limiter } from '../common/rate-limit';
 import { OrdersModule } from '../orders/orders.module';
 import { GeocoderService } from './geocoder.service';
 import { RoutingService } from './routing.service';
+import { RECEIVE_METHODS } from '../orders/orders.service';
 
 const Uuid = new ParseUUIDPipe();
 const publicLimit = limiter(120, 10 * 60 * 1000);
@@ -19,6 +20,11 @@ class RoutePlanDto {
 class LocationDto {
   @IsLatitude() latitude: number;
   @IsLongitude() longitude: number;
+}
+
+class DeliveredDto {
+  /** como o cliente pagou (só quando a loja não definiu a forma) */
+  @IsOptional() @IsIn(RECEIVE_METHODS) paymentMethod?: (typeof RECEIVE_METHODS)[number];
 }
 
 class CourierPositionDto {
@@ -94,9 +100,9 @@ export class PublicRoutingController {
 
   @Post('link/:token/orders/:orderId/delivered')
   @HttpCode(200)
-  delivered(@Param('token') token: string, @Param('orderId', Uuid) orderId: string, @Ip() ip: string) {
+  delivered(@Param('token') token: string, @Param('orderId', Uuid) orderId: string, @Body() dto: DeliveredDto, @Ip() ip: string) {
     publicLimit(ip);
-    return this.routing.markDelivered(token, orderId);
+    return this.routing.markDelivered(token, orderId, dto.paymentMethod);
   }
 }
 

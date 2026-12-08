@@ -2,7 +2,7 @@
 import { sql, type ExpressionBuilder } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
-import type { DB, OrderStatus } from '../db/types';
+import type { DB, OrderStatus, PaymentMethod } from '../db/types';
 import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
 import { ManualOrderDto } from './manual-order.dto';
@@ -32,6 +32,16 @@ const LABELS: Record<OrderStatus, string> = {
   completed: 'Concluído',
   cancelled: 'Cancelado',
 };
+
+/** Formas que dá para escolher na hora de receber (fiado tem baixa própria, em Caixa → Fiado). */
+export const RECEIVE_METHODS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace'] as const;
+
+/** Só conclui pedido com forma de pagamento definida e já pago (fiado: pago depois, na baixa). */
+export function assertReadyToComplete(o: { number?: number; paymentMethod: PaymentMethod | null; isPaid: boolean }) {
+  const which = o.number != null ? ` #${o.number}` : '';
+  if (!o.paymentMethod) throw new BadRequestException(`Informe a forma de pagamento do pedido${which} antes de concluir`);
+  if (!o.isPaid && o.paymentMethod !== 'tab') throw new BadRequestException(`Marque o pedido${which} como pago antes de concluir`);
+}
 
 /** Entregador da rota mais recente do pedido (null se ainda não saiu). */
 const courierOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
@@ -155,7 +165,7 @@ export class OrdersService {
     });
   }
 
-  async setStatus(user: AuthUser, id: string, status: OrderStatus, reason?: string) {
+  async setStatus(user: AuthUser, id: string, status: OrderStatus, reason?: string, receive?: { paymentMethod?: PaymentMethod | null }) {
     if (status === 'cancelled') {
       if (user.role === 'kitchen') throw new ForbiddenException('A cozinha não pode cancelar pedidos');
       if (!reason?.trim()) throw new BadRequestException('Informe o motivo do cancelamento');
@@ -164,12 +174,20 @@ export class OrdersService {
       // trava a linha para dois atendentes não moverem o mesmo pedido ao mesmo tempo
       const order = await trx
         .selectFrom('orders')
-        .select(['status', 'preparingAt', 'dispatchedAt'])
+        .select(['status', 'preparingAt', 'dispatchedAt', 'paymentMethod', 'isPaid'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
       if (order.status === status) return;
+      // "Entreguei" do entregador: recebeu na entrega (com a forma que ele informou, se faltava)
+      let paid: { paymentMethod?: PaymentMethod; isPaid?: boolean } = {};
+      if (receive && status === 'completed' && order.paymentMethod !== 'tab' && !order.isPaid) {
+        const method = order.paymentMethod ?? receive.paymentMethod ?? null;
+        if (!method) throw new BadRequestException('Informe como o cliente pagou');
+        paid = { paymentMethod: method, isPaid: true };
+      }
+      if (status === 'completed') assertReadyToComplete({ ...order, ...paid });
       if (!TRANSITIONS[order.status].includes(status)) {
         throw new BadRequestException(`Não é possível mover de "${LABELS[order.status]}" para "${LABELS[status]}"`);
       }
@@ -181,6 +199,7 @@ export class OrdersService {
         .updateTable('orders')
         .set({
           status,
+          ...paid,
           cancelReason: status === 'cancelled' ? reason!.trim() : null,
           // ao pular etapas, registra as etapas puladas no mesmo horário
           ...(!back && to > STEPS.indexOf('preparing') && !order.preparingAt ? { preparingAt: now } : {}),
@@ -197,20 +216,28 @@ export class OrdersService {
     return this.get(user, id);
   }
 
-  async setPaid(user: AuthUser, id: string, isPaid: boolean) {
-    const res = await this.database.withTenant(user, (trx) =>
-      trx
+  async setPaid(user: AuthUser, id: string, isPaid: boolean, paymentMethod?: PaymentMethod) {
+    const res = await this.database.withTenant(user, async (trx) => {
+      const cur = await trx.selectFrom('orders').select(['paymentMethod', 'status']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!cur) throw new NotFoundException('Pedido não encontrado');
+      if (paymentMethod && cur.paymentMethod === 'tab') throw new BadRequestException('Pedido no fiado: dê baixa em Caixa → Fiado');
+      if (isPaid && !paymentMethod && !cur.paymentMethod) throw new BadRequestException('Escolha a forma de pagamento');
+      if (!isPaid && cur.status === 'completed' && cur.paymentMethod !== 'tab') {
+        throw new BadRequestException('Pedido concluído precisa ficar pago. Volte o pedido para Entrega antes de desmarcar.');
+      }
+      return trx
         .updateTable('orders')
         // fiado marcado como pago direto no pedido: registra a baixa (sem forma definida)
         .set({
           isPaid,
+          ...(paymentMethod ? { paymentMethod, changeForCents: paymentMethod === 'cash' ? sql<number | null>`change_for_cents` : null } : {}),
           tabSettledAt: sql<Date | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? sql`now()` : sql`NULL`} ELSE tab_settled_at END`,
           tabSettledBy: sql<string | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? user.userId : null}::uuid ELSE tab_settled_by END`,
           tabSettledWith: sql<string | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? 'other' : null}::text ELSE tab_settled_with END`,
         })
         .where('id', '=', id)
-        .executeTakeFirst(),
-    );
+        .executeTakeFirst();
+    });
     if (!res.numUpdatedRows) throw new NotFoundException('Pedido não encontrado');
     return this.get(user, id);
   }
@@ -411,10 +438,11 @@ export class OrdersService {
         serviceFeeCents,
         waiterId,
         totalCents,
-        paymentMethod: dto.paymentMethod,
+        paymentMethod: dto.paymentMethod ?? null,
         changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
         // pago no app da plataforma ou online: já entra como pago
-        isPaid: dto.paymentMethod === 'tab' ? false : dto.isPaid ?? (dto.paymentMethod === 'marketplace' || dto.paymentMethod === 'online' || (isMarketplace && dto.paymentMethod !== 'cash')),
+        // sem forma ainda (o cliente escolhe na hora de pagar): fica a receber
+        isPaid: !dto.paymentMethod || dto.paymentMethod === 'tab' ? false : dto.isPaid ?? (dto.paymentMethod === 'marketplace' || dto.paymentMethod === 'online' || (isMarketplace && dto.paymentMethod !== 'cash')),
         notes: dto.notes?.trim() || null,
       },
     };

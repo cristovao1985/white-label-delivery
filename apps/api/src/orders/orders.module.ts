@@ -6,7 +6,7 @@ import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import type { OrderStatus } from '../db/types';
 import { ManualOrderDto } from './manual-order.dto';
 import { OrderEventsService } from './order-events.service';
-import { OrdersService } from './orders.service';
+import { OrdersService, RECEIVE_METHODS } from './orders.service';
 
 class SetStatusDto {
   @IsIn(['placed', 'preparing', 'dispatch', 'completed', 'cancelled']) status: OrderStatus;
@@ -15,6 +15,8 @@ class SetStatusDto {
 
 class SetPaidDto {
   @IsBoolean() isPaid: boolean;
+  /** forma de pagamento escolhida na hora de receber (pedido sem forma ou troca) */
+  @IsOptional() @IsIn(RECEIVE_METHODS) paymentMethod?: (typeof RECEIVE_METHODS)[number];
 }
 
 const Uuid = new ParseUUIDPipe();
@@ -94,7 +96,7 @@ export class OrdersController {
 
   @Put('orders/:id/paid')
   setPaid(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPaidDto) {
-    return this.orders.setPaid(user, id, dto.isPaid);
+    return this.orders.setPaid(user, id, dto.isPaid, dto.paymentMethod);
   }
 }
 

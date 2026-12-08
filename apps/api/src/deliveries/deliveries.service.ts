@@ -6,6 +6,7 @@ import { DatabaseService, Trx } from '../db/database.service';
 import { CreateCourierDto, CreatePaymentDto, DispatchDto, OrganizeRouteDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
 import { closeRoutes, recalcRouteFees, refreshPendingCourierFees, removeFromRoute, startRouteTx } from './delivery-sync';
 import { routeDepartedAt, routeStarted } from './route-state';
+import { assertReadyToComplete } from '../orders/orders.service';
 
 /** "Fica com a taxa de entrega" = % da taxa com 100%. Aceita o apelido vindo de telas antigas. */
 function normalizePay<T extends { payType?: string; payValue?: number }>(dto: T): Omit<T, 'payType'> & { payType: Exclude<T['payType'], 'full_fee'> } {
@@ -160,7 +161,7 @@ export class DeliveriesService {
       const orders = (
         await trx
           .selectFrom('orders')
-          .select(['id', 'number', 'type', 'status', 'deliveryFeeCents'])
+          .select(['id', 'number', 'type', 'status', 'deliveryFeeCents', 'paymentMethod', 'isPaid'])
           .where('id', 'in', orderIds)
           .where('storeId', '=', storeId)
           .forUpdate()
@@ -170,6 +171,7 @@ export class DeliveriesService {
       for (const o of orders) {
         if (o.type !== 'delivery') throw new BadRequestException(`O pedido #${o.number} não é de entrega`);
         if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException(`O pedido #${o.number} já foi finalizado`);
+        if (dto.complete) assertReadyToComplete(o);
       }
 
       // tira de rotas anteriores ainda não entregues (troca de entregador)

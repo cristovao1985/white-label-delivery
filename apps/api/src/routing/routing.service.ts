@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, type Trx } from '../db/database.service';
+import type { PaymentMethod } from '../db/types';
 import { OrdersService } from '../orders/orders.service';
 import { startRouteTx } from '../deliveries/delivery-sync';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
@@ -231,7 +232,7 @@ export class RoutingService {
   }
 
   /** "Entreguei" na página do entregador: conclui o pedido como no kanban. */
-  async markDelivered(token: string, orderId: string) {
+  async markDelivered(token: string, orderId: string, paymentMethod?: PaymentMethod) {
     const p = await this.verify(token);
     if (p.scope === 'delivery' && p.oid !== orderId) throw new UnauthorizedException('Link inválido para este pedido');
     const order = await this.database.withTenant({ tenantId: p.tid }, async (trx) => {
@@ -243,7 +244,8 @@ export class RoutingService {
     if (order.status === 'completed') return { ok: true, status: 'completed' };
     if (order.status !== 'dispatch') throw new BadRequestException('O pedido ainda não saiu para entrega (ou foi cancelado). Fale com a loja.');
     // atendente "sem usuário": o histórico mostra a mudança sem nome (feita pelo link do entregador)
-    await this.orders.setStatus({ tenantId: p.tid, userId: '', role: 'attendant' }, orderId, 'completed');
+    // entregue = recebido: marca pago (com a forma que o entregador informou, se a loja não definiu)
+    await this.orders.setStatus({ tenantId: p.tid, userId: '', role: 'attendant' }, orderId, 'completed', undefined, { paymentMethod });
     return { ok: true, status: 'completed' };
   }
 

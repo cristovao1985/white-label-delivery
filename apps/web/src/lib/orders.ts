@@ -156,6 +156,13 @@ export const PAYMENT_LABEL: Record<NonNullable<BoardOrder['paymentMethod']>, str
   tab: 'Fiado',
 };
 
+/** Formas para escolher na hora de receber (fiado tem baixa própria). */
+export const RECEIVE_METHODS = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online'] as const;
+export type ReceiveMethod = (typeof RECEIVE_METHODS)[number];
+
+/** Para concluir: forma de pagamento definida e pago (fiado fica a receber até a baixa). */
+export const needsPayment = (o: { paymentMethod: string | null; isPaid: boolean }) => !o.paymentMethod || (!o.isPaid && o.paymentMethod !== 'tab');
+
 /** "11987654321" -> "(11) 98765-4321" */
 export function formatPhone(raw: string | null) {
   const d = (raw ?? '').replace(/\D/g, '');

@@ -17,12 +17,14 @@ import {
   clock,
   discountLabel,
   formatPhone,
+  needsPayment,
   scheduleLabel,
   type BoardOrder,
   type OrderDetail as Detail,
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
+import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
 import { CalendarClock } from 'lucide-react';
 
@@ -54,6 +56,8 @@ export function OrderDetailModal({
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(!!startWithCancel && !readOnly);
   const [reason, setReason] = useState('');
+  /** janela "Receber pagamento"; then = o que fazer depois (concluir) */
+  const [receiving, setReceiving] = useState<{ then: (() => void) | null } | null>(null);
 
   useEffect(() => {
     api<Detail>(`/orders/${orderId}`)
@@ -78,9 +82,22 @@ export function OrderDetailModal({
 
   async function togglePaid() {
     if (!order) return;
-    const o = await api<Detail>(`/orders/${orderId}/paid`, { method: 'PUT', json: { isPaid: !order.isPaid } });
-    setOrder(o);
-    onChanged(o);
+    // sem forma definida: escolhe como o cliente pagou
+    if (!order.isPaid && !order.paymentMethod) return setReceiving({ then: null });
+    setError('');
+    try {
+      const o = await api<Detail>(`/orders/${orderId}/paid`, { method: 'PUT', json: { isPaid: !order.isPaid } });
+      setOrder(o);
+      onChanged(o);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  /** concluir: se ainda falta receber, pede o pagamento antes */
+  function complete(go: () => void) {
+    if (order && needsPayment(order)) return setReceiving({ then: go });
+    go();
   }
 
   if (!order) {
@@ -99,6 +116,20 @@ export function OrderDetailModal({
   const phone = order.customerPhone?.replace(/\D/g, '');
 
   return (
+    <>
+    {receiving && (
+      <ReceivePaymentModal
+        order={order}
+        onClose={() => setReceiving(null)}
+        onPaid={(o) => {
+          setOrder(o);
+          onChanged(o);
+          const then = receiving.then;
+          setReceiving(null);
+          then?.();
+        }}
+      />
+    )}
     <Modal
       title={`Pedido #${order.number}`}
       onClose={onClose}
@@ -129,7 +160,10 @@ export function OrderDetailModal({
                 onClick={() => {
                   // entrega: mesma regra do quadro, sempre pergunta o entregador
                   if (onDispatch && order.type === 'delivery' && next.to === 'dispatch') return onDispatch(order, 'dispatch');
-                  if (onDispatch && order.type === 'delivery' && next.to === 'completed' && !order.courierName) return onDispatch(order, 'complete');
+                  if (next.to === 'completed') {
+                    if (onDispatch && order.type === 'delivery' && !order.courierName) return complete(() => onDispatch(order, 'complete'));
+                    return complete(() => move('completed'));
+                  }
                   move(next.to);
                 }}
               >
@@ -347,6 +381,7 @@ export function OrderDetailModal({
         </details>
       </div>
     </Modal>
+    </>
   );
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Check, MapPin, MessageCircle, Navigation, Phone, Route as RouteIcon, StickyNote } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
 import { contrastColor } from '@/lib/brand';
-import { PAYMENT_LABEL, formatPhone } from '@/lib/orders';
+import { PAYMENT_LABEL, RECEIVE_METHODS, formatPhone, type ReceiveMethod } from '@/lib/orders';
 import { addressLine, googleMapsUrl, googleRouteUrl, stopPoint, wazeUrl, type PublicStop, type PublicStore } from '@/lib/routes';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -87,6 +87,9 @@ export function StopCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // loja não definiu a forma: o entregador informa como o cliente pagou
+  const askMethod = !s.isPaid && !s.paymentMethod;
+  const [method, setMethod] = useState<ReceiveMethod | ''>('');
   const a = s.deliveryAddress;
   const dest = { point: stopPoint(s), address: a ? addressLine(a, store.state) : '' };
   const delivered = !!s.deliveredAt || s.status === 'completed';
@@ -94,11 +97,12 @@ export function StopCard({
   const change = !s.isPaid && s.changeForCents && s.changeForCents > s.totalCents ? s.changeForCents - s.totalCents : 0;
 
   async function markDelivered() {
+    if (askMethod && !method) return setError('Escolha como o cliente pagou');
     if (!confirm(`Confirmar a entrega do pedido #${s.number} para ${s.customerName}?`)) return;
     setBusy(true);
     setError('');
     try {
-      await courierApi(`/public/link/${encodeURIComponent(token)}/orders/${s.orderId}/delivered`, 'POST');
+      await courierApi(`/public/link/${encodeURIComponent(token)}/orders/${s.orderId}/delivered`, 'POST', method ? { paymentMethod: method } : undefined);
       onDelivered();
     } catch (e) {
       setError((e as Error).message);
@@ -182,6 +186,21 @@ export function StopCard({
                 {formatPhone(s.customerPhone)}
               </a>
             </>
+          )}
+          {s.status === 'dispatch' && askMethod && (
+            <select
+              value={method}
+              onChange={(e) => setMethod(e.target.value as ReceiveMethod)}
+              className="col-span-2 rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-base"
+              aria-label="Como o cliente pagou?"
+            >
+              <option value="">Como o cliente pagou?</option>
+              {RECEIVE_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {PAYMENT_LABEL[m]}
+                </option>
+              ))}
+            </select>
           )}
           {s.status === 'dispatch' && (
             <button onClick={markDelivered} disabled={busy} className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-3 text-base font-semibold text-white disabled:opacity-60">

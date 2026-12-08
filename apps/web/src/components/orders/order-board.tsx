@@ -14,6 +14,7 @@ import {
   STATUS_LABEL,
   SOUND_KEY,
   matchesSearch,
+  needsPayment,
   setBoardStore,
   subscribeOrders,
   type BoardOrder,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/orders';
 import { playOrderSound, playStoreSound, setWaitingOrders, storeSound, unlockSound } from '@/lib/order-sound';
 import { OrderCard } from './order-card';
+import { ReceivePaymentModal } from './receive-payment';
 import { KeepScreenOnButton } from './keep-screen-on';
 import { OrderDetailModal, printOrderAuto } from './order-detail';
 
@@ -71,6 +73,8 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<{ id: string; cancel?: boolean } | null>(null);
   const [dispatching, setDispatching] = useState<{ order: BoardOrder; mode: DispatchMode } | null>(null);
+  /** concluir pedido ainda a receber: pede a forma de pagamento antes */
+  const [receiving, setReceiving] = useState<BoardOrder | null>(null);
   const [dragOver, setDragOver] = useState<OrderStatus | null>(null);
   const [dragFrom, setDragFrom] = useState<OrderStatus | null>(null);
   const [soundOn, setSoundOn] = useState(true);
@@ -238,6 +242,11 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     // pedido de entrega saindo da cozinha: pergunta quem vai levar
     if (to === 'dispatch' && order.type === 'delivery' && (order.status === 'placed' || order.status === 'preparing')) {
       setDispatching({ order, mode: 'dispatch' });
+      return;
+    }
+    // só conclui pedido pago (e com a forma definida)
+    if (to === 'completed' && needsPayment(order)) {
+      setReceiving(order);
       return;
     }
     // pedido de entrega concluído sem ter sido despachado: pergunta quem entregou
@@ -519,6 +528,19 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           <Bell aria-hidden strokeWidth={1.75} className="mr-1.5 inline h-4 w-4 align-[-3px]" />
           {toast}
         </div>
+      )}
+
+      {receiving && (
+        <ReceivePaymentModal
+          order={receiving}
+          onClose={() => setReceiving(null)}
+          onPaid={(o) => {
+            const paid = { ...receiving, ...o };
+            setReceiving(null);
+            setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null);
+            move(paid, 'completed');
+          }}
+        />
       )}
 
       {dispatching && (

@@ -87,7 +87,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   });
   const [feeOverride, setFeeOverride] = useState<string | null>(null);
   const [discount, setDiscount] = useState(order?.discountCents ? centsToInput(order.discountCents) : '');
-  const [payment, setPayment] = useState<Payment>((order?.paymentMethod as Payment) ?? 'pix');
+  // vazio: o cliente escolhe a forma na hora de pagar
+  const [payment, setPayment] = useState<Payment | ''>((order?.paymentMethod as Payment) ?? '');
   const [changeFor, setChangeFor] = useState(order?.changeForCents ? centsToInput(order.changeForCents) : '');
   const [isPaid, setIsPaid] = useState(order?.isPaid ?? false);
   const [notes, setNotes] = useState(order?.notes ?? '');
@@ -296,9 +297,9 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           }
         : {}),
       ...(discountCents ? { discountCents } : {}),
-      paymentMethod: payment,
+      paymentMethod: payment || null,
       ...(payment === 'cash' && changeFor ? { changeForCents: parseBRL(changeFor) } : {}),
-      isPaid,
+      isPaid: !!payment && isPaid,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       items: lines.map((l) => ({
         ...(l.pizza ? { pizza: l.pizza } : { productId: l.productId }),
@@ -594,11 +595,12 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                 <Select
                   value={payment}
                   onChange={(e) => {
-                    const p = e.target.value as Payment;
+                    const p = e.target.value as Payment | '';
                     setPayment(p);
                     if (p === 'marketplace' || p === 'online') setIsPaid(true);
                   }}
                 >
+                  <option value="">Na hora de pagar</option>
                   {PAYMENTS.filter((p) => p !== 'tab' || storeCfg.acceptsTab || payment === 'tab').map((p) => (
                     <option key={p} value={p}>
                       {PAYMENT_LABEL[p]}
@@ -618,6 +620,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
             <div className="flex flex-wrap gap-5">
               {payment === 'tab' ? (
                 <span className="text-sm text-amber-800">Fiado: fica em aberto até a baixa em Caixa → Fiado.</span>
+              ) : !payment ? (
+                <span className="text-sm text-zinc-600">A forma de pagamento é escolhida quando o cliente pagar (obrigatória para concluir).</span>
               ) : (
                 <Checkbox label="Já está pago" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} />
               )}
