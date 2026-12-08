@@ -45,7 +45,8 @@ export function OrderDetailModal({
   /** cozinha: só vê e imprime */
   readOnly?: boolean;
   /** abrir "Quem vai levar?" para este pedido */
-  onDispatch?: (o: BoardOrder) => void;
+  /** escolher o entregador: despachar, informar quem entregou ou corrigir */
+  onDispatch?: (o: BoardOrder, mode?: 'dispatch' | 'complete' | 'assign') => void;
 }) {
   const router = useRouter();
   const [order, setOrder] = useState<Detail | null>(null);
@@ -123,7 +124,15 @@ export function OrderDetailModal({
               </Button>
             )}
             {next && (
-              <Button disabled={busy} onClick={() => move(next.to)}>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  // entrega: mesma regra do quadro, sempre pergunta o entregador
+                  if (onDispatch && order.type === 'delivery' && next.to === 'dispatch') return onDispatch(order, 'dispatch');
+                  if (onDispatch && order.type === 'delivery' && next.to === 'completed' && !order.courierName) return onDispatch(order, 'complete');
+                  move(next.to);
+                }}
+              >
                 {next.label(order)} →
               </Button>
             )}
@@ -225,7 +234,15 @@ export function OrderDetailModal({
                 </a>
               </p>
             ) : order.tableLabel ? (
-              <p>Mesa/comanda {order.tableLabel}</p>
+              <p>
+                Mesa/comanda {order.tableLabel}
+                {order.waiterName && <span className="text-zinc-600"> · Garçom: {order.waiterName}</span>}
+              </p>
+            ) : order.type === 'dine_in' ? (
+              <p className="text-zinc-600">
+                Consumo no local
+                {order.waiterName && <span> · Garçom: {order.waiterName}</span>}
+              </p>
             ) : (
               <p className="text-zinc-600">Cliente retira no balcão</p>
             )}
@@ -289,6 +306,7 @@ export function OrderDetailModal({
           <Line label="Subtotal" value={formatBRL(order.subtotalCents)} />
           {order.deliveryFeeCents > 0 && <Line label="Taxa de entrega" value={formatBRL(order.deliveryFeeCents)} />}
           {order.discountCents > 0 && <Line label={discountLabel(order)} value={`− ${formatBRL(order.discountCents)}`} />}
+          {(order.serviceFeeCents ?? 0) > 0 && <Line label="Taxa de serviço" value={formatBRL(order.serviceFeeCents ?? 0)} />}
           <Line label={<strong>Total</strong>} value={<strong>{formatBRL(order.totalCents)}</strong>} />
           <div className="mt-1 flex items-center justify-between border-t border-zinc-200 pt-2">
             <span>
@@ -413,8 +431,10 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   const addr = o.deliveryAddress
     ? `${esc(o.deliveryAddress.street)}, ${esc(o.deliveryAddress.number)}${o.deliveryAddress.complement ? ` - ${esc(o.deliveryAddress.complement)}` : ''}<br>${esc(o.deliveryAddress.neighborhood)}${o.deliveryAddress.reference ? `<br>Ref: ${esc(o.deliveryAddress.reference)}` : ''}`
     : o.tableLabel
-      ? `Mesa/comanda ${esc(o.tableLabel)}`
-      : 'RETIRADA NO BALCÃO';
+      ? `Mesa/comanda ${esc(o.tableLabel)}${o.waiterName ? `<br>Garçom: ${esc(o.waiterName)}` : ''}`
+      : o.type === 'dine_in'
+        ? `CONSUMO NO LOCAL${o.waiterName ? `<br>Garçom: ${esc(o.waiterName)}` : ''}`
+        : 'RETIRADA NO BALCÃO';
   return `<!doctype html><html><head><meta charset="utf-8"><title>Pedido #${o.number}</title>
   <style>
     /* retrato sempre; a largura do papel vem da impressora (térmica 80 mm ou A4) */
@@ -435,6 +455,7 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   <div class="row"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
   ${o.deliveryFeeCents ? `<div class="row"><span>Entrega</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
   ${o.discountCents ? `<div class="row"><span>${esc(discountLabel(o))}</span><span>- ${money(o.discountCents)}</span></div>` : ''}
+  ${o.serviceFeeCents ? `<div class="row"><span>Taxa de serviço</span><span>${money(o.serviceFeeCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
   <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}

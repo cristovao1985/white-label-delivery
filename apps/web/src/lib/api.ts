@@ -131,6 +131,10 @@ export interface StoreSummary {
   state: string;
   isPaused: boolean;
   isActive: boolean;
+  /** loja usa garçons (menu Garçons, campo nos pedidos de mesa) */
+  useWaiters?: boolean;
+  /** vende fiado (pagar depois) */
+  acceptsTab?: boolean;
 }
 
 export interface Store extends StoreSummary {
@@ -162,6 +166,10 @@ export interface Store extends StoreSummary {
   autoPrepareCatalog?: boolean;
   /** pedido lançado no painel vai direto para preparo */
   autoPrepareManual?: boolean;
+  /** % de taxa de serviço nos pedidos de mesa; null = não cobra */
+  serviceFeePercent?: number | null;
+  /** service_fee: garçom recebe a taxa; commission: % dele sobre as vendas */
+  waiterPayMode?: 'service_fee' | 'commission';
   isOpenNow: boolean;
   openingHours: OpeningHour[];
   specialHours: SpecialHour[];

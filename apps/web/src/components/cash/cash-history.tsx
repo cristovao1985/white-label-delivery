@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { DateRange, localToday } from '@/components/date-range';
-import { Alert, Card, Modal } from '@/components/ui';
+import { Printer } from 'lucide-react';
+import { Alert, Button, Card, Modal } from '@/components/ui';
 import { api, formatBRL } from '@/lib/api';
 import { when, type CashDetail, type CashList } from '@/lib/cash';
 import { PAYMENT_LABEL } from '@/lib/orders';
 import { addDays, shortDay } from '@/lib/reports';
 import { MovementList, Split, SummaryView, channelName } from './cash-view';
+import { printCash } from './print-cash';
 
 const PRESETS = [
   { id: 'hoje', label: 'Hoje' },
@@ -34,7 +36,7 @@ function Diff({ cents }: { cents: number | null }) {
 }
 
 /** Consulta de caixas por período (gerente e dono). */
-export function CashHistory({ storeId }: { storeId: string }) {
+export function CashHistory({ storeId, storeName }: { storeId: string; storeName: string }) {
   const today = localToday();
   const [preset, setPreset] = useState<Preset>('7');
   const [range, setRange] = useState<[string, string]>(() => rangeOf('7', today));
@@ -92,7 +94,7 @@ export function CashHistory({ storeId }: { storeId: string }) {
             <Card title="Total do período">
               <div className="flex flex-col gap-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <Box label="Vendas" value={formatBRL(t.salesCents)} hint={`${t.orders} pedido(s)`} />
+                  <Box label="Faturamento" value={formatBRL(t.salesCents)} hint={`${t.orders} pedido(s), sem cancelados`} />
                   <Box label="Sangrias" value={formatBRL(t.withdrawalsCents)} />
                   <Box label="Reforços" value={formatBRL(t.depositsCents)} />
                   <Box
@@ -127,7 +129,7 @@ export function CashHistory({ storeId }: { storeId: string }) {
                     <tr className="text-left text-xs text-zinc-500">
                       <th className="px-2 py-1 font-medium">Abertura</th>
                       <th className="px-2 py-1 font-medium">Fechamento</th>
-                      <th className="px-2 py-1 text-right font-medium">Vendas</th>
+                      <th className="px-2 py-1 text-right font-medium">Faturamento</th>
                       <th className="px-2 py-1 text-right font-medium">Sangrias</th>
                       <th className="px-2 py-1 text-right font-medium">Gaveta</th>
                       <th className="px-2 py-1 font-medium" />
@@ -166,7 +168,7 @@ export function CashHistory({ storeId }: { storeId: string }) {
         </>
       )}
 
-      {open && <DetailModal storeId={storeId} id={open} onClose={() => setOpen(null)} />}
+      {open && <DetailModal storeId={storeId} storeName={storeName} id={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -181,7 +183,7 @@ function Box({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
-function DetailModal({ storeId, id, onClose }: { storeId: string; id: string; onClose: () => void }) {
+function DetailModal({ storeId, storeName, id, onClose }: { storeId: string; storeName: string; id: string; onClose: () => void }) {
   const [d, setD] = useState<CashDetail | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -191,7 +193,19 @@ function DetailModal({ storeId, id, onClose }: { storeId: string; id: string; on
   }, [storeId, id]);
   const r = d?.register;
   return (
-    <Modal title={r ? `Caixa de ${when(r.openedAt)}` : 'Caixa'} onClose={onClose} wide>
+    <Modal
+      title={r ? `Caixa de ${when(r.openedAt)}` : 'Caixa'}
+      onClose={onClose}
+      wide
+      footer={
+        d && r ? (
+          <Button variant="ghost" onClick={() => printCash(storeName, r, d.summary, d.movements)}>
+            <Printer aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+            Imprimir
+          </Button>
+        ) : undefined
+      }
+    >
       {error && <Alert>{error}</Alert>}
       {!d && !error && <p className="text-zinc-500">Carregando…</p>}
       {d && r && (
@@ -203,7 +217,7 @@ function DetailModal({ storeId, id, onClose }: { storeId: string; id: string; on
             {r.openingNotes ? ` · abertura: ${r.openingNotes}` : ''}
             {r.closingNotes ? ` · fechamento: ${r.closingNotes}` : ''}
           </p>
-          <SummaryView s={d.summary} counted={r.countedCashCents} />
+          <SummaryView s={d.summary} counted={r.countedCashCents} movements={d.movements} />
           <div>
             <h3 className="mb-1 text-sm font-semibold text-zinc-700">Sangrias e reforços</h3>
             <MovementList list={d.movements} />

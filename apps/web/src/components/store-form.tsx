@@ -71,6 +71,10 @@ const EMPTY: StorePayload = {
   dailyOrderNumbers: false,
   autoPrepareCatalog: false,
   autoPrepareManual: true,
+  useWaiters: false,
+  acceptsTab: false,
+  serviceFeePercent: null,
+  waiterPayMode: 'service_fee',
 };
 
 export function StoreForm({
@@ -96,6 +100,8 @@ export function StoreForm({
     return base;
   });
   const [minOrder, setMinOrder] = useState(centsToInput(initial?.minOrderCents ?? 0));
+  const [feeOn, setFeeOn] = useState(initial?.serviceFeePercent != null);
+  const [feePct, setFeePct] = useState(String(initial?.serviceFeePercent ?? 10).replace('.', ','));
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
@@ -168,16 +174,24 @@ export function StoreForm({
       setError('Informe a localização da loja (latitude e longitude)');
       return;
     }
+    const fee = Number(feePct.replace(',', '.'));
+    if (feeOn && !(fee >= 0.5 && fee <= 30)) {
+      setError('Taxa de serviço: informe um percentual entre 0,5 e 30');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         ...form,
+        serviceFeePercent: feeOn ? Math.round(fee * 100) / 100 : null,
         phone: form.phone || undefined,
         complement: form.complement || undefined,
         minOrderCents: parseBRL(minOrder),
       } as StorePayload;
       await onSubmit(payload);
       setSaved('Salvo!');
+      // o menu Garçons aparece/some conforme as lojas
+      window.dispatchEvent(new Event('dwl:stores-changed'));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -322,6 +336,46 @@ export function StoreForm({
                   É o padrão do Novo pedido (balcão, mesa, telefone, WhatsApp, iFood…). O atendente ainda pode mudar em cada pedido.
                 </span>
               </div>
+            </div>
+            <div className="flex flex-col gap-2 rounded-xl bg-zinc-50 p-3 sm:col-span-5">
+              <span className="text-sm font-medium text-zinc-800">Garçons e taxa de serviço</span>
+              <div className="flex flex-col gap-1">
+                <Checkbox label="Usar garçons" checked={form.useWaiters ?? false} onChange={(e) => set('useWaiters', e.target.checked)} />
+                <span className="pl-6 text-xs text-zinc-500">
+                  Nos pedidos de Mesa/comanda aparece o campo Garçom, e o menu Garçons (cadastro e acerto) fica disponível. Desmarcado, nada muda.
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Checkbox label="Cobrar taxa de serviço nos pedidos de mesa" checked={feeOn} onChange={(e) => setFeeOn(e.target.checked)} />
+                  {feeOn && (
+                    <span className="flex items-center gap-1 text-sm">
+                      <Input inputMode="decimal" value={feePct} onChange={(e) => setFeePct(e.target.value)} className="w-20" aria-label="Percentual da taxa" />%
+                    </span>
+                  )}
+                </div>
+                <span className="pl-6 text-xs text-zinc-500">
+                  Calculada sobre os itens (com desconto), só em Mesa/comanda lançada no painel. O atendente pode tirar em cada pedido, se o cliente não quiser pagar.
+                </span>
+              </div>
+              {form.useWaiters && (
+                <Field label="Como o garçom recebe" hint={form.waiterPayMode === 'commission' ? 'Cada garçom tem o seu percentual no cadastro (padrão 10%), sobre as vendas dele.' : 'O garçom recebe o valor da taxa de serviço cobrada nos pedidos dele.'}>
+                  <select
+                    value={form.waiterPayMode ?? 'service_fee'}
+                    onChange={(e) => set('waiterPayMode', e.target.value as 'service_fee' | 'commission')}
+                    className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="service_fee">A taxa de serviço dos pedidos dele</option>
+                    <option value="commission">Comissão sobre as vendas dele</option>
+                  </select>
+                </Field>
+              )}
+            </div>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <Checkbox label="Vender fiado (pagar depois)" checked={form.acceptsTab ?? false} onChange={(e) => set('acceptsTab', e.target.checked)} />
+              <span className="pl-6 text-xs text-zinc-500">
+                Aparece a forma de pagamento Fiado no Novo pedido (ex.: funcionário que desconta no salário). O que ficou em aberto e a baixa ficam em Caixa → Fiado.
+              </span>
             </div>
             <div className="flex flex-col gap-1 sm:col-span-5">
               <Checkbox

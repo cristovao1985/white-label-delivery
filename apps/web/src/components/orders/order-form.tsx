@@ -13,17 +13,17 @@ import type { CartLine } from '@/lib/cart';
 import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
 type Mode = 'delivery' | 'pickup' | 'counter' | 'table';
-type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card' | 'voucher' | 'online' | 'marketplace';
+type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card' | 'voucher' | 'online' | 'marketplace' | 'tab';
 
 const MODES: { id: Mode; label: string; hint: string; icon: ReactNode }[] = [
-  { id: 'table', label: 'Mesa', hint: 'cliente na mesa ou comanda', icon: <OrderTypeIcon type="dine_in" /> },
+  { id: 'table', label: 'Mesa', hint: 'cliente na mesa, comanda ou pelo nome', icon: <OrderTypeIcon type="dine_in" /> },
   { id: 'counter', label: 'Balcão', hint: 'consumo na loja', icon: <Receipt aria-hidden strokeWidth={1.75} className={ICON} /> },
   { id: 'pickup', label: 'Retirada', hint: 'cliente busca', icon: <OrderTypeIcon type="pickup" /> },
   { id: 'delivery', label: 'Entrega', hint: 'levar no endereço', icon: <OrderTypeIcon type="delivery" /> },
 ];
 const MANUAL_CHANNELS: OrderChannel[] = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome', 'other'];
 const MARKETPLACES: OrderChannel[] = ['ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome', 'other'];
-const PAYMENTS: Payment[] = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online'];
+const PAYMENTS: Payment[] = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online', 'tab'];
 
 interface FormLine extends CartLine {
   /** produto foi removido do cardápio depois do pedido */
@@ -71,7 +71,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [channel, setChannel] = useState<OrderChannel>(order?.channel ?? 'counter');
   const [externalId, setExternalId] = useState(order?.externalDisplayId ?? '');
   const [mode, setMode] = useState<Mode>(
-    !order ? 'table' : order.type === 'dine_in' ? (order.tableLabel ? 'table' : 'counter') : order.type,
+    !order ? 'table' : order.type === 'dine_in' ? (order.tableLabel || order.waiterId || order.serviceFeeCents ? 'table' : 'counter') : order.type,
   );
   const [table, setTable] = useState(order?.tableLabel ?? '');
   const [name, setName] = useState(order && !/^(Mesa |Consumo no balcão|Retirada no balcão)/.test(order.customerName) ? order.customerName : '');
@@ -92,6 +92,17 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [isPaid, setIsPaid] = useState(order?.isPaid ?? false);
   const [notes, setNotes] = useState(order?.notes ?? '');
   const [startPreparing, setStartPreparing] = useState(true);
+  /** garçons e taxa de serviço da loja */
+  const [storeCfg, setStoreCfg] = useState<{ useWaiters: boolean; serviceFeePercent: number | null; acceptsTab: boolean }>({
+    useWaiters: false,
+    serviceFeePercent: null,
+    acceptsTab: false,
+  });
+  const [waiters, setWaiters] = useState<{ id: string; name: string }[]>([]);
+  const [waiterId, setWaiterId] = useState(order?.waiterId ?? '');
+  /** loja que usa o caixa, com o caixa fechado agora */
+  const [cashClosed, setCashClosed] = useState(false);
+  const [serviceFee, setServiceFee] = useState(order ? (order.serviceFeeCents ?? 0) > 0 : true);
   /** janela de escolha dos produtos */
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [lines, setLines] = useState<FormLine[]>(() =>
@@ -136,12 +147,19 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
       .catch((e) => setError(e.message));
   }, [storeId, order]);
 
-  // pedido novo: "Enviar direto para preparo" começa como a loja configurou
+  // configurações da loja: preparo automático (pedido novo), garçons e taxa de serviço
   useEffect(() => {
-    if (editing) return;
     api<Store>(`/stores/${storeId}`)
-      .then((s) => setStartPreparing(s.autoPrepareManual ?? true))
+      .then((s) => {
+        if (!editing) setStartPreparing(s.autoPrepareManual ?? true);
+        setStoreCfg({ useWaiters: !!s.useWaiters, serviceFeePercent: s.serviceFeePercent ?? null, acceptsTab: !!s.acceptsTab });
+        if (s.useWaiters) api<{ id: string; name: string }[]>(`/stores/${storeId}/waiters`).then(setWaiters).catch(() => {});
+      })
       .catch(() => {});
+    if (!editing)
+      api<{ register: unknown; usesCash?: boolean }>(`/stores/${storeId}/cash/current`)
+        .then((c) => setCashClosed(!c.register && !!c.usesCash))
+        .catch(() => {});
   }, [storeId, editing]);
 
   // cliente pelo WhatsApp: com DDD + número, busca o cadastro e os pedidos anteriores
@@ -218,7 +236,9 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const fee = mode !== 'delivery' ? 0 : feeOverride !== null && feeOverride !== '' ? parseBRL(feeOverride) : (hood?.feeCents ?? 0);
   const subtotal = lines.reduce((n, l) => n + l.unitPriceCents * l.quantity, 0);
   const discountCents = discount ? parseBRL(discount) : 0;
-  const total = subtotal + fee - discountCents;
+  const feePercent = mode === 'table' && serviceFee ? (storeCfg.serviceFeePercent ?? 0) : 0;
+  const serviceFeeCents = feePercent > 0 ? Math.round(((subtotal - Math.min(discountCents, subtotal)) * feePercent) / 100) : 0;
+  const total = subtotal + fee + serviceFeeCents - discountCents;
   // resumo do rodapé: "3 itens · 2× X-Burguer, Coca 2 L"
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const itemsSummary = lines.map((l) => `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`).join(', ');
@@ -251,15 +271,16 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
     const fail = (msg: string) => setError(msg);
     if (!lines.length) return fail('Adicione pelo menos um produto');
     if (lines.some((l) => l.missing)) return fail('Remova os itens que não estão mais no cardápio');
-    if (mode === 'table' && !table.trim()) return fail('Informe a mesa ou comanda');
+    if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente');
     if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro');
+    if (payment === 'tab' && !name.trim()) return fail('No fiado, informe o nome de quem vai pagar');
     if (total < 0) return fail('O desconto é maior que o valor do pedido');
 
     const body = {
       channel: channel === 'catalog' ? 'counter' : channel, // pedido do catálogo continua do catálogo (a API mantém)
       ...(isMarketplace && externalId.trim() ? { externalDisplayId: externalId.trim() } : {}),
       type: mode === 'delivery' ? 'delivery' : mode === 'pickup' ? 'pickup' : 'dine_in',
-      ...(mode === 'table' ? { tableLabel: table.trim() } : {}),
+      ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: table.trim() } : {}), serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
       customer: { ...(name.trim() ? { name: name.trim() } : {}), ...(phone.replace(/\D/g, '') ? { phone } : {}) },
       ...(mode === 'delivery'
         ? {
@@ -321,7 +342,17 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           <span>Subtotal {formatBRL(subtotal)}</span>
           {mode === 'delivery' && <span>Entrega {formatBRL(fee)}</span>}
           {discountCents > 0 && <span>Desconto − {formatBRL(discountCents)}</span>}
+          {serviceFeeCents > 0 && <span>Taxa de serviço {formatBRL(serviceFeeCents)}</span>}
         </p>
+        {cashClosed && (
+          <p className="mt-1 text-xs text-amber-700">
+            O caixa está fechado.{' '}
+            <a href={`/painel/caixa?loja=${storeId}`} className="font-medium underline">
+              Abrir o caixa
+            </a>{' '}
+            (o pedido entra no caixa de hoje quando ele for aberto).
+          </p>
+        )}
         {error && (
           <div className="mt-2">
             <Alert>{error}</Alert>
@@ -409,9 +440,25 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           <div className="flex flex-col gap-4">
             <ModeSelector value={mode} onChange={setMode} />
             {mode === 'table' && (
-              <Field label="Mesa ou comanda">
-                <Input autoFocus value={table} onChange={(e) => setTable(e.target.value)} placeholder="ex.: 12" inputMode="numeric" />
-              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Mesa ou comanda (opcional)">
+                  <Input autoFocus value={table} onChange={(e) => setTable(e.target.value)} placeholder="ex.: 12" inputMode="numeric" />
+                </Field>
+                {storeCfg.useWaiters && (
+                  <Field label="Garçom">
+                    <Select value={waiterId} onChange={(e) => setWaiterId(e.target.value)}>
+                      <option value="">Sem garçom</option>
+                      {waiters.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                      {/* garçom desativado depois do pedido */}
+                      {order?.waiterId && !waiters.some((w) => w.id === order.waiterId) && <option value={order.waiterId}>{order.waiterName ?? 'Garçom'}</option>}
+                    </Select>
+                  </Field>
+                )}
+              </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="WhatsApp do cliente" hint="Com o número, buscamos o cadastro e os pedidos anteriores.">
@@ -552,7 +599,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                     if (p === 'marketplace' || p === 'online') setIsPaid(true);
                   }}
                 >
-                  {PAYMENTS.map((p) => (
+                  {PAYMENTS.filter((p) => p !== 'tab' || storeCfg.acceptsTab || payment === 'tab').map((p) => (
                     <option key={p} value={p}>
                       {PAYMENT_LABEL[p]}
                     </option>
@@ -569,7 +616,18 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
               </Field>
             </div>
             <div className="flex flex-wrap gap-5">
-              <Checkbox label="Já está pago" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} />
+              {payment === 'tab' ? (
+                <span className="text-sm text-amber-800">Fiado: fica em aberto até a baixa em Caixa → Fiado.</span>
+              ) : (
+                <Checkbox label="Já está pago" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} />
+              )}
+              {mode === 'table' && storeCfg.serviceFeePercent != null && (
+                <Checkbox
+                  label={`Cobrar taxa de serviço (${String(storeCfg.serviceFeePercent).replace('.', ',')}%)`}
+                  checked={serviceFee}
+                  onChange={(e) => setServiceFee(e.target.checked)}
+                />
+              )}
               {!editing && (
                 <Checkbox label="Enviar direto para preparo" checked={startPreparing} onChange={(e) => setStartPreparing(e.target.checked)} />
               )}

@@ -22,6 +22,16 @@ export interface CashSummary {
   /** ainda a receber (pedido marcado como não pago) */
   unpaid: Line;
   cancelled: Line;
+  /** taxa de serviço cobrada nas mesas (dos garçons; já está dentro das vendas) */
+  serviceFeeCents: number;
+  /** composição do faturamento: itens (antes do desconto), entregas e descontos */
+  itemsCents?: number;
+  deliveryFeeCents?: number;
+  discountCents?: number;
+  /** vendas em dinheiro ainda não pagas (com o entregador ou na mesa) */
+  cashUnpaidCents?: number;
+  /** pedidos do dia feitos antes de abrir o caixa (já incluídos) */
+  earlyOrders?: number;
   /** em andamento quando o resumo foi feito */
   inProgress: number;
   cashSalesCents: number;
@@ -43,7 +53,11 @@ export class CashService {
     return this.database.withTenant(user, async (trx) => {
       await this.assertStore(trx, storeId);
       const reg = await this.registers(trx).where('r.storeId', '=', storeId).where('r.closedAt', 'is', null).executeTakeFirst();
-      if (!reg) return { register: null };
+      if (!reg) {
+        // a loja já usou o caixa alguma vez? (o Novo pedido só avisa "caixa fechado" para quem usa)
+        const used = await trx.selectFrom('cashRegisters').select('id').where('storeId', '=', storeId).limit(1).executeTakeFirst();
+        return { register: null, usesCash: !!used };
+      }
       const movements = await this.movements(trx, reg.id);
       const summary = isManager(user) ? await this.summarize(trx, storeId, reg.id, reg.openedAt, null, reg.openingCents) : undefined;
       return { register: reg, movements, summary };
@@ -82,8 +96,13 @@ export class CashService {
         const courier = await trx.selectFrom('couriers').select('id').where('id', '=', dto.courierId).executeTakeFirst();
         if (!courier) throw new BadRequestException('Entregador não encontrado');
       }
+      if (dto.waiterId) {
+        const waiter = await trx.selectFrom('waiters').select('id').where('id', '=', dto.waiterId).where('storeId', '=', storeId).executeTakeFirst();
+        if (!waiter) throw new BadRequestException('Garçom não encontrado');
+      }
       if (dto.kind === 'deposit' && !['change', 'other'].includes(dto.category)) throw new BadRequestException('Reforço: use troco ou outro');
-      if (dto.kind === 'withdrawal' && dto.category === 'change') throw new BadRequestException('Sangria: escolha para que foi o dinheiro');
+      if (dto.kind === 'deposit' && dto.category === 'tab') throw new BadRequestException('Fiado recebido: dê baixa em Caixa → Fiado');
+      if (dto.kind === 'withdrawal' && (dto.category === 'change' || dto.category === 'tab')) throw new BadRequestException('Sangria: escolha para que foi o dinheiro');
       const m = await trx
         .insertInto('cashMovements')
         .values({
@@ -95,6 +114,7 @@ export class CashService {
           amountCents: dto.amountCents,
           description: dto.description?.trim() || null,
           courierId: dto.category === 'courier' ? (dto.courierId ?? null) : null,
+          waiterId: dto.category === 'waiter' ? (dto.waiterId ?? null) : null,
           createdBy: user.userId,
         })
         .returning('id')
@@ -222,16 +242,29 @@ export class CashService {
       .selectFrom('cashMovements as m')
       .leftJoin('users as u', 'u.id', 'm.createdBy')
       .leftJoin('couriers as c', 'c.id', 'm.courierId')
-      .select(['m.id', 'm.kind', 'm.category', 'm.amountCents', 'm.description', 'm.createdAt', 'u.name as createdByName', 'c.name as courierName'])
+      .leftJoin('waiters as w', 'w.id', 'm.waiterId')
+      .select(['m.id', 'm.kind', 'm.category', 'm.amountCents', 'm.description', 'm.createdAt', 'u.name as createdByName', 'c.name as courierName', 'w.name as waiterName'])
       .where('m.registerId', '=', registerId)
       .orderBy('m.createdAt', 'desc')
       .execute();
   }
 
-  /** Totais dos pedidos feitos entre a abertura e o fechamento (ou agora) e dos lançamentos do caixa. */
+  /**
+   * Totais dos pedidos do caixa e dos lançamentos dele.
+   * Entram os pedidos feitos com o caixa aberto e também os do mesmo dia feitos com o caixa fechado
+   * (ex.: pedido do app antes de abrir): desde o início do dia (5h, fuso da loja) ou desde o
+   * fechamento do caixa anterior, o que for mais tarde. Assim nenhum pedido fica fora de um caixa.
+   */
   private async summarize(trx: Trx, storeId: string, registerId: string, openedAt: Date, closedAt: Date | null, openingCents: number): Promise<CashSummary> {
+    const { rows } = await sql<{ start: Date }>`
+      SELECT greatest(
+        (date_trunc('day', (${openedAt}::timestamptz AT TIME ZONE s.timezone) - interval '5 hours') + interval '5 hours') AT TIME ZONE s.timezone,
+        coalesce((SELECT max(r.closed_at) FROM cash_registers r WHERE r.store_id = s.id AND r.id <> ${registerId} AND r.closed_at <= ${openedAt}), '-infinity'::timestamptz)
+      ) AS start
+      FROM stores s WHERE s.id = ${storeId}`.execute(trx);
+    const start = rows[0] && new Date(rows[0].start) < openedAt ? new Date(rows[0].start) : openedAt;
     const inWindow = () => {
-      let q = trx.selectFrom('orders as o').where('o.storeId', '=', storeId).where('o.placedAt', '>=', openedAt);
+      let q = trx.selectFrom('orders as o').where('o.storeId', '=', storeId).where('o.placedAt', '>=', start);
       if (closedAt) q = q.where('o.placedAt', '<', closedAt);
       return q;
     };
@@ -252,6 +285,12 @@ export class CashService {
           sql<number>`count(*) FILTER (WHERE o.status = 'cancelled')::int`.as('cancelledOrders'),
           sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE o.status = 'cancelled'), 0)::int`.as('cancelledCents'),
           sql<number>`count(*) FILTER (WHERE o.status IN ('placed', 'preparing', 'dispatch'))::int`.as('inProgress'),
+          sql<number>`coalesce(sum(o.service_fee_cents) FILTER (WHERE ${valid}), 0)::int`.as('serviceFee'),
+          sql<number>`count(*) FILTER (WHERE ${valid} AND o.placed_at < ${openedAt})::int`.as('early'),
+          sql<number>`coalesce(sum(o.subtotal_cents) FILTER (WHERE ${valid}), 0)::int`.as('items'),
+          sql<number>`coalesce(sum(o.delivery_fee_cents) FILTER (WHERE ${valid}), 0)::int`.as('deliveryFee'),
+          sql<number>`coalesce(sum(o.discount_cents) FILTER (WHERE ${valid}), 0)::int`.as('discount'),
+          sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE ${valid} AND NOT o.is_paid AND o.payment_method = 'cash'), 0)::int`.as('cashUnpaid'),
         ])
         .executeTakeFirstOrThrow(),
       trx
@@ -274,6 +313,12 @@ export class CashService {
       unpaid: { orders: other.unpaidOrders, totalCents: other.unpaidCents },
       cancelled: { orders: other.cancelledOrders, totalCents: other.cancelledCents },
       inProgress: other.inProgress,
+      serviceFeeCents: other.serviceFee,
+      itemsCents: other.items,
+      deliveryFeeCents: other.deliveryFee,
+      discountCents: other.discount,
+      cashUnpaidCents: other.cashUnpaid,
+      earlyOrders: other.early,
       cashSalesCents,
       withdrawalsCents: moves.withdrawals,
       depositsCents: moves.deposits,
@@ -298,6 +343,9 @@ function totalsOf(list: CashSummary[]) {
     registers: list.length,
     orders: sum((s) => s.orders),
     salesCents: sum((s) => s.salesCents),
+    serviceFeeCents: sum((s) => s.serviceFeeCents ?? 0),
+    unpaidCents: sum((s) => s.unpaid.totalCents),
+    cancelledCents: sum((s) => s.cancelled.totalCents),
     withdrawalsCents: sum((s) => s.withdrawalsCents),
     depositsCents: sum((s) => s.depositsCents),
     byPayment: merge(list.flatMap((s) => s.byPayment), 'paymentMethod'),

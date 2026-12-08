@@ -8,6 +8,7 @@ import {
   IsISO8601,
   IsLatitude,
   IsLongitude,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -58,6 +59,14 @@ export class CreateStoreDto {
   @IsOptional() @IsBoolean() autoPrepareCatalog?: boolean;
   /** pedido lançado no painel vai direto para preparo (padrão do formulário) */
   @IsOptional() @IsBoolean() autoPrepareManual?: boolean;
+  /** usa garçons (campo Garçom no pedido de mesa, cadastro e acerto) */
+  @IsOptional() @IsBoolean() useWaiters?: boolean;
+  /** vende fiado (pagar depois) */
+  @IsOptional() @IsBoolean() acceptsTab?: boolean;
+  /** taxa de serviço nos pedidos de mesa/comanda; null = não cobra */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.5) @Max(30) serviceFeePercent?: number | null;
+  /** garçom recebe a taxa de serviço cobrada ou uma comissão paga pela loja */
+  @IsOptional() @IsIn(['service_fee', 'commission']) waiterPayMode?: 'service_fee' | 'commission';
 }
 
 export class UpdateStoreDto extends PartialType(CreateStoreDto) {

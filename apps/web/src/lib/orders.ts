@@ -44,7 +44,7 @@ export interface BoardOrder {
   /** cupom usado no catálogo */
   couponCode?: string | null;
   totalCents: number;
-  paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'voucher' | 'online' | 'marketplace' | null;
+  paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'voucher' | 'online' | 'marketplace' | 'tab' | null;
   changeForCents: number | null;
   isPaid: boolean;
   notes: string | null;
@@ -65,6 +65,10 @@ export interface BoardOrder {
   source?: string | null;
   /** entregador da rota (null = ainda não saiu ou não é entrega) */
   courierName: string | null;
+  /** taxa de serviço (mesa, quando a loja cobra) */
+  serviceFeeCents?: number;
+  waiterId?: string | null;
+  waiterName?: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */
   routeStarted?: boolean | null;
   items: {
@@ -149,6 +153,7 @@ export const PAYMENT_LABEL: Record<NonNullable<BoardOrder['paymentMethod']>, str
   voucher: 'Vale-refeição',
   online: 'Pago online',
   marketplace: 'Pago no app',
+  tab: 'Fiado',
 };
 
 /** "11987654321" -> "(11) 98765-4321" */

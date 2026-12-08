@@ -99,7 +99,12 @@ export function OrderCard({
             {order.deliveryAddress.neighborhood} · {order.deliveryAddress.street}, {order.deliveryAddress.number}
           </div>
         )}
-        {order.type === 'dine_in' && order.tableLabel && <div className="text-xs text-zinc-500">Mesa/comanda {order.tableLabel}</div>}
+        {order.type === 'dine_in' && (order.tableLabel || order.waiterName) && (
+          <div className="text-xs text-zinc-500">
+            {order.tableLabel ? `Mesa/comanda ${order.tableLabel}` : 'Garçom'}
+            {order.waiterName && <>{order.tableLabel ? ' · ' : ': '}{order.waiterName}</>}
+          </div>
+        )}
         {order.courierName && (
           <div className="flex items-center gap-1 text-xs font-medium text-zinc-700">
             <Bike aria-hidden strokeWidth={1.75} className={ICON + ' h-3.5 w-3.5'} />

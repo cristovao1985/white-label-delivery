@@ -39,13 +39,15 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type OrderChannel = "aiqfome" | "catalog" | "counter" | "facebook" | "ifood" | "instagram" | "ninety_nine_food" | "other" | "phone" | "quero" | "rappi" | "whatsapp";
 
 export type OrderStatus = "cancelled" | "completed" | "dispatch" | "placed" | "preparing";
 
 export type OrderType = "delivery" | "dine_in" | "pickup";
 
-export type PaymentMethod = "cash" | "credit_card" | "debit_card" | "marketplace" | "online" | "pix" | "voucher";
+export type PaymentMethod = "cash" | "credit_card" | "debit_card" | "marketplace" | "online" | "pix" | "tab" | "voucher";
 
 export type PizzaPricing = "average" | "highest";
 
@@ -69,6 +71,7 @@ export interface CashMovements {
   registerId: string;
   storeId: string;
   tenantId: string;
+  waiterId: string | null;
 }
 
 export interface CashRegisters {
@@ -383,15 +386,21 @@ export interface Orders {
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
   scheduledFor: Timestamp | null;
+  serviceFeeCents: Generated<number>;
   source: string | null;
   status: Generated<OrderStatus>;
   storeId: string;
   subtotalCents: Generated<number>;
   tableLabel: string | null;
+  tabSettledAt: Timestamp | null;
+  tabSettledBy: string | null;
+  tabSettledWith: string | null;
   tenantId: string;
   totalCents: Generated<number>;
   type: OrderType;
   updatedAt: Generated<Timestamp>;
+  waiterId: string | null;
+  waiterPaymentId: string | null;
 }
 
 export interface OrderStatusHistory {
@@ -547,6 +556,7 @@ export interface Stores {
   acceptsDineIn: Generated<boolean>;
   acceptsPickup: Generated<boolean>;
   acceptsScheduled: Generated<boolean>;
+  acceptsTab: Generated<boolean>;
   autoPrepareCatalog: Generated<boolean>;
   autoPrepareManual: Generated<boolean>;
   city: string;
@@ -567,6 +577,7 @@ export interface Stores {
   pickupTimeMax: Generated<number>;
   pickupTimeMin: Generated<number>;
   pizzaPricing: Generated<PizzaPricing>;
+  serviceFeePercent: Numeric | null;
   showInMarketplace: Generated<boolean>;
   slug: string;
   state: string;
@@ -574,6 +585,8 @@ export interface Stores {
   tenantId: string;
   timezone: Generated<string>;
   updatedAt: Generated<Timestamp>;
+  useWaiters: Generated<boolean>;
+  waiterPayMode: Generated<string>;
   zipCode: string;
 }
 
@@ -637,6 +650,36 @@ export interface UserStores {
   userId: string;
 }
 
+export interface WaiterPayments {
+  adjustmentCents: Generated<number>;
+  amountCents: Generated<number>;
+  cashMovementId: string | null;
+  id: Generated<string>;
+  notes: string | null;
+  orders: Generated<number>;
+  paidAt: Generated<Timestamp>;
+  paidBy: string | null;
+  payMode: string;
+  periodEnd: Timestamp;
+  periodStart: Timestamp;
+  salesCents: Generated<number>;
+  storeId: string;
+  tenantId: string;
+  totalCents: number;
+  waiterId: string;
+}
+
+export interface Waiters {
+  commissionPercent: Generated<Numeric>;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  name: string;
+  phone: string | null;
+  storeId: string;
+  tenantId: string;
+}
+
 export interface DB {
   cashMovements: CashMovements;
   cashRegisters: CashRegisters;
@@ -683,4 +726,6 @@ export interface DB {
   tenants: Tenants;
   users: Users;
   userStores: UserStores;
+  waiterPayments: WaiterPayments;
+  waiters: Waiters;
 }

@@ -48,18 +48,20 @@ export default function CouriersPage() {
             ))}
           </Select>
         )}
+        {tabs.length > 1 && (
+          <div className="flex gap-1 rounded-full bg-white p-1 ring-1 ring-zinc-200 md:ml-auto">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-full px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
-      <nav className="flex gap-1 border-b border-zinc-200">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t.id ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
       {tab === 'agora' && storeId && <NowView key={storeId} storeId={storeId} />}
       {tab === 'acerto' && <ReportView stores={stores} />}
       {tab === 'cadastro' && <ListView stores={stores} />}

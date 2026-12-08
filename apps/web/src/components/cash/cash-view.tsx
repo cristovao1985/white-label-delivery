@@ -1,12 +1,15 @@
 'use client';
 
-import { ArrowDownCircle, ArrowUpCircle, Lock, Trash2, Unlock } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { ArrowDownCircle, ArrowUpCircle, Lock, Printer, Trash2, Unlock } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { api, formatBRL, parseBRL, type StoreSummary } from '@/lib/api';
 import {
   CATEGORIES,
   CATEGORY_LABEL,
+  WHERE_LABEL,
+  moneyParts,
+  movementsByCategory,
   when,
   type CashMovement,
   type CashSummary,
@@ -18,6 +21,8 @@ import type { Courier } from '@/lib/deliveries';
 import { CHANNEL, PAYMENT_LABEL, type OrderChannel } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 import { CashHistory } from './cash-history';
+import { printCash } from './print-cash';
+import { TabsView } from './tabs-view';
 
 const paymentLabel = (p: string | null) => (p ? (PAYMENT_LABEL[p as keyof typeof PAYMENT_LABEL] ?? p) : 'Sem forma de pagamento');
 export const channelName = (c: OrderChannel) => CHANNEL[c]?.label ?? c;
@@ -49,16 +54,40 @@ export function Split({ rows, label, total }: { rows: { key: string; label: stri
   );
 }
 
-/** Totais de um caixa: vendas, gaveta, pagamentos e plataformas. */
-export function SummaryView({ s, counted }: { s: CashSummary; counted?: number | null }) {
+/** Linha de uma conta: rótulo à esquerda, valor à direita (com sinal). */
+function Row({ label, value, sign, strong, muted }: { label: ReactNode; value: number; sign?: '+' | '−'; strong?: boolean; muted?: boolean }) {
+  return (
+    <div className={`flex items-baseline gap-2 py-1 text-sm ${strong ? 'mt-1 border-t border-zinc-200 pt-2 font-semibold' : ''} ${muted ? 'pl-4 text-xs text-zinc-500' : ''}`}>
+      <span className="min-w-0 flex-1">{label}</span>
+      <span className={`tabular-nums ${sign === '−' && !muted ? 'text-red-600' : ''}`}>
+        {sign ? `${sign} ` : ''}
+        {formatBRL(value)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Totais de um caixa, em duas contas separadas:
+ *   Faturamento: quanto a loja vendeu (produtos + entregas + taxa de serviço − descontos), sem cancelados;
+ *   Gaveta: o dinheiro físico (fundo + vendas em dinheiro + reforços − sangrias).
+ */
+export function SummaryView({ s, counted, movements }: { s: CashSummary; counted?: number | null; movements?: CashMovement[] }) {
   const diff = counted != null ? counted - s.expectedCashCents : null;
+  const received = s.salesCents - s.unpaid.totalCents;
+  const hasParts = s.itemsCents != null;
+  const cats = movements ? movementsByCategory(movements) : [];
+  const money = moneyParts(s);
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Vendas" value={formatBRL(s.salesCents)} hint={`${s.orders} pedido(s)`} />
-        <Stat label="Dinheiro na gaveta (esperado)" value={formatBRL(s.expectedCashCents)} hint="fundo + dinheiro + reforços − sangrias" strong />
-        <Stat label="Sangrias" value={formatBRL(s.withdrawalsCents)} hint="saiu da gaveta" />
-        <Stat label="Reforços" value={formatBRL(s.depositsCents)} hint={`fundo de troco ${formatBRL(s.openingCents)}`} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Total do caixa" value={formatBRL(money.totalCents)} hint="fundo de troco + faturamento + reforços − sangrias" strong />
+        <Stat label="Faturamento" value={formatBRL(s.salesCents)} hint={`${s.orders} pedido(s), sem os cancelados`} />
+        <Stat
+          label="Já recebido"
+          value={formatBRL(received)}
+          hint={s.unpaid.orders ? `falta receber ${formatBRL(s.unpaid.totalCents)} (${s.unpaid.orders} pedido(s))` : 'tudo recebido'}
+        />
       </div>
       {diff != null && (
         <p className={`rounded-lg px-3 py-2 text-sm ${diff === 0 ? 'bg-emerald-50 text-emerald-900' : diff > 0 ? 'bg-sky-50 text-sky-900' : 'bg-red-50 text-red-800'}`}>
@@ -66,31 +95,83 @@ export function SummaryView({ s, counted }: { s: CashSummary; counted?: number |
           {diff === 0 ? 'bateu certinho' : diff > 0 ? `sobrou ${formatBRL(diff)}` : `faltou ${formatBRL(-diff)}`}
         </p>
       )}
+
       <div className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-xl p-3 ring-1 ring-zinc-200">
+          <h3 className="mb-1 text-sm font-semibold text-zinc-700">Onde está o dinheiro</h3>
+          {money.parts.map((p) => (
+            <Row
+              key={p.key}
+              label={
+                <>
+                  {p.key === 'drawer' ? 'Na gaveta (dinheiro)' : (WHERE_LABEL[p.key] ?? paymentLabel(p.paymentMethod))}
+                  {p.orders > 0 && <span className="text-xs text-zinc-500"> · {p.orders} pedido(s)</span>}
+                </>
+              }
+              value={p.cents}
+            />
+          ))}
+          <Row label="Total do caixa" value={money.totalCents} strong />
+          {s.unpaid.orders > 0 && (
+            <p className="mt-2 text-xs text-zinc-500">
+              Ainda não recebido: {formatBRL(s.unpaid.totalCents)} de {s.unpaid.orders} pedido(s) (já está nas linhas acima).
+            </p>
+          )}
+        </div>
         <Split
-          label="Por forma de pagamento"
-          total={s.salesCents}
-          rows={s.byPayment.map((p) => ({ key: p.paymentMethod ?? 'none', label: paymentLabel(p.paymentMethod), orders: p.orders, totalCents: p.totalCents }))}
-        />
-        <Split
-          label="Por plataforma"
+          label="Faturamento por plataforma"
           total={s.salesCents}
           rows={s.byChannel.map((c) => ({ key: c.channel, label: channelName(c.channel), orders: c.orders, totalCents: c.totalCents }))}
         />
       </div>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
-        {s.unpaid.orders > 0 && (
-          <span>
-            A receber: {s.unpaid.orders} pedido(s), {formatBRL(s.unpaid.totalCents)}
-          </span>
-        )}
-        {s.cancelled.orders > 0 && (
-          <span>
-            Cancelados (fora da soma): {s.cancelled.orders}, {formatBRL(s.cancelled.totalCents)}
-          </span>
-        )}
-        {s.inProgress > 0 && <span>Em andamento: {s.inProgress}</span>}
-      </p>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-xl bg-zinc-50 p-3">
+          <h3 className="mb-1 text-sm font-semibold text-zinc-700">Como chegamos no faturamento</h3>
+          {hasParts ? (
+            <>
+              <Row label="Produtos vendidos" value={s.itemsCents ?? 0} />
+              {(s.deliveryFeeCents ?? 0) > 0 && <Row label="Taxas de entrega" value={s.deliveryFeeCents ?? 0} sign="+" />}
+              {(s.serviceFeeCents ?? 0) > 0 && <Row label="Taxa de serviço (garçons)" value={s.serviceFeeCents ?? 0} sign="+" />}
+              {(s.discountCents ?? 0) > 0 && <Row label="Descontos e cupons" value={s.discountCents ?? 0} sign="−" />}
+            </>
+          ) : null}
+          <Row label="Faturamento" value={s.salesCents} strong />
+          <div className="mt-2 flex flex-col gap-0.5 text-xs text-zinc-500">
+            {s.unpaid.orders > 0 && (
+              <span>
+                Falta receber {formatBRL(s.unpaid.totalCents)} de {s.unpaid.orders} pedido(s) marcados como não pagos.
+              </span>
+            )}
+            {(s.earlyOrders ?? 0) > 0 && <span>Inclui {s.earlyOrders} pedido(s) de hoje feitos antes de abrir o caixa.</span>}
+            {s.inProgress > 0 && <span>{s.inProgress} pedido(s) ainda em andamento (já contam no faturamento).</span>}
+            {s.cancelled.orders > 0 && (
+              <span>
+                Cancelados, fora da conta: {s.cancelled.orders} pedido(s), {formatBRL(s.cancelled.totalCents)}.
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-zinc-50 p-3">
+          <h3 className="mb-1 text-sm font-semibold text-zinc-700">Dinheiro na gaveta</h3>
+          <Row label="Fundo de troco (abertura)" value={s.openingCents} />
+          <Row label="Vendas em dinheiro" value={s.cashSalesCents} sign="+" />
+          {(s.cashUnpaidCents ?? 0) > 0 && <Row label="dessas, ainda não pagas (com entregador ou na mesa)" value={s.cashUnpaidCents ?? 0} muted />}
+          {s.depositsCents > 0 && <Row label="Reforços" value={s.depositsCents} sign="+" />}
+          {cats.filter((x) => x.kind === 'deposit').map((x) => (
+            <Row key={x.kind + x.category} label={`${CATEGORY_LABEL[x.category]} (${x.count})`} value={x.cents} muted />
+          ))}
+          {s.withdrawalsCents > 0 && <Row label="Sangrias" value={s.withdrawalsCents} sign="−" />}
+          {cats.filter((x) => x.kind === 'withdrawal').map((x) => (
+            <Row key={x.kind + x.category} label={`${CATEGORY_LABEL[x.category]} (${x.count})`} value={x.cents} muted />
+          ))}
+          <Row label="Esperado na gaveta" value={s.expectedCashCents} strong />
+          {diff != null && <Row label={diff === 0 ? 'Contado (bateu)' : diff > 0 ? 'Contado (sobrou)' : 'Contado (faltou)'} value={counted!} />}
+          <p className="mt-2 text-xs text-zinc-500">Pix, cartão e pagamentos nos apps não passam pela gaveta.</p>
+        </div>
+      </div>
+
     </div>
   );
 }
@@ -120,6 +201,7 @@ export function MovementList({ list, onRemove }: { list: CashMovement[]; onRemov
             <p className="font-medium">
               {m.kind === 'withdrawal' ? 'Sangria' : 'Reforço'} · {CATEGORY_LABEL[m.category]}
               {m.courierName ? `: ${m.courierName}` : ''}
+              {m.waiterName ? `: ${m.waiterName}` : ''}
             </p>
             <p className="truncate text-xs text-zinc-500">
               {when(m.createdAt)}
@@ -146,7 +228,7 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
   const can = useCan();
   const manager = can('cash.manage');
   const [storeId, setStoreId] = useState(initialStoreId);
-  const [tab, setTab] = useState<'current' | 'history'>('current');
+  const [tab, setTab] = useState<'current' | 'history' | 'tabs'>('current');
   const [cash, setCash] = useState<CurrentCash | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -221,6 +303,7 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
               [
                 ['current', 'Caixa atual'],
                 ['history', 'Consultar caixas'],
+                ...(stores.find((x) => x.id === storeId)?.acceptsTab ? ([['tabs', 'Fiado']] as const) : []),
               ] as const
             ).map(([id, label]) => (
               <button
@@ -238,14 +321,18 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
       {error && <Alert>{error}</Alert>}
       {done && <Alert kind="success">{done}</Alert>}
 
-      {tab === 'history' && manager ? (
-        <CashHistory storeId={storeId} />
+      {tab === 'tabs' && manager ? (
+        <TabsView key={storeId} storeId={storeId} />
+      ) : tab === 'history' && manager ? (
+        <CashHistory storeId={storeId} storeName={stores.find((x) => x.id === storeId)?.name ?? ''} />
       ) : !cash ? (
         <p className="text-zinc-500">Carregando…</p>
       ) : !reg ? (
         <Card title="Caixa fechado">
           <div className="flex max-w-md flex-col gap-3">
-            <p className="text-sm text-zinc-600">Abra o caixa para começar o expediente. Os pedidos feitos com o caixa aberto entram na conta dele.</p>
+            <p className="text-sm text-zinc-600">
+              Abra o caixa para começar o expediente. Entram na conta dele os pedidos feitos com o caixa aberto e os de hoje que chegaram antes da abertura.
+            </p>
             <Field label="Fundo de troco (R$)" hint="Quanto de dinheiro tem na gaveta agora.">
               <Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0,00" autoFocus />
             </Field>
@@ -284,8 +371,16 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
           </section>
 
           {manager && cash.summary && (
-            <Card title="Resumo do caixa">
-              <SummaryView s={cash.summary} />
+            <Card
+              title="Resumo do caixa"
+              actions={
+                <Button variant="ghost" onClick={() => printCash(stores.find((x) => x.id === storeId)?.name ?? '', reg, cash.summary!, cash.movements ?? [])}>
+                  <Printer aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+                  Imprimir
+                </Button>
+              }
+            >
+              <SummaryView s={cash.summary} movements={cash.movements} />
             </Card>
           )}
 
@@ -329,6 +424,8 @@ function MovementModal({ storeId, kind, onClose, onSaved }: { storeId: string; k
   const [category, setCategory] = useState<MovementCategory>(CATEGORIES[kind][0]);
   const [courierId, setCourierId] = useState('');
   const [couriers, setCouriers] = useState<Courier[]>([]);
+  const [waiterId, setWaiterId] = useState('');
+  const [waiters, setWaiters] = useState<{ id: string; name: string }[]>([]);
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -338,7 +435,12 @@ function MovementModal({ storeId, kind, onClose, onSaved }: { storeId: string; k
     api<Courier[]>('/couriers')
       .then((list) => setCouriers(list.filter((c) => c.isActive !== false)))
       .catch(() => setCouriers([]));
-  }, [kind]);
+    // "Garçom" só aparece na loja que usa garçons (com garçom cadastrado)
+    api<{ id: string; name: string }[]>(`/stores/${storeId}/waiters`)
+      .then(setWaiters)
+      .catch(() => setWaiters([]));
+  }, [kind, storeId]);
+  const categories = CATEGORIES[kind].filter((c) => c !== 'waiter' || waiters.length > 0);
 
   async function save() {
     const cents = amount ? parseBRL(amount) : 0;
@@ -347,7 +449,9 @@ function MovementModal({ storeId, kind, onClose, onSaved }: { storeId: string; k
     try {
       await api(`/stores/${storeId}/cash/movements`, {
         method: 'POST',
-        json: { kind, category, amountCents: cents, description: description || undefined, courierId: category === 'courier' && courierId ? courierId : undefined },
+        json: { kind, category, amountCents: cents, description: description || undefined, courierId: category === 'courier' && courierId ? courierId : undefined,
+          waiterId: category === 'waiter' && waiterId ? waiterId : undefined,
+        },
       });
       onSaved();
     } catch (e) {
@@ -378,7 +482,7 @@ function MovementModal({ storeId, kind, onClose, onSaved }: { storeId: string; k
         </Field>
         <Field label={kind === 'withdrawal' ? 'Para quê' : 'Motivo'}>
           <Select value={category} onChange={(e) => setCategory(e.target.value as MovementCategory)}>
-            {CATEGORIES[kind].map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABEL[c]}
               </option>
@@ -396,6 +500,24 @@ function MovementModal({ storeId, kind, onClose, onSaved }: { storeId: string; k
               ))}
             </Select>
           </Field>
+        )}
+        {category === 'waiter' && (
+          <>
+            <Field label="Garçom">
+              <Select value={waiterId} onChange={(e) => setWaiterId(e.target.value)}>
+                <option value="">Escolha…</option>
+                {waiters.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Para pagar o acerto do garçom, prefira o menu Garçons → Pagar, marcando &quot;pago com dinheiro do caixa&quot;: a sangria entra aqui sozinha e os pedidos dele ficam
+              como pagos. Use esta opção só para vale ou adiantamento.
+            </p>
+          </>
         )}
         <Field label="Descrição (opcional)" hint={kind === 'withdrawal' ? 'Ex.: gás, verduras, diária do motoboy' : 'Ex.: troco trazido do banco'}>
           <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
@@ -451,7 +573,7 @@ function CloseModal({ storeId, summary, onClose, onClosed }: { storeId: string; 
         )}
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-lg bg-zinc-50 p-3">
-            <p className="text-xs text-zinc-500">Vendas do caixa</p>
+            <p className="text-xs text-zinc-500">Faturamento do caixa</p>
             <p className="font-semibold tabular-nums">{formatBRL(summary.salesCents)}</p>
           </div>
           <div className="rounded-lg bg-brand/5 p-3 ring-1 ring-brand/30">

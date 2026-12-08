@@ -44,6 +44,10 @@ const STORE_COLUMNS = [
   'dailyOrderNumbers',
   'autoPrepareCatalog',
   'autoPrepareManual',
+  'useWaiters',
+  'serviceFeePercent',
+  'waiterPayMode',
+  'acceptsTab',
 ] as const;
 
 const NEIGHBORHOOD_COLUMNS = ['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin', 'isActive'] as const;
@@ -58,7 +62,7 @@ export class StoresService {
     return this.database.withTenant(user, (trx) =>
       trx
         .selectFrom('stores')
-        .select(['id', 'name', 'slug', 'city', 'state', 'isPaused', 'isActive'])
+        .select(['id', 'name', 'slug', 'city', 'state', 'isPaused', 'isActive', 'useWaiters', 'acceptsTab'])
         .orderBy('name')
         .execute(),
     );
@@ -80,7 +84,9 @@ export class StoresService {
       const openingHours = await this.openingHours(trx, id);
       const specialHours = await this.specialHours(trx, id);
       const isOpenNow = !store.isPaused && store.isActive && isOpenAt(new Date(), store.timezone, openingHours, specialHours);
-      return { ...store, isOpenNow, openingHours, specialHours };
+      // numeric vem do banco como texto ("10.00")
+      const serviceFeePercent = store.serviceFeePercent == null ? null : Number(store.serviceFeePercent);
+      return { ...store, serviceFeePercent, isOpenNow, openingHours, specialHours };
     });
   }
 

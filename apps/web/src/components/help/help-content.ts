@@ -1,4 +1,4 @@
-import { BarChart3, Wallet, ImageIcon, KeyRound, LayoutDashboard, Palette, Route, ShoppingBag, Store, TicketPercent, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BarChart3, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, Palette, Route, ShoppingBag, Store, TicketPercent, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 /**
  * Conteúdo da central de ajuda do painel. Texto simples para a busca funcionar;
@@ -106,6 +106,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo.',
           '**Ao receber o pedido**: marque **Pedido do cardápio (app) vai direto para preparo** para o pedido entrar em Em preparo sem o atendente aceitar (o agendado sempre espera). Para o que o atendente lança no painel, **Pedido lançado pelo atendente vai direto para preparo** define o padrão do Novo pedido.',
           '**Número do pedido recomeça todo dia**: o primeiro pedido do dia é o #1, depois #2, #3… O dia vira às 5h da manhã, então o pedido de madrugada ainda conta no dia anterior. Desmarcado, a numeração segue sem parar.',
+          '**Garçons e taxa de serviço**: para quem atende mesa com garçom. Veja a seção Garçons. Desmarcado, nada muda.',
         ],
       },
       {
@@ -209,6 +210,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
           'Digite o **WhatsApp do cliente**: se ele já pediu, aparecem o nome, quantos pedidos fez, quanto gastou e os endereços usados (toque para usar). Vale para pedidos do painel, do catálogo e dos apps.',
           'Não sabe o número? Digite parte do **nome do cliente**: aparecem quem já pediu na loja com esse nome, com o WhatsApp e quantos pedidos fez. Toque no cliente certo e o painel preenche o resto.',
+          'Em **Mesa**, o número da mesa ou comanda é opcional: a loja que não usa mesa numerada atende só pelo nome do cliente.',
+          'Na loja que usa garçons, o pedido de **Mesa** tem o campo **Garçom** e, se a loja cobra, a opção **Cobrar taxa de serviço** (vem marcada; desmarque se o cliente não quiser pagar).',
           'Escolha a origem (balcão, telefone, WhatsApp, Instagram, Facebook…). Para pedidos de outros apps (iFood, 99Food, Quero Delivery, Rappi, aiqfome), informe o código: entram como pagos.',
           'Adicione os itens. No painel dá para vender com a loja fechada, item esgotado, bairro fora da lista, mudar a taxa e dar desconto.',
         ],
@@ -291,7 +294,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Passe a **senha de primeiro acesso**: no primeiro login, a pessoa cria a própria senha.',
         ],
         items: [
-          '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, relatórios, fechamento e consulta do caixa), menos cadastrar a equipe, que é só do dono.',
+          '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, garçons, relatórios, fechamento e consulta do caixa), menos cadastrar a equipe, que é só do dono.',
           '**Atendente**: lança e movimenta pedidos, despacha as entregas, abre o caixa e lança sangrias e reforços, sem ver faturamento, fechar o caixa nem mudar configurações.',
           '**Cozinha**: vê os pedidos e imprime a comanda.',
           'Quem acessa só algumas lojas não altera o que vale para a marca inteira (identidade visual e cartão fidelidade).',
@@ -397,7 +400,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'Caixa',
     where: 'Menu → Caixa',
     href: '/painel/caixa',
-    intro: 'Abertura com o fundo de troco, sangrias e reforços durante o expediente e fechamento com a conferência do dinheiro. Entram no caixa os pedidos feitos com ele aberto.',
+    intro: 'Abertura com o fundo de troco, sangrias e reforços durante o expediente e fechamento com a conferência do dinheiro. Entram no caixa os pedidos feitos com ele aberto e também os de hoje que chegaram antes da abertura (ex.: pedido do app antes de abrir), para nenhum ficar de fora.',
     topics: [
       {
         title: 'Abrir o caixa',
@@ -409,7 +412,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Sangria e reforço',
         items: [
-          '**Sangria**: dinheiro que saiu da gaveta. Escolha para quê: entregador (dá para escolher qual), fornecedor, despesa da loja, retirada do dono ou outro, e descreva se quiser (ex.: gás, verduras).',
+          '**Sangria**: dinheiro que saiu da gaveta. Escolha para quê: entregador (dá para escolher qual), garçom (na loja com garçons), fornecedor, despesa da loja, retirada do dono ou outro, e descreva se quiser (ex.: gás, verduras).',
           '**Reforço**: dinheiro que entrou na gaveta, como troco trazido do banco.',
           'Lançou errado? O gerente apaga o lançamento enquanto o caixa está aberto.',
         ],
@@ -417,10 +420,23 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Totais e fechamento (gerente e dono)',
         items: [
-          'O resumo mostra as vendas do caixa **por forma de pagamento** (dinheiro, Pix, crédito, débito, vale, pago no app) e **por plataforma** (balcão, catálogo, WhatsApp, iFood, 99Food, Quero…), além do que está a receber, cancelados e em andamento.',
+          '**Total do caixa** = fundo de troco + faturamento + reforços − sangrias. O quadro **Onde está o dinheiro** mostra cada parte: na gaveta (dinheiro), Pix, cartões (maquininha), pago no app (a plataforma repassa depois) e fiado (a receber).',
+          'O resumo separa duas contas. **Faturamento**: tudo o que a loja vendeu (produtos + taxas de entrega + taxa de serviço − descontos), sem os cancelados, com quanto já foi recebido e quanto falta receber. **Dinheiro na gaveta**: só o dinheiro físico (fundo de troco + vendas em dinheiro + reforços − sangrias, com as sangrias por tipo). Pix, cartão e apps não passam pela gaveta.',
+          'O resumo mostra o faturamento **por forma de pagamento** (dinheiro, Pix, crédito, débito, vale, pago no app) e **por plataforma** (balcão, catálogo, WhatsApp, iFood, 99Food, Quero…), além do que está a receber, cancelados e em andamento.',
           '**Dinheiro esperado na gaveta** = fundo de troco + vendas em dinheiro + reforços − sangrias.',
           'Para fechar: toque em **Fechar caixa**, conte o dinheiro da gaveta e digite o total. O painel mostra na hora se bateu, sobrou ou faltou, e guarda tudo no histórico.',
           'O atendente abre o caixa e lança sangrias e reforços, mas não vê os totais nem fecha.',
+          '**Imprimir**: no resumo do caixa aberto (parcial) ou no detalhe de um caixa fechado (fechamento), sai uma folha para impressora térmica ou comum, com espaço para assinatura.',
+        ],
+      },
+      {
+        title: 'Fiado (vender para pagar depois)',
+        steps: [
+          'Em **Lojas → Dados**, marque **Vender fiado (pagar depois)**.',
+          'No **Novo pedido**, escolha a forma de pagamento **Fiado** e informe o nome de quem vai pagar (o WhatsApp é opcional). O pedido fica em aberto.',
+          'Em **Caixa → Fiado** (gerente e dono) aparece quanto cada pessoa deve, com os pedidos. Toque em **Receber**, escolha os pedidos e como pagou: dinheiro, Pix, cartão, **desconto no salário** ou outro.',
+          'Recebeu em dinheiro? O valor entra sozinho no caixa aberto como reforço **Fiado recebido**.',
+          'Em **Recebidos** ficam as baixas dos últimos 30 dias, com quem deu baixa e como foi pago.',
         ],
       },
       {
@@ -428,6 +444,48 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Em **Caixa → Consultar caixas**, escolha Hoje, 7 dias, 30 dias, Este mês ou **Período** (datas De e Até).',
           'Aparecem os caixas do período, com quem abriu e fechou, vendas, sangrias e a diferença na gaveta, e o **total do período** por forma de pagamento e por plataforma. Toque em um caixa para ver o detalhe.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'garcons',
+    icon: ConciergeBell,
+    title: 'Garçons e taxa de serviço',
+    where: 'Menu → Garçons',
+    href: '/painel/garcons',
+    intro: 'Para quem atende mesa com garçom: a taxa de serviço entra na conta da mesa e o painel calcula quanto cada garçom tem a receber. A loja que não usa garçom não vê nada disso.',
+    topics: [
+      {
+        title: 'Ligar na loja',
+        steps: [
+          'Em **Lojas**, abra a loja e, em **Dados**, procure o quadro **Garçons e taxa de serviço**.',
+          'Marque **Usar garçons**. O menu **Garçons** aparece.',
+          'Se a loja cobra, marque **Cobrar taxa de serviço nos pedidos de mesa** e informe o percentual (ex.: 10%). A taxa é calculada sobre os itens, já com o desconto.',
+          'Em **Como o garçom recebe**, escolha: **a taxa de serviço dos pedidos dele** ou **comissão sobre as vendas dele** (cada garçom com o seu percentual).',
+          'Em **Garçons → Cadastro**, toque em **Novo garçom** e informe o nome (WhatsApp e comissão são opcionais).',
+        ],
+      },
+      {
+        title: 'No pedido de mesa',
+        items: [
+          'No **Novo pedido**, com a modalidade **Mesa**, escolha o **Garçom** que atendeu.',
+          'A **taxa de serviço** aparece no total, no pedido e na comanda impressa. O cliente não quis pagar? Desmarque **Cobrar taxa de serviço** no pedido.',
+          'A taxa vale só para Mesa/comanda lançada no painel. Entrega, retirada e pedidos do cardápio online não têm taxa de serviço.',
+          'No caixa e nos relatórios a taxa entra nas vendas, e o caixa mostra quanto dela foi cobrado.',
+        ],
+      },
+      {
+        title: 'Acerto e pagamento (gerente e dono)',
+        steps: [
+          'Em **Garçons → Acerto**, escolha o período: Hoje, Ontem, 7 dias, Este mês ou **Período**.',
+          'Cada garçom aparece com os pedidos, as vendas, a taxa de serviço e o valor **A pagar**. Conta o pedido concluído, pelo dia em que foi feito; cancelado não entra.',
+          'Toque em **Pagar**: dá para somar um **bônus** ou descontar um **vale**, e escrever uma observação.',
+          'Pagou com o dinheiro da gaveta? Deixe marcado **Pago com dinheiro do caixa**: a sangria entra sozinha no caixa aberto. Pagou por Pix? Desmarque.',
+          'Os pedidos pagos ficam marcados: não entram de novo no próximo acerto. Os pagamentos do período aparecem logo abaixo.',
+        ],
+        items: [
+          'Garçom saiu? Em Cadastro, toque em **Desativar**: ele some do Novo pedido, mas continua no acerto do que já atendeu.',
         ],
       },
     ],

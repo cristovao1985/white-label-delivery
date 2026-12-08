@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+﻿import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 /** R$ 1.000.000,00: teto de segurança para valores digitados */
 const MAX_CENTS = 100_000_000;
@@ -10,7 +10,7 @@ export class OpenCashDto {
 }
 
 export const MOVEMENT_KINDS = ['withdrawal', 'deposit'] as const;
-export const MOVEMENT_CATEGORIES = ['courier', 'supplier', 'expense', 'owner', 'change', 'other'] as const;
+export const MOVEMENT_CATEGORIES = ['courier', 'waiter', 'supplier', 'expense', 'owner', 'change', 'tab', 'other'] as const;
 
 export class CashMovementDto {
   /** sangria (saiu dinheiro) ou reforço (entrou troco) */
@@ -19,6 +19,7 @@ export class CashMovementDto {
   @IsInt() @Min(1) @Max(MAX_CENTS) amountCents: number;
   @IsOptional() @IsString() @MaxLength(200) description?: string;
   @IsOptional() @IsUUID() courierId?: string;
+  @IsOptional() @IsUUID() waiterId?: string;
 }
 
 export class CloseCashDto {

@@ -544,10 +544,10 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           startWithCancel={detail.cancel}
           readOnly={readOnly}
           onClose={() => setDetail(null)}
-          onDispatch={(o) => {
+          onDispatch={(o, mode) => {
             // fecha o detalhe para a escolha do entregador ficar na frente
             setDetail(null);
-            setDispatching({ order: o, mode: o.status === 'completed' ? 'assign' : 'dispatch' });
+            setDispatching({ order: o, mode: mode ?? (o.status === 'completed' ? 'assign' : 'dispatch') });
           }}
           onChanged={(o) => setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null)}
         />

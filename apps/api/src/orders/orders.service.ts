@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+﻿import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql, type ExpressionBuilder } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
@@ -88,7 +88,13 @@ const CARD_COLUMNS = [
   'o.scheduledFor',
   'o.loyaltyReward',
   'o.source',
+  'o.serviceFeeCents',
+  'o.waiterId',
 ] as const;
+
+/** Nome do garçom do pedido (loja que usa garçons). */
+const waiterOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
+  eb.selectFrom('waiters as w').select('w.name').whereRef('w.id', '=', 'o.waiterId').as('waiterName');
 
 @Injectable()
 export class OrdersService {
@@ -105,6 +111,7 @@ export class OrdersService {
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
         .select(courierOf)
+        .select(waiterOf)
         .select(routeStartedOf)
         .where('o.storeId', '=', storeId)
         .where((eb) =>
@@ -125,6 +132,7 @@ export class OrdersService {
         .selectFrom('orders as o')
         .select(CARD_COLUMNS)
         .select(courierOf)
+        .select(waiterOf)
         .select(routeStartedOf)
         .select([
           'o.storeId',
@@ -191,7 +199,17 @@ export class OrdersService {
 
   async setPaid(user: AuthUser, id: string, isPaid: boolean) {
     const res = await this.database.withTenant(user, (trx) =>
-      trx.updateTable('orders').set({ isPaid }).where('id', '=', id).executeTakeFirst(),
+      trx
+        .updateTable('orders')
+        // fiado marcado como pago direto no pedido: registra a baixa (sem forma definida)
+        .set({
+          isPaid,
+          tabSettledAt: sql<Date | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? sql`now()` : sql`NULL`} ELSE tab_settled_at END`,
+          tabSettledBy: sql<string | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? user.userId : null}::uuid ELSE tab_settled_by END`,
+          tabSettledWith: sql<string | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? 'other' : null}::text ELSE tab_settled_with END`,
+        })
+        .where('id', '=', id)
+        .executeTakeFirst(),
     );
     if (!res.numUpdatedRows) throw new NotFoundException('Pedido não encontrado');
     return this.get(user, id);
@@ -204,7 +222,7 @@ export class OrdersService {
     const id = await this.database.withTenant(user, async (trx) => {
       const store = await trx
         .selectFrom('stores')
-        .select(['id', 'city', 'state', 'deliveryTimeMin', 'deliveryTimeMax', 'pickupTimeMin', 'pickupTimeMax', 'autoPrepareManual'])
+        .select(['id', 'city', 'state', 'deliveryTimeMin', 'deliveryTimeMax', 'pickupTimeMin', 'pickupTimeMax', 'autoPrepareManual', 'useWaiters', 'serviceFeePercent', 'acceptsTab'])
         .where('id', '=', storeId)
         .executeTakeFirst();
       if (!store) throw new NotFoundException('Loja não encontrada');
@@ -245,7 +263,7 @@ export class OrdersService {
       const current = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.storeId', 'o.channel', 's.city', 's.state'])
+        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.tabSettledAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
         .where('o.id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -258,6 +276,9 @@ export class OrdersService {
         .updateTable('orders')
         .set({
           ...fields.values,
+          // fiado que já teve baixa continua pago; trocou do fiado para outra forma: some a baixa
+          ...(dto.paymentMethod === 'tab' && current.tabSettledAt ? { isPaid: true } : {}),
+          ...(dto.paymentMethod !== 'tab' && current.paymentMethod === 'tab' ? { tabSettledAt: null, tabSettledBy: null, tabSettledWith: null } : {}),
           // pedido do catálogo continua sendo do catálogo; os demais podem trocar de canal
           channel: current.channel === 'catalog' ? 'catalog' : dto.channel,
         })
@@ -277,7 +298,7 @@ export class OrdersService {
     trx: Trx,
     user: AuthUser,
     storeId: string,
-    store: { city: string; state: string },
+    store: { city: string; state: string; useWaiters: boolean; serviceFeePercent: string | number | null; acceptsTab: boolean },
     dto: ManualOrderDto,
   ) {
     // preços sempre recalculados pelo cardápio; o gestor pode vender item esgotado ou fora do catálogo
@@ -326,19 +347,40 @@ export class OrdersService {
     }
 
     const discountCents = dto.discountCents ?? 0;
-    const totalCents = cart.subtotalCents + deliveryFeeCents - discountCents;
-    if (totalCents < 0) throw new BadRequestException('O desconto é maior que o valor do pedido');
+    if (discountCents > cart.subtotalCents + deliveryFeeCents) throw new BadRequestException('O desconto é maior que o valor do pedido');
+    const table = dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null;
+
+    // taxa de serviço: só em mesa/comanda, na loja que cobra; o atendente tira se o cliente não quiser.
+    // Mesa sem número (loja que atende só pelo nome): o painel manda serviceFee: true.
+    const feePercent = store.serviceFeePercent == null ? 0 : Number(store.serviceFeePercent);
+    const atTable = !!table || (dto.type === 'dine_in' && dto.serviceFee === true);
+    const serviceFeeCents =
+      atTable && feePercent > 0 && dto.serviceFee !== false ? Math.round(((cart.subtotalCents - Math.min(discountCents, cart.subtotalCents)) * feePercent) / 100) : 0;
+
+    // garçom: loja que usa garçons, pedido consumido no local
+    let waiterId: string | null = null;
+    if (dto.waiterId && store.useWaiters && dto.type === 'dine_in') {
+      const w = await trx.selectFrom('waiters').select('id').where('id', '=', dto.waiterId).where('storeId', '=', storeId).executeTakeFirst();
+      if (!w) throw new BadRequestException('Garçom não encontrado nesta loja');
+      waiterId = w.id;
+    }
+
+    const totalCents = cart.subtotalCents + deliveryFeeCents + serviceFeeCents - discountCents;
     if (dto.paymentMethod === 'cash' && dto.changeForCents && dto.changeForCents < totalCents) {
       throw new BadRequestException('O troco deve ser para um valor maior que o total');
     }
 
     // cliente: com telefone, vira cadastro (reaproveitado nos próximos pedidos)
     const phone = dto.customer.phone?.replace(/\D/g, '') || null;
-    const table = dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null;
     const name =
       dto.customer.name?.trim() ||
       (table ? `Mesa ${table}` : dto.type === 'dine_in' ? 'Consumo no balcão' : dto.type === 'pickup' ? 'Retirada no balcão' : '');
     if (!name) throw new BadRequestException('Informe o nome do cliente');
+    // fiado: só na loja que vende fiado, sempre com o nome de quem vai pagar depois
+    if (dto.paymentMethod === 'tab') {
+      if (!store.acceptsTab) throw new BadRequestException('Esta loja não vende fiado (ligue em Lojas → Dados)');
+      if (!dto.customer.name?.trim()) throw new BadRequestException('No fiado, informe o nome de quem vai pagar');
+    }
     let customerId: string | null = null;
     if (phone) {
       const c = await trx
@@ -366,11 +408,13 @@ export class OrdersService {
         subtotalCents: cart.subtotalCents,
         deliveryFeeCents,
         discountCents,
+        serviceFeeCents,
+        waiterId,
         totalCents,
         paymentMethod: dto.paymentMethod,
         changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
         // pago no app da plataforma ou online: já entra como pago
-        isPaid: dto.isPaid ?? (dto.paymentMethod === 'marketplace' || dto.paymentMethod === 'online' || (isMarketplace && dto.paymentMethod !== 'cash')),
+        isPaid: dto.paymentMethod === 'tab' ? false : dto.isPaid ?? (dto.paymentMethod === 'marketplace' || dto.paymentMethod === 'online' || (isMarketplace && dto.paymentMethod !== 'cash')),
         notes: dto.notes?.trim() || null,
       },
     };

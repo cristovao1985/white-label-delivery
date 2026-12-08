@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { auth } from '@/lib/api';
+import { api, auth, type StoreSummary } from '@/lib/api';
 import { can, pagePermission, ROLE_LABEL, useStoreScope, type Permission, type Role } from '@/lib/permissions';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
@@ -12,13 +12,14 @@ import { LOGIN_PATH } from '@/lib/pwa';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
-const NAV: { href: string; label: string; perm: Permission }[] = [
+const NAV: { href: string; label: string; perm: Permission; waitersOnly?: boolean }[] = [
   { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' },
   { href: '/painel/caixa', label: 'Caixa', perm: 'cash' },
   { href: '/painel/cardapio', label: 'Cardápio', perm: 'menu' },
   { href: '/painel/cupons', label: 'Cupons e fidelidade', perm: 'coupons' },
   { href: '/painel/divulgar', label: 'Divulgar', perm: 'marketing' },
   { href: '/painel/entregadores', label: 'Entregadores', perm: 'deliveries' },
+  { href: '/painel/garcons', label: 'Garçons', perm: 'waiters', waitersOnly: true },
   { href: '/painel/relatorios', label: 'Relatórios', perm: 'reports' },
   { href: '/painel', label: 'Lojas', perm: 'stores' },
   { href: '/painel/marca', label: 'Identidade visual', perm: 'branding' },
@@ -69,6 +70,26 @@ function SupportBanner() {
   );
 }
 
+/** Alguma loja usa garçons? (o menu Garçons só aparece nesse caso; atualiza ao salvar uma loja) */
+function useUsesWaiters(allowed: boolean) {
+  const [uses, setUses] = useState(false);
+  useEffect(() => {
+    if (!allowed) return;
+    let alive = true;
+    const check = () =>
+      api<StoreSummary[]>('/stores')
+        .then((list) => alive && setUses(list.some((s) => s.isActive && s.useWaiters)))
+        .catch(() => {});
+    check();
+    window.addEventListener('dwl:stores-changed', check);
+    return () => {
+      alive = false;
+      window.removeEventListener('dwl:stores-changed', check);
+    };
+  }, [allowed]);
+  return allowed && uses;
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const { branding } = useBrand();
   const pathname = usePathname();
@@ -77,11 +98,12 @@ function Shell({ children }: { children: ReactNode }) {
   const [changingPassword, setChangingPassword] = useState(false);
   const role = useSyncExternalStore(auth.subscribe, () => auth.role, () => null);
   const restricted = !!useStoreScope();
+  const usesWaiters = useUsesWaiters(can(role, 'waiters', restricted));
 
   const nav = (
     <>
       <nav className="flex flex-col gap-1">
-        {NAV.filter((item) => can(role, item.perm, restricted)).map((item) => {
+        {NAV.filter((item) => can(role, item.perm, restricted) && (!item.waitersOnly || usesWaiters)).map((item) => {
           const active = item.href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(item.href);
           return (
             <Link

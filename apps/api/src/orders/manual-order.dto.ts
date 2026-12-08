@@ -19,7 +19,7 @@ import {
 import { CartItemDto } from '../catalog/catalog.dto';
 
 export const MANUAL_CHANNELS = ['counter', 'phone', 'whatsapp', 'instagram', 'facebook', 'ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome', 'other'] as const;
-export const MANUAL_PAYMENTS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace'] as const;
+export const MANUAL_PAYMENTS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace', 'tab'] as const;
 
 export class ManualCustomerDto {
   /** Opcional no balcão/mesa: sem nome, o pedido usa "Mesa X" ou "Balcão" */
@@ -58,4 +58,8 @@ export class ManualOrderDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];
   /** Só na criação: já entra em "Fazendo" (padrão) ou fica em "Pedido" */
   @IsOptional() @IsBoolean() startPreparing?: boolean;
+  /** Garçom do pedido de mesa (loja que usa garçons); null tira o garçom */
+  @IsOptional() @IsUUID() waiterId?: string | null;
+  /** Mesa/comanda: cobra a taxa de serviço da loja (padrão sim); false = cliente não quis pagar */
+  @IsOptional() @IsBoolean() serviceFee?: boolean;
 }
