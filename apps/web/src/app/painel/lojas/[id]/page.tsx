@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { QueroIntegration } from '@/components/integrations/quero-integration';
 import { NeighborhoodsEditor } from '@/components/neighborhoods-editor';
 import { OpeningHoursEditor } from '@/components/opening-hours-editor';
 import { StoreForm } from '@/components/store-form';
@@ -15,6 +16,7 @@ const TABS = [
   { id: 'dados', label: 'Dados e endereço' },
   { id: 'horarios', label: 'Horários' },
   { id: 'bairros', label: 'Bairros e taxas' },
+  { id: 'integracoes', label: 'Integrações' },
 ] as const;
 
 function StoreDetail() {
@@ -96,6 +98,7 @@ function StoreDetail() {
         <OpeningHoursEditor storeId={id} initialHours={store.openingHours} initialSpecial={store.specialHours} />
       )}
       {tab === 'bairros' && <NeighborhoodsEditor storeId={id} defaultCity={store.city} />}
+      {tab === 'integracoes' && <QueroIntegration storeId={id} />}
     </div>
   );
 }

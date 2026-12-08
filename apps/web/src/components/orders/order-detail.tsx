@@ -356,6 +356,7 @@ export function OrderDetailModal({
         </section>
 
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
+        {order.quero && <QueroSyncLine orderId={order.id} sync={order.quero} />}
         <Alert>{error}</Alert>
 
         <details className="text-xs text-zinc-500">
@@ -505,4 +506,49 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}
   ${qr ? `<hr><div class="qr"><img src="${qr}" alt=""><b>ENTREGADOR</b>: aponte a câmera<br>endereço, cobrança e rota no mapa</div>` : ''}
   </body></html>`;
+}
+
+/** Pedido do Quero Delivery: se a Quero já sabe da etapa atual (e "Tentar de novo" quando falhou). */
+function QueroSyncLine({ orderId, sync }: { orderId: string; sync: NonNullable<Detail['quero']> }) {
+  const [retrying, setRetrying] = useState(false);
+  const [sent, setSent] = useState(false);
+  const steps = [
+    sync.confirmedAt && 'aceito',
+    sync.dispatchedAt && 'saiu/pronto',
+    sync.completedAt && 'concluído',
+    sync.cancelledAt && 'cancelado',
+  ].filter(Boolean);
+  const failed = !!sync.lastError && !sent;
+  return (
+    <div className={`rounded-xl px-3 py-2 text-xs ${failed ? 'bg-amber-50 text-amber-900' : 'bg-zinc-50 text-zinc-600'}`}>
+      <p>
+        <strong>Quero Delivery</strong>
+        {sync.deliveredBy === 'MARKETPLACE' ? ' · entrega feita pela Quero' : ''}
+        {' · '}
+        {failed
+          ? `não conseguimos avisar a Quero: ${sync.lastError}`
+          : sync.syncPending || sent
+            ? 'avisando a Quero…'
+            : steps.length
+              ? `Quero avisada: ${steps.join(', ')}`
+              : 'aguardando aceite'}
+      </p>
+      {failed && (
+        <button
+          className="mt-1 font-medium underline"
+          disabled={retrying}
+          onClick={async () => {
+            setRetrying(true);
+            await api(`/orders/${orderId}/quero-sync`, { method: 'POST', notify: 'Vamos avisar a Quero de novo' }).then(
+              () => setSent(true),
+              () => undefined,
+            );
+            setRetrying(false);
+          }}
+        >
+          Tentar de novo
+        </button>
+      )}
+    </div>
+  );
 }

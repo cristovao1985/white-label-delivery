@@ -134,6 +134,16 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Pausar pedidos** fecha a loja na hora (ex.: cozinha cheia). Toque em **Retomar pedidos** para voltar.',
         ],
       },
+      {
+        title: 'Integração com o Quero Delivery',
+        items: [
+          'Em **Lojas → (sua loja) → Integrações**, informe o **placeId** e o **token** que a equipe da Quero passou e toque em **Salvar**. O sistema confere os dados com a Quero antes de ligar.',
+          'Os pedidos feitos na Quero entram sozinhos no quadro, com o ícone da Quero e o código do pedido de lá, tocando o som e saindo na impressão automática (se ligada). Pago no app da Quero entra como pago; dinheiro, cartão ou Pix na entrega entram a receber, com o troco.',
+          'Cada etapa que você avança é avisada para a Quero: **Fazendo** = aceito, **Entrega** = saiu para entrega (ou pronto para retirada), **Concluído** = concluído e **Cancelado** = cancelamento com o motivo. Se a Quero cancelar, o pedido é cancelado aqui também.',
+          '**Aceitar automaticamente**: o pedido da Quero já entra em Fazendo e é aceito na hora.',
+          'Se a Quero estiver fora do ar, o aviso é reenviado sozinho. No detalhe do pedido aparece se a Quero já foi avisada e, se falhar, o botão **Tentar de novo**.',
+        ],
+      },
     ],
   },
   {

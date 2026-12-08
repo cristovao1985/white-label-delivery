@@ -92,6 +92,16 @@ export interface OrderDetail extends BoardOrder {
   deliveryLat?: number | null;
   deliveryLng?: number | null;
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedByName: string | null }[];
+  /** pedido do Quero Delivery: o que já foi avisado para a Quero */
+  quero?: {
+    deliveredBy: string | null;
+    confirmedAt: string | null;
+    dispatchedAt: string | null;
+    completedAt: string | null;
+    cancelledAt: string | null;
+    syncPending: boolean;
+    lastError: string | null;
+  } | null;
 }
 
 export const COLUMNS: { status: OrderStatus; title: string; hint?: string }[] = [

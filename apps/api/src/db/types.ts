@@ -525,6 +525,50 @@ export interface PushSubscriptions {
   url: string;
 }
 
+export interface QueroEvents {
+  createdAt: Generated<Timestamp>;
+  eventKey: string;
+  eventType: string | null;
+  integrationId: string;
+  payload: Json | null;
+  queroOrderId: string | null;
+}
+
+export interface QueroIntegrations {
+  autoAccept: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  environment: Generated<string>;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  lastError: string | null;
+  lastErrorAt: Timestamp | null;
+  lastOkAt: Timestamp | null;
+  lastPollAt: Timestamp | null;
+  placeId: string;
+  storeId: string;
+  tenantId: string;
+  token: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface QueroOrders {
+  cancelledAt: Timestamp | null;
+  completedAt: Timestamp | null;
+  confirmedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  deliveredBy: string | null;
+  dispatchedAt: Timestamp | null;
+  integrationId: string;
+  lastError: string | null;
+  nextSyncAt: Timestamp | null;
+  orderId: string;
+  queroOrderId: string;
+  raw: Json | null;
+  syncAttempts: Generated<number>;
+  syncPending: Generated<boolean>;
+  tenantId: string;
+}
+
 export interface SchemaMigrations {
   appliedAt: Generated<Timestamp>;
   name: string;
@@ -748,6 +792,9 @@ export interface DB {
   productSizePrices: ProductSizePrices;
   pushConfig: PushConfig;
   pushSubscriptions: PushSubscriptions;
+  queroEvents: QueroEvents;
+  queroIntegrations: QueroIntegrations;
+  queroOrders: QueroOrders;
   schemaMigrations: SchemaMigrations;
   signupRequests: SignupRequests;
   storeIntegrations: StoreIntegrations;

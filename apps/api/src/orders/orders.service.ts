@@ -162,7 +162,14 @@ export class OrdersService {
         .where('h.orderId', '=', id)
         .orderBy('h.id')
         .execute();
-      return { ...withItems, history };
+      // pedido do Quero Delivery: o que já foi avisado para a Quero
+      const quero = await trx
+        .selectFrom('queroOrders')
+        .select(['deliveredBy', 'confirmedAt', 'dispatchedAt', 'completedAt', 'cancelledAt', 'syncPending', 'lastError'])
+        .where('orderId', '=', id)
+        .where('tenantId', '=', user.tenantId)
+        .executeTakeFirst();
+      return { ...withItems, history, quero: quero ?? null };
     });
   }
 
