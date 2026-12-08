@@ -135,6 +135,9 @@ export interface StoreSummary {
   useWaiters?: boolean;
   /** vende fiado (pagar depois) */
   acceptsTab?: boolean;
+  /** som de pedido novo e se repete até o pedido ser aceito */
+  alertSound?: 'chime' | 'bell' | 'phone' | 'alarm' | 'horn' | 'hotel';
+  alertRepeat?: boolean;
 }
 
 export interface Store extends StoreSummary {

@@ -557,6 +557,8 @@ export interface Stores {
   acceptsPickup: Generated<boolean>;
   acceptsScheduled: Generated<boolean>;
   acceptsTab: Generated<boolean>;
+  alertRepeat: Generated<boolean>;
+  alertSound: Generated<string>;
   autoPrepareCatalog: Generated<boolean>;
   autoPrepareManual: Generated<boolean>;
   city: string;

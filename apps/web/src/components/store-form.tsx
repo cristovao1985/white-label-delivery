@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Button, Card, Checkbox, Field, Input } from '@/components/ui';
 import { centsToInput, parseBRL, type Store } from '@/lib/api';
+import { ALERT_SOUNDS, playOrderSound, unlockSound, type AlertSound } from '@/lib/order-sound';
 
 export type StorePayload = Omit<Store, 'id' | 'isOpenNow' | 'openingHours' | 'specialHours' | 'isPaused' | 'isActive'>;
 
@@ -73,6 +74,8 @@ const EMPTY: StorePayload = {
   autoPrepareManual: true,
   useWaiters: false,
   acceptsTab: false,
+  alertSound: 'chime',
+  alertRepeat: false,
   serviceFeePercent: null,
   waiterPayMode: 'service_fee',
 };
@@ -334,6 +337,35 @@ export function StoreForm({
                 />
                 <span className="pl-6 text-xs text-zinc-500">
                   É o padrão do Novo pedido (balcão, mesa, telefone, WhatsApp, iFood…). O atendente ainda pode mudar em cada pedido.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Som de pedido novo">
+                  <select
+                    value={form.alertSound ?? 'chime'}
+                    onChange={(e) => set('alertSound', e.target.value as AlertSound)}
+                    className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  >
+                    {ALERT_SOUNDS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Button type="button" variant="ghost" onClick={() => unlockSound().then((ok) => ok && playOrderSound(form.alertSound ?? 'chime'))}>
+                  Ouvir
+                </Button>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Checkbox
+                  label="Repetir o som até o pedido ser aceito"
+                  checked={form.alertRepeat ?? false}
+                  onChange={(e) => set('alertRepeat', e.target.checked)}
+                />
+                <span className="pl-6 text-xs text-zinc-500">
+                  O som toca de novo a cada 6 segundos enquanto houver pedido em Novos, até alguém aceitar (ir para preparo). Vale para o painel aberto em
+                  qualquer tela; cada aparelho ainda pode desligar o som no quadro de pedidos.
                 </span>
               </div>
             </div>

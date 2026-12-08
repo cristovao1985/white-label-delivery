@@ -260,42 +260,6 @@ export const setBoardStore = (id: string | null) => {
 };
 export const getBoardStore = () => boardStoreId;
 
-let audioCtx: AudioContext | null = null;
-
-/**
- * Libera o áudio. Os navegadores só deixam tocar som depois de uma interação
- * (clique/toque/tecla); antes disso o contexto fica "suspended".
- */
-export async function unlockSound() {
-  audioCtx ??= new AudioContext();
-  try {
-    await audioCtx.resume();
-  } catch {
-    // sem interação ainda: continua suspenso
-  }
-  return audioCtx.state === 'running';
-}
-
-export const isSoundReady = () => audioCtx?.state === 'running';
-
-/** "Plim-plim" de pedido novo, sem arquivo de áudio. */
-export function playNewOrderSound() {
-  if (!audioCtx || audioCtx.state !== 'running') return;
-  const t0 = audioCtx.currentTime;
-  [0, 0.18, 0.5, 0.68].forEach((offset, i) => {
-    const osc = audioCtx!.createOscillator();
-    const gain = audioCtx!.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = i % 2 ? 1320 : 880;
-    gain.gain.setValueAtTime(0.0001, t0 + offset);
-    gain.gain.exponentialRampToValueAtTime(0.35, t0 + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.16);
-    osc.connect(gain).connect(audioCtx!.destination);
-    osc.start(t0 + offset);
-    osc.stop(t0 + offset + 0.17);
-  });
-}
-
 /** minúsculas e sem acento: "São José" e "sao jose" batem */
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 

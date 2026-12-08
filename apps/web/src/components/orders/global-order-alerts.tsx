@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, X } from 'lucide-react';
 import { api, type StoreSummary } from '@/lib/api';
-import { CHANNEL, getBoardStore, playNewOrderSound, soundEnabled, subscribeOrders, unlockSound, type OrderEvent } from '@/lib/orders';
+import { CHANNEL, getBoardStore, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
+import { markWaiting, playStoreSound, setStoreSounds, setWaitingOrders, unlockSound } from '@/lib/order-sound';
 
 interface Toast {
   key: string;
@@ -35,9 +36,23 @@ export function GlobalOrderAlerts() {
   const baseTitle = useRef('');
 
   useEffect(() => {
-    api<StoreSummary[]>('/stores')
-      .then((list) => setStores(list.filter((s) => s.isActive)))
-      .catch(() => undefined);
+    const load = () =>
+      api<StoreSummary[]>('/stores')
+        .then((list) => {
+          const active = list.filter((s) => s.isActive);
+          setStoreSounds(active);
+          setStores((cur) => (cur.map((s) => s.id).join() === active.map((s) => s.id).join() ? cur : active));
+          // "repetir até aceitar": começa sabendo quais pedidos já estão em Novos
+          for (const s of active.filter((x) => x.alertRepeat))
+            api<BoardOrder[]>(`/stores/${s.id}/orders/board`)
+              .then((orders) => setWaitingOrders(s.id, orders.filter((o) => o.status === 'placed').map((o) => o.id)))
+              .catch(() => undefined);
+        })
+        .catch(() => undefined);
+    load();
+    // som da loja mudou em Lojas → Dados
+    window.addEventListener('dwl:stores-changed', load);
+    return () => window.removeEventListener('dwl:stores-changed', load);
   }, []);
 
   // som: os navegadores só tocam depois de uma interação na página
@@ -69,10 +84,12 @@ export function GlobalOrderAlerts() {
       subscribeOrders(store.id, {
         onStatus: () => undefined,
         onEvent: (e) => {
+          // pedido entrou ou saiu de Novos (para o alarme que repete)
+          markWaiting(store.id, e.orderId, e.status === 'placed');
           if (e.op !== 'INSERT') return;
           // o quadro aberto já avisa da própria loja
           if (getBoardStore() === store.id && window.location.pathname.startsWith('/painel/pedidos')) return;
-          if (soundEnabled()) playNewOrderSound();
+          playStoreSound(store.id);
           const t: Toast = { key: `${e.orderId}`, storeId: store.id, storeName: store.name, number: e.number, channel: e.channel };
           setToasts((list) => [t, ...list.filter((x) => x.key !== t.key)].slice(0, 4));
           setTimeout(() => setToasts((list) => list.filter((x) => x.key !== t.key)), TOAST_MS);

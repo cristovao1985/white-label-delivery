@@ -48,6 +48,8 @@ const STORE_COLUMNS = [
   'serviceFeePercent',
   'waiterPayMode',
   'acceptsTab',
+  'alertSound',
+  'alertRepeat',
 ] as const;
 
 const NEIGHBORHOOD_COLUMNS = ['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin', 'isActive'] as const;
@@ -62,7 +64,7 @@ export class StoresService {
     return this.database.withTenant(user, (trx) =>
       trx
         .selectFrom('stores')
-        .select(['id', 'name', 'slug', 'city', 'state', 'isPaused', 'isActive', 'useWaiters', 'acceptsTab'])
+        .select(['id', 'name', 'slug', 'city', 'state', 'isPaused', 'isActive', 'useWaiters', 'acceptsTab', 'alertSound', 'alertRepeat'])
         .orderBy('name')
         .execute(),
     );

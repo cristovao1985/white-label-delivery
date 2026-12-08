@@ -12,15 +12,14 @@ import {
   COLUMNS,
   NEXT,
   STATUS_LABEL,
-  playNewOrderSound,
   SOUND_KEY,
   matchesSearch,
   setBoardStore,
   subscribeOrders,
-  unlockSound,
   type BoardOrder,
   type OrderStatus,
 } from '@/lib/orders';
+import { playOrderSound, playStoreSound, setWaitingOrders, storeSound, unlockSound } from '@/lib/order-sound';
 import { OrderCard } from './order-card';
 import { KeepScreenOnButton } from './keep-screen-on';
 import { OrderDetailModal, printOrderAuto } from './order-detail';
@@ -197,7 +196,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
         if (reloadTimer.current) clearTimeout(reloadTimer.current);
         reloadTimer.current = setTimeout(load, 250);
         if (e.op === 'INSERT') {
-          if (soundOnRef.current) playNewOrderSound();
+          if (soundOnRef.current) playStoreSound(storeId);
           setNewIds((s) => new Set(s).add(e.orderId));
           setToast(`Novo pedido #${e.number}`);
           setTimeout(() => setToast(''), 5000);
@@ -208,6 +207,11 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
 
   // título da aba avisa quantos pedidos novos aguardam aceite
   const waiting = orders?.filter((o) => o.status === 'placed').length ?? 0;
+  // alarme: com "repetir até aceitar", o som repete enquanto houver pedido em Novos
+  const waitingIds = orders?.filter((o) => o.status === 'placed').map((o) => o.id).join(',') ?? '';
+  useEffect(() => {
+    if (orders) setWaitingOrders(storeId, waitingIds ? waitingIds.split(',') : []);
+  }, [storeId, waitingIds, orders]);
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, '');
     document.title = waiting ? `(${waiting}) ${base}` : base;
@@ -218,7 +222,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     setSoundOn(on);
     soundOnRef.current = on;
     localStorage.setItem(SOUND_KEY, on ? '1' : '0');
-    if (on) unlockSound().then((ok) => (setSoundReady(ok), ok && playNewOrderSound()));
+    if (on) unlockSound().then((ok) => (setSoundReady(ok), ok && playOrderSound(storeSound(storeId).sound)));
   }
 
   async function move(order: BoardOrder, to: OrderStatus) {
