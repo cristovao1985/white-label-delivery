@@ -51,6 +51,8 @@ export class ManualOrderDto {
   /** Sobrescreve a taxa do bairro (ex.: taxa combinada por telefone) */
   @IsOptional() @IsInt() @Min(0) @Max(100_000) deliveryFeeCents?: number;
   @IsOptional() @IsInt() @Min(0) discountCents?: number;
+  /** Taxa extra em valor (ex.: cobrir a taxa de outra plataforma); soma no total */
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000) extraFeeCents?: number;
   /** Vazio: o cliente escolhe na hora de pagar (obrigatório para concluir) */
   @IsOptional() @IsIn(MANUAL_PAYMENTS) paymentMethod?: (typeof MANUAL_PAYMENTS)[number] | null;
   @IsOptional() @IsInt() @Min(0) changeForCents?: number;

@@ -51,6 +51,7 @@ export function printCash(storeName: string, reg: CashRegister, s: CashSummary, 
       ? row('Produtos', s.itemsCents, 'sub') +
         (s.deliveryFeeCents ? row('Taxas de entrega', s.deliveryFeeCents, 'sub', '+ ') : '') +
         (s.serviceFeeCents ? row('Taxa de serviço', s.serviceFeeCents, 'sub', '+ ') : '') +
+        (s.extraFeeCents ? row('Taxas extras', s.extraFeeCents, 'sub', '+ ') : '') +
         (s.discountCents ? row('Descontos', s.discountCents, 'sub', '- ') : '')
       : ''
   }

@@ -40,6 +40,8 @@ export interface CashSummary {
   /** composição do faturamento (caixas antigos não têm) */
   itemsCents?: number;
   deliveryFeeCents?: number;
+  /** taxas extras lançadas nos pedidos */
+  extraFeeCents?: number;
   discountCents?: number;
   /** vendas em dinheiro ainda não pagas */
   cashUnpaidCents?: number;

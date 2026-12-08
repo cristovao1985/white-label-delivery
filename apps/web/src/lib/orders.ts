@@ -67,6 +67,8 @@ export interface BoardOrder {
   courierName: string | null;
   /** taxa de serviço (mesa, quando a loja cobra) */
   serviceFeeCents?: number;
+  /** taxa extra em valor (ex.: taxa de outra plataforma) */
+  extraFeeCents?: number;
   waiterId?: string | null;
   waiterName?: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */

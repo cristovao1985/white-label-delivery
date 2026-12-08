@@ -88,6 +88,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   });
   const [feeOverride, setFeeOverride] = useState<string | null>(null);
   const [discount, setDiscount] = useState(order?.discountCents ? centsToInput(order.discountCents) : '');
+  /** taxa extra em valor (opcional), ex.: cobrir a taxa de outra plataforma */
+  const [extraFee, setExtraFee] = useState(order?.extraFeeCents ? centsToInput(order.extraFeeCents) : '');
   // vazio: o cliente escolhe a forma na hora de pagar
   const [payment, setPayment] = useState<Payment | ''>((order?.paymentMethod as Payment) ?? '');
   const [changeFor, setChangeFor] = useState(order?.changeForCents ? centsToInput(order.changeForCents) : '');
@@ -240,7 +242,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const discountCents = discount ? parseBRL(discount) : 0;
   const feePercent = mode === 'table' && serviceFee ? (storeCfg.serviceFeePercent ?? 0) : 0;
   const serviceFeeCents = feePercent > 0 ? Math.round(((subtotal - Math.min(discountCents, subtotal)) * feePercent) / 100) : 0;
-  const total = subtotal + fee + serviceFeeCents - discountCents;
+  const extraFeeCents = extraFee ? parseBRL(extraFee) : 0;
+  const total = subtotal + fee + serviceFeeCents + extraFeeCents - discountCents;
   // resumo do rodapé: "3 itens · 2× X-Burguer, Coca 2 L"
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const itemsSummary = lines.map((l) => `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`).join(', ');
@@ -301,6 +304,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           }
         : {}),
       ...(discountCents ? { discountCents } : {}),
+      ...(extraFeeCents ? { extraFeeCents } : {}),
       paymentMethod: payment || null,
       ...(payment === 'cash' && changeFor ? { changeForCents: parseBRL(changeFor) } : {}),
       isPaid: !!payment && isPaid,
@@ -348,6 +352,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           {mode === 'delivery' && <span>Entrega {formatBRL(fee)}</span>}
           {discountCents > 0 && <span>Desconto − {formatBRL(discountCents)}</span>}
           {serviceFeeCents > 0 && <span>Taxa de serviço {formatBRL(serviceFeeCents)}</span>}
+          {extraFeeCents > 0 && <span>Taxa extra {formatBRL(extraFeeCents)}</span>}
         </p>
         {cashClosed && (
           <p className="mt-1 text-xs text-amber-700">
@@ -619,6 +624,9 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
               )}
               <Field label="Desconto (R$)">
                 <Input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0,00" />
+              </Field>
+              <Field label="Taxa extra (R$)" hint="Opcional. Soma no total (ex.: taxa de outra plataforma).">
+                <Input inputMode="decimal" value={extraFee} onChange={(e) => setExtraFee(e.target.value)} placeholder="0,00" />
               </Field>
             </div>
             <div className="flex flex-wrap gap-5">

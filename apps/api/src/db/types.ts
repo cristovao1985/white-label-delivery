@@ -375,6 +375,7 @@ export interface Orders {
   estimatedReadyAt: Timestamp | null;
   externalDisplayId: string | null;
   externalId: string | null;
+  extraFeeCents: Generated<number>;
   id: Generated<string>;
   isPaid: Generated<boolean>;
   kanbanPosition: Generated<number>;

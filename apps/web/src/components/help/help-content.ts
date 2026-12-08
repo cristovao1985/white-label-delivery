@@ -208,6 +208,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Lançar um pedido (telefone, WhatsApp, balcão, mesa, iFood…)',
         steps: [
           'Toque em **+ Novo pedido**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
+          '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
           'Em Itens, toque em **+ Adicionar produtos**: abre uma janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. A busca procura em todo o cardápio. Toque nos produtos para adicionar e em **Concluir** para voltar.',
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
           'Digite o **WhatsApp do cliente**: se ele já pediu, aparecem o nome, quantos pedidos fez, quanto gastou e os endereços usados (toque para usar). Vale para pedidos do painel, do catálogo e dos apps.',

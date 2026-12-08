@@ -332,6 +332,7 @@ export function OrderDetailModal({
           {order.deliveryFeeCents > 0 && <Line label="Taxa de entrega" value={formatBRL(order.deliveryFeeCents)} />}
           {order.discountCents > 0 && <Line label={discountLabel(order)} value={`− ${formatBRL(order.discountCents)}`} />}
           {(order.serviceFeeCents ?? 0) > 0 && <Line label="Taxa de serviço" value={formatBRL(order.serviceFeeCents ?? 0)} />}
+          {(order.extraFeeCents ?? 0) > 0 && <Line label="Taxa extra" value={formatBRL(order.extraFeeCents ?? 0)} />}
           <Line label={<strong>Total</strong>} value={<strong>{formatBRL(order.totalCents)}</strong>} />
           <div className="mt-1 flex items-center justify-between border-t border-zinc-200 pt-2">
             <span>
@@ -498,6 +499,7 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   ${o.deliveryFeeCents ? `<div class="row"><span>Entrega</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
   ${o.discountCents ? `<div class="row"><span>${esc(discountLabel(o))}</span><span>- ${money(o.discountCents)}</span></div>` : ''}
   ${o.serviceFeeCents ? `<div class="row"><span>Taxa de serviço</span><span>${money(o.serviceFeeCents)}</span></div>` : ''}
+  ${o.extraFeeCents ? `<div class="row"><span>Taxa extra</span><span>${money(o.extraFeeCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
   <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}

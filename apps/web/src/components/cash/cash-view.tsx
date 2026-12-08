@@ -133,6 +133,7 @@ export function SummaryView({ s, counted, movements }: { s: CashSummary; counted
               <Row label="Produtos vendidos" value={s.itemsCents ?? 0} />
               {(s.deliveryFeeCents ?? 0) > 0 && <Row label="Taxas de entrega" value={s.deliveryFeeCents ?? 0} sign="+" />}
               {(s.serviceFeeCents ?? 0) > 0 && <Row label="Taxa de serviço (garçons)" value={s.serviceFeeCents ?? 0} sign="+" />}
+              {(s.extraFeeCents ?? 0) > 0 && <Row label="Taxas extras" value={s.extraFeeCents ?? 0} sign="+" />}
               {(s.discountCents ?? 0) > 0 && <Row label="Descontos e cupons" value={s.discountCents ?? 0} sign="−" />}
             </>
           ) : null}

@@ -99,6 +99,7 @@ const CARD_COLUMNS = [
   'o.loyaltyReward',
   'o.source',
   'o.serviceFeeCents',
+  'o.extraFeeCents',
   'o.waiterId',
 ] as const;
 
@@ -392,7 +393,8 @@ export class OrdersService {
       waiterId = w.id;
     }
 
-    const totalCents = cart.subtotalCents + deliveryFeeCents + serviceFeeCents - discountCents;
+    const extraFeeCents = dto.extraFeeCents ?? 0;
+    const totalCents = cart.subtotalCents + deliveryFeeCents + serviceFeeCents + extraFeeCents - discountCents;
     if (dto.paymentMethod === 'cash' && dto.changeForCents && dto.changeForCents < totalCents) {
       throw new BadRequestException('O troco deve ser para um valor maior que o total');
     }
@@ -436,6 +438,7 @@ export class OrdersService {
         deliveryFeeCents,
         discountCents,
         serviceFeeCents,
+        extraFeeCents,
         waiterId,
         totalCents,
         paymentMethod: dto.paymentMethod ?? null,

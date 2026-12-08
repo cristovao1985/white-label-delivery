@@ -27,6 +27,8 @@ export interface CashSummary {
   /** composição do faturamento: itens (antes do desconto), entregas e descontos */
   itemsCents?: number;
   deliveryFeeCents?: number;
+  /** taxas extras lançadas nos pedidos (ex.: taxa de outra plataforma) */
+  extraFeeCents?: number;
   discountCents?: number;
   /** vendas em dinheiro ainda não pagas (com o entregador ou na mesa) */
   cashUnpaidCents?: number;
@@ -289,6 +291,7 @@ export class CashService {
           sql<number>`count(*) FILTER (WHERE ${valid} AND o.placed_at < ${openedAt})::int`.as('early'),
           sql<number>`coalesce(sum(o.subtotal_cents) FILTER (WHERE ${valid}), 0)::int`.as('items'),
           sql<number>`coalesce(sum(o.delivery_fee_cents) FILTER (WHERE ${valid}), 0)::int`.as('deliveryFee'),
+          sql<number>`coalesce(sum(o.extra_fee_cents) FILTER (WHERE ${valid}), 0)::int`.as('extraFee'),
           sql<number>`coalesce(sum(o.discount_cents) FILTER (WHERE ${valid}), 0)::int`.as('discount'),
           sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE ${valid} AND NOT o.is_paid AND o.payment_method = 'cash'), 0)::int`.as('cashUnpaid'),
         ])
@@ -316,6 +319,7 @@ export class CashService {
       serviceFeeCents: other.serviceFee,
       itemsCents: other.items,
       deliveryFeeCents: other.deliveryFee,
+      extraFeeCents: other.extraFee,
       discountCents: other.discount,
       cashUnpaidCents: other.cashUnpaid,
       earlyOrders: other.early,
