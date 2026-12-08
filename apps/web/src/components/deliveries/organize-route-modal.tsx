@@ -47,7 +47,7 @@ export function OrganizeRouteModal({
     setPlanning(true);
     setError('');
     try {
-      const p = await api<RoutePlan>(`/stores/${storeId}/route-plan`, { method: 'POST', json: { orderIds: ids } });
+      const p = await api<RoutePlan>(`/stores/${storeId}/route-plan`, { method: 'POST', json: { orderIds: ids }, notify: false });
       if (n !== req.current) return;
       setSequence(p.stops.map((s) => s.orderId));
       setPlan({ km: p.roundTripKm, manual: false });

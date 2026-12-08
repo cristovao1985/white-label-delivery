@@ -9,6 +9,7 @@ import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
+import { notify } from '@/lib/notify';
 import type { CartLine } from '@/lib/cart';
 import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
@@ -269,7 +270,10 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
   async function save() {
     setError('');
-    const fail = (msg: string) => setError(msg);
+    const fail = (msg: string) => {
+      setError(msg);
+      notify.warning('Falta informação no pedido', msg);
+    };
     if (!lines.length) return fail('Adicione pelo menos um produto');
     if (lines.some((l) => l.missing)) return fail('Remova os itens que não estão mais no cardápio');
     if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente');
@@ -312,8 +316,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
     setSaving(true);
     try {
-      if (editing) await api(`/orders/${order.id}`, { method: 'PUT', json: body });
-      else await api(`/stores/${storeId}/orders`, { method: 'POST', json: body });
+      if (editing) await api(`/orders/${order.id}`, { method: 'PUT', json: body, notify: 'Pedido atualizado' });
+      else await api(`/stores/${storeId}/orders`, { method: 'POST', json: body, notify: 'Pedido criado' });
       router.push('/painel/pedidos');
     } catch (e) {
       setError((e as Error).message);

@@ -24,7 +24,8 @@ import { playOrderSound, playStoreSound, setWaitingOrders, storeSound, unlockSou
 import { OrderCard } from './order-card';
 import { ReceivePaymentModal } from './receive-payment';
 import { KeepScreenOnButton } from './keep-screen-on';
-import { OrderDetailModal, printOrderAuto } from './order-detail';
+import { OrderDetailModal } from './order-detail';
+import { autoPrintSince as readAutoPrint, onAutoPrintChange, setAutoPrint } from '@/lib/auto-print';
 
 /** Som ligado é o padrão; só fica desligado se o usuário desligar ("0"). */
 
@@ -38,19 +39,6 @@ const STATUS_TONE: Record<OrderStatus, string> = {
   cancelled: 'bg-red-100 text-red-700',
 };
 const columnsKey = (storeId: string) => `dwl.quadro.colunas.${storeId}`;
-/** impressão automática neste aparelho: guarda desde quando está ligada (só imprime o que entrar em preparo depois) */
-const autoPrintKey = (storeId: string) => `dwl.quadro.imprimir.${storeId}`;
-/** pedidos já impressos automaticamente neste aparelho (não repete ao recarregar) */
-const printedKey = (storeId: string) => `dwl.quadro.impressos.${storeId}`;
-
-function readPrinted(storeId: string): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(printedKey(storeId)) ?? '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 /** Colunas salvas neste aparelho (padrão: todas). */
 function readColumns(storeId: string): OrderStatus[] {
   try {
@@ -144,36 +132,18 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     });
   }, [storeId]);
 
-  // impressão automática: ligada neste aparelho, imprime cada pedido que entra em preparo
+  // impressão automática: ligada neste aparelho; quem imprime é o painel todo (lib/auto-print),
+  // então continua imprimindo em qualquer tela e com a janela minimizada
   const [autoPrintSince, setAutoPrintSince] = useState<string | null>(null);
   useEffect(() => {
-    const saved = localStorage.getItem(autoPrintKey(storeId));
-    queueMicrotask(() => setAutoPrintSince(saved));
+    const sync = () => setAutoPrintSince(readAutoPrint(storeId));
+    queueMicrotask(sync);
+    return onAutoPrintChange(sync);
   }, [storeId]);
 
   function toggleAutoPrint() {
-    if (autoPrintSince) {
-      localStorage.removeItem(autoPrintKey(storeId));
-      setAutoPrintSince(null);
-      return;
-    }
-    const since = new Date().toISOString();
-    localStorage.setItem(autoPrintKey(storeId), since);
-    setAutoPrintSince(since);
+    setAutoPrintSince(setAutoPrint(storeId, !autoPrintSince));
   }
-
-  useEffect(() => {
-    if (!autoPrintSince || !orders) return;
-    const since = new Date(autoPrintSince).getTime();
-    const printed = readPrinted(storeId);
-    const due = orders.filter(
-      (o) => o.status === 'preparing' && new Date(o.preparingAt ?? o.placedAt).getTime() >= since && !printed.includes(o.id),
-    );
-    if (!due.length) return;
-    // marca antes de imprimir: outra aba ou um recarregamento não imprime de novo
-    localStorage.setItem(printedKey(storeId), JSON.stringify([...printed, ...due.map((o) => o.id)].slice(-300)));
-    due.sort((a, b) => a.number - b.number).forEach((o) => printOrderAuto(o, storeName));
-  }, [orders, autoPrintSince, storeId, storeName]);
 
   function toggleColumn(s: OrderStatus) {
     const next = visible.includes(s) ? visible.filter((x) => x !== s) : ALL_STATUSES.filter((x) => x === s || visible.includes(x));
@@ -264,7 +234,8 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     setOrders((list) => list?.map((o) => (o.id === order.id ? { ...o, status: to } : o)) ?? null);
     setBusyIds((s) => new Set(s).add(order.id));
     try {
-      await api(`/orders/${order.id}/status`, { method: 'PUT', json: { status: to } });
+      // o cartão já muda de coluna: sem aviso de sucesso (erro aparece)
+      await api(`/orders/${order.id}/status`, { method: 'PUT', json: { status: to }, notify: false });
     } catch (e) {
       setError((e as Error).message);
       load();

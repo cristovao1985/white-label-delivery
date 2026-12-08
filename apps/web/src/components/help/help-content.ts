@@ -223,7 +223,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'No detalhe do pedido, **Imprimir** sai no formato de impressora térmica (80 mm) ou comum.',
           'Pedido de entrega sai com um **QR para o entregador**: ele aponta a câmera e vê o endereço, a referência, o valor a cobrar e o troco, com botões para Google Maps, Waze, ligar e WhatsApp do cliente, e **Entreguei**.',
-          '**Impressão automática**: no quadro de pedidos do computador da cozinha, ligue **Impressão automática**. Cada pedido que entrar em **Em preparo** sai na impressora sozinho, sem ninguém clicar. Vale só para aquele aparelho e não repete o que já saiu.',
+          '**Impressão automática**: no quadro de pedidos do computador da cozinha, ligue **Impressão automática**. Cada pedido que entrar em **Em preparo** sai na impressora sozinho, sem ninguém clicar. Vale só para aquele aparelho e não repete o que já saiu. Depois de ligada, continua imprimindo em qualquer tela do painel e com a janela minimizada (só precisa do painel aberto).',
           'Para sair direto, sem a janela de confirmação: abra o Chrome desse computador com a opção **--kiosk-printing** (no atalho do Chrome, em Propriedades → Destino, coloque --kiosk-printing no final) e deixe a impressora da cozinha como padrão.',
         ],
         tip: 'Junto com "Pedido do cardápio vai direto para preparo" (Lojas → Dados → Operação), o pedido do app já sai impresso na cozinha assim que o cliente finaliza.',

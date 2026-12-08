@@ -1,3 +1,4 @@
+import { notify } from './notify';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'dwl.token';
 const SUPPORT_KEY = 'dwl.support';
@@ -75,8 +76,18 @@ export const auth = {
   },
 };
 
-export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
-  const { json, headers, ...rest } = init;
+const DONE: Record<string, string> = { POST: 'Salvo com sucesso', PUT: 'Alterações salvas', PATCH: 'Alterações salvas', DELETE: 'Excluído com sucesso' };
+const FAILED: Record<string, string> = { POST: 'Não foi possível salvar', PUT: 'Não foi possível salvar', PATCH: 'Não foi possível salvar', DELETE: 'Não foi possível excluir' };
+
+/**
+ * Chamada à API. Nas ações que gravam (criar, editar, excluir), o painel mostra um aviso no canto
+ * superior direito: sucesso com o texto de `notify` (ou um padrão) e, em caso de erro, o motivo.
+ * `notify: false` não mostra o aviso de sucesso (ações automáticas ou que já se mostram na tela).
+ */
+export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; notify?: string | false } = {}): Promise<T> {
+  const { json, headers, notify: notice, ...rest } = init;
+  const method = (rest.method ?? 'GET').toUpperCase();
+  const writes = method in DONE && !path.startsWith('/auth/');
   const res = await fetch(`${API_URL}${path}`, {
     ...rest,
     headers: {
@@ -96,8 +107,10 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const msg = Array.isArray(body.message) ? body.message.join('\n') : body.message;
+    if (writes && res.status !== 401) notify.error(FAILED[method], msg ?? 'Erro inesperado');
     throw new ApiError(res.status, msg ?? 'Erro inesperado');
   }
+  if (writes && notice !== false) notify.success(notice ?? DONE[method]);
   return res.status === 204 ? (undefined as T) : res.json();
 }
 

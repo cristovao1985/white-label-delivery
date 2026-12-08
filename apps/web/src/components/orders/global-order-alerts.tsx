@@ -3,8 +3,10 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, X } from 'lucide-react';
+import { Notifications } from '@/components/notifications';
 import { api, type StoreSummary } from '@/lib/api';
 import { CHANNEL, getBoardStore, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
+import { onAutoPrintChange, printDue } from '@/lib/auto-print';
 import { markWaiting, playStoreSound, setStoreSounds, setWaitingOrders, unlockSound } from '@/lib/order-sound';
 
 interface Toast {
@@ -82,10 +84,13 @@ export function GlobalOrderAlerts() {
     if (!stores.length) return;
     const offs = stores.map((store) =>
       subscribeOrders(store.id, {
-        onStatus: () => undefined,
+        // conectou (ou reconectou): imprime o que entrou em preparo enquanto estava fora
+        onStatus: (ok) => ok && printDue(store.id, store.name),
         onEvent: (e) => {
           // pedido entrou ou saiu de Novos (para o alarme que repete)
           markWaiting(store.id, e.orderId, e.status === 'placed');
+          // impressão automática: pedido entrou em preparo
+          if (e.status === 'preparing') printDue(store.id, store.name);
           if (e.op !== 'INSERT') return;
           // o quadro aberto já avisa da própria loja
           if (getBoardStore() === store.id && window.location.pathname.startsWith('/painel/pedidos')) return;
@@ -114,7 +119,12 @@ export function GlobalOrderAlerts() {
         },
       }),
     );
-    return () => offs.forEach((off) => off());
+    // ligou a impressão automática: confere na hora
+    const offPrint = onAutoPrintChange(() => stores.forEach((s) => printDue(s.id, s.name)));
+    return () => {
+      offs.forEach((off) => off());
+      offPrint();
+    };
   }, [stores, router]);
 
   async function askPermission() {
@@ -123,10 +133,8 @@ export function GlobalOrderAlerts() {
   }
 
   const showPermission = permission === 'default' && toasts.length > 0;
-  if (!toasts.length) return null;
-
   return (
-    <div className="fixed right-3 top-3 z-[60] flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="assertive">
+    <div className="pointer-events-none fixed right-3 top-3 z-[60] flex [&>*]:pointer-events-auto w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="assertive">
       {toasts.map((t) => (
         <div key={t.key} role="alert" className="flex items-start gap-3 rounded-xl bg-zinc-900 p-3 text-white shadow-2xl ring-1 ring-white/10">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500">
@@ -157,6 +165,7 @@ export function GlobalOrderAlerts() {
           Ativar avisos do navegador, para saber de pedidos novos com o painel minimizado.
         </button>
       )}
+      <Notifications />
     </div>
   );
 }

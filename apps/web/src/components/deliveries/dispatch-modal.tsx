@@ -78,7 +78,7 @@ export function DispatchModal({
     }
     setPlanning(true);
     try {
-      const p = await api<RoutePlan>(`/stores/${storeId}/route-plan`, { method: 'POST', json: { orderIds: ids } });
+      const p = await api<RoutePlan>(`/stores/${storeId}/route-plan`, { method: 'POST', json: { orderIds: ids }, notify: false });
       if (n !== planReq.current) return; // seleção mudou enquanto calculava
       setSequence(p.stops.map((s) => s.orderId));
       setPlan({ roundTripKm: p.roundTripKm, originalRoundTripKm: p.originalRoundTripKm, stops: new Map(p.stops.map((s) => [s.orderId, s])), manual: false });
@@ -113,7 +113,7 @@ export function DispatchModal({
     const point = parseMapsLink(text);
     if (!point) return setPlanError('Não achei as coordenadas nesse link. Use o link completo do Google Maps (não o curto maps.app.goo.gl) ou "-8.41, -37.05".');
     try {
-      await api(`/orders/${id}/location`, { method: 'PUT', json: point });
+      await api(`/orders/${id}/location`, { method: 'PUT', json: point, notify: false });
       await optimize(sequence);
     } catch (e) {
       setPlanError((e as Error).message);

@@ -46,7 +46,7 @@ export async function copyExternalPhotos(storeId: string, onProgress: (p: CopyPr
       const prod = todo[next++];
       try {
         const imageUrl = await convert(prod.imageUrl!);
-        await api(`/products/${prod.id}`, { method: 'PATCH', json: { imageUrl } });
+        await api(`/products/${prod.id}`, { method: 'PATCH', json: { imageUrl }, notify: false });
       } catch {
         p.failed++;
       }

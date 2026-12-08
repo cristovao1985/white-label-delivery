@@ -96,6 +96,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
       api(`/stores/${storeId}/categories/order`, {
         method: 'PUT',
         json: { ids: list.map((c) => c.id) },
+        notify: 'Ordem das categorias salva',
       }),
     );
   };
@@ -134,6 +135,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
       api(`/categories/${c.id}/products/order`, {
         method: 'PUT',
         json: { ids: list.map((p) => p.id) },
+        notify: 'Ordem dos produtos salva',
       }),
     );
   };
@@ -150,6 +152,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
       api(`/products/${p.id}/available`, {
         method: 'PUT',
         json: { isAvailable },
+        notify: isAvailable ? 'Produto disponível' : 'Produto marcado como esgotado',
       }),
     );
   };

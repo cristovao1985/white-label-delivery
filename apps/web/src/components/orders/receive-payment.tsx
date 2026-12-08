@@ -28,7 +28,7 @@ export function ReceivePaymentModal({
     setBusy(true);
     setError('');
     try {
-      const o = await api<OrderDetail>(`/orders/${order.id}/paid`, { method: 'PUT', json: { isPaid: true, paymentMethod: method } });
+      const o = await api<OrderDetail>(`/orders/${order.id}/paid`, { method: 'PUT', json: { isPaid: true, paymentMethod: method }, notify: 'Pagamento registrado' });
       onPaid(o);
     } catch (e) {
       setError((e as Error).message);

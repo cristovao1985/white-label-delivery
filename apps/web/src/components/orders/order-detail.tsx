@@ -69,7 +69,11 @@ export function OrderDetailModal({
     setBusy(true);
     setError('');
     try {
-      const o = await api<Detail>(`/orders/${orderId}/status`, { method: 'PUT', json: { status, reason: cancelReason } });
+      const o = await api<Detail>(`/orders/${orderId}/status`, {
+        method: 'PUT',
+        json: { status, reason: cancelReason },
+        notify: status === 'cancelled' ? 'Pedido cancelado' : `Pedido movido para ${STATUS_LABEL[status]}`,
+      });
       setOrder(o);
       onChanged(o);
       setCancelling(false);
@@ -86,7 +90,7 @@ export function OrderDetailModal({
     if (!order.isPaid && !order.paymentMethod) return setReceiving({ then: null });
     setError('');
     try {
-      const o = await api<Detail>(`/orders/${orderId}/paid`, { method: 'PUT', json: { isPaid: !order.isPaid } });
+      const o = await api<Detail>(`/orders/${orderId}/paid`, { method: 'PUT', json: { isPaid: !order.isPaid }, notify: order.isPaid ? 'Pedido marcado como não pago' : 'Pedido marcado como pago' });
       setOrder(o);
       onChanged(o);
     } catch (e) {
@@ -117,19 +121,6 @@ export function OrderDetailModal({
 
   return (
     <>
-    {receiving && (
-      <ReceivePaymentModal
-        order={order}
-        onClose={() => setReceiving(null)}
-        onPaid={(o) => {
-          setOrder(o);
-          onChanged(o);
-          const then = receiving.then;
-          setReceiving(null);
-          then?.();
-        }}
-      />
-    )}
     <Modal
       title={`Pedido #${order.number}`}
       onClose={onClose}
@@ -381,6 +372,20 @@ export function OrderDetailModal({
         </details>
       </div>
     </Modal>
+    {/* depois do detalhe: abre por cima dele */}
+    {receiving && (
+      <ReceivePaymentModal
+        order={order}
+        onClose={() => setReceiving(null)}
+        onPaid={(o) => {
+          setOrder(o);
+          onChanged(o);
+          const then = receiving.then;
+          setReceiving(null);
+          then?.();
+        }}
+      />
+    )}
     </>
   );
 }
