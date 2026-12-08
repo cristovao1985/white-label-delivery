@@ -484,14 +484,16 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0 }
     .row { display: flex; justify-content: space-between; gap: 8px } .opt { padding-left: 10px } .note { padding-left: 10px; font-weight: bold }
     .big { font-size: 15px; font-weight: bold }
-    /* 44 mm: cada quadradinho com ~0,7 mm, lido sem esforço mesmo em impressora térmica */
-    .qr { text-align: center; font-size: 11px } .qr img { display: block; width: 44mm; height: 44mm; margin: 0 auto 4px; image-rendering: pixelated }
+    /* produtos maiores: é o que a cozinha lê de longe */
+    .items { font-size: 16px; line-height: 1.3 } .items .row + .row, .items .opt + .row, .items .note + .row { margin-top: 4px }
+    /* 30 mm: menor, ainda lido pela câmera do celular */
+    .qr { text-align: center; font-size: 11px } .qr img { display: block; width: 30mm; height: 30mm; margin: 0 auto 4px; image-rendering: pixelated }
   </style></head><body>
   <h1>#${o.number}</h1><h2>${esc(storeName)} · ${esc(channelLabel(o))}<br>${new Date(o.placedAt).toLocaleString('pt-BR')}</h2>
   <hr><div class="big">${esc(TYPE_LABEL[o.type])}</div>
   ${o.scheduledFor ? `<div class="big">AGENDADO: ${esc(scheduleLabel(o.scheduledFor))}</div>` : ''}
   <div>${esc(o.customerName)}${o.customerPhone ? ` · ${esc(formatPhone(o.customerPhone))}` : ''}</div><div>${addr}</div>
-  <hr>${items}<hr>
+  <hr><div class="items">${items}</div><hr>
   <div class="row"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
   ${o.deliveryFeeCents ? `<div class="row"><span>Entrega</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
   ${o.discountCents ? `<div class="row"><span>${esc(discountLabel(o))}</span><span>- ${money(o.discountCents)}</span></div>` : ''}
