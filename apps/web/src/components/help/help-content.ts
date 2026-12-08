@@ -208,6 +208,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Lançar um pedido (telefone, WhatsApp, balcão, mesa, iFood…)',
         steps: [
           'Toque em **+ Novo pedido**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
+          '**Forma de pagamento**: se o cliente ainda não decidiu, deixe em **Na hora de pagar**. A forma é escolhida quando ele pagar.',
+          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Pedido no **fiado** conclui direto e fica a receber em Caixa → Fiado.',
           '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
           'Em Itens, toque em **+ Adicionar produtos**: abre uma janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. A busca procura em todo o cardápio. Toque nos produtos para adicionar e em **Concluir** para voltar.',
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
@@ -223,7 +225,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Imprimir a comanda',
         items: [
           'No detalhe do pedido, **Imprimir** sai no formato de impressora térmica (80 mm) ou comum.',
-          'Pedido de entrega sai com um **QR para o entregador**: ele aponta a câmera e vê o endereço, a referência, o valor a cobrar e o troco, com botões para Google Maps, Waze, ligar e WhatsApp do cliente, e **Entreguei**.',
+          'Pedido de entrega sai com um **QR para o entregador**: ele aponta a câmera e vê o endereço, a referência, o valor a cobrar, o troco e os **itens do pedido** (para conferir mesmo se a comanda não sair impressa), com botões para Google Maps, Waze, ligar e WhatsApp do cliente, e **Entreguei**.',
           '**Impressão automática**: no quadro de pedidos do computador da cozinha, ligue **Impressão automática**. Cada pedido que entrar em **Em preparo** sai na impressora sozinho, sem ninguém clicar. Vale só para aquele aparelho e não repete o que já saiu. Depois de ligada, continua imprimindo em qualquer tela do painel e com a janela minimizada (só precisa do painel aberto).',
           'Para sair direto, sem a janela de confirmação: abra o Chrome desse computador com a opção **--kiosk-printing** (no atalho do Chrome, em Propriedades → Destino, coloque --kiosk-printing no final) e deixe a impressora da cozinha como padrão.',
         ],

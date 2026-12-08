@@ -16,6 +16,7 @@ import {
   QrCode,
   Route,
   Search,
+  Smartphone,
   Sparkles,
   Star,
   TicketPercent,
@@ -99,7 +100,8 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   {
     icon: Bike,
     title: 'Entregadores e acerto',
-    text: 'Quem levou cada pedido, taxa por entrega, diária ou 100% da taxa. Acerto no fim do dia ou do mês, sem planilha.',
+    text: 'Quem levou cada pedido, taxa por entrega, diária ou 100% da taxa. Acerto no fim do dia ou do mês, sem planilha. O motoboy confere tudo no app dele.',
+    badge: 'Novo',
   },
   {
     icon: MapPinned,
@@ -227,9 +229,18 @@ export const ROUTE_POINTS: { icon: LucideIcon; title: string; text: string }[] =
   { icon: Route, title: 'Ordem mais curta', text: 'Ao juntar pedidos, o sistema calcula o caminho saindo da loja e mostra quantos km economizou.' },
   { icon: ListOrdered, title: 'Você decide quem recebe primeiro', text: 'Mude a ordem com um toque. Se o motoboy já está na rua, as novas entregas entram na mesma rota.' },
   { icon: Printer, title: 'Rota impressa', text: 'Folha numerada com endereço, referência, telefone, valor a cobrar e troco, pronta para a térmica.' },
-  { icon: QrCode, title: 'QR na comanda', text: 'O entregador aponta a câmera e abre o endereço no Google Maps ou no Waze, com o valor a cobrar.' },
+  {
+    icon: QrCode,
+    title: 'QR na comanda',
+    text: 'O entregador aponta a câmera e abre o endereço no Google Maps ou no Waze, com o valor a cobrar e os itens do pedido, mesmo se a impressora ficar sem papel.',
+  },
   { icon: CheckCircle2, title: '"Entreguei" pelo celular', text: 'A rota vai pelo WhatsApp. Cada entrega confirmada pelo motoboy conclui o pedido no seu quadro.' },
   { icon: MapPinned, title: 'Entregador no mapa', text: 'Veja onde cada motoboy está e as paradas que faltam, atualizado a cada 2 minutos enquanto a rota está aberta no celular dele.' },
+  {
+    icon: Smartphone,
+    title: 'App do entregador',
+    text: 'O motoboy entra com o código da sua loja e vê as entregas e quanto tem a receber, de todas as lojas em que trabalha. Você aprova cada um.',
+  },
 ];
 
 /** Ilustração (só visual): arte de stories gerada pelo Divulgar + cupom aplicado na sacola. */

@@ -31,6 +31,10 @@ const FAQ = [
     q: 'Como o motoboy sabe a ordem das entregas?',
     a: 'O sistema monta a ordem mais curta saindo da loja, e você pode mudar quem recebe primeiro. A rota sai impressa e numerada (com endereço, telefone, valor a cobrar e troco) e também vai pelo WhatsApp, com o mapa de cada parada e o botão "Entreguei".',
   },
+  {
+    q: 'Meus motoboys são terceirizados. Eles conseguem conferir o que têm a receber?',
+    a: 'Sim. O motoboy instala o app do entregador, entra com o código ou o QR da sua loja e você aprova. Ele vê as entregas, o veículo cadastrado e quanto tem a receber de cada loja, pela mesma conta do seu acerto. Se você encerrar o acesso, ele continua vendo o que falta receber até você pagar.',
+  },
   { q: 'Já uso Cardápio Web, Anota AI ou Sisfood. Preciso cadastrar tudo de novo?', a: 'Não. Você exporta o cardápio de lá e importa aqui: produtos, fotos, preços, complementos e, quando o arquivo traz, os bairros com a taxa. Também dá para importar uma planilha do Excel.' },
   { q: 'Dá para aceitar encomendas para outro dia?', a: 'Sim. Ligando o pedido agendado na loja, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. O pedido chega na hora com o horário marcado.' },
   { q: 'Como faço o cliente voltar a pedir?', a: 'Com o cartão fidelidade (a cada tantos pedidos, um desconto), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },
