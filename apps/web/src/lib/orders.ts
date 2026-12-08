@@ -102,6 +102,24 @@ export interface OrderDetail extends BoardOrder {
     syncPending: boolean;
     lastError: string | null;
   } | null;
+  /** pedido do iFood: etapas avisadas, código de retirada e pedido de cancelamento do cliente */
+  ifood?: {
+    deliveredBy: string | null;
+    pickupCode: string | null;
+    phoneNumber: string | null;
+    phoneLocalizer: string | null;
+    phoneLocalizerUntil: string | null;
+    confirmedAt: string | null;
+    preparationStartedAt: string | null;
+    dispatchedAt: string | null;
+    cancelledAt: string | null;
+    disputeId: string | null;
+    disputeMessage: string | null;
+    disputeExpiresAt: string | null;
+    disputeAnswered: string | null;
+    syncPending: boolean;
+    lastError: string | null;
+  } | null;
 }
 
 export const COLUMNS: { status: OrderStatus; title: string; hint?: string }[] = [

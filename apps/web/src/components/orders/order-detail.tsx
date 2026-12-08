@@ -357,6 +357,7 @@ export function OrderDetailModal({
 
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
         {order.quero && <QueroSyncLine orderId={order.id} sync={order.quero} />}
+        {order.ifood && <IfoodSyncLine orderId={order.id} sync={order.ifood} cancelled={order.status === 'cancelled'} />}
         <Alert>{error}</Alert>
 
         <details className="text-xs text-zinc-500">
@@ -549,6 +550,111 @@ function QueroSyncLine({ orderId, sync }: { orderId: string; sync: NonNullable<D
           Tentar de novo
         </button>
       )}
+    </div>
+  );
+}
+
+/** Pedido do iFood: código de retirada, telefone pelo iFood, o que já foi avisado e o pedido de cancelamento do cliente. */
+function IfoodSyncLine({ orderId, sync, cancelled }: { orderId: string; sync: NonNullable<Detail['ifood']>; cancelled: boolean }) {
+  const [retrying, setRetrying] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [answer, setAnswer] = useState<string | null>(sync.disputeAnswered);
+  const [answering, setAnswering] = useState(false);
+  const [error, setError] = useState('');
+  const steps = [
+    sync.confirmedAt && 'aceito',
+    sync.preparationStartedAt && 'em preparo',
+    sync.dispatchedAt && 'saiu/pronto',
+    sync.cancelledAt && 'cancelado',
+  ].filter(Boolean);
+  const failed = !!sync.lastError && !sent;
+  const disputeOpen = !!sync.disputeId && !answer && !cancelled && (!sync.disputeExpiresAt || new Date(sync.disputeExpiresAt).getTime() > Date.now());
+  const localizerValid = sync.phoneLocalizer && (!sync.phoneLocalizerUntil || new Date(sync.phoneLocalizerUntil).getTime() > Date.now());
+
+  async function reply(accept: boolean) {
+    setAnswering(true);
+    setError('');
+    try {
+      await api(`/orders/${orderId}/ifood-dispute`, {
+        method: 'POST',
+        json: { accept },
+        notify: accept ? 'Cancelamento aceito. O iFood vai cancelar o pedido.' : 'Cancelamento recusado',
+      });
+      setAnswer(accept ? 'accepted' : 'rejected');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAnswering(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {disputeOpen && (
+        <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900 ring-1 ring-red-200">
+          <p>
+            <strong>O cliente pediu para cancelar.</strong> {sync.disputeMessage}
+            {sync.disputeExpiresAt && (
+              <> Responda até {new Date(sync.disputeExpiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}; sem resposta, o iFood decide.</>
+            )}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button variant="danger" disabled={answering} onClick={() => reply(true)}>
+              Aceitar e cancelar
+            </Button>
+            <Button variant="ghost" disabled={answering} onClick={() => reply(false)}>
+              Recusar
+            </Button>
+          </div>
+          {error && <p className="mt-1 text-xs">{error}</p>}
+        </div>
+      )}
+      <div className={`rounded-xl px-3 py-2 text-xs ${failed ? 'bg-amber-50 text-amber-900' : 'bg-zinc-50 text-zinc-600'}`}>
+        <p>
+          <strong>iFood</strong>
+          {sync.deliveredBy === 'IFOOD' ? ' · entrega feita pelo iFood' : ''}
+          {' · '}
+          {failed
+            ? `não conseguimos avisar o iFood: ${sync.lastError}`
+            : sync.syncPending || sent
+              ? 'avisando o iFood…'
+              : steps.length
+                ? `iFood avisado: ${steps.join(', ')}`
+                : 'aguardando aceite'}
+        </p>
+        {(sync.pickupCode || localizerValid) && (
+          <p className="mt-1">
+            {sync.pickupCode && (
+              <>
+                Código de retirada: <strong className="font-mono">{sync.pickupCode}</strong>
+              </>
+            )}
+            {sync.pickupCode && localizerValid && ' · '}
+            {localizerValid && (
+              <>
+                Telefone do cliente: {sync.phoneNumber ?? '0800 do iFood'}, código <strong className="font-mono">{sync.phoneLocalizer}</strong>
+              </>
+            )}
+          </p>
+        )}
+        {answer === 'rejected' && <p className="mt-1">Pedido de cancelamento do cliente recusado.</p>}
+        {failed && (
+          <button
+            className="mt-1 font-medium underline"
+            disabled={retrying}
+            onClick={async () => {
+              setRetrying(true);
+              await api(`/orders/${orderId}/ifood-sync`, { method: 'POST', notify: 'Vamos avisar o iFood de novo' }).then(
+                () => setSent(true),
+                () => undefined,
+              );
+              setRetrying(false);
+            }}
+          >
+            Tentar de novo
+          </button>
+        )}
+      </div>
     </div>
   );
 }

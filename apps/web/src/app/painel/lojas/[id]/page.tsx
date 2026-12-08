@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { IfoodIntegration } from '@/components/integrations/ifood-integration';
 import { QueroIntegration } from '@/components/integrations/quero-integration';
 import { NeighborhoodsEditor } from '@/components/neighborhoods-editor';
 import { OpeningHoursEditor } from '@/components/opening-hours-editor';
@@ -98,7 +99,12 @@ function StoreDetail() {
         <OpeningHoursEditor storeId={id} initialHours={store.openingHours} initialSpecial={store.specialHours} />
       )}
       {tab === 'bairros' && <NeighborhoodsEditor storeId={id} defaultCity={store.city} />}
-      {tab === 'integracoes' && <QueroIntegration storeId={id} />}
+      {tab === 'integracoes' && (
+        <div className="flex flex-col gap-4">
+          <IfoodIntegration storeId={id} />
+          <QueroIntegration storeId={id} />
+        </div>
+      )}
     </div>
   );
 }

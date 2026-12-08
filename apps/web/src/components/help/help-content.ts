@@ -135,6 +135,19 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Integração com o iFood',
+        items: [
+          'No **Portal do Parceiro do iFood**, autorize o nosso aplicativo para a sua loja e copie o **ID da loja** (o código longo, com traços).',
+          'Em **Lojas → (sua loja) → Integrações**, cole o ID no quadro do iFood e toque em **Salvar**. O sistema confere com o iFood antes de ligar e mostra o nome da loja de lá.',
+          'Os pedidos do iFood entram sozinhos no quadro, com o ícone do iFood e o número do pedido de lá, com todos os complementos. Pago no app entra como pago; quando há valor a cobrar na entrega, ele aparece na observação.',
+          'Cada etapa que você avança é avisada ao iFood: **Fazendo** = aceito e em preparo, **Entrega** = saiu para entrega (ou pronto para retirada) e **Cancelado** = cancelamento com o motivo. O iFood conclui o pedido sozinho depois da entrega.',
+          '**Aceite rápido**: o iFood cancela o pedido que não é aceito em poucos minutos. Para não perder pedido, ligue **Aceitar automaticamente**: ele já entra em Fazendo. O pedido agendado entra como novo, na hora marcada, e só é confirmado no iFood.',
+          'O iFood não mostra o telefone do cliente: no detalhe do pedido aparecem o **0800 do iFood com o código** para ligar e o **código de retirada**.',
+          'Se o cliente pedir para cancelar, o pedido mostra o aviso com **Aceitar e cancelar** ou **Recusar**. Sem resposta no prazo, o iFood decide.',
+          'Se o iFood estiver fora do ar, o aviso é reenviado sozinho. Se falhar, o detalhe do pedido mostra o motivo e o botão **Tentar de novo**.',
+        ],
+      },
+      {
         title: 'Integração com o Quero Delivery',
         items: [
           'Em **Lojas → (sua loja) → Integrações**, informe o **placeId** e o **token** que a equipe da Quero passou e toque em **Salvar**. O sistema confere os dados com a Quero antes de ligar.',

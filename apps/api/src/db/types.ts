@@ -293,6 +293,57 @@ export interface GeometryColumns {
   type: string | null;
 }
 
+export interface IfoodEvents {
+  code: string | null;
+  createdAt: Generated<Timestamp>;
+  eventId: string;
+  ifoodOrderId: string | null;
+  merchantId: string | null;
+  payload: Json | null;
+}
+
+export interface IfoodIntegrations {
+  autoAccept: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  lastError: string | null;
+  lastErrorAt: Timestamp | null;
+  lastOkAt: Timestamp | null;
+  lastPollAt: Timestamp | null;
+  merchantId: string;
+  merchantName: string | null;
+  storeId: string;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface IfoodOrders {
+  cancelledAt: Timestamp | null;
+  confirmedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  deliveredBy: string | null;
+  dispatchedAt: Timestamp | null;
+  disputeAnswered: string | null;
+  disputeExpiresAt: Timestamp | null;
+  disputeId: string | null;
+  disputeMessage: string | null;
+  ifoodOrderId: string;
+  integrationId: string;
+  lastError: string | null;
+  nextSyncAt: Timestamp | null;
+  orderId: string;
+  phoneLocalizer: string | null;
+  phoneLocalizerUntil: Timestamp | null;
+  phoneNumber: string | null;
+  pickupCode: string | null;
+  preparationStartedAt: Timestamp | null;
+  raw: Json | null;
+  syncAttempts: Generated<number>;
+  syncPending: Generated<boolean>;
+  tenantId: string;
+}
+
 export interface IntegrationEvents {
   createdAt: Generated<Timestamp>;
   direction: string;
@@ -774,6 +825,9 @@ export interface DB {
   deliveryOrders: DeliveryOrders;
   geographyColumns: GeographyColumns;
   geometryColumns: GeometryColumns;
+  ifoodEvents: IfoodEvents;
+  ifoodIntegrations: IfoodIntegrations;
+  ifoodOrders: IfoodOrders;
   integrationEvents: IntegrationEvents;
   loyaltyPrograms: LoyaltyPrograms;
   optionGroups: OptionGroups;

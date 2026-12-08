@@ -169,7 +169,30 @@ export class OrdersService {
         .where('orderId', '=', id)
         .where('tenantId', '=', user.tenantId)
         .executeTakeFirst();
-      return { ...withItems, history, quero: quero ?? null };
+      // pedido do iFood: etapas avisadas, código de retirada e pedido de cancelamento do cliente
+      const ifood = await trx
+        .selectFrom('ifoodOrders')
+        .select([
+          'deliveredBy',
+          'pickupCode',
+          'phoneNumber',
+          'phoneLocalizer',
+          'phoneLocalizerUntil',
+          'confirmedAt',
+          'preparationStartedAt',
+          'dispatchedAt',
+          'cancelledAt',
+          'disputeId',
+          'disputeMessage',
+          'disputeExpiresAt',
+          'disputeAnswered',
+          'syncPending',
+          'lastError',
+        ])
+        .where('orderId', '=', id)
+        .where('tenantId', '=', user.tenantId)
+        .executeTakeFirst();
+      return { ...withItems, history, quero: quero ?? null, ifood: ifood ?? null };
     });
   }
 
