@@ -9,11 +9,14 @@ import { useStoreScope } from '@/lib/permissions';
 
 export function CourierModal({
   courier,
+  prefill,
   stores,
   onClose,
   onSaved,
 }: {
   courier?: Courier;
+  /** novo cadastro já preenchido (ex.: entregador que pediu acesso pelo app) */
+  prefill?: { name: string; phone: string; vehicle?: Vehicle; vehiclePlate?: string | null };
   stores: StoreSummary[];
   onClose: () => void;
   onSaved: () => void;
@@ -21,11 +24,11 @@ export function CourierModal({
   // cuida só de algumas lojas: o entregador atende só elas
   const restricted = !!useStoreScope();
   const [form, setForm] = useState({
-    name: courier?.name ?? '',
-    phone: formatPhone(courier?.phone ?? ''),
+    name: courier?.name ?? prefill?.name ?? '',
+    phone: formatPhone(courier?.phone ?? prefill?.phone ?? ''),
     document: courier?.document ?? '',
-    vehicle: courier?.vehicle ?? ('motorcycle' as Vehicle),
-    vehiclePlate: courier?.vehiclePlate ?? '',
+    vehicle: courier?.vehicle ?? prefill?.vehicle ?? ('motorcycle' as Vehicle),
+    vehiclePlate: courier?.vehiclePlate ?? prefill?.vehiclePlate ?? '',
     // padrão para novos entregadores: fica com a taxa de entrega (costume da região)
     payRule: courier ? ruleOf(courier.payType, courier.payValue) : ('full_fee' as PayRule),
     // percentual é guardado ×100 (8000 = 80%); valores em dinheiro, em centavos
@@ -170,6 +173,11 @@ export function CourierModal({
         )}
 
         <Checkbox label="Ativo (aparece para despachar pedidos)" checked={form.isActive} onChange={(e) => set('isActive', e.target.checked)} />
+        {courier?.isActive && !form.isActive && (
+          <p className="-mt-2 text-xs text-zinc-500">
+            Ao desativar, o acesso dele ao app do entregador também é encerrado. Ele continua vendo o histórico e o que tem a receber até você pagar.
+          </p>
+        )}
         <Alert>{error}</Alert>
       </div>
     </Modal>

@@ -93,5 +93,5 @@ export class DeliveriesController {
   }
 }
 
-@Module({ controllers: [DeliveriesController], providers: [DeliveriesService] })
+@Module({ controllers: [DeliveriesController], providers: [DeliveriesService], exports: [DeliveriesService] })
 export class DeliveriesModule {}

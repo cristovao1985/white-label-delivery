@@ -276,6 +276,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Em **Entregadores → Cadastro**: nome, celular, veículo, lojas em que trabalha e como recebe: a taxa de entrega inteira, valor fixo por entrega, parte da taxa ou diária.',
           'Em **Acerto**: escolha o período e veja o que cada um tem a receber. **Pagar** registra o pagamento (com bônus ou desconto), e as entregas não entram no próximo acerto. Dá para estornar e exportar em planilha.',
+          '**App do entregador** (aba **App**): o entregador instala o app pelo endereço /entregador, entra com o WhatsApp e um PIN, informa o **veículo** (tipo e placa vão para o cadastro dele aqui, e se ele trocar no app, atualiza sozinho) e vê, de todas as lojas para quem entrega, as entregas e quanto tem a receber, pela mesma conta do Acerto. Para entrar na sua loja ele lê o **QR** ou digita o **código** (6 letras, não vence) e você **aprova**, ligando ao cadastro dele. Dá para gerar um código novo, **encerrar o acesso** (ele continua vendo o histórico e o saldo até você pagar; **desativar** o entregador já encerra o acesso) e gerar um código para ele **trocar o PIN**.',
         ],
       },
     ],

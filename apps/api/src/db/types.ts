@@ -142,6 +142,33 @@ export interface Coupons {
   value: Generated<number>;
 }
 
+export interface CourierAccounts {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  lastLoginAt: Timestamp | null;
+  name: string;
+  phone: string;
+  pinHash: string;
+  pinResetExpiresAt: Timestamp | null;
+  pinResetHash: string | null;
+  vehicle: VehicleType | null;
+  vehicleColor: string | null;
+  vehicleModel: string | null;
+  vehiclePlate: string | null;
+  vehicleUpdatedAt: Timestamp | null;
+}
+
+export interface CourierLinks {
+  accountId: string;
+  courierId: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  id: Generated<string>;
+  status: Generated<string>;
+  tenantId: string;
+}
+
 export interface CourierPayments {
   adjustmentCents: Generated<number>;
   courierId: string;
@@ -622,6 +649,7 @@ export interface TenantBranding {
 }
 
 export interface Tenants {
+  courierCode: string | null;
   createdAt: Generated<Timestamp>;
   customDomain: string | null;
   document: string | null;
@@ -690,6 +718,8 @@ export interface DB {
   categoryOptionGroups: CategoryOptionGroups;
   categorySizes: CategorySizes;
   coupons: Coupons;
+  courierAccounts: CourierAccounts;
+  courierLinks: CourierLinks;
   courierPayments: CourierPayments;
   couriers: Couriers;
   courierStores: CourierStores;

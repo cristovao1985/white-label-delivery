@@ -10,6 +10,7 @@ import { DatabaseModule } from './db/database.module';
 import { HealthController } from './health.controller';
 import { CouponsModule } from './coupons/coupons.module';
 import { DeliveriesModule } from './deliveries/deliveries.module';
+import { CourierAppModule } from './courier-app/courier-app.module';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
 import { MailModule } from './mail/mail.service';
@@ -23,7 +24,7 @@ import { LoyaltyModule } from './loyalty/loyalty.module';
 import { StoresModule } from './stores/stores.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, ReportsModule, CashModule, WaitersModule, TabsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, CourierAppModule, ReportsModule, CashModule, WaitersModule, TabsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule],
   controllers: [HealthController],
 })
 export class AppModule {}

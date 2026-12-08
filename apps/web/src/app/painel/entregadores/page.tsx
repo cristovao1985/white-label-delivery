@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { CourierAppView } from '@/components/deliveries/courier-app-view';
 import { ListView, NowView, ReportView } from '@/components/deliveries/views';
 import { Alert, Select } from '@/components/ui';
 import { useCan } from '@/lib/permissions';
@@ -10,6 +11,7 @@ const TABS = [
   { id: 'agora', label: 'Agora' },
   { id: 'acerto', label: 'Acerto' },
   { id: 'cadastro', label: 'Cadastro' },
+  { id: 'app', label: 'App' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -65,6 +67,7 @@ export default function CouriersPage() {
       {tab === 'agora' && storeId && <NowView key={storeId} storeId={storeId} />}
       {tab === 'acerto' && <ReportView stores={stores} />}
       {tab === 'cadastro' && <ListView stores={stores} />}
+      {tab === 'app' && <CourierAppView stores={stores} />}
     </div>
   );
 }

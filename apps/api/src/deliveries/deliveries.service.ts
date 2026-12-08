@@ -93,6 +93,16 @@ export class DeliveriesService {
         if (!res.numUpdatedRows) throw new NotFoundException('Entregador não encontrado');
         // mudou a forma de pagamento: entregas ainda não pagas passam a seguir a regra nova
         if (data.payType !== undefined || data.payValue !== undefined) await refreshPendingCourierFees(trx, { courierId: id });
+        // desativado: encerra também o acesso ao app (ele segue vendo histórico e saldo a receber)
+        if (data.isActive === false) {
+          await trx
+            .updateTable('courierLinks')
+            .set({ status: 'revoked', decidedAt: new Date(), decidedBy: user.userId || null })
+            .where('courierId', '=', id)
+            .where('tenantId', '=', user.tenantId)
+            .where('status', '=', 'active')
+            .execute();
+        }
       }
       if (storeIds) await this.setStores(trx, user, id, storeIds);
       return this.getCourier(trx, id);
@@ -539,10 +549,13 @@ export class DeliveriesService {
    * Acerto por entregador no período: quanto está pendente e quanto já foi pago,
    * com as entregas de cada um e os pagamentos registrados.
    */
-  report(user: AuthUser, q: ReportQueryDto) {
+  report(user: Pick<AuthUser, 'tenantId' | 'userId' | 'storeIds'>, q: ReportQueryDto, onlyCourierId?: string) {
     if (q.from > q.to) throw new BadRequestException('A data inicial é depois da final');
     return this.database.withTenant(user, async (trx) => {
-      const rows = await this.deliveredInPeriod(trx, q.from, q.to, q.storeId).execute();
+      // app do entregador: só as entregas dele (mesma conta do acerto da loja)
+      let dq = this.deliveredInPeriod(trx, q.from, q.to, q.storeId);
+      if (onlyCourierId) dq = dq.where('d.courierId', '=', onlyCourierId);
+      const rows = await dq.execute();
       const courierIds = [...new Set(rows.map((r) => r.courierId).filter((x): x is string => !!x))];
       const paidDaysBy = await this.paidDays(trx, courierIds);
 
@@ -602,6 +615,7 @@ export class DeliveriesService {
         ])
         .where(sql<boolean>`p.period_start <= ${q.to}::date AND p.period_end >= ${q.from}::date`)
         .orderBy('p.paidAt', 'desc');
+      if (onlyCourierId) pq = pq.where('p.courierId', '=', onlyCourierId);
       if (q.storeId) pq = pq.where((eb) => eb.or([eb('p.storeId', '=', q.storeId!), eb('p.storeId', 'is', null)]));
       const payments = await pq.execute();
 
