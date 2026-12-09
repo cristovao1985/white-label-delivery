@@ -61,6 +61,10 @@ export function readPlatformJson(raw: string): PlatformImport {
   // lista de categorias com os produtos dentro (Cardápio Web e parecidos)
   const cats = Array.isArray(json) ? json : Array.isArray(json?.categories) ? json.categories : null;
   if (cats?.length && cats.every((c: any) => c && typeof c.name === 'string' && Array.isArray(c.items))) return withNeighborhoods(fromCategoryList(cats), json);
+  // produtos numa lista e categorias noutra, ligados por category_id
+  if (Array.isArray(json?.products) && Array.isArray(json?.categories) && json.products.some((p: any) => p?.category_id != null)) {
+    return withNeighborhoods(fromProductsAndCategories(json), json);
+  }
   const list = findItemList(json);
   if (list?.some((it) => Array.isArray(it?.menu_item_addons) || typeof it?.categories?.slug === 'string')) return withNeighborhoods(fromMenuItems(list), json);
   if (list) return withNeighborhoods(fromGenericList(list), json);
@@ -390,6 +394,60 @@ function fromGenericList(list: any[]): PlatformImport {
     });
   }
   return { platform: 'lista de produtos', rows: dedupe(rows, notes), groups: [], categoryGroups: [], neighborhoods: [], notes };
+}
+
+/**
+ * Produtos e categorias em listas separadas (products[].category_id → categories[].id), como no
+ * cardápio digital que exporta também company/config/settings. Promoção em on_sale + sale_price,
+ * esgotado em sold_out. A foto pode vir só com o nome do arquivo: aí não dá para baixar.
+ */
+function fromProductsAndCategories(j: any): PlatformImport {
+  const notes: string[] = [];
+  const cats = new Map<string, { name: string; order: number }>();
+  (j.categories as any[]).forEach((c, i) => {
+    const name = tidy(c?.name ?? c?.nome, 80);
+    if (c?.id != null && name) cats.set(String(c.id), { name, order: Number.isFinite(Number(c.position ?? c.order)) ? Number(c.position ?? c.order) : i });
+  });
+  const rows: (SheetRow & { order: number })[] = [];
+  let line = 1;
+  let photoNames = 0;
+  let noCategory = 0;
+  for (const p of j.products as any[]) {
+    const name = tidy(pick(p, NAME_KEYS), 120);
+    const price = cents(pick(p, PRICE_KEYS));
+    if (!name || price == null) continue;
+    const cat = cats.get(String(p.category_id));
+    if (!cat) noCategory++;
+    const sale = p.on_sale ? cents(p.sale_price) : null;
+    const image = httpsUrl(p.image_url ?? p.image ?? p.imagem);
+    if (!image && typeof p.image === 'string' && p.image.trim()) photoNames++;
+    rows.push({
+      line: ++line,
+      order: cat?.order ?? 999,
+      category: cat?.name ?? (categoryOf(p) || 'Outros'),
+      name,
+      description: text(p.description ?? p.descricao, 1000),
+      priceCents: price,
+      promoPriceCents: sale != null && sale < price ? sale : null,
+      imageUrl: image,
+      isAvailable: !p.sold_out && p.active !== false && p.is_active !== false,
+      ...(p.highlight === true ? { badge: tidy(p.sale_label, 20) || 'Destaque' } : {}),
+    });
+  }
+  rows.sort((a, b) => a.order - b.order || a.line - b.line);
+  if (photoNames) notes.push(`As fotos de ${photoNames} produto(s) vieram só com o nome do arquivo, sem o endereço: cadastre as fotos no Cardápio depois de importar.`);
+  if (noCategory) notes.push(`${noCategory} produto(s) sem categoria no arquivo entraram em "Outros".`);
+  return {
+    platform: 'cardápio digital (produtos e categorias)',
+    rows: dedupe(
+      rows.map(({ order: _o, ...r }) => r),
+      notes,
+    ),
+    groups: [],
+    categoryGroups: [],
+    neighborhoods: [],
+    notes,
+  };
 }
 
 // ------------------------------------------------- Cardápio Web (categorias com itens)
