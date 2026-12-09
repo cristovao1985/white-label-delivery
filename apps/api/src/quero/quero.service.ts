@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { PaymentMethod } from '../db/types';
+import { isVoucher } from '../common/voucher';
 import { syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 import { QueroClient, QueroError, cancelCodeFor, type QueroEnvironment, type QueroEvent, type QueroMoney, type QueroOrder } from './quero.client';
 
@@ -194,6 +195,7 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
         const m = String(method?.method ?? '').toUpperCase();
         const info = String(method?.methodInfo ?? '').toLowerCase();
         if (info.includes('pix')) paymentMethod = 'pix';
+        else if (isVoucher(m, info, method?.brand)) paymentMethod = 'voucher';
         else if (m === 'CASH') {
           paymentMethod = 'cash';
           const change = cents(method?.changeFor);

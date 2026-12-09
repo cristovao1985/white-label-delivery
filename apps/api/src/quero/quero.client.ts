@@ -77,7 +77,7 @@ export interface QueroOrder {
   payments?: {
     prepaid?: number;
     pending?: number;
-    methods?: { value?: number; type?: string; method?: string; methodInfo?: string; changeFor?: number }[];
+    methods?: { value?: number; type?: string; method?: string; methodInfo?: string; brand?: string; changeFor?: number }[];
   };
   customer?: { id?: string; name?: string; phone?: { number?: string; extension?: string }; documentNumber?: string };
   delivery?: {

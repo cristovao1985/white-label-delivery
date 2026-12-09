@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { PaymentMethod } from '../db/types';
+import { isVoucher } from '../common/voucher';
 import { syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 import { IfoodClient, IfoodError, ifoodConfigured, pickCancelCode, type IfoodEvent, type IfoodOption, type IfoodOrder } from './ifood.client';
 
@@ -247,14 +248,15 @@ export class IfoodService implements OnModuleInit, OnModuleDestroy {
       else {
         const m = methods.find((x) => !x.prepaid) ?? methods[0];
         const kind = String(m?.method ?? '').toUpperCase();
-        if (kind === 'CASH') {
+        // vale primeiro: maquininha de vale pode vir como cartão com a bandeira do vale (Sodexo, Alelo...)
+        if (isVoucher(kind, m?.card?.brand)) paymentMethod = 'voucher';
+        else if (kind === 'CASH') {
           paymentMethod = 'cash';
           const change = cents(m?.cash?.changeFor);
           changeForCents = change > pendingCents ? change : null;
         } else if (kind === 'CREDIT') paymentMethod = 'credit_card';
         else if (kind === 'DEBIT') paymentMethod = 'debit_card';
         else if (kind === 'PIX') paymentMethod = 'pix';
-        else if (kind.includes('VOUCHER')) paymentMethod = 'voucher';
       }
       const payText = methods
         .map((m) => `${METHOD_LABEL[String(m.method).toUpperCase()] ?? m.method}${m.card?.brand ? ` ${m.card.brand}` : ''} ${money(cents(m.value))}${m.prepaid ? ' (pago no iFood)' : ''}`)
