@@ -2,6 +2,7 @@
 
 import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
+import { qtyLabel } from '@/lib/weight';
 import { CalendarClock, Gift } from 'lucide-react';
 import { ChannelIcon } from './channel-icon';
 import { CHANNEL, NEXT, channelLabel, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
@@ -35,7 +36,7 @@ export function OrderCard({
   const active = order.status === 'placed' || order.status === 'preparing' || order.status === 'dispatch';
   const late = active && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
   const next = NEXT[order.status];
-  const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
+  const itemCount = order.items.reduce((n, i) => n + (i.soldByWeight ? 1 : i.quantity), 0);
   // agendado e ainda não começou: mostra o horário marcado no lugar do tempo de espera
   const scheduledAhead = !!order.scheduledFor && (order.status === 'placed' || order.status === 'preparing');
 
@@ -119,7 +120,7 @@ export function OrderCard({
         <ul className="text-xs text-zinc-700">
           {order.items.slice(0, 3).map((i) => (
             <li key={i.id} className="truncate">
-              <span className="font-medium">{i.quantity}x</span> {i.name}
+              <span className="font-medium">{qtyLabel(i.quantity, i.soldByWeight)}</span> {i.name}
               {i.options.length > 0 && <span className="text-zinc-500"> · {i.options.map(optionLabel).join(', ')}</span>}
             </li>
           ))}

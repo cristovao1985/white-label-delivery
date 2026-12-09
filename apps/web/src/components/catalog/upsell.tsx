@@ -54,7 +54,8 @@ export function Upsell({
   const needsChoice = (p: PublicProduct) => p.optionGroupIds.some((id) => (groups.get(id)?.minSelect ?? 0) > 0);
 
   function add(p: PublicProduct) {
-    if (needsChoice(p)) return onOpen(p);
+    // escolha obrigatória ou peso a escolher: abre a ficha do produto
+    if (needsChoice(p) || p.soldByWeight) return onOpen(p);
     onAdd({ productId: p.id, name: p.name, imageUrl: p.imageUrl, unitPriceCents: p.promoPriceCents ?? p.priceCents, quantity: 1, notes: '', options: [] });
     setAdded((a) => [...a, p.id]);
   }

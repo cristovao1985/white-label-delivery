@@ -153,7 +153,7 @@ export class CatalogService {
           .execute(),
         trx
           .selectFrom('products')
-          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable'])
+          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable', 'soldByWeight'])
           .where('storeId', '=', store.id)
           .where('showInCatalog', '=', true)
           .orderBy('sortOrder')
@@ -220,7 +220,7 @@ export class CatalogService {
         trx
           .selectFrom('orderItems as i')
           .innerJoin('orders as o', 'o.id', 'i.orderId')
-          .select(['i.productId', sql<number>`sum(i.quantity)::int`.as('sold')])
+          .select(['i.productId', sql<number>`sum(CASE WHEN i.sold_by_weight THEN 1 ELSE i.quantity END)::int`.as('sold')])
           .where('o.storeId', '=', store.id)
           .where('o.status', '<>', 'cancelled')
           .where('o.placedAt', '>', sql<Date>`now() - interval '60 days'`)
@@ -594,7 +594,7 @@ export class CatalogService {
 
       const items = await trx
         .selectFrom('orderItems')
-        .select(['id', 'name', 'quantity', 'unitPriceCents', 'totalCents', 'notes'])
+        .select(['id', 'name', 'quantity', 'soldByWeight', 'unitPriceCents', 'totalCents', 'notes'])
         .where('orderId', '=', orderId)
         .execute();
       const options = items.length

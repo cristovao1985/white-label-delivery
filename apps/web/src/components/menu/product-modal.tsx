@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { ImageField } from './image-field';
 import { moveHint } from './move-modal';
-import { api, centsToInput, describeGroupRule, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
+import { api, centsToInput, describeGroupRule, formatBRL, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
+import { kgPriceCents } from '@/lib/weight';
 
 /** selos prontos; a loja também pode escrever o seu */
 const BADGES = ['Promoção', 'Mais vendido', 'Novo', 'Especial da casa'];
@@ -41,6 +42,7 @@ export function ProductModal({
     serves: product?.serves ? String(product.serves) : '',
     showInCatalog: product?.showInCatalog ?? true,
     isAvailable: product?.isAvailable ?? true,
+    soldByWeight: product?.soldByWeight ?? false,
   });
   const [groupIds, setGroupIds] = useState<string[]>(product?.optionGroupIds ?? []);
   const [error, setError] = useState('');
@@ -75,6 +77,7 @@ export function ProductModal({
         serves: form.serves ? Number(form.serves) : null,
         showInCatalog: form.showInCatalog,
         isAvailable: form.isAvailable,
+        soldByWeight: form.soldByWeight,
         optionGroupIds: groupIds,
       };
       if (product) await api(`/products/${product.id}`, { method: 'PATCH', json: body });
@@ -119,12 +122,27 @@ export function ProductModal({
           <Input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="ex.: Pizza Calabresa" />
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Preço (R$)">
+          <Field
+            label={form.soldByWeight ? 'Preço de 100 g (R$)' : 'Preço (R$)'}
+            hint={form.soldByWeight && form.price ? `= ${formatBRL(kgPriceCents(parseBRL(form.price)))} o quilo` : undefined}
+          >
             <Input inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => set('price', e.target.value)} />
           </Field>
-          <Field label="Promoção (R$)" hint="opcional">
+          <Field label={form.soldByWeight ? 'Promoção de 100 g (R$)' : 'Promoção (R$)'} hint="opcional">
             <Input inputMode="decimal" placeholder="—" value={form.promo} onChange={(e) => set('promo', e.target.value)} />
           </Field>
+        </div>
+        <div className="-mt-2 flex flex-col gap-1">
+          <Checkbox
+            label="Vendido a cada 100 g (fracionado)"
+            checked={form.soldByWeight}
+            onChange={(e) => set('soldByWeight', e.target.checked)}
+          />
+          {form.soldByWeight && (
+            <p className="text-xs text-zinc-500">
+              O cliente escolhe de 100 em 100 g (100 g, 200 g… 1 kg) e paga o preço de 100 g vezes a quantidade. Complementos (ex.: fatiado) são cobrados uma vez por item.
+            </p>
+          )}
         </div>
         <Field label="Selo no cardápio" hint="Destaque no card do produto (opcional)">
           <div className="flex flex-wrap items-center gap-2">

@@ -78,7 +78,9 @@ export interface BoardOrder {
     productId: string | null;
     pizza: { categoryId: string; sizeId: string; flavorIds: string[] } | null;
     name: string;
+    /** no fracionado, porções de 100 g */
     quantity: number;
+    soldByWeight?: boolean;
     unitPriceCents: number;
     totalCents: number;
     notes: string | null;

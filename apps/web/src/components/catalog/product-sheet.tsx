@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { chooseLabel, describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
+import { MAX_WEIGHT_UNITS, kgPriceCents, weightLabel } from '@/lib/weight';
 import type { PublicOptionGroup, PublicProduct } from '@/lib/catalog';
 import { Sheet } from './sheet';
 
@@ -54,7 +55,12 @@ export function ProductSheet({
       .filter((o) => picks[o.id])
       .map((o) => ({ optionId: o.id, groupName: g.name, name: o.name, priceCents: o.priceCents, quantity: picks[o.id] })),
   );
-  const unit = (product.promoPriceCents ?? product.priceCents) + chosen.reduce((n, o) => n + o.priceCents * o.quantity, 0);
+  const byWeight = !!product.soldByWeight;
+  const base = product.promoPriceCents ?? product.priceCents;
+  const extras = chosen.reduce((n, o) => n + o.priceCents * o.quantity, 0);
+  // fracionado: preço de 100 g x porções, complementos uma vez só
+  const unit = byWeight ? base : base + extras;
+  const total = byWeight ? base * quantity + extras : unit * quantity;
 
   function add() {
     // falta escolha obrigatória: o botão leva até ela (o texto do botão já diz qual é)
@@ -62,7 +68,7 @@ export function ProductSheet({
       document.getElementById(`grp-${missing[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-    onAdd({ productId: product.id, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, quantity, notes, options: chosen });
+    onAdd({ productId: product.id, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, quantity, soldByWeight: byWeight || undefined, notes, options: chosen });
   }
 
   return (
@@ -78,7 +84,13 @@ export function ProductSheet({
         <p className="mt-1 font-semibold">
           {product.promoPriceCents != null && <span className="mr-2 text-sm font-normal text-zinc-400 line-through">{formatBRL(product.priceCents)}</span>}
           {formatBRL(product.promoPriceCents ?? product.priceCents)}
+          {byWeight && <span className="font-normal text-zinc-600"> / 100 g</span>}
         </p>
+        {byWeight && (
+          <p className="text-xs text-zinc-500">
+            {formatBRL(kgPriceCents(product.promoPriceCents ?? product.priceCents))} o quilo · escolha de 100 em 100 g
+          </p>
+        )}
       </div>
 
       {groups.map((g) => {
@@ -161,7 +173,14 @@ export function ProductSheet({
       </div>
 
       <footer className="sticky bottom-0 flex items-center gap-3 border-t border-zinc-200 bg-white p-4">
-        <Stepper value={quantity} min={1} onChange={setQuantity} label="Quantidade" />
+        <Stepper
+          value={quantity}
+          min={1}
+          onChange={setQuantity}
+          label={byWeight ? 'Peso' : 'Quantidade'}
+          disableAdd={quantity >= (byWeight ? MAX_WEIGHT_UNITS : 99)}
+          display={byWeight ? weightLabel : undefined}
+        />
         <button
           onClick={add}
           disabled={!canOrder || (!product.isAvailable && !allowUnavailable)}
@@ -178,7 +197,7 @@ export function ProductSheet({
                     ? 'Adicionar'
                     : 'Adicionar (esgotado)'}
           </span>
-          <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>
+          <span className="shrink-0 pl-3">{formatBRL(total)}</span>
         </button>
       </footer>
     </Sheet>
@@ -191,12 +210,15 @@ export function Stepper({
   min = 0,
   disableAdd,
   label,
+  display,
 }: {
   value: number;
   onChange: (v: number) => void;
   min?: number;
   disableAdd?: boolean;
   label: string;
+  /** como mostrar o valor (ex.: fracionado: 3 → "300 g") */
+  display?: (v: number) => string;
 }) {
   return (
     <div className="flex items-center rounded-lg border border-zinc-200" role="group" aria-label={label}>
@@ -209,7 +231,7 @@ export function Stepper({
       >
         −
       </button>
-      <span className="w-6 text-center text-sm font-medium tabular-nums">{value}</span>
+      <span className={`${display ? 'min-w-14 px-1' : 'w-6'} text-center text-sm font-medium tabular-nums`}>{display ? display(value) : value}</span>
       <button
         type="button"
         aria-label="Aumentar"

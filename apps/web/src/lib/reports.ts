@@ -33,7 +33,8 @@ export interface SalesReport {
   byHour: (SalesMetrics & { hour: number })[];
   /** 7 posições (0 = domingo); days = quantas vezes o dia da semana aparece no período */
   byWeekday: (SalesMetrics & { weekday: number; days: number })[];
-  topItems: { name: string; quantity: number; revenueCents: number }[];
+  /** fracionado: quantity em porções de 100 g; rank = vezes pedido (ordem e barra) */
+  topItems: { name: string; quantity: number; revenueCents: number; soldByWeight?: boolean; rank?: number }[];
   /** sabores das categorias com tamanhos e sabores: em quantos itens apareceu (meio a meio conta) */
   topFlavors: { name: string; quantity: number }[];
 }

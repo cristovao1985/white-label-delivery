@@ -229,6 +229,8 @@ export interface Product {
   serves: number | null;
   showInCatalog: boolean;
   isAvailable: boolean;
+  /** vendido a cada 100 g: o preço é o de 100 g */
+  soldByWeight?: boolean;
   sortOrder: number;
   optionGroupIds: string[];
   /** só em categoria de pizza: { sizeId: centavos } */

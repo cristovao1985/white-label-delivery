@@ -36,7 +36,8 @@ export class CartItemDto {
   @IsOptional() @IsUUID() productId?: string;
   /** …ou pizza montada (tamanho + sabores) */
   @IsOptional() @ValidateNested() @Type(() => PizzaPickDto) pizza?: PizzaPickDto;
-  @IsInt() @Min(1) @Max(99) quantity: number;
+  /** unidades; no produto vendido por peso, porções de 100 g (até 50 kg; o limite de 99 vale para os outros) */
+  @IsInt() @Min(1) @Max(500) quantity: number;
   @IsOptional() @IsString() @MaxLength(200) notes?: string;
   @IsArray() @ValidateNested({ each: true }) @Type(() => CartOptionDto) @ArrayMaxSize(100) options: CartOptionDto[];
 }

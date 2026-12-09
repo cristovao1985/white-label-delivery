@@ -10,7 +10,8 @@ import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
 import { notify } from '@/lib/notify';
-import type { CartLine } from '@/lib/cart';
+import { lineTotal, type CartLine } from '@/lib/cart';
+import { MAX_WEIGHT_UNITS, qtyLabel, weightLabel } from '@/lib/weight';
 import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
 type Mode = 'delivery' | 'pickup' | 'counter' | 'table';
@@ -54,7 +55,8 @@ function linePrice(menu: Menu, productId: string, options: { optionId: string; q
   if (!product) return null;
   const opts = menu.optionGroups.flatMap((g) => g.options);
   const extra = options.reduce((n, o) => n + (opts.find((x) => x.id === o.optionId)?.priceCents ?? 0) * o.quantity, 0);
-  return (product.promoPriceCents ?? product.priceCents) + extra;
+  // fracionado: só o preço de 100 g (complementos entram uma vez, em lineTotal)
+  return (product.promoPriceCents ?? product.priceCents) + (product.soldByWeight ? 0 : extra);
 }
 
 export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDetail }) {
@@ -118,6 +120,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
       imageUrl: null,
       unitPriceCents: i.unitPriceCents,
       quantity: i.quantity,
+      soldByWeight: i.soldByWeight || undefined,
       notes: i.notes ?? '',
       missing: !i.productId && !i.pizza,
       options: i.options.filter((o) => o.optionId).map((o) => ({ optionId: o.optionId ?? '', groupName: o.groupName, name: o.name, priceCents: o.unitPriceCents, quantity: o.quantity })),
@@ -135,7 +138,9 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
         setLines((ls) =>
           ls.map((l) => {
             const price = l.pizza ? pizzaLinePrice(m, l.pizza, l.options) : l.productId ? linePrice(m, l.productId, l.options) : null;
-            return price == null ? { ...l, missing: true } : { ...l, unitPriceCents: price };
+            if (price == null) return { ...l, missing: true };
+            const prod = l.productId ? m.categories.flatMap((c) => c.products).find((p) => p.id === l.productId) : undefined;
+            return { ...l, unitPriceCents: price, soldByWeight: prod?.soldByWeight || undefined };
           }),
         );
         // bairro do pedido: casa pelo nome; se não achar, fica como "outro"
@@ -238,15 +243,17 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const isMarketplace = MARKETPLACES.includes(channel);
   const hood = hoods.find((h) => h.id === addr.neighborhoodId);
   const fee = mode !== 'delivery' ? 0 : feeOverride !== null && feeOverride !== '' ? parseBRL(feeOverride) : (hood?.feeCents ?? 0);
-  const subtotal = lines.reduce((n, l) => n + l.unitPriceCents * l.quantity, 0);
+  const subtotal = lines.reduce((n, l) => n + lineTotal(l), 0);
   const discountCents = discount ? parseBRL(discount) : 0;
   const feePercent = mode === 'table' && serviceFee ? (storeCfg.serviceFeePercent ?? 0) : 0;
   const serviceFeeCents = feePercent > 0 ? Math.round(((subtotal - Math.min(discountCents, subtotal)) * feePercent) / 100) : 0;
   const extraFeeCents = extraFee ? parseBRL(extraFee) : 0;
   const total = subtotal + fee + serviceFeeCents + extraFeeCents - discountCents;
   // resumo do rodapé: "3 itens · 2× X-Burguer, Coca 2 L"
-  const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
-  const itemsSummary = lines.map((l) => `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`).join(', ');
+  const itemCount = lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0);
+  const itemsSummary = lines
+    .map((l) => (l.soldByWeight ? `${qtyLabel(l.quantity, true)} ${l.name}` : `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`))
+    .join(', ');
 
   const term = search.trim().toLowerCase();
   const products = useMemo(() => {
@@ -257,10 +264,11 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   }, [menu, term, categoryId]);
 
   /** quantas unidades do produto já estão no pedido (selo no cartão da janela de produtos) */
-  const qtyOf = (id: string) => lines.reduce((n, l) => n + (l.productId === id || l.pizza?.flavorIds.includes(id) ? l.quantity : 0), 0);
+  const qtyOf = (id: string) => lines.reduce((n, l) => n + (l.productId === id || l.pizza?.flavorIds.includes(id) ? (l.soldByWeight ? 1 : l.quantity) : 0), 0);
 
   function addProduct(p: Product) {
-    if (p.optionGroupIds.length) return setPicking(p);
+    // complementos ou peso a escolher: abre a ficha do produto
+    if (p.optionGroupIds.length || p.soldByWeight) return setPicking(p);
     setLines((ls) => {
       const same = ls.find((l) => l.productId === p.id && !l.options.length && !l.notes);
       if (same) return ls.map((l) => (l === same ? { ...l, quantity: l.quantity + 1 } : l));
@@ -424,9 +432,11 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                   <Stepper
                     value={l.quantity}
                     onChange={(v) => setLines((ls) => (v <= 0 ? ls.filter((x) => x.key !== l.key) : ls.map((x) => (x.key === l.key ? { ...x, quantity: v } : x))))}
-                    label={`Quantidade de ${l.name}`}
+                    label={`${l.soldByWeight ? 'Peso' : 'Quantidade'} de ${l.name}`}
+                    disableAdd={l.quantity >= (l.soldByWeight ? MAX_WEIGHT_UNITS : 99)}
+                    display={l.soldByWeight ? weightLabel : undefined}
                   />
-                  <span className="text-xs">{formatBRL(l.unitPriceCents * l.quantity)}</span>
+                  <span className="text-xs">{formatBRL(lineTotal(l))}</span>
                 </div>
               </li>
             ))}

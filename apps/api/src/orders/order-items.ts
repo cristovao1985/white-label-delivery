@@ -14,6 +14,7 @@ export async function insertOrderItems(trx: Trx, tenantId: string, orderId: stri
         name: item.name,
         unitPriceCents: item.unitPriceCents,
         quantity: item.quantity,
+        soldByWeight: item.soldByWeight,
         totalCents: item.totalCents,
         notes: item.notes,
       })

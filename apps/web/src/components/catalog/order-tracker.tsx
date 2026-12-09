@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
+import { qtyLabel } from '@/lib/weight';
 import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
 import { myOrders, summarize } from '@/lib/my-orders';
 import { ChevronLeft, Gamepad2 } from 'lucide-react';
@@ -220,7 +221,7 @@ export function OrderTracker({
             <li key={i} className="flex justify-between gap-3">
               <div>
                 <span className="font-medium">
-                  {it.quantity}x {it.name}
+                  {qtyLabel(it.quantity, it.soldByWeight)} {it.name}
                 </span>
                 {it.options.map((o, j) => (
                   <div key={j} className="text-zinc-500">

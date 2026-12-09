@@ -15,6 +15,8 @@ export interface PricingProduct {
   isAvailable: boolean;
   /** produto visível no catálogo e categoria ativa */
   isSellable: boolean;
+  /** vendido a cada 100 g: preço de 100 g e quantidade em porções de 100 g */
+  soldByWeight?: boolean;
   groupIds: string[];
 }
 
@@ -87,6 +89,8 @@ export interface PricedItem {
   notes: string | null;
   unitPriceCents: number;
   totalCents: number;
+  /** quantidade em porções de 100 g; unitPriceCents é o preço de 100 g e os complementos entram uma vez */
+  soldByWeight: boolean;
   options: PricedOption[];
 }
 
@@ -109,6 +113,9 @@ export class CartError extends Error {
 }
 
 const FRACTION = ['', '', '½', '⅓', '¼'];
+/** limite de unidades por item (o produto vendido por peso vai até 500 x 100 g = 50 kg) */
+const MAX_UNITS = 99;
+const MAX_WEIGHT_UNITS = 500;
 
 /** Nome do item montado ("Pizza Grande", "Açaí 500 ml"): usa o nome do item da categoria, se houver. */
 export function itemLabelOf(categoryName: string, itemLabel?: string | null) {
@@ -201,6 +208,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
         unitPriceCents: 0,
         quantity: 1,
       }));
+      if (item.quantity > MAX_UNITS) throw new CartError(`Quantidade máxima: ${MAX_UNITS}`, index);
       const unitPriceCents = base + extras.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
       return {
         productId: null,
@@ -210,6 +218,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
         notes: item.notes?.trim() || null,
         unitPriceCents,
         totalCents: unitPriceCents * item.quantity,
+        soldByWeight: false,
         options: [...flavorLines, ...extras],
       };
     }
@@ -222,7 +231,12 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
 
     const options = priceOptions(index, product.name, product.groupIds, item.options, data.groups, rules);
     const base = product.promoPriceCents ?? product.priceCents;
-    const unitPriceCents = base + options.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
+    const extras = options.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
+    const byWeight = !!product.soldByWeight;
+    if (item.quantity > (byWeight ? MAX_WEIGHT_UNITS : MAX_UNITS))
+      throw new CartError(byWeight ? `"${product.name}": no máximo ${MAX_WEIGHT_UNITS / 10} kg` : `Quantidade máxima: ${MAX_UNITS}`, index);
+    // por peso: preço de 100 g x porções, e os complementos uma vez só (ex.: "fatiado")
+    const unitPriceCents = byWeight ? base : base + extras;
     return {
       productId: product.id,
       pizza: null,
@@ -230,7 +244,8 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
       quantity: item.quantity,
       notes: item.notes?.trim() || null,
       unitPriceCents,
-      totalCents: unitPriceCents * item.quantity,
+      totalCents: byWeight ? base * item.quantity + extras : unitPriceCents * item.quantity,
+      soldByWeight: byWeight,
       options,
     };
   });

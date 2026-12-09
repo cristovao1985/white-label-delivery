@@ -9,6 +9,7 @@ import { CategoryGrid, ItemCard, ItemsRow, popularItems, promoItems, type MenuIt
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
+import { qtyLabel } from '@/lib/weight';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
@@ -202,11 +203,13 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                         <>
                           <span className="font-semibold text-emerald-700">{formatBRL(p.promoPriceCents)}</span>{' '}
                           <span className="text-zinc-400 line-through">{formatBRL(p.priceCents)}</span>
+                          {p.soldByWeight && <span className="text-zinc-500"> / 100 g</span>}
                         </>
                       ) : (
                         <span className="font-semibold">
                           {p.optionGroupIds.length > 0 && <span className="font-normal text-zinc-500">a partir de </span>}
                           {formatBRL(p.priceCents)}
+                          {p.soldByWeight && <span className="font-normal text-zinc-500"> / 100 g</span>}
                         </span>
                       )}
                     </span>
@@ -552,7 +555,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             setSelected(null);
             if (backToCart) setCartOpen(true);
             setBackToCart(false);
-            setToast(`${line.quantity}x ${line.name} na sacola`);
+            setToast(`${qtyLabel(line.quantity, line.soldByWeight)} ${line.name} na sacola`);
             setTimeout(() => setToast(''), 2000);
           }}
         />
@@ -573,7 +576,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             onAdd={(line) => {
               cart.add(line);
               setPizza(null);
-              setToast(`${line.quantity}x ${line.name} na sacola`);
+              setToast(`${qtyLabel(line.quantity, line.soldByWeight)} ${line.name} na sacola`);
               setTimeout(() => setToast(''), 2000);
             }}
           />
@@ -596,7 +599,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               ? 'Os itens desse pedido não estão disponíveis hoje'
               : dropped.length
                 ? `Indisponível hoje: ${dropped.join(', ')}`
-                : `${lines.reduce((n, l) => n + l.quantity, 0)} item(ns) na sacola, com os preços de hoje`;
+                : `${lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0)} item(ns) na sacola, com os preços de hoje`;
             setToast(msg);
             setTimeout(() => setToast(''), dropped.length || !lines.length ? 4500 : 2500);
           }}

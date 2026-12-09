@@ -113,9 +113,16 @@ export class ReportsService {
         base().select([weekday.as('weekday'), ...metrics]).where(inRange(start, end)).groupBy(sql`1`).execute(),
         // mais vendidos: pelo nome gravado no pedido ("X-Burger", "Pizza Grande", "Açaí 500 ml")
         items()
-          .select(['oi.name', sql<number>`sum(oi.quantity)::int`.as('quantity'), sql<number>`sum(oi.total_cents)::int`.as('revenueCents')])
+          // por peso: quantidade em porções de 100 g (a tela mostra em kg); a ordem conta quantas vezes foi pedido
+          .select([
+            'oi.name',
+            sql<number>`sum(oi.quantity)::int`.as('quantity'),
+            sql<boolean>`bool_or(oi.sold_by_weight)`.as('soldByWeight'),
+            sql<number>`sum(CASE WHEN oi.sold_by_weight THEN 1 ELSE oi.quantity END)::int`.as('rank'),
+            sql<number>`sum(oi.total_cents)::int`.as('revenueCents'),
+          ])
           .groupBy('oi.name')
-          .orderBy('quantity', 'desc')
+          .orderBy('rank', 'desc')
           .orderBy('revenueCents', 'desc')
           .limit(10)
           .execute(),

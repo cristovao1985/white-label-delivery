@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ICON, OrderTypeIcon, StickyNote } from '@/components/icons';
 import { Alert, Button, Modal } from '@/components/ui';
 import { api, formatBRL, optionLabel } from '@/lib/api';
+import { qtyLabel } from '@/lib/weight';
 import {
   ALLOWED,
   CHANNEL,
@@ -300,7 +301,7 @@ export function OrderDetailModal({
               <li key={i.id} className="flex justify-between gap-3 px-3 py-2">
                 <div>
                   <div className="font-medium">
-                    {i.quantity}x {i.name}
+                    {qtyLabel(i.quantity, i.soldByWeight)} {i.name}
                   </div>
                   {i.options.map((o, k) => (
                     <div key={k} className="text-zinc-600">
@@ -466,7 +467,7 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   const money = (c: number) => esc(formatBRL(c));
   const items = o.items
     .map(
-      (i) => `<div class="row"><b>${i.quantity}x ${esc(i.name)}</b><span>${money(i.totalCents)}</span></div>
+      (i) => `<div class="row"><b>${qtyLabel(i.quantity, i.soldByWeight)} ${esc(i.name)}</b><span>${money(i.totalCents)}</span></div>
         ${i.options.map((op) => `<div class="opt">- ${op.quantity > 1 ? `${op.quantity}x ` : ''}${esc(optionLabel(op))}</div>`).join('')}
         ${i.notes ? `<div class="note">OBS: ${esc(i.notes)}</div>` : ''}`,
     )

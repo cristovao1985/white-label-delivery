@@ -49,6 +49,8 @@ export interface PublicProduct {
   badge?: string | null;
   serves: number | null;
   isAvailable: boolean;
+  /** vendido a cada 100 g: o preço é o de 100 g */
+  soldByWeight?: boolean;
   optionGroupIds: string[];
   /** só em categoria de pizza: { sizeId: centavos } (já com a promoção, quando há) */
   sizePrices?: Record<string, number>;
@@ -158,7 +160,7 @@ export interface PublicOrder {
   storePhone: string | null;
   /** em entrega: a rota já saiu? quantas paradas antes desta? (next = é a próxima) */
   route?: { started: boolean; departedAt: string | null; stopsBefore: number; next: boolean; courierFirstName: string | null } | null;
-  items: { name: string; quantity: number; unitPriceCents: number; totalCents: number; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
+  items: { name: string; quantity: number; soldByWeight?: boolean; unitPriceCents: number; totalCents: number; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
 }
 
 /** Busca no servidor (Server Components). Retorna null em 404. */

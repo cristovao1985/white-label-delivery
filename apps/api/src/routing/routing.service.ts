@@ -329,7 +329,7 @@ export class RoutingService {
     if (!stops.length) return [];
     const items = await trx
       .selectFrom('orderItems')
-      .select(['id', 'orderId', 'name', 'quantity', 'notes'])
+      .select(['id', 'orderId', 'name', 'quantity', 'soldByWeight', 'notes'])
       .where(
         'orderId',
         'in',

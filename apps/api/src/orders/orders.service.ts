@@ -598,7 +598,7 @@ export class OrdersService {
     const ids = orders.map((o) => o.id);
     const items = await trx
       .selectFrom('orderItems')
-      .select(['id', 'orderId', 'productId', 'pizza', 'name', 'quantity', 'unitPriceCents', 'totalCents', 'notes'])
+      .select(['id', 'orderId', 'productId', 'pizza', 'name', 'quantity', 'soldByWeight', 'unitPriceCents', 'totalCents', 'notes'])
       .where('orderId', 'in', ids)
       .orderBy('id')
       .execute();

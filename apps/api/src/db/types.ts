@@ -416,6 +416,7 @@ export interface OrderItems {
   pizza: Json | null;
   productId: string | null;
   quantity: number;
+  soldByWeight: Generated<boolean>;
   tenantId: string;
   totalCents: number;
   unitPriceCents: number;
@@ -543,6 +544,7 @@ export interface Products {
   serves: number | null;
   showInCatalog: Generated<boolean>;
   sku: string | null;
+  soldByWeight: Generated<boolean>;
   sortOrder: Generated<number>;
   storeId: string;
   tenantId: string;

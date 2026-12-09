@@ -2,6 +2,7 @@
 
 import { Fragment, useSyncExternalStore } from 'react';
 import { formatBRL, optionLabel } from '@/lib/api';
+import { qtyLabel } from '@/lib/weight';
 import { PAYMENT_LABELS, type PublicOrder } from '@/lib/catalog';
 import { whatsappNumber } from '@/lib/whatsapp';
 
@@ -17,7 +18,7 @@ export function orderMessage(o: PublicOrder, storeLabel: string, trackUrl: strin
   lines.push(`🧾 *Pedido #${o.number}*`, `👤 ${o.customerName}`, '');
   lines.push('*Itens*');
   for (const it of o.items) {
-    lines.push(`${it.quantity}x ${it.name} · ${formatBRL(it.totalCents)}`);
+    lines.push(`${qtyLabel(it.quantity, it.soldByWeight)} ${it.name} · ${formatBRL(it.totalCents)}`);
     for (const op of it.options) lines.push(`   • ${op.quantity > 1 ? `${op.quantity}x ` : ''}${optionLabel(op)}`);
     if (it.notes) lines.push(`   _Obs.: ${it.notes}_`);
   }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Card } from '@/components/ui';
 import { formatBRL } from '@/lib/api';
 import { WEEKDAYS, type SalesReport } from '@/lib/reports';
+import { weightLabel } from '@/lib/weight';
 
 const hh = (h: number) => `${String(h).padStart(2, '0')}h`;
 
@@ -111,9 +112,19 @@ export function WeekdayList({ report }: { report: SalesReport }) {
 }
 
 /** Ranking simples com barra proporcional. */
-export function RankList({ rows, unit, extra }: { rows: { name: string; quantity: number }[]; unit: string; extra?: (i: number) => string }) {
+export function RankList({
+  rows,
+  unit,
+  extra,
+}: {
+  rows: { name: string; quantity: number; soldByWeight?: boolean; rank?: number }[];
+  unit: string;
+  extra?: (i: number) => string;
+}) {
   if (!rows.length) return <p className="text-sm text-zinc-500">Nada vendido no período.</p>;
-  const max = rows[0].quantity;
+  // a barra segue a ordem (vezes pedido); o fracionado mostra o peso vendido
+  const size = (r: (typeof rows)[number]) => r.rank ?? r.quantity;
+  const max = Math.max(...rows.map(size));
   return (
     <ol className="flex flex-col gap-2.5">
       {rows.map((r, i) => (
@@ -122,11 +133,11 @@ export function RankList({ rows, unit, extra }: { rows: { name: string; quantity
             <span className="w-5 shrink-0 text-xs text-zinc-400">{i + 1}.</span>
             <span className="min-w-0 flex-1 font-medium">{r.name}</span>
             <span className="whitespace-nowrap tabular-nums">
-              {r.quantity} {unit}
+              {r.soldByWeight ? weightLabel(r.quantity) : `${r.quantity} ${unit}`}
             </span>
           </div>
           <div className="ml-7 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${(r.quantity / max) * 100}%` }} />
+            <div className="h-full rounded-full bg-brand" style={{ width: `${(size(r) / max) * 100}%` }} />
           </div>
           {extra && <p className="ml-7 mt-0.5 text-xs tabular-nums text-zinc-500">{extra(i)}</p>}
         </li>

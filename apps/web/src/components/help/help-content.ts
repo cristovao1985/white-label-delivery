@@ -202,6 +202,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Marcar como esgotado** tira o produto da venda até você liberar de novo. A cozinha e o atendente também podem fazer isso.',
           '**Mover** troca o produto de categoria sem precisar apagar e cadastrar de novo.',
           'Produto escondido do catálogo continua disponível para lançar no balcão.',
+          '**Vendido a cada 100 g (fracionado)**: para frios, carnes, doces e outros produtos por peso. O preço informado é o de **100 g** e o cliente escolhe de 100 em 100 g (100 g, 200 g… 1 kg), pagando o preço de 100 g vezes a quantidade. O catálogo mostra também o preço do quilo. Complementos (ex.: fatiado ou em peça) são cobrados uma vez por item.',
         ],
       },
       {

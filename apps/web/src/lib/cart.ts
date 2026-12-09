@@ -26,11 +26,21 @@ export interface CartLine {
   flavorNames?: string[];
   name: string;
   imageUrl: string | null;
-  /** preço base + complementos, por unidade (só para exibição; o servidor recalcula) */
+  /** preço base + complementos, por unidade (só para exibição; o servidor recalcula).
+   *  Fracionado: só o preço de 100 g (os complementos entram uma vez, em lineTotal). */
   unitPriceCents: number;
+  /** unidades; no fracionado, porções de 100 g */
   quantity: number;
+  /** vendido a cada 100 g */
+  soldByWeight?: boolean;
   notes: string;
   options: CartLineOption[];
+}
+
+/** Total da linha: no fracionado, 100 g x porções + complementos uma vez só. */
+export function lineTotal(l: Pick<CartLine, 'unitPriceCents' | 'quantity' | 'soldByWeight' | 'options'>) {
+  if (!l.soldByWeight) return l.unitPriceCents * l.quantity;
+  return l.unitPriceCents * l.quantity + l.options.reduce((n, o) => n + o.priceCents * o.quantity, 0);
 }
 
 // Um carrinho por loja, guardado no navegador
@@ -106,8 +116,9 @@ export function useCart(tenant: string, store: string) {
 
   const clear = useCallback(() => write(storageKey, []), [storageKey]);
 
-  const count = lines.reduce((n, l) => n + l.quantity, 0);
-  const subtotalCents = lines.reduce((n, l) => n + l.unitPriceCents * l.quantity, 0);
+  // o fracionado conta como 1 item (300 g não são 3 itens)
+  const count = lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0);
+  const subtotalCents = lines.reduce((n, l) => n + lineTotal(l), 0);
   return { lines, count, subtotalCents, add, setQuantity, clear };
 }
 

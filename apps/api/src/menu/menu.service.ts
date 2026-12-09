@@ -26,6 +26,7 @@ const PRODUCT_COLUMNS = [
   'badge',
   'sku',
   'serves',
+  'soldByWeight',
   'showInCatalog',
   'isAvailable',
   'sortOrder',

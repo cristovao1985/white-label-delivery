@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
-import { savedCustomer, type useCart } from '@/lib/cart';
+import { lineTotal, savedCustomer, type useCart } from '@/lib/cart';
+import { MAX_WEIGHT_UNITS, weightLabel } from '@/lib/weight';
 import { PUBLIC_API_URL, type LoyaltyStatus, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { myOrders, summarize } from '@/lib/my-orders';
 import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
@@ -253,7 +254,7 @@ export function CartSheet({
         totalCents: data.totalCents ?? total,
         status: 'placed',
         type,
-        summary: summarize(cart.lines.map((l) => ({ quantity: l.quantity, name: l.flavorNames?.length ? `${l.name} (${l.flavorNames.join(', ')})` : l.name }))),
+        summary: summarize(cart.lines.map((l) => ({ quantity: l.quantity, soldByWeight: l.soldByWeight, name: l.flavorNames?.length ? `${l.name} (${l.flavorNames.join(', ')})` : l.name }))),
         lines: cart.lines,
       });
       cart.clear();
@@ -319,9 +320,15 @@ export function CartSheet({
                     </div>
                   ))}
                   {l.notes && <div className="text-sm italic text-zinc-500">“{l.notes}”</div>}
-                  <div className="mt-1 text-sm font-medium">{formatBRL(l.unitPriceCents * l.quantity)}</div>
+                  <div className="mt-1 text-sm font-medium">{formatBRL(lineTotal(l))}</div>
                 </div>
-                <Stepper value={l.quantity} onChange={(v) => cart.setQuantity(l.key, v)} label={`Quantidade de ${l.name}`} />
+                <Stepper
+                  value={l.quantity}
+                  onChange={(v) => cart.setQuantity(l.key, v)}
+                  label={`${l.soldByWeight ? 'Peso' : 'Quantidade'} de ${l.name}`}
+                  disableAdd={l.quantity >= (l.soldByWeight ? MAX_WEIGHT_UNITS : 99)}
+                  display={l.soldByWeight ? weightLabel : undefined}
+                />
               </li>
             ))}
           </ul>

@@ -317,10 +317,11 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                             </div>
                             <button onClick={() => setProductModal({ product: p, categoryId: c.id })} className="min-w-0 flex-1 text-left">
                               <span className={`block truncate font-medium ${p.isAvailable ? '' : 'text-zinc-400'}`}>{p.name}</span>
-                              {(!p.isAvailable || !p.showInCatalog || p.optionGroupIds.length > 0 || p.badge) && (
+                              {(!p.isAvailable || !p.showInCatalog || p.optionGroupIds.length > 0 || p.badge || p.soldByWeight) && (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                                   {!p.isAvailable && <Badge tone="red">Esgotado</Badge>}
                                   {!p.showInCatalog && <Badge>Fora do catálogo</Badge>}
+                                  {p.soldByWeight && <Badge tone="brand">A cada 100 g</Badge>}
                                   {p.badge && <Badge tone="amber">{p.badge}</Badge>}
                                   {p.optionGroupIds.length > 0 && (
                                     <Badge tone="brand">
@@ -340,6 +341,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                               ) : (
                                 <span className="font-medium">{formatBRL(p.priceCents)}</span>
                               )}
+                              {p.soldByWeight && <span className="block text-xs text-zinc-500">/ 100 g</span>}
                             </span>
                             <Switch label={p.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={p.isAvailable} onChange={(v) => setAvailable(p, v)} />
                             <ActionsMenu

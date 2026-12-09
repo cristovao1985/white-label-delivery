@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import type { CartLine } from './cart';
 import type { OrderStatus, PublicMenu } from './catalog';
+import { qtyLabel } from './weight';
 
 /**
  * "Meus pedidos": os pedidos feitos neste aparelho, por marca (só no navegador).
@@ -121,8 +122,8 @@ export function statusText(o: Pick<MyOrder, 'status' | 'type'>) {
   }
 }
 
-export function summarize(items: { quantity: number; name: string }[]) {
-  return items.map((i) => `${i.quantity}x ${i.name}`).join(', ');
+export function summarize(items: { quantity: number; name: string; soldByWeight?: boolean | null }[]) {
+  return items.map((i) => `${qtyLabel(i.quantity, i.soldByWeight)} ${i.name}`).join(', ');
 }
 
 /**
@@ -179,9 +180,11 @@ function priceProduct(line: CartLine, menu: PublicMenu, groups: Groups): Omit<Ca
   if (!product?.isAvailable) return null;
   const options = priceOptions(line, new Set(product.optionGroupIds), groups);
   if (!options) return null;
-  const unit = (product.promoPriceCents ?? product.priceCents) + options.reduce((n, o) => n + o.priceCents * o.quantity, 0);
+  const base = product.promoPriceCents ?? product.priceCents;
+  // fracionado: a linha guarda só o preço de 100 g (complementos entram uma vez, em lineTotal)
+  const unit = product.soldByWeight ? base : base + options.reduce((n, o) => n + o.priceCents * o.quantity, 0);
   const rest = stripKey(line);
-  return { ...rest, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, options };
+  return { ...rest, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, soldByWeight: product.soldByWeight || undefined, options };
 }
 
 function pricePizza(line: CartLine, menu: PublicMenu, groups: Groups): Omit<CartLine, 'key'> | null {

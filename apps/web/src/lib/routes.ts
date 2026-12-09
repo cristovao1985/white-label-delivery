@@ -54,7 +54,7 @@ export interface PublicStop {
   lng: number | null;
   deliveredAt: string | null;
   /** itens do pedido (sem preços), para o entregador conferir */
-  items?: { name: string; quantity: number; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
+  items?: { name: string; quantity: number; soldByWeight?: boolean; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
 }
 
 export interface PublicStore {
