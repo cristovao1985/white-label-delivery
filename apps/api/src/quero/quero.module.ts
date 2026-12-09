@@ -33,6 +33,12 @@ export class QueroController {
     return this.quero.saveConfig(user, storeId, dto);
   }
 
+  @Get('stores/:storeId/integrations/quero/menu')
+  @Roles('owner', 'manager')
+  menu(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string) {
+    return this.quero.getMenu(user, storeId);
+  }
+
   @Post('orders/:id/quero-sync')
   @Roles('owner', 'manager', 'attendant')
   @HttpCode(200)

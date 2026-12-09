@@ -155,6 +155,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Os pedidos feitos na Quero entram sozinhos no quadro, com o ícone da Quero e o código do pedido de lá, tocando o som e saindo na impressão automática (se ligada). Pago no app da Quero entra como pago; dinheiro, cartão ou Pix na entrega entram a receber, com o troco.',
           'Cada etapa que você avança é avisada para a Quero: **Fazendo** = aceito, **Entrega** = saiu para entrega (ou pronto para retirada), **Concluído** = concluído e **Cancelado** = cancelamento com o motivo. Se a Quero cancelar, o pedido é cancelado aqui também.',
           '**Aceitar automaticamente**: o pedido da Quero já entra em Fazendo e é aceito na hora.',
+          '**Trazer o cardápio da Quero**: com a integração ligada, em **Cardápio → Importar / exportar planilha**, toque em **Trazer cardápio da Quero**. Vêm categorias, produtos, preços, promoções, complementos e fotos; você confere antes de gravar e nada é apagado.',
           'Se a Quero estiver fora do ar, o aviso é reenviado sozinho. No detalhe do pedido aparece se a Quero já foi avisada e, se falhar, o botão **Tentar de novo**.',
         ],
       },

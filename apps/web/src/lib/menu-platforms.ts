@@ -534,6 +534,96 @@ export function fromIfoodCatalog(categories: any[]): PlatformImport {
   };
 }
 
+// ------------------------------------------------- Quero Delivery (pela integração)
+
+/**
+ * Cardápio lido da Quero pela integração: categorias + produtos com "variações" (grupos de
+ * complementos: escolhaMin/escolhaMax e opções). Preço antigo maior que o atual vira promoção;
+ * EM_FALTA entra esgotado; OCULTO entra esgotado com aviso; a foto padrão da Quero é ignorada.
+ */
+export function fromQueroCatalog(data: { categories: any[]; products: any[] }): PlatformImport {
+  const notes: string[] = [];
+  const cats = new Map<string, { name: string; order: number }>();
+  (data.categories ?? []).forEach((c: any, i: number) => {
+    const name = tidy(c?.nome, 80);
+    if (c?._id && name) cats.set(String(c._id), { name, order: Number.isFinite(Number(c.ordemExibicao)) ? Number(c.ordemExibicao) : i });
+  });
+  const groups = new Map<string, ImportGroup>();
+  const usedNames = new Set<string>();
+  const rows: (SheetRow & { order: number })[] = [];
+  let line = 1;
+  let hidden = 0;
+  let missing = 0;
+  let biggest = 0;
+  for (const p of data.products ?? []) {
+    const name = tidy(p?.nome, 120);
+    const price = cents(p?.preco);
+    if (!name || price == null) continue;
+    const cat = cats.get(String(p.produtoCategoriaId));
+    const category = cat?.name ?? 'Outros';
+    const old = cents(p?.precoAntigo);
+    const status = String(p?.status ?? 'ATIVO').toUpperCase();
+    if (status === 'OCULTO') hidden++;
+    else if (status !== 'ATIVO') missing++;
+
+    const itemGroups: string[] = [];
+    for (const v of [...(p?.variacoes ?? [])].sort((a: any, b: any) => (Number(a?.ordemExibicao) || 0) - (Number(b?.ordemExibicao) || 0))) {
+      if (v?.isAtivo === false) continue;
+      const options = [...(v?.opcoes ?? [])]
+        .sort((a: any, b: any) => (Number(a?.ordemExibicao) || 0) - (Number(b?.ordemExibicao) || 0))
+        .map((o: any) => ({ name: tidy(o?.nome, 120), priceCents: cents(o?.preco) ?? 0, isAvailable: String(o?.status ?? 'ATIVO').toUpperCase() === 'ATIVO' }))
+        .filter((o) => o.name);
+      if (!options.length) continue;
+      // o mesmo grupo pode estar em vários produtos: junta pelo id de referência (ou pelo conteúdo)
+      const key = String(v.referenceId ?? `${tidy(v.nome, 80)}|${options.map((o) => `${o.name}:${o.priceCents}`).join(',')}`);
+      let group = groups.get(key);
+      if (!group) {
+        const label = tidy(v.nome, 80) || 'Complementos';
+        let gname = label;
+        if (usedNames.has(gname.toLowerCase())) gname = `${label} (${name})`.slice(0, 80);
+        for (let i = 2; usedNames.has(gname.toLowerCase()); i++) gname = `${label} ${i}`;
+        usedNames.add(gname.toLowerCase());
+        const max = Math.max(1, Number(v.escolhaMax) || 1);
+        group = { name: gname, minSelect: Math.min(max, Math.max(0, Number(v.escolhaMin) || 0)), maxSelect: max, options };
+        groups.set(key, group);
+        if (String(v.tipoCalculo).toUpperCase() === 'MAIOR_VALOR') biggest++;
+      }
+      itemGroups.push(group.name);
+    }
+
+    const img = httpsUrl(p?.imagem?.src);
+    rows.push({
+      line: ++line,
+      order: cat?.order ?? 999,
+      category,
+      name,
+      description: text(p?.descricao, 1000),
+      priceCents: old && old > price ? old : price,
+      promoPriceCents: old && old > price ? price : null,
+      sku: text(p?.codigoInterno, 60) || undefined,
+      // a Quero põe uma imagem padrão (logo) em produto sem foto
+      imageUrl: img && !p?.hasDefaultImagem && !/\/default\//.test(img) ? img : undefined,
+      isAvailable: status === 'ATIVO',
+      ...(itemGroups.length ? { optionGroups: itemGroups } : {}),
+    });
+  }
+  rows.sort((a, b) => a.order - b.order || a.line - b.line);
+  if (missing) notes.push(`${missing} produto(s) estavam em falta na Quero e entram como esgotados.`);
+  if (hidden) notes.push(`${hidden} produto(s) estavam ocultos na Quero e entram como esgotados: ative no Cardápio os que quiser vender.`);
+  if (biggest) notes.push(`${biggest} grupo(s) de complementos cobram pelo maior valor na Quero (ex.: pizza meio a meio). Aqui os preços das opções são somados: confira esses grupos no Cardápio.`);
+  return {
+    platform: 'Quero Delivery',
+    rows: dedupe(
+      rows.map(({ order: _o, ...r }) => r),
+      notes,
+    ),
+    groups: [...groups.values()],
+    categoryGroups: [],
+    neighborhoods: [],
+    notes,
+  };
+}
+
 // ------------------------------------------------- Cardápio Web (categorias com itens)
 
 /** "Delicie-se com o *PS Classic*" → sem os asteriscos de negrito do WhatsApp */

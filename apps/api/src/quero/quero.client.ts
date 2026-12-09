@@ -152,6 +152,23 @@ export class QueroClient {
     await this.call('GET', '/categoria', { query: { limit: '1' } });
   }
 
+  /** Lista paginada (máx. 50 por página) até trazer tudo. */
+  private async all(path: string, key: 'list' | 'produtos'): Promise<unknown[]> {
+    const out: unknown[] = [];
+    for (let offset = 0; offset < 5000; offset += 50) {
+      const { body } = await this.call<{ data?: { totalCount?: number; list?: unknown[]; produtos?: unknown[] } }>('GET', path, { query: { limit: '50', offset: String(offset) } });
+      const page = body?.data?.[key] ?? [];
+      out.push(...page);
+      if (page.length < 50 || out.length >= (body?.data?.totalCount ?? Infinity)) break;
+    }
+    return out;
+  }
+
+  /** Cardápio da loja: categorias e produtos (com as variações = complementos). */
+  async menu() {
+    return { categories: await this.all('/categoria', 'list'), products: await this.all('/produto', 'produtos') };
+  }
+
   /** Eventos pendentes (204 = nenhum). */
   async poll(): Promise<QueroEvent[]> {
     const { body } = await this.call<unknown>('GET', '/orders/events:polling');

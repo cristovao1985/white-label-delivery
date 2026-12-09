@@ -483,6 +483,23 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
     return this.getConfig(user, storeId);
   }
 
+  /** Cardápio da loja na Quero, como vem de lá (a tela converte e confere antes de gravar). */
+  async getMenu(user: AuthUser, storeId: string) {
+    await this.assertStore(user, storeId);
+    const i = await this.db()
+      .selectFrom('queroIntegrations')
+      .select(['environment', 'placeId', 'token'])
+      .where('storeId', '=', storeId)
+      .where('tenantId', '=', user.tenantId)
+      .executeTakeFirst();
+    if (!i) throw new BadRequestException('Ligue a integração com a Quero desta loja em Lojas > Integrações.');
+    try {
+      return await this.client(i).menu();
+    } catch (e) {
+      throw new BadRequestException(`Não foi possível ler o cardápio na Quero (${errText(e)}).`);
+    }
+  }
+
   /** Situação da sincronização de um pedido (aparece no detalhe). */
   async orderSync(tenantId: string, orderId: string) {
     return this.db()

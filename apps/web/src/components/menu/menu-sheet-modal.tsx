@@ -5,7 +5,7 @@ import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { Alert, Button, Modal } from '@/components/ui';
 import { copyExternalPhotos, type CopyProgress } from '@/components/menu/copy-photos';
 import { api, type Menu } from '@/lib/api';
-import { fromIfoodCatalog, readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
+import { fromIfoodCatalog, fromQueroCatalog, readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
 import { downloadCsv, menuToSheet, readSheet, SHEET_TEMPLATE, type ParsedSheet } from '@/lib/menu-sheet';
 
 interface Summary {
@@ -54,17 +54,15 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
   const [check, setCheck] = useState<Summary | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
   const [photos, setPhotos] = useState<CopyProgress | null>(null);
-  /** loja ligada ao iFood: dá para trazer o cardápio de lá */
-  const [ifood, setIfood] = useState<string | null>(null);
+  /** apps ligados à loja (Lojas > Integrações): dá para trazer o cardápio de lá */
+  const [linked, setLinked] = useState<{ ifood: boolean; quero: boolean }>({ ifood: false, quero: false });
 
   useEffect(() => {
-    api<{ configured: boolean; merchantName?: string | null }>(`/stores/${storeId}/integrations/ifood`).then(
-      (c) => setIfood(c.configured ? (c.merchantName ?? 'sua loja') : null),
-      () => setIfood(null),
-    );
+    const on = (path: string) => api<{ configured: boolean }>(`/stores/${storeId}/integrations/${path}`).then((c) => c.configured, () => false);
+    Promise.all([on('ifood'), on('quero')]).then(([ifood, quero]) => setLinked({ ifood, quero }));
   }, [storeId]);
 
-  async function fromIfood() {
+  async function fromApp(app: 'ifood' | 'quero') {
     setError('');
     setCheck(null);
     setDone(null);
@@ -73,9 +71,9 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
     setSheet(null);
     setBusy(true);
     try {
-      const { categories } = await api<{ categories: unknown[] }>(`/stores/${storeId}/integrations/ifood/menu`);
-      const p = fromIfoodCatalog(categories);
-      if (!p.rows.length) throw new Error('O cardápio desta loja no iFood está vazio.');
+      const data = await api<{ categories: unknown[]; products?: unknown[] }>(`/stores/${storeId}/integrations/${app}/menu`);
+      const p = app === 'ifood' ? fromIfoodCatalog(data.categories) : fromQueroCatalog({ categories: data.categories, products: data.products ?? [] });
+      if (!p.rows.length) throw new Error(`O cardápio desta loja ${app === 'ifood' ? 'no iFood' : 'na Quero'} está vazio.`);
       const parsed: ParsedSheet = { rows: p.rows, problems: [], ignored: [] };
       setPlatform(p);
       setSheet(parsed);
@@ -86,7 +84,6 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
       setBusy(false);
     }
   }
-
 
   async function exportMenu() {
     setError('');
@@ -222,16 +219,24 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
           </div>
         </section>
 
-        {ifood && (
+        {(linked.ifood || linked.quero) && (
           <section className="flex flex-col gap-2 border-t border-zinc-100 pt-4">
-            <h3 className="font-semibold">Trazer do iFood</h3>
+            <h3 className="font-semibold">Trazer de um app de delivery</h3>
             <p className="text-zinc-600">
-              Esta loja está ligada ao iFood ({ifood}). Traga categorias, produtos, preços, promoções, complementos e fotos de lá. Você confere tudo antes de gravar, e nada é apagado.
+              Esta loja está ligada {linked.ifood && linked.quero ? 'ao iFood e à Quero' : linked.ifood ? 'ao iFood' : 'à Quero'}. Traga categorias, produtos, preços, promoções,
+              complementos e fotos de lá. Você confere tudo antes de gravar, e nada é apagado.
             </p>
-            <div>
-              <Button variant="ghost" disabled={busy} onClick={fromIfood}>
-                <Download className="mr-1.5 inline h-4 w-4" /> Trazer cardápio do iFood
-              </Button>
+            <div className="flex flex-wrap gap-2">
+              {linked.ifood && (
+                <Button variant="ghost" disabled={busy} onClick={() => fromApp('ifood')}>
+                  <Download className="mr-1.5 inline h-4 w-4" /> Trazer cardápio do iFood
+                </Button>
+              )}
+              {linked.quero && (
+                <Button variant="ghost" disabled={busy} onClick={() => fromApp('quero')}>
+                  <Download className="mr-1.5 inline h-4 w-4" /> Trazer cardápio da Quero
+                </Button>
+              )}
             </div>
           </section>
         )}
@@ -244,7 +249,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
         {sheet && !sheet.problems.length && !sheet.rows.length && <Alert>A planilha não tem produtos.</Alert>}
         {platform && (
           <p className="text-xs text-zinc-600">
-            {platform.platform === 'iFood' ? 'Cardápio do' : 'Arquivo do'} <b>{platform.platform}</b>: {platform.rows.length} produtos, {platform.groups.length} grupos de complementos e {platform.neighborhoods.length} bairros.
+            {platform.platform === 'iFood' ? 'Cardápio do' : platform.platform === 'Quero Delivery' ? 'Cardápio da' : 'Arquivo do'} <b>{platform.platform}</b>: {platform.rows.length} produtos, {platform.groups.length} grupos de complementos e {platform.neighborhoods.length} bairros.
           </p>
         )}
         {platform?.notes.map((n) => (
