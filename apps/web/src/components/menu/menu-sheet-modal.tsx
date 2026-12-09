@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { Alert, Button, Modal } from '@/components/ui';
 import { copyExternalPhotos, type CopyProgress } from '@/components/menu/copy-photos';
 import { api, type Menu } from '@/lib/api';
-import { readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
+import { fromIfoodCatalog, readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
 import { downloadCsv, menuToSheet, readSheet, SHEET_TEMPLATE, type ParsedSheet } from '@/lib/menu-sheet';
 
 interface Summary {
@@ -54,6 +54,39 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
   const [check, setCheck] = useState<Summary | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
   const [photos, setPhotos] = useState<CopyProgress | null>(null);
+  /** loja ligada ao iFood: dá para trazer o cardápio de lá */
+  const [ifood, setIfood] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ configured: boolean; merchantName?: string | null }>(`/stores/${storeId}/integrations/ifood`).then(
+      (c) => setIfood(c.configured ? (c.merchantName ?? 'sua loja') : null),
+      () => setIfood(null),
+    );
+  }, [storeId]);
+
+  async function fromIfood() {
+    setError('');
+    setCheck(null);
+    setDone(null);
+    setFileName('');
+    setPlatform(null);
+    setSheet(null);
+    setBusy(true);
+    try {
+      const { categories } = await api<{ categories: unknown[] }>(`/stores/${storeId}/integrations/ifood/menu`);
+      const p = fromIfoodCatalog(categories);
+      if (!p.rows.length) throw new Error('O cardápio desta loja no iFood está vazio.');
+      const parsed: ParsedSheet = { rows: p.rows, problems: [], ignored: [] };
+      setPlatform(p);
+      setSheet(parsed);
+      await send(parsed, true, p);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   async function exportMenu() {
     setError('');
@@ -105,7 +138,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
     setError('');
     try {
       const json = { rows: parsed.rows, dryRun, ...(extra ? { groups: extra.groups, categoryGroups: extra.categoryGroups, neighborhoods: extra.neighborhoods } : {}) };
-      const r = await api<Summary>(`/stores/${storeId}/menu/import`, { method: 'POST', json });
+      const r = await api<Summary>(`/stores/${storeId}/menu/import`, { method: 'POST', json, ...(dryRun ? { notify: false as const } : {}) });
       if (dryRun) setCheck(r);
       else {
         setDone(r);
@@ -189,6 +222,20 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
           </div>
         </section>
 
+        {ifood && (
+          <section className="flex flex-col gap-2 border-t border-zinc-100 pt-4">
+            <h3 className="font-semibold">Trazer do iFood</h3>
+            <p className="text-zinc-600">
+              Esta loja está ligada ao iFood ({ifood}). Traga categorias, produtos, preços, promoções, complementos e fotos de lá. Você confere tudo antes de gravar, e nada é apagado.
+            </p>
+            <div>
+              <Button variant="ghost" disabled={busy} onClick={fromIfood}>
+                <Download className="mr-1.5 inline h-4 w-4" /> Trazer cardápio do iFood
+              </Button>
+            </div>
+          </section>
+        )}
+
         <Alert>{error}</Alert>
 
         {sheet && sheet.problems.length > 0 && (
@@ -197,7 +244,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
         {sheet && !sheet.problems.length && !sheet.rows.length && <Alert>A planilha não tem produtos.</Alert>}
         {platform && (
           <p className="text-xs text-zinc-600">
-            Arquivo do <b>{platform.platform}</b>: {platform.rows.length} produtos, {platform.groups.length} grupos de complementos e {platform.neighborhoods.length} bairros.
+            {platform.platform === 'iFood' ? 'Cardápio do' : 'Arquivo do'} <b>{platform.platform}</b>: {platform.rows.length} produtos, {platform.groups.length} grupos de complementos e {platform.neighborhoods.length} bairros.
           </p>
         )}
         {platform?.notes.map((n) => (

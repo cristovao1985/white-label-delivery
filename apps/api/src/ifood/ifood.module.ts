@@ -38,6 +38,12 @@ export class IfoodController {
     return this.ifood.saveConfig(user, storeId, dto);
   }
 
+  @Get('stores/:storeId/integrations/ifood/menu')
+  @Roles('owner', 'manager')
+  menu(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string) {
+    return this.ifood.getMenu(user, storeId);
+  }
+
   @Post('orders/:id/ifood-sync')
   @Roles('owner', 'manager', 'attendant')
   @HttpCode(200)

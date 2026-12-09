@@ -210,6 +210,18 @@ export const IfoodClient = {
   requestCancellation: (orderId: string, cancellationCode: string, reason: string) =>
     call('POST', `/order/v1.0/orders/${orderId}/requestCancellation`, { body: { reason, cancellationCode } }),
 
+  /** Cardápios da loja (o principal tem o contexto DEFAULT). */
+  async catalogs(merchantId: string): Promise<{ catalogId: string; context?: string[]; status?: string }[]> {
+    const { body } = await call<{ catalogId: string; context?: string[]; status?: string }[]>('GET', `/catalog/v2.0/merchants/${merchantId}/catalogs`);
+    return Array.isArray(body) ? body : [];
+  },
+
+  /** Categorias com os itens, complementos e preços. */
+  async categories(merchantId: string, catalogId: string): Promise<unknown[]> {
+    const { body } = await call<unknown[]>('GET', `/catalog/v2.0/merchants/${merchantId}/catalogs/${catalogId}/categories?includeItems=true`);
+    return Array.isArray(body) ? body : [];
+  },
+
   /** Pedido de cancelamento do cliente (negociação): aceitar ou recusar. */
   acceptDispute: (disputeId: string) => call('POST', `/order/v1.0/disputes/${disputeId}/accept`, { body: {} }),
   rejectDispute: (disputeId: string, reason: string) => call('POST', `/order/v1.0/disputes/${disputeId}/reject`, { body: { reason } }),

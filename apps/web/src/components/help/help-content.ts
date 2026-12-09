@@ -142,6 +142,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Os pedidos do iFood entram sozinhos no quadro, com o ícone do iFood e o número do pedido de lá, com todos os complementos. Pago no app entra como pago; quando há valor a cobrar na entrega, ele aparece na observação.',
           'Cada etapa que você avança é avisada ao iFood: **Fazendo** = aceito e em preparo, **Entrega** = saiu para entrega (ou pronto para retirada) e **Cancelado** = cancelamento com o motivo. O iFood conclui o pedido sozinho depois da entrega.',
           '**Aceite rápido**: o iFood cancela o pedido que não é aceito em poucos minutos. Para não perder pedido, ligue **Aceitar automaticamente**: ele já entra em Fazendo. O pedido agendado entra como novo, na hora marcada, e só é confirmado no iFood.',
+          '**Trazer o cardápio do iFood**: com a integração ligada, em **Cardápio → Importar / exportar planilha**, toque em **Trazer cardápio do iFood**. Vêm categorias, produtos, preços, promoções, complementos e fotos; você confere antes de gravar e nada é apagado. Pizzas (tamanhos e sabores) são cadastradas à mão.',
           'O iFood não mostra o telefone do cliente: no detalhe do pedido aparecem o **0800 do iFood com o código** para ligar e o **código de retirada**.',
           'Se o cliente pedir para cancelar, o pedido mostra o aviso com **Aceitar e cancelar** ou **Recusar**. Sem resposta no prazo, o iFood decide.',
           'Se o iFood estiver fora do ar, o aviso é reenviado sozinho. Se falhar, o detalhe do pedido mostra o motivo e o botão **Tentar de novo**.',

@@ -547,6 +547,26 @@ export class IfoodService implements OnModuleInit, OnModuleDestroy {
     return this.getConfig(user, storeId);
   }
 
+  /** Cardápio da loja no iFood, como vem de lá (a tela converte e confere antes de gravar). */
+  async getMenu(user: AuthUser, storeId: string) {
+    await this.assertStore(user, storeId);
+    const i = await this.db()
+      .selectFrom('ifoodIntegrations')
+      .select(['merchantId', 'merchantName'])
+      .where('storeId', '=', storeId)
+      .where('tenantId', '=', user.tenantId)
+      .executeTakeFirst();
+    if (!i) throw new BadRequestException('Ligue a integração com o iFood desta loja em Lojas > Integrações.');
+    try {
+      const catalogs = await IfoodClient.catalogs(i.merchantId);
+      const main = catalogs.find((c) => c.context?.includes('DEFAULT')) ?? catalogs[0];
+      if (!main) return { merchantName: i.merchantName, categories: [] };
+      return { merchantName: i.merchantName, categories: await IfoodClient.categories(i.merchantId, main.catalogId) };
+    } catch (e) {
+      throw new BadRequestException(`Não foi possível ler o cardápio no iFood (${errText(e)}).`);
+    }
+  }
+
   private async assertOrder(user: AuthUser, orderId: string) {
     const visible = await this.database.withTenant(user, (trx: Trx) => trx.selectFrom('orders').select('id').where('id', '=', orderId).executeTakeFirst());
     if (!visible) throw new NotFoundException('Pedido não encontrado');

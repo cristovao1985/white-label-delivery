@@ -450,6 +450,90 @@ function fromProductsAndCategories(j: any): PlatformImport {
   };
 }
 
+// ------------------------------------------------- iFood (pela integração)
+
+const IFOOD_IMG = 'https://static-images.ifood.com.br/image/upload/t_high/pratos/';
+const bySequence = (a: any, b: any) => (Number(a?.sequence ?? a?.index) || 0) - (Number(b?.sequence ?? b?.index) || 0);
+
+/**
+ * Cardápio lido do iFood pela integração (catálogo v2: categorias → itens → grupos → opções).
+ * Preço "de/por" vira preço + promoção; item pausado entra esgotado; fotos com o endereço do iFood
+ * (copiadas para o sistema depois de importar). Pizza (tamanhos e sabores) não entra.
+ */
+export function fromIfoodCatalog(categories: any[]): PlatformImport {
+  const notes: string[] = [];
+  const groups = new Map<string, ImportGroup & { order: number }>();
+  const usedNames = new Set<string>();
+  const rows: SheetRow[] = [];
+  let line = 1;
+  let pizzaCats = 0;
+  let paused = 0;
+  for (const c of [...categories].sort(bySequence)) {
+    if (String(c?.template ?? 'DEFAULT').toUpperCase() !== 'DEFAULT') {
+      pizzaCats++;
+      continue;
+    }
+    const category = tidy(c?.name, 80) || 'Outros';
+    const catOff = String(c?.status).toUpperCase() === 'UNAVAILABLE';
+    for (const it of [...(c?.items ?? [])].sort(bySequence)) {
+      const name = tidy(it?.name, 120);
+      const value = cents(it?.price?.value);
+      if (!name || value == null) continue;
+      const original = cents(it?.price?.originalValue);
+      const itemGroups: string[] = [];
+      for (const g of [...(it?.optionGroups ?? [])].sort(bySequence)) {
+        if (!g?.id) continue;
+        let group = groups.get(g.id);
+        if (!group) {
+          const label = tidy(g.name, 80) || 'Complementos';
+          let gname = label;
+          if (usedNames.has(gname.toLowerCase())) gname = `${label} (${category})`.slice(0, 80);
+          for (let i = 2; usedNames.has(gname.toLowerCase()); i++) gname = `${label} ${i}`;
+          usedNames.add(gname.toLowerCase());
+          const max = Math.max(1, Number(g.max) || 1);
+          group = {
+            name: gname,
+            minSelect: Math.min(max, Math.max(0, Number(g.min) || 0)),
+            maxSelect: max,
+            order: groups.size,
+            options: [...(g.options ?? [])]
+              .sort(bySequence)
+              .map((o: any) => ({ name: tidy(o?.name, 120), priceCents: cents(o?.price?.value) ?? 0, isAvailable: String(o?.status).toUpperCase() !== 'UNAVAILABLE' }))
+              .filter((o) => o.name),
+          };
+          groups.set(g.id, group);
+        }
+        if (group.options.length) itemGroups.push(group.name);
+      }
+      const available = !catOff && String(it?.status).toUpperCase() !== 'UNAVAILABLE';
+      if (!available) paused++;
+      const img = typeof it?.imagePath === 'string' && it.imagePath.trim() ? it.imagePath.trim() : '';
+      rows.push({
+        line: ++line,
+        category,
+        name,
+        description: text(it?.description, 1000),
+        priceCents: original && original > value ? original : value,
+        promoPriceCents: original && original > value ? value : null,
+        sku: text(it?.externalCode, 60) || undefined,
+        imageUrl: img ? (httpsUrl(img) ?? encodeURI(IFOOD_IMG + img.replace(/^\/+/, ''))) : undefined,
+        isAvailable: available,
+        ...(itemGroups.length ? { optionGroups: itemGroups } : {}),
+      });
+    }
+  }
+  if (pizzaCats) notes.push(`${pizzaCats} categoria(s) de pizza (tamanhos e sabores) não foram trazidas: cadastre as pizzas no Cardápio.`);
+  if (paused) notes.push(`${paused} produto(s) estavam pausados no iFood e entram como esgotados.`);
+  return {
+    platform: 'iFood',
+    rows: dedupe(rows, notes),
+    groups: [...groups.values()].filter((g) => g.options.length).map(({ order: _o, ...g }) => g),
+    categoryGroups: [],
+    neighborhoods: [],
+    notes,
+  };
+}
+
 // ------------------------------------------------- Cardápio Web (categorias com itens)
 
 /** "Delicie-se com o *PS Classic*" → sem os asteriscos de negrito do WhatsApp */
