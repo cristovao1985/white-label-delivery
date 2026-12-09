@@ -367,4 +367,33 @@ export class PlatformService {
     if (!row) throw new NotFoundException('Cliente não encontrado');
     return row;
   }
+
+  /** Lojas do cliente com os apps de delivery liberados em cada uma (contratados à parte). */
+  async tenantStores(tenantId: string) {
+    const tenant = await this.database.db.selectFrom('tenants').select('id').where('id', '=', tenantId).executeTakeFirst();
+    if (!tenant) throw new NotFoundException('Cliente não encontrado');
+    const stores = await this.database.withTenant({ tenantId }, (trx) =>
+      trx.selectFrom('stores').select(['id', 'name', 'slug', 'isActive']).orderBy('createdAt').execute(),
+    );
+    if (!stores.length) return [];
+    const access = await this.database.db
+      .selectFrom('storeIntegrationAccess')
+      .select(['storeId', 'ifood', 'quero'])
+      .where('tenantId', '=', tenantId)
+      .execute();
+    const byStore = new Map(access.map((a) => [a.storeId, a]));
+    return stores.map((s) => ({ ...s, ifood: byStore.get(s.id)?.ifood ?? false, quero: byStore.get(s.id)?.quero ?? false }));
+  }
+
+  /** Libera ou bloqueia o iFood e a Quero numa loja. Bloqueado, os pedidos novos daquele app deixam de entrar. */
+  async setStoreIntegrations(tenantId: string, storeId: string, dto: { ifood: boolean; quero: boolean }) {
+    const store = await this.database.withTenant({ tenantId }, (trx) => trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst());
+    if (!store) throw new NotFoundException('Loja não encontrada');
+    await this.database.db
+      .insertInto('storeIntegrationAccess')
+      .values({ storeId, tenantId, ifood: dto.ifood, quero: dto.quero })
+      .onConflict((oc) => oc.column('storeId').doUpdateSet({ ifood: dto.ifood, quero: dto.quero, updatedAt: new Date() }))
+      .execute();
+    return { storeId, ifood: dto.ifood, quero: dto.quero };
+  }
 }

@@ -142,16 +142,17 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'Integrações (iFood e Quero Delivery)',
     where: 'Menu → Lojas → (sua loja) → Integrações',
     href: '/painel',
-    intro: 'Receba os pedidos do iFood e da Quero Delivery direto no quadro e avise cada etapa para a plataforma, sem digitar nada duas vezes. Cada loja liga as suas integrações; só o dono e o gerente mexem nelas.',
+    intro: 'Receba os pedidos do iFood e da Quero Delivery direto no quadro e avise cada etapa para a plataforma, sem digitar nada duas vezes. As integrações são contratadas à parte, loja por loja; depois de liberadas, só o dono e o gerente mexem nelas.',
     topics: [
       {
         title: 'Antes de começar: pedir o acesso a cada plataforma',
         steps: [
+          '**Contrate com o nosso suporte**: cada integração (iFood, Quero) é liberada à parte, em cada loja. Enquanto não estiver liberada, o quadro dela em **Integrações** mostra um cadeado.',
           '**Quero Delivery**: fale com o seu contato na Quero (gerente da conta ou suporte) e peça a **integração com o seu sistema de pedidos**. A equipe de integração da Quero envia o **placeId** e o **token** da sua loja. Peça os dados de **produção**: os de teste (homologação) não recebem pedidos de verdade.',
           '**iFood**: não é preciso pedir senha nem chave. Entre no **Portal do Parceiro do iFood** com a conta da loja, **autorize o nosso aplicativo** e copie o **ID da loja** (o código longo, com traços, do perfil da loja).',
           'Com os dados em mãos, vá em **Lojas → (sua loja) → Integrações**, preencha o quadro da plataforma e toque em **Salvar**. O sistema confere com a plataforma antes de ligar e avisa se algo estiver errado.',
         ],
-        tip: 'Tem mais de uma loja? Cada uma tem o seu placeId e token na Quero e o seu ID no iFood: repita o passo a passo em cada loja. Se o nosso aplicativo não aparecer no Portal do Parceiro do iFood, fale com o nosso suporte.',
+        tip: 'Tem mais de uma loja? Cada uma é liberada à parte e tem o seu placeId e token na Quero e o seu ID no iFood: repita o passo a passo em cada loja. Se o nosso aplicativo não aparecer no Portal do Parceiro do iFood, fale com o nosso suporte.',
       },
       {
         title: 'Integração com o iFood',

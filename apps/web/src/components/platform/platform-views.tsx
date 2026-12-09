@@ -467,10 +467,92 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
   );
 }
 
+/** Apps de delivery liberados em cada loja do cliente (contratados à parte, loja por loja). */
+function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
+  type Row = { id: string; name: string; slug: string; isActive: boolean; ifood: boolean; quero: boolean };
+  const [stores, setStores] = useState<Row[] | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    platformApi<Row[]>(`/platform/tenants/${tenant.id}/stores`)
+      .then((s) => alive && setStores(s))
+      .catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [tenant.id]);
+
+  async function set(s: Row, app: 'ifood' | 'quero', on: boolean) {
+    const label = app === 'ifood' ? 'iFood' : 'Quero Delivery';
+    if (!on && !confirm(`Bloquear o ${label} em ${s.name}? Os pedidos novos do ${label} deixam de entrar nesta loja.`)) return;
+    setError('');
+    setSaving(s.id);
+    try {
+      const r = await platformApi<{ ifood: boolean; quero: boolean }>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
+        method: 'PUT',
+        json: { ifood: app === 'ifood' ? on : s.ifood, quero: app === 'quero' ? on : s.quero },
+      });
+      setStores((list) => list?.map((x) => (x.id === s.id ? { ...x, ...r } : x)) ?? null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <Modal title={`Integrações · ${tenant.name}`} onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-zinc-600">
+          Libere o iFood e a Quero Delivery em cada loja que contratou. Liberado, o dono liga a integração em Lojas → Integrações. Bloqueado, a loja não consegue ligar
+          nem trazer o cardápio, e os pedidos novos daquele app deixam de entrar.
+        </p>
+        {!stores && !error && <p className="text-zinc-500">Carregando…</p>}
+        {stores && !stores.length && <p className="text-zinc-500">Este cliente ainda não tem lojas.</p>}
+        {stores && stores.length > 0 && (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-zinc-500">
+              <tr>
+                <th className="py-1 font-medium">Loja</th>
+                <th className="py-1 text-center font-medium">iFood</th>
+                <th className="py-1 text-center font-medium">Quero</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {stores.map((s) => (
+                <tr key={s.id} className={s.isActive ? '' : 'text-zinc-400'}>
+                  <td className="py-2">
+                    {s.name}
+                    {!s.isActive && <span className="ml-1 text-xs">(desativada)</span>}
+                  </td>
+                  <td className="py-2 text-center">
+                    <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
+                      <Switch label={`iFood em ${s.name}`} checked={s.ifood} onChange={(v) => set(s, 'ifood', v)} />
+                    </span>
+                  </td>
+                  <td className="py-2 text-center">
+                    <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
+                      <Switch label={`Quero Delivery em ${s.name}`} checked={s.quero} onChange={(v) => set(s, 'quero', v)} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <Alert>{error}</Alert>
+      </div>
+    </Modal>
+  );
+}
+
 export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
   const [error, setError] = useState('');
   const [loginOf, setLoginOf] = useState<PlatformTenant | null>(null);
   const [domainOf, setDomainOf] = useState<PlatformTenant | null>(null);
+  const [integrationsOf, setIntegrationsOf] = useState<PlatformTenant | null>(null);
   const [newPassword, setNewPassword] = useState<{ data: Parameters<typeof NewPasswordModal>[0]['data']; phone: string | null } | null>(null);
   if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
 
@@ -571,6 +653,9 @@ Motivo (opcional, fica registrado):`);
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setDomainOf(t)}>
                       Endereço
                     </Button>
+                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setIntegrationsOf(t)}>
+                      Integrações
+                    </Button>
                   </span>
                 </td>
               </tr>
@@ -579,6 +664,7 @@ Motivo (opcional, fica registrado):`);
         </table>
       </div>
       {loginOf && <OwnerLoginModal tenant={loginOf} onClose={() => setLoginOf(null)} />}
+      {integrationsOf && <IntegrationsModal tenant={integrationsOf} onClose={() => setIntegrationsOf(null)} />}
       {domainOf && (
         <DomainModal
           tenant={domainOf}

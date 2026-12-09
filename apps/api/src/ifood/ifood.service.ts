@@ -4,6 +4,7 @@ import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { PaymentMethod } from '../db/types';
 import { isVoucher } from '../common/voucher';
+import { assertIntegrationEnabled, integrationEnabled } from '../common/integration-access';
 import { syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 import { IfoodClient, IfoodError, ifoodConfigured, pickCancelCode, type IfoodEvent, type IfoodOption, type IfoodOrder } from './ifood.client';
 
@@ -83,9 +84,11 @@ export class IfoodService implements OnModuleInit, OnModuleDestroy {
   /** Uma consulta para todas as lojas ligadas; cada evento vai para a loja dele. */
   async pollAll() {
     const list: Integration[] = await this.db()
-      .selectFrom('ifoodIntegrations')
-      .select(['id', 'tenantId', 'storeId', 'merchantId', 'autoAccept'])
-      .where('isActive', '=', true)
+      .selectFrom('ifoodIntegrations as i')
+      // só lojas com o iFood liberado pela plataforma
+      .innerJoin('storeIntegrationAccess as a', (j) => j.onRef('a.storeId', '=', 'i.storeId').on('a.ifood', '=', true))
+      .select(['i.id', 'i.tenantId', 'i.storeId', 'i.merchantId', 'i.autoAccept'])
+      .where('i.isActive', '=', true)
       .execute();
     if (!list.length) return;
     const byMerchant = new Map(list.map((i) => [i.merchantId, i]));
@@ -506,13 +509,14 @@ export class IfoodService implements OnModuleInit, OnModuleDestroy {
   async getConfig(user: AuthUser, storeId: string) {
     await this.assertStore(user, storeId);
     const available = ifoodConfigured();
+    const enabled = await integrationEnabled(this.db(), storeId, 'ifood');
     const i = await this.db()
       .selectFrom('ifoodIntegrations')
       .select(['merchantId', 'merchantName', 'isActive', 'autoAccept', 'lastPollAt', 'lastOkAt', 'lastError', 'lastErrorAt', 'updatedAt'])
       .where('storeId', '=', storeId)
       .where('tenantId', '=', user.tenantId)
       .executeTakeFirst();
-    if (!i) return { available, configured: false as const };
+    if (!i) return { available, enabled, configured: false as const };
     const pending = await this.db()
       .selectFrom('ifoodOrders as fo')
       .innerJoin('ifoodIntegrations as i', 'i.id', 'fo.integrationId')
@@ -520,12 +524,13 @@ export class IfoodService implements OnModuleInit, OnModuleDestroy {
       .where('i.storeId', '=', storeId)
       .where('fo.lastError', 'is not', null)
       .executeTakeFirstOrThrow();
-    return { available, configured: true as const, ...i, ordersWithError: pending.n };
+    return { available, enabled, configured: true as const, ...i, ordersWithError: pending.n };
   }
 
   /** Salva (e confere no iFood se a loja autorizou o app da plataforma). */
   async saveConfig(user: AuthUser, storeId: string, dto: { merchantId: string; isActive: boolean; autoAccept: boolean }) {
     await this.assertStore(user, storeId);
+    await assertIntegrationEnabled(this.db(), storeId, 'ifood');
     if (!ifoodConfigured()) throw new BadRequestException('A integração com o iFood ainda não está disponível nesta plataforma');
     const merchantId = dto.merchantId.trim().toLowerCase();
     const taken = await this.db().selectFrom('ifoodIntegrations').select('id').where('merchantId', '=', merchantId).where('storeId', '!=', storeId).executeTakeFirst();
@@ -550,6 +555,7 @@ export class IfoodService implements OnModuleInit, OnModuleDestroy {
   /** Cardápio da loja no iFood, como vem de lá (a tela converte e confere antes de gravar). */
   async getMenu(user: AuthUser, storeId: string) {
     await this.assertStore(user, storeId);
+    await assertIntegrationEnabled(this.db(), storeId, 'ifood');
     const i = await this.db()
       .selectFrom('ifoodIntegrations')
       .select(['merchantId', 'merchantName'])

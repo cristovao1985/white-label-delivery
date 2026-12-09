@@ -4,6 +4,7 @@ import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { PaymentMethod } from '../db/types';
 import { isVoucher } from '../common/voucher';
+import { assertIntegrationEnabled, integrationEnabled } from '../common/integration-access';
 import { syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 import { QueroClient, QueroError, cancelCodeFor, type QueroEnvironment, type QueroEvent, type QueroMoney, type QueroOrder } from './quero.client';
 
@@ -83,9 +84,11 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
 
   async pollAll() {
     const list = await this.db()
-      .selectFrom('queroIntegrations')
-      .select(['id', 'tenantId', 'storeId', 'environment', 'placeId', 'token', 'autoAccept'])
-      .where('isActive', '=', true)
+      .selectFrom('queroIntegrations as i')
+      // só lojas com a Quero liberada pela plataforma
+      .innerJoin('storeIntegrationAccess as a', (j) => j.onRef('a.storeId', '=', 'i.storeId').on('a.quero', '=', true))
+      .select(['i.id', 'i.tenantId', 'i.storeId', 'i.environment', 'i.placeId', 'i.token', 'i.autoAccept'])
+      .where('i.isActive', '=', true)
       .execute();
     for (const i of list) await this.pollOne(i);
   }
@@ -438,13 +441,14 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
   /** Configuração da loja (o token nunca volta). */
   async getConfig(user: AuthUser, storeId: string) {
     await this.assertStore(user, storeId);
+    const enabled = await integrationEnabled(this.db(), storeId, 'quero');
     const i = await this.db()
       .selectFrom('queroIntegrations')
       .select(['environment', 'placeId', 'isActive', 'autoAccept', 'lastPollAt', 'lastOkAt', 'lastError', 'lastErrorAt', 'updatedAt'])
       .where('storeId', '=', storeId)
       .where('tenantId', '=', user.tenantId)
       .executeTakeFirst();
-    if (!i) return { configured: false as const };
+    if (!i) return { enabled, configured: false as const };
     const pending = await this.db()
       .selectFrom('queroOrders as qo')
       .innerJoin('queroIntegrations as i', 'i.id', 'qo.integrationId')
@@ -452,12 +456,13 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
       .where('i.storeId', '=', storeId)
       .where('qo.lastError', 'is not', null)
       .executeTakeFirstOrThrow();
-    return { configured: true as const, ...i, ordersWithError: pending.n };
+    return { enabled, configured: true as const, ...i, ordersWithError: pending.n };
   }
 
   /** Salva (e testa na Quero antes de salvar). Token vazio = mantém o atual. */
   async saveConfig(user: AuthUser, storeId: string, dto: { environment: QueroEnvironment; placeId: string; token?: string; isActive: boolean; autoAccept: boolean }) {
     await this.assertStore(user, storeId);
+    await assertIntegrationEnabled(this.db(), storeId, 'quero');
     const placeId = dto.placeId.trim().toLowerCase();
     const cur = await this.db().selectFrom('queroIntegrations').select(['id', 'token']).where('storeId', '=', storeId).where('tenantId', '=', user.tenantId).executeTakeFirst();
     const token = dto.token?.trim() || cur?.token;
@@ -486,6 +491,7 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
   /** Cardápio da loja na Quero, como vem de lá (a tela converte e confere antes de gravar). */
   async getMenu(user: AuthUser, storeId: string) {
     await this.assertStore(user, storeId);
+    await assertIntegrationEnabled(this.db(), storeId, 'quero');
     const i = await this.db()
       .selectFrom('queroIntegrations')
       .select(['environment', 'placeId', 'token'])

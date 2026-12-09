@@ -674,6 +674,14 @@ export interface StoreOrderCounters {
   storeId: string;
 }
 
+export interface StoreIntegrationAccess {
+  ifood: Generated<boolean>;
+  quero: Generated<boolean>;
+  storeId: string;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface Stores {
   acceptsDelivery: Generated<boolean>;
   acceptsDineIn: Generated<boolean>;
@@ -854,6 +862,7 @@ export interface DB {
   storeIntegrations: StoreIntegrations;
   storeOpeningHours: StoreOpeningHours;
   storeOrderCounters: StoreOrderCounters;
+  storeIntegrationAccess: StoreIntegrationAccess;
   stores: Stores;
   storeSpecialHours: StoreSpecialHours;
   tenantBranding: TenantBranding;

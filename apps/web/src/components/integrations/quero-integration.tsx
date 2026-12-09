@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Field, Input, Select } from '@/components/ui';
 import { api } from '@/lib/api';
+import { IntegrationLocked } from './integration-locked';
 
-type QueroConfig =
+type QueroConfig = { enabled: boolean } & (
   | { configured: false }
   | {
       configured: true;
@@ -17,7 +18,8 @@ type QueroConfig =
       lastError: string | null;
       lastErrorAt: string | null;
       ordersWithError: number;
-    };
+    }
+);
 
 const when = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
@@ -62,6 +64,8 @@ export function QueroIntegration({ storeId }: { storeId: string }) {
 
   if (!cfg) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando…</p>;
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  if (!cfg.enabled)
+    return <IntegrationLocked title="Quero Delivery" description="Receba os pedidos da Quero direto no quadro de pedidos e avise cada etapa para a Quero, sem digitar nada duas vezes." />;
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-200">

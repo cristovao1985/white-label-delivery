@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, SupportAccessDto, TenantDomainDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, StoreIntegrationsDto, SupportAccessDto, TenantDomainDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -118,6 +118,19 @@ export class PlatformController {
   @UseGuards(PlatformAuthGuard)
   setDomain(@Param('id', Uuid) id: string, @Body() dto: TenantDomainDto) {
     return this.platform.setTenantDomain(id, dto.domain ?? null);
+  }
+
+  /** Lojas do cliente e os apps de delivery (iFood, Quero) liberados em cada uma. */
+  @Get('tenants/:id/stores')
+  @UseGuards(PlatformAuthGuard)
+  tenantStores(@Param('id', Uuid) id: string) {
+    return this.platform.tenantStores(id);
+  }
+
+  @Put('tenants/:id/stores/:storeId/integrations')
+  @UseGuards(PlatformAuthGuard)
+  setStoreIntegrations(@Param('id', Uuid) id: string, @Param('storeId', Uuid) storeId: string, @Body() dto: StoreIntegrationsDto) {
+    return this.platform.setStoreIntegrations(id, storeId, dto);
   }
 
   @Patch('tenants/:id')

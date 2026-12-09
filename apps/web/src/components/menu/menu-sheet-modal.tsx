@@ -58,7 +58,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
   const [linked, setLinked] = useState<{ ifood: boolean; quero: boolean }>({ ifood: false, quero: false });
 
   useEffect(() => {
-    const on = (path: string) => api<{ configured: boolean }>(`/stores/${storeId}/integrations/${path}`).then((c) => c.configured, () => false);
+    const on = (path: string) => api<{ enabled: boolean; configured: boolean }>(`/stores/${storeId}/integrations/${path}`).then((c) => c.enabled && c.configured, () => false);
     Promise.all([on('ifood'), on('quero')]).then(([ifood, quero]) => setLinked({ ifood, quero }));
   }, [storeId]);
 

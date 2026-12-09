@@ -64,6 +64,12 @@ export class SupportAccessDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(300) reason?: string;
 }
 
+/** Apps de delivery liberados numa loja (contratados à parte). */
+export class StoreIntegrationsDto {
+  @IsBoolean() ifood: boolean;
+  @IsBoolean() quero: boolean;
+}
+
 export class UpdateTenantDto {
   @IsBoolean() isActive: boolean;
 }
