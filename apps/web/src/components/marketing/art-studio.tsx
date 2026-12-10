@@ -8,6 +8,7 @@ import { ART_SIZE, ART_TEMPLATES, brl, type ArtFormat, type ArtRequest, type Art
 import type { CouponType } from '@/lib/coupons';
 import { SOURCES, withSource } from '@/lib/order-source';
 import { shortCatalogUrl } from '@/lib/catalog-link';
+import { QrCardSection } from './qr-card';
 
 interface CouponLite {
   id: string;
@@ -232,6 +233,8 @@ export function ArtStudio() {
       {error && <Alert>{error}</Alert>}
 
       {baseLink && <SourceLinks base={baseLink} />}
+
+      {baseLink && branding && <QrCardSection branding={branding} stores={stores} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         {/* ------------------------------------------------ controles */}

@@ -294,11 +294,6 @@ export interface Menu {
 }
 
 /** "Obrigatório · escolha 1", "Opcional · até 3" */
-/** Texto do botão quando falta uma escolha: "Escolha: Borda" ou o nome do grupo, se já for um pedido ("Escolha seu sabor"). */
-export function chooseLabel(groupName: string) {
-  return /^(escolh|selecion|monte|defina)/i.test(groupName.trim()) ? groupName.trim() : `Escolha: ${groupName.trim()}`;
-}
-
 export function describeGroupRule(g: Pick<OptionGroup, 'minSelect' | 'maxSelect'>) {
   if (g.minSelect === 0) return g.maxSelect === 1 ? 'Opcional · até 1' : `Opcional · até ${g.maxSelect}`;
   if (g.minSelect === g.maxSelect) return `Obrigatório · escolha ${g.minSelect}`;

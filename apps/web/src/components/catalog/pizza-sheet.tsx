@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Check } from '@/components/icons';
-import { chooseLabel, describeGroupRule, formatBRL } from '@/lib/api';
+import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { sizedLabels } from '@/lib/sized';
 import { Stepper } from './product-sheet';
@@ -339,10 +339,10 @@ export function PizzaSheet({
           <button
             onClick={add}
             disabled={!canOrder}
-            className="flex flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
+            className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
           >
             <span className="min-w-0 truncate text-left">
-              {!canOrder ? 'Loja fechada' : !flavors.length ? `Escolha: ${max > 1 ? L.many : L.one}` : missingGroups.length ? chooseLabel(missingGroups[0].name) : 'Adicionar'}
+              {!canOrder ? 'Loja fechada' : !flavors.length ? `Escolha: ${max > 1 ? L.many : L.one}` : missingGroups.length ? 'Continuar' : 'Adicionar'}
             </span>
             <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>
           </button>

@@ -1,8 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Check, ChevronLeft } from 'lucide-react';
 import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { lineTotal, savedCustomer, type useCart } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, weightLabel } from '@/lib/weight';
@@ -95,6 +95,10 @@ export function CartSheet({
   const [changeFor, setChangeFor] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  /** trava o toque duplo no Fazer pedido (a tela só atualiza depois) */
+  const busy = useRef(false);
+  /** pedido gravado: mostra a confirmação enquanto a página de acompanhamento abre */
+  const [sentUrl, setSentUrl] = useState('');
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [couponError, setCouponError] = useState('');
   /** GPS do cliente ("estou no endereço de entrega"): só neste pedido, não fica salvo */
@@ -177,12 +181,14 @@ export function CartSheet({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy.current || sentUrl || !cart.lines.length) return;
     setError('');
     if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
     const changeForCents = payment === 'cash' && needsChange ? parseBRL(changeFor) : undefined;
     if (changeForCents !== undefined && changeForCents <= total) return setError('O troco precisa ser para um valor maior que o total');
     if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
 
+    busy.current = true;
     setSending(true);
     try {
       const body = {
@@ -257,17 +263,22 @@ export function CartSheet({
         summary: summarize(cart.lines.map((l) => ({ quantity: l.quantity, soldByWeight: l.soldByWeight, name: l.flavorNames?.length ? `${l.name} (${l.flavorNames.join(', ')})` : l.name }))),
         lines: cart.lines,
       });
+      const url = `${base}/pedido/${data.id}?novo=1`;
+      setSentUrl(url);
       cart.clear();
-      router.push(`${base}/pedido/${data.id}?novo=1`);
+      router.push(url);
     } catch {
       setError('Sem conexão. Verifique sua internet e tente de novo.');
     } finally {
+      busy.current = false;
       setSending(false);
     }
   }
 
-  const stepIndex = STEPS.findIndex(([id]) => id === step);
-  const back = () => (step === 'cart' ? onClose() : go(step === 'dados' ? 'cart' : step === 'entrega' ? 'dados' : 'entrega'));
+  // sacola esvaziada no meio do caminho (ex.: em outra aba): volta para a sacola, sem deixar enviar pedido vazio
+  const view: Step = cart.lines.length ? step : 'cart';
+  const stepIndex = STEPS.findIndex(([id]) => id === view);
+  const back = () => (view === 'cart' ? onClose() : go(view === 'dados' ? 'cart' : view === 'entrega' ? 'dados' : 'entrega'));
   const btn = 'w-full rounded-xl bg-brand py-3 font-medium text-brand-contrast disabled:opacity-50';
 
   /** Passo 2 → 3: confere o que o formulário não consegue (bairro, horário) */
@@ -278,16 +289,33 @@ export function CartSheet({
     go('pagamento');
   }
 
+  if (sentUrl) {
+    return (
+      <Sheet onClose={() => router.push(sentUrl)} label="Pedido enviado">
+        <div className="flex flex-col items-center gap-3 px-5 py-12 text-center" role="status">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <Check aria-hidden className="h-7 w-7" />
+          </span>
+          <h2 className="text-lg font-semibold">Pedido enviado!</h2>
+          <p className="text-sm text-zinc-600">Abrindo o acompanhamento…</p>
+          <a href={sentUrl} className="text-sm font-medium text-brand underline">
+            Acompanhar pedido
+          </a>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet onClose={onClose} label="Sacola">
       {/* fixo no topo: voltar (ao cardápio na sacola, ao passo anterior depois) */}
       <header className="sticky top-0 z-[5] border-b border-zinc-100 bg-white px-5 pb-3 pt-3 pr-14">
         <button type="button" onClick={back} className="mb-1 flex items-center gap-1 text-sm font-medium text-zinc-600">
           <ChevronLeft aria-hidden className="h-4 w-4" />
-          {step === 'cart' ? 'Voltar ao cardápio' : 'Voltar'}
+          {view === 'cart' ? 'Voltar ao cardápio' : 'Voltar'}
         </button>
-        <h2 className="text-lg font-semibold">{step === 'cart' ? 'Sua sacola' : STEPS[stepIndex][1]}</h2>
-        {step === 'cart' ? (
+        <h2 className="text-lg font-semibold">{view === 'cart' ? 'Sua sacola' : STEPS[stepIndex][1]}</h2>
+        {view === 'cart' ? (
           <p className="text-sm text-zinc-500">{store.name}</p>
         ) : (
           <div className="mt-2 flex items-center gap-2" aria-label={`Passo ${stepIndex + 1} de ${STEPS.length}`}>
@@ -301,7 +329,7 @@ export function CartSheet({
         )}
       </header>
 
-      {step === 'cart' && (
+      {view === 'cart' && (
         <>
           <ul className="divide-y divide-zinc-100">
             {cart.lines.map((l) => (
@@ -347,7 +375,7 @@ export function CartSheet({
       )}
 
       {/* 1. seus dados: o celular primeiro, que traz o resto */}
-      {step === 'dados' && (
+      {view === 'dados' && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -395,7 +423,7 @@ export function CartSheet({
       )}
 
       {/* 2. como e onde receber */}
-      {step === 'entrega' && (
+      {view === 'entrega' && (
         <form onSubmit={toPayment} className="flex flex-col">
           <div className="flex flex-col gap-5 px-5 py-4">
             {modes.length > 1 && (
@@ -487,7 +515,7 @@ export function CartSheet({
       )}
 
       {/* 3. pagamento: fidelidade, cupom, forma de pagamento e o resumo */}
-      {step === 'pagamento' && (
+      {view === 'pagamento' && (
         <form onSubmit={submit} className="flex flex-col">
           <div className="flex flex-col gap-5 px-5 py-4">
             {loyaltyStatus && (

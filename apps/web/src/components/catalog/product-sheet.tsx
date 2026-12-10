@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { chooseLabel, describeGroupRule, formatBRL } from '@/lib/api';
+import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, kgPriceCents, weightLabel } from '@/lib/weight';
 import type { PublicOptionGroup, PublicProduct } from '@/lib/catalog';
@@ -63,7 +63,7 @@ export function ProductSheet({
   const total = byWeight ? base * quantity + extras : unit * quantity;
 
   function add() {
-    // falta escolha obrigatória: o botão leva até ela (o texto do botão já diz qual é)
+    // falta escolha obrigatória: o botão ("Continuar") leva até ela
     if (missing.length) {
       document.getElementById(`grp-${missing[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
@@ -184,7 +184,7 @@ export function ProductSheet({
         <button
           onClick={add}
           disabled={!canOrder || (!product.isAvailable && !allowUnavailable)}
-          className="flex flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
+          className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
         >
           <span className="min-w-0 truncate text-left">
             {!product.isAvailable && !allowUnavailable
@@ -192,7 +192,7 @@ export function ProductSheet({
               : !canOrder
                 ? 'Loja fechada'
                 : missing.length
-                  ? chooseLabel(missing[0].name)
+                  ? 'Continuar'
                   : product.isAvailable
                     ? 'Adicionar'
                     : 'Adicionar (esgotado)'}
@@ -221,7 +221,7 @@ export function Stepper({
   display?: (v: number) => string;
 }) {
   return (
-    <div className="flex items-center rounded-lg border border-zinc-200" role="group" aria-label={label}>
+    <div className="flex shrink-0 items-center rounded-lg border border-zinc-200" role="group" aria-label={label}>
       <button
         type="button"
         aria-label="Diminuir"

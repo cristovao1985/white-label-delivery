@@ -407,6 +407,16 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Imprimir o QR Code do cardápio (placa 10 × 15 cm)',
+        steps: [
+          'Em **Divulgar → QR Code para imprimir**, toque em **Criar placa**. Ela já vem com o seu logo, as suas cores e o QR Code do cardápio.',
+          'Mude a chamada e o fundo se quiser (o **branco** gasta menos tinta). Com mais de uma loja, escolha a loja.',
+          '**Imprimir 3 em A4** para a impressora comum (é só recortar), **Imprimir 1** para papel 10 × 15 ou **Baixar imagem** para mandar à gráfica.',
+          'Na janela de impressão, use **escala 100%**, e teste o QR Code com o celular antes de imprimir várias.',
+        ],
+        tip: 'O pedido feito pela placa chega como **Catálogo · Panfleto / QR**: dá para ver em Relatórios quanto ela vende.',
+      },
+      {
         title: 'Saber de qual rede vêm os pedidos',
         items: [
           'Em **Divulgar → Links do cardápio por rede**, copie o link de cada lugar: Instagram (bio, posts e Stories), Facebook, WhatsApp, Google, TikTok e panfleto/QR.',
@@ -552,7 +562,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Como o cliente pede',
         steps: [
           'Abre o seu link. No topo vê a capa, se a loja está aberta, o tempo de entrega e o horário de hoje. Busca o produto ou toca na categoria.',
-          'Escolhe os produtos e os complementos (o botão mostra qual escolha obrigatória falta) e vai para a sacola. Lá aparecem o **Peça também**, com os mais vendidos da loja, e o cupom.',
+          'Escolhe os produtos e os complementos (o botão **Continuar** leva até a escolha obrigatória que falta) e vai para a sacola. Lá aparecem o **Peça também**, com os mais vendidos da loja, e o cupom.',
           'Finaliza em **3 passos**: **Seus dados** (o telefone vem primeiro e já puxa o nome e o último bairro de quem já pediu), **Entrega** e **Pagamento**.',
           'Na entrega, pode tocar em **Estou no endereço de entrega**: o celular manda a localização exata, e o pedido aparece com **Localização enviada pelo cliente**. A rota e o QR do entregador vão direto ao ponto.',
           'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga com Pix, dinheiro (com troco) ou cartão na entrega.',
