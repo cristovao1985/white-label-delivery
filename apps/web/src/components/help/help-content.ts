@@ -174,7 +174,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Depois que a 99 ligar a sua loja ao nosso aplicativo, toque em **Salvar** no quadro da 99Food. O sistema confere com a 99 e mostra o nome da loja de lá.',
           'Os pedidos da 99 entram sozinhos no quadro, com o ícone da 99, o **número do pedido de lá** e o **ID da 99** (o número longo), também na comanda. Pago no app entra como pago; o que falta cobrar na entrega aparece na observação.',
-          'Cada etapa que você avança é avisada à 99: **Fazendo** = aceito, **Entrega** = pronto, **Concluído** = entregue (entrega da loja) ou retirado, e **Cancelado** = cancelamento com o motivo. Na entrega feita pela 99, ela mesma conclui o pedido.',
+          'Cada etapa que você avança é avisada à 99: **Fazendo** = aceito, **Entrega** = pronto (e, na entrega da loja, saiu para entrega), **Concluído** = entregue (entrega da loja) ou retirado, e **Cancelado** = cancelamento com o motivo. Na entrega feita pela 99, ela mesma conclui o pedido.',
+          '**Entrega da loja**: quando o pedido sai, a 99 recebe o nome, o telefone e o veículo do entregador da rota, e o cliente acompanha no app da 99. Sem entregador escolhido, vão o nome e o telefone da loja.',
+          '**Trazer o cardápio da 99**: com a integração ligada, em **Cardápio → Importar / exportar planilha**, toque em **Trazer cardápio da 99Food**. Vêm categorias, produtos, preços, promoções, complementos e fotos; você confere antes de gravar e nada é apagado.',
           '**Aceite em 5 minutos**: a 99 cancela o pedido que não é aceito nesse prazo. Ligue **Aceitar automaticamente** para ele já entrar em Fazendo.',
           'Entrega da 99: o detalhe do pedido mostra o **código para o entregador**. Retirada: o **código que o cliente mostra**. O telefone do cliente vem como número da 99 com ramal.',
           'Se o cliente pedir para cancelar, o pedido mostra **Aceitar e cancelar** ou **Recusar**. Sem resposta em 5 minutos, a 99 recusa o cancelamento.',

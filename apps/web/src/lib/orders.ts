@@ -135,6 +135,7 @@ export interface OrderDetail extends BoardOrder {
     phoneLocator: string | null;
     confirmedAt: string | null;
     readyAt: string | null;
+    dispatchedAt?: string | null;
     deliveredAt: string | null;
     cancelledAt: string | null;
     cancelApplyId: string | null;

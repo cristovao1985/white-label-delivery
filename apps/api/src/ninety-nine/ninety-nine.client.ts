@@ -171,6 +171,49 @@ export interface NnOrder {
   promotions?: { promo_type?: number; promo_discount?: number; shop_subside_price?: number }[];
 }
 
+/** Cardápio da loja na 99 (GET /v3/item/item/list). Preços em centavos. */
+export interface NnMenu {
+  menus?: { app_menu_id: string; menu_name: string; app_category_ids?: string[] }[];
+  categories?: { app_category_id: string; category_name: string; app_item_ids?: string[]; priority?: number }[];
+  items?: {
+    app_item_id: string;
+    item_name: string;
+    short_desc?: string | null;
+    head_img?: string | null;
+    price?: number;
+    activity_price?: number;
+    priority?: number;
+    /** 1 disponível, 2 indisponível */
+    status?: number;
+    is_sold_separately?: boolean;
+    app_modifier_group_ids?: string[];
+    app_external_id?: string;
+  }[];
+  modifier_groups?: {
+    app_modifier_group_id: string;
+    modifier_group_name: string;
+    /** 1 obrigatório, 2 opcional */
+    is_required?: number;
+    quantity_min_permitted?: number;
+    quantity_max_permitted?: number;
+    buy_mode?: number;
+    app_mg_items?: { app_item_id: string; price?: number }[];
+  }[];
+}
+
+/** Entregador da loja, para o aviso de saída para entrega. */
+export interface NnCourier {
+  name: string;
+  /** só os números, com DDD e sem o 55 */
+  phone: string;
+  vehicle?: 'bicycle' | 'car' | 'motorcycle' | 'on_foot' | null;
+  plate?: string | null;
+  pickupAt: Date;
+  deliveryAt: Date;
+}
+
+const VEHICLE = { on_foot: 100, motorcycle: 102, bicycle: 103, car: 104 } as const;
+
 export interface NnShop {
   shop_id?: string;
   app_shop_id?: string;
@@ -257,6 +300,30 @@ export const NinetyNineClient = {
   /** Entrega da loja: entregue ao cliente. */
   delivered(token: string, orderId: string) {
     return call('POST', '/v1/order/order/delivered', { auth_token: token, order_id: orderId }, ['order_id']);
+  },
+
+  /** Entrega da loja: saiu para entrega, com o entregador (o cliente acompanha no app da 99). */
+  selfDispatch(token: string, orderId: string, c: NnCourier) {
+    const name = c.name.trim().replace(/\s+/g, ' ');
+    const [first, ...rest] = name.split(' ');
+    const vehicle = c.vehicle ? { vehicle_type: VEHICLE[c.vehicle], ...(c.plate ? { vehicle_number: c.plate } : {}) } : null;
+    return call(
+      'POST',
+      '/v1/order/selfdelivery/dispatch',
+      {
+        auth_token: token,
+        order_id: orderId,
+        courier_info: { courier_name: name, courier_first_name: first, courier_last_name: rest.join(' ') || first, courier_phone_code: '+55', courier_phone: c.phone },
+        ...(vehicle ? { vehicle } : {}),
+        limit_time: { pickup_time: Math.floor(c.pickupAt.getTime() / 1000), delivery_time: Math.floor(c.deliveryAt.getTime() / 1000) },
+      },
+      ['order_id'],
+    );
+  },
+
+  /** Cardápio da loja na 99. */
+  menu(token: string) {
+    return call<NnMenu>('GET', '/v3/item/item/list', { auth_token: token });
   },
 
   /** Retirada: o cliente buscou o pedido. */

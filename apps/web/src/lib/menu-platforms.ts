@@ -541,6 +541,75 @@ export function fromIfoodCatalog(categories: any[]): PlatformImport {
  * complementos: escolhaMin/escolhaMax e opções). Preço antigo maior que o atual vira promoção;
  * EM_FALTA entra esgotado; OCULTO entra esgotado com aviso; a foto padrão da Quero é ignorada.
  */
+/** Cardápio da 99Food (GET /v3/item/item/list): preços em centavos, complementos ligados por id. */
+export function fromNinetyNineMenu(data: { categories?: any[]; items?: any[]; modifier_groups?: any[] }): PlatformImport {
+  const notes: string[] = [];
+  const int = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : null);
+  const items = new Map<string, any>();
+  for (const it of data.items ?? []) if (it?.app_item_id != null) items.set(String(it.app_item_id), it);
+  const groups = new Map<string, ImportGroup>();
+  const usedNames = new Set<string>();
+  let nested = 0;
+  for (const g of data.modifier_groups ?? []) {
+    const options = (g?.app_mg_items ?? [])
+      .map((x: any) => {
+        const it = items.get(String(x?.app_item_id));
+        if (!it) return null;
+        if (it.app_modifier_group_ids?.length) nested++;
+        return { name: tidy(it.item_name, 120), priceCents: int(x?.price) ?? int(it.price) ?? 0, isAvailable: Number(it.status ?? 1) !== 2 };
+      })
+      .filter((o: any) => o?.name);
+    if (!options.length) continue;
+    const label = tidy(g.modifier_group_name, 80) || 'Complementos';
+    let name = label;
+    for (let i = 2; usedNames.has(name.toLowerCase()); i++) name = `${label} ${i}`;
+    usedNames.add(name.toLowerCase());
+    const max = Math.max(1, int(g.quantity_max_permitted) ?? 1);
+    const min = Math.min(max, Number(g.is_required) === 1 ? Math.max(1, int(g.quantity_min_permitted) ?? 1) : (int(g.quantity_min_permitted) ?? 0));
+    groups.set(String(g.app_modifier_group_id), { name, minSelect: min, maxSelect: max, options });
+  }
+  const rows: SheetRow[] = [];
+  const seen = new Set<string>();
+  let line = 1;
+  let hidden = 0;
+  let timed = 0;
+  const push = (it: any, category: string) => {
+    const name = tidy(it?.item_name, 120);
+    const price = int(it?.price);
+    if (!name || price == null || it.is_sold_separately === false) return;
+    seen.add(String(it.app_item_id));
+    const promo = int(it.activity_price);
+    const available = Number(it.status ?? 1) !== 2;
+    if (!available) hidden++;
+    if (it.sold_info_intl?.length) timed++;
+    const optionGroups = (it.app_modifier_group_ids ?? []).map((id: unknown) => groups.get(String(id))?.name).filter(Boolean) as string[];
+    rows.push({
+      line: ++line,
+      category,
+      name,
+      description: text(it.short_desc, 1000),
+      priceCents: price,
+      promoPriceCents: promo != null && promo > 0 && promo < price ? promo : null,
+      sku: text(it.app_external_id, 60) || undefined,
+      imageUrl: httpsUrl(it.head_img),
+      isAvailable: available,
+      ...(optionGroups.length ? { optionGroups } : {}),
+    });
+  };
+  const cats = [...(data.categories ?? [])].sort((a: any, b: any) => (Number(a?.priority) || 0) - (Number(b?.priority) || 0));
+  for (const c of cats) {
+    const category = tidy(c?.category_name, 80) || 'Outros';
+    for (const id of c?.app_item_ids ?? []) {
+      const it = items.get(String(id));
+      if (it && !seen.has(String(id))) push(it, category);
+    }
+  }
+  if (hidden) notes.push(`${hidden} produto(s) estavam indisponíveis na 99 e entram como esgotados.`);
+  if (timed) notes.push(`${timed} produto(s) têm horário de venda na 99. Aqui eles entram à venda o dia todo: ajuste no Cardápio se precisar.`);
+  if (nested) notes.push('Alguns complementos da 99 têm complementos dentro deles. Aqui entra só o primeiro nível: confira esses produtos no Cardápio.');
+  return { platform: '99Food', rows: dedupe(rows, notes), groups: [...groups.values()], categoryGroups: [], neighborhoods: [], notes };
+}
+
 export function fromQueroCatalog(data: { categories: any[]; products: any[] }): PlatformImport {
   const notes: string[] = [];
   const cats = new Map<string, { name: string; order: number }>();

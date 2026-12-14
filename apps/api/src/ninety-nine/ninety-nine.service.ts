@@ -6,7 +6,7 @@ import { DatabaseService, Trx } from '../db/database.service';
 import type { PaymentMethod } from '../db/types';
 import { assertIntegrationEnabled, integrationEnabled } from '../common/integration-access';
 import { syncDeliveryOnStatus } from '../deliveries/delivery-sync';
-import {
+import { type NnCourier,
   NinetyNineClient,
   NinetyNineError,
   TOKEN_EXPIRED,
@@ -527,6 +527,7 @@ export class NinetyNineService implements OnModuleInit, OnModuleDestroy {
         'o.readyAt',
         'o.deliveredAt',
         'o.cancelledAt',
+        'o.dispatchedAt',
         'o.syncAttempts',
         'i.isActive',
         'i.autoAccept',
@@ -554,6 +555,7 @@ export class NinetyNineService implements OnModuleInit, OnModuleDestroy {
     readyAt: Date | null;
     deliveredAt: Date | null;
     cancelledAt: Date | null;
+    dispatchedAt: Date | null;
     syncAttempts: number;
     autoAccept: boolean;
   }) {
@@ -564,7 +566,7 @@ export class NinetyNineService implements OnModuleInit, OnModuleDestroy {
     const id = row.nnOrderId;
     const pickup = order.type === 'pickup' || row.fulfillmentMode === 1;
     const selfDelivery = !pickup && row.deliveryType === 2;
-    const done = (col: 'confirmedAt' | 'readyAt' | 'deliveredAt' | 'cancelledAt') =>
+    const done = (col: 'confirmedAt' | 'readyAt' | 'dispatchedAt' | 'deliveredAt' | 'cancelledAt') =>
       this.db().updateTable('ninetyNineOrders').set({ [col]: new Date() }).where('orderId', '=', row.orderId).execute();
     try {
       await this.withToken(row.integrationId, async (t) => {
@@ -584,6 +586,11 @@ export class NinetyNineService implements OnModuleInit, OnModuleDestroy {
         if (step >= 2 && !row.readyAt) {
           await NinetyNineClient.ready(t, id);
           await done('readyAt');
+        }
+        // entrega da loja: saiu para entrega, com o entregador
+        if (step >= 2 && selfDelivery && !row.dispatchedAt) {
+          await NinetyNineClient.selfDispatch(t, id, await this.courierFor(row.tenantId, row.orderId));
+          await done('dispatchedAt');
         }
         // concluído: retirada e entrega da loja são avisadas; a entrega da 99 a própria 99 encerra
         if (step >= 3 && !row.deliveredAt && (pickup || selfDelivery)) {
@@ -605,7 +612,57 @@ export class NinetyNineService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Entregador do pedido (ou a própria loja, quando ninguém foi escolhido) para o aviso à 99. */
+  private async courierFor(tenantId: string, orderId: string): Promise<NnCourier> {
+    const { o, c } = await this.database.withTenant({ tenantId }, async (trx) => ({
+      o: await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .select(['s.name as storeName', 's.phone as storePhone', 's.deliveryTimeMax', 'o.estimatedDeliveryAt'])
+        .where('o.id', '=', orderId)
+        .executeTakeFirstOrThrow(),
+      // entregador da rota mais recente do pedido
+      c: await trx
+        .selectFrom('deliveryOrders as x')
+        .innerJoin('deliveries as d', 'd.id', 'x.deliveryId')
+        .innerJoin('couriers as c', 'c.id', 'd.courierId')
+        .select(['c.name', 'c.phone', 'c.vehicle', 'c.vehiclePlate'])
+        .where('x.orderId', '=', orderId)
+        .orderBy('d.createdAt', 'desc')
+        .executeTakeFirst(),
+    }));
+    const digits = (p: string | null) => {
+      const d = (p ?? '').replace(/\D/g, '');
+      return d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
+    };
+    const phone = digits(c?.phone ?? null) || digits(o.storePhone);
+    if (!phone) throw new Error('Cadastre o telefone da loja (ou escolha o entregador do pedido) para avisar a 99 da saída para entrega.');
+    const now = new Date();
+    const eta = o.estimatedDeliveryAt && o.estimatedDeliveryAt > now ? o.estimatedDeliveryAt : new Date(now.getTime() + Math.max(10, o.deliveryTimeMax || 40) * 60_000);
+    return {
+      name: clip(c?.name, 80) ?? clip(o.storeName, 80) ?? 'Entregador',
+      phone,
+      vehicle: c ? c.vehicle : null,
+      plate: c ? clip(c.vehiclePlate, 15) : null,
+      pickupAt: now,
+      deliveryAt: eta,
+    };
+  }
+
   // ------------------------------------------------------------------ painel
+
+  /** Cardápio da loja na 99, como vem de lá (a tela converte e confere antes de gravar). */
+  async getMenu(user: AuthUser, storeId: string) {
+    await this.assertStore(user, storeId);
+    await assertIntegrationEnabled(this.db(), storeId, 'ninetyNine');
+    const i = await this.db().selectFrom('ninetyNineIntegrations').select('id').where('storeId', '=', storeId).where('tenantId', '=', user.tenantId).executeTakeFirst();
+    if (!i) throw new BadRequestException('Ligue a integração com a 99Food desta loja em Lojas > Integrações.');
+    try {
+      return await this.withToken(i.id, (t) => NinetyNineClient.menu(t));
+    } catch (e) {
+      throw new BadRequestException(`Não foi possível ler o cardápio na 99Food (${errText(e)}).`);
+    }
+  }
 
   private async assertStore(user: AuthUser, storeId: string) {
     const s = await this.database.withTenant(user, (trx) => trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst());

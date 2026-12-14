@@ -563,7 +563,7 @@ function NinetyNineSyncLine({ orderId, sync, cancelled }: { orderId: string; syn
   const [answer, setAnswer] = useState<string | null>(sync.cancelApplyAnswered);
   const [answering, setAnswering] = useState(false);
   const [error, setError] = useState('');
-  const steps = [sync.confirmedAt && 'aceito', sync.readyAt && 'pronto', sync.deliveredAt && 'entregue', sync.cancelledAt && 'cancelado'].filter(Boolean);
+  const steps = [sync.confirmedAt && 'aceito', sync.readyAt && 'pronto', sync.dispatchedAt && 'saiu para entrega', sync.deliveredAt && 'entregue', sync.cancelledAt && 'cancelado'].filter(Boolean);
   const failed = !!sync.lastError && !sent;
   const applyOpen = !!sync.cancelApplyId && !answer && !cancelled && (!sync.cancelApplyUntil || new Date(sync.cancelApplyUntil).getTime() > Date.now());
   const byApp = sync.deliveryType === 1 && sync.fulfillmentMode !== 1;

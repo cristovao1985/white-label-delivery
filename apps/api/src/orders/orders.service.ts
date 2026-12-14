@@ -206,6 +206,7 @@ export class OrdersService {
           'phoneLocator',
           'confirmedAt',
           'readyAt',
+          'dispatchedAt',
           'deliveredAt',
           'cancelledAt',
           'cancelApplyId',

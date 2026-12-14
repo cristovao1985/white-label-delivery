@@ -409,6 +409,7 @@ export interface NinetyNineOrders {
   createdAt: Generated<Timestamp>;
   deliveredAt: Timestamp | null;
   deliveryType: number | null;
+  dispatchedAt: Timestamp | null;
   fulfillmentMode: number | null;
   handoverCode: string | null;
   integrationId: string;

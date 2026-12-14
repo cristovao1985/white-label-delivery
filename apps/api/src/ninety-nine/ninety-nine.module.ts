@@ -47,6 +47,12 @@ export class NinetyNineController {
     return this.ninetyNine.saveConfig(user, storeId, dto);
   }
 
+  @Get('stores/:storeId/integrations/99food/menu')
+  @Roles('owner', 'manager')
+  menu(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string) {
+    return this.ninetyNine.getMenu(user, storeId);
+  }
+
   @Post('orders/:id/99food-sync')
   @Roles('owner', 'manager', 'attendant')
   @HttpCode(200)
