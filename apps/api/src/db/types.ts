@@ -368,6 +368,65 @@ export interface LoyaltyPrograms {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface NinetyNineEvents {
+  appShopId: string | null;
+  bodyHash: string;
+  createdAt: Generated<Timestamp>;
+  error: string | null;
+  id: Generated<Int8>;
+  nnOrderId: string | null;
+  payload: Json | null;
+  type: string | null;
+}
+
+export interface NinetyNineIntegrations {
+  appShopId: string;
+  authToken: string | null;
+  autoAccept: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  lastError: string | null;
+  lastErrorAt: Timestamp | null;
+  lastEventAt: Timestamp | null;
+  lastOkAt: Timestamp | null;
+  shopId: string | null;
+  shopName: string | null;
+  storeId: string;
+  tenantId: string;
+  tokenExpiresAt: Timestamp | null;
+  tokenRefreshAt: Timestamp | null;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface NinetyNineOrders {
+  cancelApplyAnswered: string | null;
+  cancelApplyId: string | null;
+  cancelApplyReason: string | null;
+  cancelApplyUntil: Timestamp | null;
+  cancelledAt: Timestamp | null;
+  confirmedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  deliveredAt: Timestamp | null;
+  deliveryType: number | null;
+  fulfillmentMode: number | null;
+  handoverCode: string | null;
+  integrationId: string;
+  lastError: string | null;
+  nextSyncAt: Timestamp | null;
+  nnOrderId: string;
+  orderId: string;
+  orderIndex: number | null;
+  phoneLocator: string | null;
+  raw: Json | null;
+  readyAt: Timestamp | null;
+  syncAttempts: Generated<number>;
+  syncPending: Generated<boolean>;
+  takeawayCode: string | null;
+  tenantId: string;
+  virtualPhone: string | null;
+}
+
 export interface OptionGroups {
   id: Generated<string>;
   maxSelect: Generated<number>;
@@ -649,6 +708,15 @@ export interface SignupRequests {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface StoreIntegrationAccess {
+  ifood: Generated<boolean>;
+  ninetyNine: Generated<boolean>;
+  quero: Generated<boolean>;
+  storeId: string;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface StoreIntegrations {
   autoAccept: Generated<boolean>;
   channel: OrderChannel;
@@ -674,14 +742,6 @@ export interface StoreOrderCounters {
   businessDate: Timestamp | null;
   lastNumber: Generated<number>;
   storeId: string;
-}
-
-export interface StoreIntegrationAccess {
-  ifood: Generated<boolean>;
-  quero: Generated<boolean>;
-  storeId: string;
-  tenantId: string;
-  updatedAt: Generated<Timestamp>;
 }
 
 export interface Stores {
@@ -840,6 +900,9 @@ export interface DB {
   ifoodOrders: IfoodOrders;
   integrationEvents: IntegrationEvents;
   loyaltyPrograms: LoyaltyPrograms;
+  ninetyNineEvents: NinetyNineEvents;
+  ninetyNineIntegrations: NinetyNineIntegrations;
+  ninetyNineOrders: NinetyNineOrders;
   optionGroups: OptionGroups;
   options: Options;
   optionSizePrices: OptionSizePrices;
@@ -861,10 +924,10 @@ export interface DB {
   queroOrders: QueroOrders;
   schemaMigrations: SchemaMigrations;
   signupRequests: SignupRequests;
+  storeIntegrationAccess: StoreIntegrationAccess;
   storeIntegrations: StoreIntegrations;
   storeOpeningHours: StoreOpeningHours;
   storeOrderCounters: StoreOrderCounters;
-  storeIntegrationAccess: StoreIntegrationAccess;
   stores: Stores;
   storeSpecialHours: StoreSpecialHours;
   tenantBranding: TenantBranding;

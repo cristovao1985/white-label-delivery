@@ -139,17 +139,18 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'integracoes',
     icon: Plug,
-    title: 'Integrações (iFood e Quero Delivery)',
+    title: 'Integrações (iFood, 99Food e Quero Delivery)',
     where: 'Menu → Lojas → (sua loja) → Integrações',
     href: '/painel',
-    intro: 'Receba os pedidos do iFood e da Quero Delivery direto no quadro e avise cada etapa para a plataforma, sem digitar nada duas vezes. As integrações são contratadas à parte, loja por loja; depois de liberadas, só o dono e o gerente mexem nelas.',
+    intro: 'Receba os pedidos do iFood, da 99Food e da Quero Delivery direto no quadro e avise cada etapa para a plataforma, sem digitar nada duas vezes. As integrações são contratadas à parte, loja por loja; depois de liberadas, só o dono e o gerente mexem nelas.',
     topics: [
       {
         title: 'Antes de começar: pedir o acesso a cada plataforma',
         steps: [
-          '**Contrate com o nosso suporte**: cada integração (iFood, Quero) é liberada à parte, em cada loja. Enquanto não estiver liberada, o quadro dela em **Integrações** mostra um cadeado.',
+          '**Contrate com o nosso suporte**: cada integração (iFood, 99Food, Quero) é liberada à parte, em cada loja. Enquanto não estiver liberada, o quadro dela em **Integrações** mostra um cadeado.',
           '**Quero Delivery**: fale com o seu contato na Quero (gerente da conta ou suporte) e peça a **integração com o seu sistema de pedidos**. A equipe de integração da Quero envia o **placeId** e o **token** da sua loja. Peça os dados de **produção**: os de teste (homologação) não recebem pedidos de verdade.',
           '**iFood**: não é preciso pedir senha nem chave. Entre no **Portal do Parceiro do iFood** com a conta da loja, **autorize o nosso aplicativo** e copie o **ID da loja** (o código longo, com traços, do perfil da loja).',
+          '**99Food**: em **Integrações**, copie o **código da loja para a 99Food** e passe para o seu contato na 99 (ou use o link de autorização que o nosso suporte enviar). A 99 liga a sua loja de lá ao nosso aplicativo com esse código.',
           'Com os dados em mãos, vá em **Lojas → (sua loja) → Integrações**, preencha o quadro da plataforma e toque em **Salvar**. O sistema confere com a plataforma antes de ligar e avisa se algo estiver errado.',
         ],
         tip: 'Tem mais de uma loja? Cada uma é liberada à parte e tem o seu placeId e token na Quero e o seu ID no iFood: repita o passo a passo em cada loja. Se o nosso aplicativo não aparecer no Portal do Parceiro do iFood, fale com o nosso suporte.',
@@ -166,6 +167,18 @@ export const HELP_SECTIONS: HelpSection[] = [
           'O iFood não mostra o telefone do cliente: no detalhe do pedido aparecem o **0800 do iFood com o código** para ligar e o **código de retirada**.',
           'Se o cliente pedir para cancelar, o pedido mostra o aviso com **Aceitar e cancelar** ou **Recusar**. Sem resposta no prazo, o iFood decide.',
           'Se o iFood estiver fora do ar, o aviso é reenviado sozinho. Se falhar, o detalhe do pedido mostra o motivo e o botão **Tentar de novo**.',
+        ],
+      },
+      {
+        title: 'Integração com a 99Food',
+        items: [
+          'Depois que a 99 ligar a sua loja ao nosso aplicativo, toque em **Salvar** no quadro da 99Food. O sistema confere com a 99 e mostra o nome da loja de lá.',
+          'Os pedidos da 99 entram sozinhos no quadro, com o ícone da 99, o **número do pedido de lá** e o **ID da 99** (o número longo), também na comanda. Pago no app entra como pago; o que falta cobrar na entrega aparece na observação.',
+          'Cada etapa que você avança é avisada à 99: **Fazendo** = aceito, **Entrega** = pronto, **Concluído** = entregue (entrega da loja) ou retirado, e **Cancelado** = cancelamento com o motivo. Na entrega feita pela 99, ela mesma conclui o pedido.',
+          '**Aceite em 5 minutos**: a 99 cancela o pedido que não é aceito nesse prazo. Ligue **Aceitar automaticamente** para ele já entrar em Fazendo.',
+          'Entrega da 99: o detalhe do pedido mostra o **código para o entregador**. Retirada: o **código que o cliente mostra**. O telefone do cliente vem como número da 99 com ramal.',
+          'Se o cliente pedir para cancelar, o pedido mostra **Aceitar e cancelar** ou **Recusar**. Sem resposta em 5 minutos, a 99 recusa o cancelamento.',
+          'Se a 99 estiver fora do ar, o aviso é reenviado sozinho. Se falhar, o detalhe do pedido mostra o motivo e o botão **Tentar de novo**.',
         ],
       },
       {

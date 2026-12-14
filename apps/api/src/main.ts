@@ -6,9 +6,11 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   // fotos em base64: a tabela de sabores inteira com fotos cabe aqui
   app.useBodyParser('json', { limit: '25mb' });
+  // avisos da 99Food: a assinatura é conferida sobre o corpo cru (req.rawBody)
+  app.useBodyParser('text', { type: 'text/*', limit: '2mb' });
   app.setGlobalPrefix('api');
   // Painel: só as origens configuradas. Catálogo público: qualquer origem
   // (cada cliente tem seu subdomínio ou domínio próprio). Sem cookies, então é seguro.

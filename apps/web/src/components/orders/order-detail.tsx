@@ -359,6 +359,7 @@ export function OrderDetailModal({
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
         {order.quero && <QueroSyncLine orderId={order.id} sync={order.quero} />}
         {order.ifood && <IfoodSyncLine orderId={order.id} sync={order.ifood} cancelled={order.status === 'cancelled'} />}
+        {order.ninetyNine && <NinetyNineSyncLine orderId={order.id} sync={order.ninetyNine} cancelled={order.status === 'cancelled'} />}
         <Alert>{error}</Alert>
 
         <details className="text-xs text-zinc-500">
@@ -551,6 +552,114 @@ function QueroSyncLine({ orderId, sync }: { orderId: string; sync: NonNullable<D
           Tentar de novo
         </button>
       )}
+    </div>
+  );
+}
+
+/** Pedido da 99Food: número e ID de lá, códigos, o que já foi avisado e o pedido de cancelamento do cliente. */
+function NinetyNineSyncLine({ orderId, sync, cancelled }: { orderId: string; sync: NonNullable<Detail['ninetyNine']>; cancelled: boolean }) {
+  const [retrying, setRetrying] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [answer, setAnswer] = useState<string | null>(sync.cancelApplyAnswered);
+  const [answering, setAnswering] = useState(false);
+  const [error, setError] = useState('');
+  const steps = [sync.confirmedAt && 'aceito', sync.readyAt && 'pronto', sync.deliveredAt && 'entregue', sync.cancelledAt && 'cancelado'].filter(Boolean);
+  const failed = !!sync.lastError && !sent;
+  const applyOpen = !!sync.cancelApplyId && !answer && !cancelled && (!sync.cancelApplyUntil || new Date(sync.cancelApplyUntil).getTime() > Date.now());
+  const byApp = sync.deliveryType === 1 && sync.fulfillmentMode !== 1;
+
+  async function reply(accept: boolean) {
+    setAnswering(true);
+    setError('');
+    try {
+      await api(`/orders/${orderId}/99food-cancel-apply`, {
+        method: 'POST',
+        json: { accept },
+        notify: accept ? 'Cancelamento aceito. A 99 vai cancelar o pedido.' : 'Cancelamento recusado',
+      });
+      setAnswer(accept ? 'accepted' : 'rejected');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAnswering(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {applyOpen && (
+        <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900 ring-1 ring-red-200">
+          <p>
+            <strong>O cliente pediu para cancelar.</strong> {sync.cancelApplyReason}
+            {sync.cancelApplyUntil && (
+              <> Responda até {new Date(sync.cancelApplyUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}; sem resposta, a 99 recusa o cancelamento.</>
+            )}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button variant="danger" disabled={answering} onClick={() => reply(true)}>
+              Aceitar e cancelar
+            </Button>
+            <Button variant="ghost" disabled={answering} onClick={() => reply(false)}>
+              Recusar
+            </Button>
+          </div>
+          {error && <p className="mt-1 text-xs">{error}</p>}
+        </div>
+      )}
+      <div className={`rounded-xl px-3 py-2 text-xs ${failed ? 'bg-amber-50 text-amber-900' : 'bg-zinc-50 text-zinc-600'}`}>
+        <p>
+          <strong>99Food{sync.orderIndex != null ? ` nº ${sync.orderIndex}` : ''}</strong>
+          {byApp ? ' · entrega feita pela 99' : ''}
+          {' · '}
+          {failed
+            ? `não conseguimos avisar a 99: ${sync.lastError}`
+            : sync.syncPending || sent
+              ? 'avisando a 99…'
+              : steps.length
+                ? `99 avisada: ${steps.join(', ')}`
+                : 'aguardando aceite'}
+        </p>
+        <p className="mt-1">
+          ID na 99: <span className="font-mono">{sync.nnOrderId}</span>
+          {byApp && sync.handoverCode && (
+            <>
+              {' · '}Código para o entregador: <strong className="font-mono">{sync.handoverCode}</strong>
+            </>
+          )}
+          {sync.takeawayCode && sync.fulfillmentMode === 1 && (
+            <>
+              {' · '}Código de retirada: <strong className="font-mono">{sync.takeawayCode}</strong>
+            </>
+          )}
+        </p>
+        {sync.virtualPhone && (
+          <p className="mt-1">
+            Telefone do cliente pela 99: {sync.virtualPhone}
+            {sync.phoneLocator && (
+              <>
+                , ramal <strong className="font-mono">{sync.phoneLocator}</strong>
+              </>
+            )}
+          </p>
+        )}
+        {answer === 'rejected' && <p className="mt-1">Pedido de cancelamento do cliente recusado.</p>}
+        {failed && (
+          <button
+            className="mt-1 font-medium underline"
+            disabled={retrying}
+            onClick={async () => {
+              setRetrying(true);
+              await api(`/orders/${orderId}/99food-sync`, { method: 'POST', notify: 'Vamos avisar a 99 de novo' }).then(
+                () => setSent(true),
+                () => undefined,
+              );
+              setRetrying(false);
+            }}
+          >
+            Tentar de novo
+          </button>
+        )}
+      </div>
     </div>
   );
 }

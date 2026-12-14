@@ -469,7 +469,9 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
 
 /** Apps de delivery liberados em cada loja do cliente (contratados à parte, loja por loja). */
 function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
-  type Row = { id: string; name: string; slug: string; isActive: boolean; ifood: boolean; quero: boolean };
+  type Row = { id: string; name: string; slug: string; isActive: boolean; ifood: boolean; quero: boolean; ninetyNine: boolean };
+  type App = 'ifood' | 'quero' | 'ninetyNine';
+  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food' };
   const [stores, setStores] = useState<Row[] | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
@@ -484,15 +486,16 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
     };
   }, [tenant.id]);
 
-  async function set(s: Row, app: 'ifood' | 'quero', on: boolean) {
-    const label = app === 'ifood' ? 'iFood' : 'Quero Delivery';
-    if (!on && !confirm(`Bloquear o ${label} em ${s.name}? Os pedidos novos do ${label} deixam de entrar nesta loja.`)) return;
+  async function set(s: Row, app: App, on: boolean) {
+    const label = APP_LABEL[app];
+    const art = app === 'ninetyNine' ? 'a' : 'o';
+    if (!on && !confirm(`Bloquear ${art} ${label} em ${s.name}? Os pedidos novos d${art} ${label} deixam de entrar nesta loja.`)) return;
     setError('');
     setSaving(s.id);
     try {
-      const r = await platformApi<{ ifood: boolean; quero: boolean }>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
+      const r = await platformApi<{ ifood: boolean; quero: boolean; ninetyNine: boolean }>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
         method: 'PUT',
-        json: { ifood: app === 'ifood' ? on : s.ifood, quero: app === 'quero' ? on : s.quero },
+        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, [app]: on },
       });
       setStores((list) => list?.map((x) => (x.id === s.id ? { ...x, ...r } : x)) ?? null);
     } catch (e) {
@@ -506,7 +509,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
     <Modal title={`Integrações · ${tenant.name}`} onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
       <div className="flex flex-col gap-4 text-sm">
         <p className="text-zinc-600">
-          Libere o iFood e a Quero Delivery em cada loja que contratou. Liberado, o dono liga a integração em Lojas → Integrações. Bloqueado, a loja não consegue ligar
+          Libere o iFood, a 99Food e a Quero Delivery em cada loja que contratou. Liberado, o dono liga a integração em Lojas → Integrações. Bloqueado, a loja não consegue ligar
           nem trazer o cardápio, e os pedidos novos daquele app deixam de entrar.
         </p>
         {!stores && !error && <p className="text-zinc-500">Carregando…</p>}
@@ -517,6 +520,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
               <tr>
                 <th className="py-1 font-medium">Loja</th>
                 <th className="py-1 text-center font-medium">iFood</th>
+                <th className="py-1 text-center font-medium">99Food</th>
                 <th className="py-1 text-center font-medium">Quero</th>
               </tr>
             </thead>
@@ -530,6 +534,11 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
                   <td className="py-2 text-center">
                     <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
                       <Switch label={`iFood em ${s.name}`} checked={s.ifood} onChange={(v) => set(s, 'ifood', v)} />
+                    </span>
+                  </td>
+                  <td className="py-2 text-center">
+                    <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
+                      <Switch label={`99Food em ${s.name}`} checked={s.ninetyNine} onChange={(v) => set(s, 'ninetyNine', v)} />
                     </span>
                   </td>
                   <td className="py-2 text-center">

@@ -378,22 +378,23 @@ export class PlatformService {
     if (!stores.length) return [];
     const access = await this.database.db
       .selectFrom('storeIntegrationAccess')
-      .select(['storeId', 'ifood', 'quero'])
+      .select(['storeId', 'ifood', 'quero', 'ninetyNine'])
       .where('tenantId', '=', tenantId)
       .execute();
     const byStore = new Map(access.map((a) => [a.storeId, a]));
-    return stores.map((s) => ({ ...s, ifood: byStore.get(s.id)?.ifood ?? false, quero: byStore.get(s.id)?.quero ?? false }));
+    return stores.map((s) => ({ ...s, ifood: byStore.get(s.id)?.ifood ?? false, quero: byStore.get(s.id)?.quero ?? false, ninetyNine: byStore.get(s.id)?.ninetyNine ?? false }));
   }
 
-  /** Libera ou bloqueia o iFood e a Quero numa loja. Bloqueado, os pedidos novos daquele app deixam de entrar. */
-  async setStoreIntegrations(tenantId: string, storeId: string, dto: { ifood: boolean; quero: boolean }) {
+  /** Libera ou bloqueia o iFood, a Quero e a 99Food numa loja. Bloqueado, os pedidos novos daquele app deixam de entrar. */
+  async setStoreIntegrations(tenantId: string, storeId: string, dto: { ifood: boolean; quero: boolean; ninetyNine?: boolean }) {
     const store = await this.database.withTenant({ tenantId }, (trx) => trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst());
     if (!store) throw new NotFoundException('Loja não encontrada');
     await this.database.db
       .insertInto('storeIntegrationAccess')
-      .values({ storeId, tenantId, ifood: dto.ifood, quero: dto.quero })
-      .onConflict((oc) => oc.column('storeId').doUpdateSet({ ifood: dto.ifood, quero: dto.quero, updatedAt: new Date() }))
+      .values({ storeId, tenantId, ifood: dto.ifood, quero: dto.quero, ninetyNine: dto.ninetyNine ?? false })
+      .onConflict((oc) => oc.column('storeId').doUpdateSet({ ifood: dto.ifood, quero: dto.quero, ...(dto.ninetyNine !== undefined ? { ninetyNine: dto.ninetyNine } : {}), updatedAt: new Date() }))
       .execute();
-    return { storeId, ifood: dto.ifood, quero: dto.quero };
+    const row = await this.database.db.selectFrom('storeIntegrationAccess').select(['ifood', 'quero', 'ninetyNine']).where('storeId', '=', storeId).executeTakeFirstOrThrow();
+    return { storeId, ...row };
   }
 }

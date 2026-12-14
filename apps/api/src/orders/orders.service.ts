@@ -192,7 +192,33 @@ export class OrdersService {
         .where('orderId', '=', id)
         .where('tenantId', '=', user.tenantId)
         .executeTakeFirst();
-      return { ...withItems, history, quero: quero ?? null, ifood: ifood ?? null };
+      // pedido da 99Food: etapas avisadas, códigos e pedido de cancelamento do cliente
+      const ninetyNine = await trx
+        .selectFrom('ninetyNineOrders')
+        .select([
+          'nnOrderId',
+          'orderIndex',
+          'deliveryType',
+          'fulfillmentMode',
+          'handoverCode',
+          'takeawayCode',
+          'virtualPhone',
+          'phoneLocator',
+          'confirmedAt',
+          'readyAt',
+          'deliveredAt',
+          'cancelledAt',
+          'cancelApplyId',
+          'cancelApplyReason',
+          'cancelApplyUntil',
+          'cancelApplyAnswered',
+          'syncPending',
+          'lastError',
+        ])
+        .where('orderId', '=', id)
+        .where('tenantId', '=', user.tenantId)
+        .executeTakeFirst();
+      return { ...withItems, history, quero: quero ?? null, ifood: ifood ?? null, ninetyNine: ninetyNine ?? null };
     });
   }
 

@@ -68,6 +68,7 @@ export class SupportAccessDto {
 export class StoreIntegrationsDto {
   @IsBoolean() ifood: boolean;
   @IsBoolean() quero: boolean;
+  @IsOptional() @IsBoolean() ninetyNine?: boolean;
 }
 
 export class UpdateTenantDto {

@@ -122,6 +122,28 @@ export interface OrderDetail extends BoardOrder {
     syncPending: boolean;
     lastError: string | null;
   } | null;
+  /** pedido da 99Food: etapas avisadas, códigos e pedido de cancelamento do cliente */
+  ninetyNine?: {
+    nnOrderId: string;
+    orderIndex: number | null;
+    /** 0 retirada, 1 entrega da 99, 2 entrega da loja */
+    deliveryType: number | null;
+    fulfillmentMode: number | null;
+    handoverCode: string | null;
+    takeawayCode: string | null;
+    virtualPhone: string | null;
+    phoneLocator: string | null;
+    confirmedAt: string | null;
+    readyAt: string | null;
+    deliveredAt: string | null;
+    cancelledAt: string | null;
+    cancelApplyId: string | null;
+    cancelApplyReason: string | null;
+    cancelApplyUntil: string | null;
+    cancelApplyAnswered: string | null;
+    syncPending: boolean;
+    lastError: string | null;
+  } | null;
 }
 
 export const COLUMNS: { status: OrderStatus; title: string; hint?: string }[] = [
