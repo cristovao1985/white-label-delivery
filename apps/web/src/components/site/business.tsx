@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ListOrdered,
   MapPinned,
+  MonitorPlay,
   Plug,
   Printer,
   QrCode,
@@ -47,6 +48,12 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
     badge: 'Novo',
   },
   {
+    icon: MonitorPlay,
+    title: 'Monitor da cozinha',
+    text: 'Os pedidos numa TV ou tablet na cozinha e no bar, com tempo de preparo e botão Pronto. Conecta com um código, sem login, e cada local vê só o que é dele.',
+    badge: 'Novo',
+  },
+  {
     icon: LayoutDashboard,
     title: 'Quadro de pedidos ao vivo',
     text: 'Pedido, Fazendo, Entrega e Concluído. Arrastar entre colunas, comanda impressa na térmica e aviso de pedido novo em qualquer tela.',
@@ -65,14 +72,8 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   },
   {
     icon: TicketPercent,
-    title: 'Cupons de desconto',
-    text: 'Percentual, valor fixo ou frete grátis. Pedido mínimo, validade, limite por cliente e só no primeiro pedido.',
-  },
-  {
-    icon: Sparkles,
-    title: '"Peça também" na sacola',
-    text: 'Antes de fechar, o cliente vê os mais vendidos da loja que ainda não pegou, como bebida e sobremesa. Um toque e entra no pedido.',
-    badge: 'Novo',
+    title: 'Cupons e "Peça também"',
+    text: 'Cupom de percentual, valor fixo ou frete grátis, com pedido mínimo, validade e limite por cliente. Antes de fechar, a sacola sugere bebida e sobremesa.',
   },
   {
     icon: CalendarClock,

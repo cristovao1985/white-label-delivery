@@ -98,6 +98,7 @@ export interface Categories {
   isActive: Generated<boolean>;
   itemLabel: string | null;
   kind: Generated<CategoryKind>;
+  kitchenStation: Generated<string>;
   name: string;
   sortOrder: Generated<number>;
   storeId: string;
@@ -515,6 +516,8 @@ export interface Orders {
   externalDisplayId: string | null;
   externalId: string | null;
   extraFeeCents: Generated<number>;
+  kitchenDone: Generated<Json>;
+  kitchenReadyAt: Timestamp | null;
   id: Generated<string>;
   isPaid: Generated<boolean>;
   kanbanPosition: Generated<number>;
@@ -877,6 +880,40 @@ export interface Waiters {
   tenantId: string;
 }
 
+export interface KitchenDevices {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  id: Generated<string>;
+  lastSeenAt: Timestamp | null;
+  name: string;
+  revokedAt: Timestamp | null;
+  secretHash: string;
+  station: Generated<string>;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface KitchenMarks {
+  createdAt: Generated<Timestamp>;
+  deviceId: string | null;
+  done: boolean;
+  id: Generated<Int8>;
+  orderId: string;
+  station: string;
+  tenantId: string;
+  userId: string | null;
+}
+
+export interface KitchenPairings {
+  code: string;
+  createdAt: Generated<Timestamp>;
+  deviceId: string | null;
+  deviceToken: string | null;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  pollHash: string;
+}
+
 export interface DB {
   cashMovements: CashMovements;
   cashRegisters: CashRegisters;
@@ -899,6 +936,9 @@ export interface DB {
   ifoodEvents: IfoodEvents;
   ifoodIntegrations: IfoodIntegrations;
   ifoodOrders: IfoodOrders;
+  kitchenDevices: KitchenDevices;
+  kitchenMarks: KitchenMarks;
+  kitchenPairings: KitchenPairings;
   integrationEvents: IntegrationEvents;
   loyaltyPrograms: LoyaltyPrograms;
   ninetyNineEvents: NinetyNineEvents;

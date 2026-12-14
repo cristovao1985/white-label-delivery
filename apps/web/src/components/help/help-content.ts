@@ -1,4 +1,4 @@
-import { BarChart3, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, Palette, Plug, Route, ShoppingBag, Store, TicketPercent, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BarChart3, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, Palette, Plug, Route, ShoppingBag, Store, TicketPercent, Tv, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 /**
  * Conteúdo da central de ajuda do painel. Texto simples para a busca funcionar;
@@ -291,6 +291,50 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Para sair direto, sem a janela de confirmação: abra o Chrome desse computador com a opção **--kiosk-printing** (no atalho do Chrome, em Propriedades → Destino, coloque --kiosk-printing no final) e deixe a impressora da cozinha como padrão.',
         ],
         tip: 'Junto com "Pedido do cardápio vai direto para preparo" (Lojas → Dados → Operação), o pedido do app já sai impresso na cozinha assim que o cliente finaliza.',
+      },
+    ],
+  },
+  {
+    id: 'cozinha',
+    icon: Tv,
+    title: 'Monitor da cozinha (TV e tablet)',
+    where: 'Menu → Monitor da cozinha e Menu → Monitores',
+    href: '/painel/monitores',
+    intro: 'Os pedidos em preparo aparecem numa tela na cozinha e no bar, com o tempo de cada um. Substitui a comanda de papel: o cozinheiro vê o que fazer e toca em Pronto.',
+    topics: [
+      {
+        title: 'Conectar a TV ou o tablet (sem login)',
+        steps: [
+          'Na TV, TV box ou tablet, abra o navegador e entre no endereço do painel seguido de **/monitor**. O endereço completo aparece na tela **Monitores**. A TV mostra um **código de 6 números**.',
+          'No painel, abra **Monitores**, digite o código, dê um **nome** (ex.: TV da cozinha) e escolha o **local**: Cozinha, Cozinha 2, Bar ou Tudo.',
+          'Toque em **Conectar**. Em poucos segundos a TV sai da tela do código e abre os pedidos sozinha.',
+          'Na TV, toque uma vez na tela para **ativar o som** (regra do navegador) e use o botão ⛶ para tela cheia.',
+        ],
+        items: [
+          'A TV não precisa de login nem senha, e só mostra o monitor daquela loja. Quem tiver o link em casa vê apenas a tela do código.',
+          'Em **Monitores** você vê se cada TV está ligada, muda o nome ou o local (a TV troca sozinha) e **desconecta** (a TV volta para a tela do código na hora).',
+          'O código vale 10 minutos e só pode ser usado uma vez. Depois a TV mostra outro.',
+        ],
+        tip: 'Só o dono e o gerente veem o menu Monitores.',
+      },
+      {
+        title: 'Separar cozinha e bar',
+        items: [
+          'Em **Cardápio**, cada categoria tem o seletor **Monitor**: Cozinha, Cozinha 2, Bar ou **Não vai para a cozinha** (ex.: produtos prontos de geladeira).',
+          'Um pedido com frango e refrigerante aparece na TV da Cozinha só com o frango e na do Bar só com o refrigerante. Cada um marca a sua parte.',
+          'O pedido só fica pronto quando todos os locais terminam. Na tela **Tudo** aparece o que falta (ex.: "Cozinha … · Bar ✓").',
+        ],
+      },
+      {
+        title: 'Usar o monitor no dia a dia',
+        items: [
+          'Aparecem os pedidos em **Fazendo**. Pedido novo toca o som da loja. No monitor o som fica **sempre ligado**: se o navegador bloquear, a tela pede um toque para ativar.',
+          'Cada card mostra o número, o tipo (Entrega, Retirada, Mesa), a origem, o tempo de preparo e as observações de cada item em destaque.',
+          'O card fica **amarelo** e depois **vermelho** conforme o tempo (padrão 10 e 20 minutos; mude na engrenagem ⚙).',
+          'Toque num item para riscar enquanto prepara. Toque em **Pronto ✓** quando terminar. Errou? Use **Desfazer** ou toque no número na barra **Prontos** embaixo.',
+          'Pedido de **retirada** ou **mesa** pronto vai sozinho para a coluna Entrega do quadro. Pedido de **entrega** fica em Fazendo com a etiqueta **Pronto na cozinha**, e o atendente despacha como sempre.',
+          'Também dá para abrir o monitor no computador do balcão, com o seu login: menu **Monitor da cozinha**.',
+        ],
       },
     ],
   },

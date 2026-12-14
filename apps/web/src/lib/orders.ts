@@ -71,6 +71,8 @@ export interface BoardOrder {
   extraFeeCents?: number;
   waiterId?: string | null;
   waiterName?: string | null;
+  /** monitor da cozinha: todas as telas marcaram pronto */
+  kitchenReadyAt?: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */
   routeStarted?: boolean | null;
   items: {
@@ -267,16 +269,29 @@ export function subscribeOrders(
   storeId: string,
   handlers: { onEvent: (e: OrderEvent) => void; onStatus: (connected: boolean) => void },
 ) {
+  return subscribeStream(`/stores/${storeId}/orders/stream`, () => `Bearer ${auth.token}`, handlers);
+}
+
+/** O mesmo stream com outro acesso (ex.: aparelho do monitor da cozinha). */
+export function subscribeStream(
+  path: string,
+  authorization: () => string,
+  handlers: { onEvent: (e: OrderEvent) => void; onStatus: (connected: boolean) => void; onUnauthorized?: () => void },
+) {
   const ctrl = new AbortController();
   let retry = 1000;
 
   async function run() {
     while (!ctrl.signal.aborted) {
       try {
-        const res = await fetch(`${API_URL}/stores/${storeId}/orders/stream`, {
-          headers: { Authorization: `Bearer ${auth.token}`, Accept: 'text/event-stream' },
+        const res = await fetch(`${API_URL}${path}`, {
+          headers: { Authorization: authorization(), Accept: 'text/event-stream' },
           signal: ctrl.signal,
         });
+        if (res.status === 401 && handlers.onUnauthorized) {
+          handlers.onUnauthorized();
+          return;
+        }
         if (!res.ok || !res.body) throw new Error(String(res.status));
         handlers.onStatus(true);
         retry = 1000;

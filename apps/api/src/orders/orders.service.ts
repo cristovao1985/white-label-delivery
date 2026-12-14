@@ -101,6 +101,7 @@ const CARD_COLUMNS = [
   'o.serviceFeeCents',
   'o.extraFeeCents',
   'o.waiterId',
+  'o.kitchenReadyAt',
 ] as const;
 
 /** Nome do garçom do pedido (loja que usa garçons). */

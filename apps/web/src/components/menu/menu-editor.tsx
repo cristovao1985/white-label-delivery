@@ -9,6 +9,7 @@ import { MoveModal } from './move-modal';
 import { PizzaEditor } from './pizza-editor';
 import { sizedLabels } from '@/lib/sized';
 import { ActionsMenu } from './actions-menu';
+import { STATION_LABEL, type CategoryStation } from '@/lib/kitchen';
 import { ProductModal } from './product-modal';
 
 type ProductModalState = { product?: Product; categoryId: string } | null;
@@ -101,7 +102,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
     );
   };
 
-  const patchCategory = (c: Category, patch: Partial<Pick<Category, 'name' | 'isActive' | 'imageUrl'>>) => {
+  const patchCategory = (c: Category, patch: Partial<Pick<Category, 'name' | 'isActive' | 'imageUrl' | 'kitchenStation'>>) => {
     setMenu({
       ...menu,
       categories: menu.categories.map((x) => (x.id === c.id ? { ...x, ...patch } : x)),
@@ -280,6 +281,19 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                         + Produto
                       </Button>
                     )}
+                    <select
+                      aria-label={`Tela da cozinha da categoria ${c.name}`}
+                      title="Em qual tela do monitor da cozinha os itens desta categoria aparecem"
+                      value={c.kitchenStation ?? 'kitchen'}
+                      onChange={(e) => patchCategory(c, { kitchenStation: e.target.value as CategoryStation })}
+                      className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600"
+                    >
+                      {(Object.keys(STATION_LABEL) as CategoryStation[]).map((s) => (
+                        <option key={s} value={s}>
+                          {s === 'none' ? 'Não vai para a cozinha' : `Monitor: ${STATION_LABEL[s]}`}
+                        </option>
+                      ))}
+                    </select>
                     <Switch label={c.isActive ? 'Ocultar categoria' : 'Mostrar categoria'} checked={c.isActive} onChange={(v) => patchCategory(c, { isActive: v })} />
                     <ActionsMenu
                       label={`Ações da categoria ${c.name}`}

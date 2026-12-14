@@ -95,6 +95,9 @@ export function OrderCard({
             {TYPE_LABEL[order.type]}
           </span>
         </div>
+        {order.status === 'preparing' && order.kitchenReadyAt && (
+          <span className="w-fit rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">Pronto na cozinha</span>
+        )}
         {order.type === 'delivery' && order.deliveryAddress && (
           <div className="truncate text-xs text-zinc-500">
             {order.deliveryAddress.neighborhood} · {order.deliveryAddress.street}, {order.deliveryAddress.number}

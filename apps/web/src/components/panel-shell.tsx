@@ -14,6 +14,8 @@ import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
 const NAV: { href: string; label: string; perm: Permission; waitersOnly?: boolean }[] = [
   { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' },
+  { href: '/painel/cozinha', label: 'Monitor da cozinha', perm: 'orders.view' },
+  { href: '/painel/monitores', label: 'Monitores', perm: 'menu' },
   { href: '/painel/caixa', label: 'Caixa', perm: 'cash' },
   { href: '/painel/cardapio', label: 'Cardápio', perm: 'menu' },
   { href: '/painel/cupons', label: 'Cupons e fidelidade', perm: 'coupons' },
@@ -152,6 +154,9 @@ function Shell({ children }: { children: ReactNode }) {
       </button>
     </>
   );
+
+  // monitor da cozinha: tela cheia, sem menu (TV ou tablet na cozinha)
+  if (pathname.startsWith('/painel/cozinha')) return <>{children}</>;
 
   return (
     <>

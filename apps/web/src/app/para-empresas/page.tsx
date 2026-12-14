@@ -10,7 +10,7 @@ import { PLATFORM_NAME } from '@/lib/platform';
 export const metadata: Metadata = {
   title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
   description:
-    'Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, cartão fidelidade, pedido agendado, cupons, artes e links por rede, entregador no mapa e relatórios.',
+    'Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, cartão fidelidade, pedido agendado, monitor da cozinha, cupons, artes e links por rede, entregador no mapa e relatórios.',
   icons: { icon: '/oxe-icon.svg' },
 };
 
@@ -45,6 +45,10 @@ const FAQ = [
   {
     q: 'Tenho como divulgar o cardápio dentro da loja?',
     a: 'Sim. Em Divulgar, você gera uma placa 10×15 cm com o QR Code do cardápio e a sua marca, pronta para imprimir e colocar no balcão ou nas mesas. Os pedidos que chegam por ela aparecem como panfleto no relatório.',
+  },
+  {
+    q: 'Dá para trocar a comanda de papel por uma tela na cozinha?',
+    a: 'Sim. O monitor da cozinha mostra os pedidos em preparo numa TV ou tablet, com o tempo de cada um e as observações em destaque. A TV se conecta com um código, sem login, e você escolhe se ela é da cozinha ou do bar: cada uma vê só os itens dela. Tocou em Pronto, o quadro de pedidos atualiza sozinho.',
   },
   { q: 'Dá para aceitar encomendas para outro dia?', a: 'Sim. Ligando o pedido agendado na loja, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. O pedido chega na hora com o horário marcado.' },
   { q: 'Como faço o cliente voltar a pedir?', a: 'Com o cartão fidelidade (a cada tantos pedidos, um desconto), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },

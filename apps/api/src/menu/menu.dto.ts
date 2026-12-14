@@ -35,6 +35,8 @@ export class CreateCategoryDto {
   @IsOptional() @IsIn(['Sabor', 'Produto', 'Opção']) choiceLabel?: 'Sabor' | 'Produto' | 'Opção';
   /** foto da categoria (grade do cardápio): link https:// ou imagem em base64; null = usa a do primeiro produto */
   @IsOptional() @IsImageRef() imageUrl?: string | null;
+  /** monitor da cozinha: em qual tela os itens aparecem (none = não passa pela cozinha) */
+  @IsOptional() @IsIn(['kitchen', 'kitchen2', 'bar', 'none']) kitchenStation?: 'kitchen' | 'kitchen2' | 'bar' | 'none';
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

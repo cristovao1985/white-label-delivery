@@ -7,6 +7,8 @@ import type { OrderStatus } from '../db/types';
 import { ManualOrderDto } from './manual-order.dto';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, RECEIVE_METHODS } from './orders.service';
+import { KITCHEN_STATIONS, KitchenService, type KitchenStation } from './kitchen.service';
+import { DeviceGuard, KdsDeviceController, KitchenDevicesController, KitchenDevicesService } from './kitchen-devices';
 
 class SetStatusDto {
   @IsIn(['placed', 'preparing', 'dispatch', 'completed', 'cancelled']) status: OrderStatus;
@@ -19,6 +21,11 @@ class SetPaidDto {
   @IsOptional() @IsIn(RECEIVE_METHODS) paymentMethod?: (typeof RECEIVE_METHODS)[number];
 }
 
+class KitchenMarkDto {
+  @IsIn([...KITCHEN_STATIONS, 'all']) station: KitchenStation | 'all';
+  @IsBoolean() done: boolean;
+}
+
 const Uuid = new ParseUUIDPipe();
 
 @Controller()
@@ -27,7 +34,22 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly events: OrderEventsService,
+    private readonly kitchen: KitchenService,
   ) {}
+
+  /** Monitor da cozinha: pedidos em preparo com a tela de cada item, mais os prontos há pouco. */
+  @Get('stores/:storeId/kitchen')
+  @ForKitchen()
+  kitchenList(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string) {
+    return this.kitchen.list(user, storeId);
+  }
+
+  /** Monitor da cozinha: marca (ou desfaz) a parte de uma tela como pronta. */
+  @Put('orders/:id/kitchen')
+  @ForKitchen()
+  kitchenMark(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: KitchenMarkDto) {
+    return this.kitchen.mark(user, id, dto.station, dto.done);
+  }
 
   @Get('stores/:storeId/orders/board')
   @ForKitchen()
@@ -100,5 +122,7 @@ export class OrdersController {
   }
 }
 
-@Module({ controllers: [OrdersController], providers: [OrdersService, OrderEventsService], exports: [OrdersService, OrderEventsService] })
+@Module({
+  controllers: [OrdersController, KdsDeviceController, KitchenDevicesController],
+  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}
