@@ -35,5 +35,5 @@ export default function TotemPage() {
 
   if (token === undefined) return <div className="min-h-screen bg-zinc-950" />;
   if (token) return <Kiosk token={token} onDisconnected={disconnected} />;
-  return <Pairing title="Totem de autoatendimento" onApproved={approved} />;
+  return <Pairing title="Totem de autoatendimento" onApproved={approved} installable />;
 }

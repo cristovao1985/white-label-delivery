@@ -329,7 +329,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           'O pedido entra no quadro com a origem **Totem**, a receber, pelo mesmo fluxo do cardápio online (aceite, monitor da cozinha, impressão). Ao receber, use **Receber pagamento**.',
           'Depois da senha, ou se o cliente deixar a tela parada por 1 minuto ("Ainda está aí?"), tudo é apagado e o totem volta para o início. Nada fica guardado no aparelho.',
           'Com a loja fechada ou pausada, o totem mostra "Estamos fechados no momento".',
-          'Para o cliente não sair do cardápio, fixe a tela no tablet (Android: Configurações → Segurança → Fixar app).',
+          '**Instale como aplicativo**: na tela do código, toque em **Instalar como aplicativo (tela cheia)** (Chrome no Android). O totem ganha um ícone **Totem** na tela inicial e abre sempre em tela cheia, sem a barra de endereço. No iPad: Compartilhar → Adicionar à Tela de Início.',
+          'Para o cliente não sair do aplicativo pelos botões do tablet, fixe a tela (Android: Configurações → Segurança → Fixar app).',
         ],
       },
       {
