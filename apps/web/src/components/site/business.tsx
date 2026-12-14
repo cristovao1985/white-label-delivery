@@ -43,7 +43,7 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   {
     icon: FileUp,
     title: 'Traga o cardápio que você já tem',
-    text: 'Importe do Cardápio Web, do Anota AI, do Sisfood, de um arquivo JSON ou de uma planilha do Excel: produtos, fotos, complementos e bairros sem digitar de novo.',
+    text: 'Traga direto do iFood, da 99Food ou da Quero, ou importe do Cardápio Web, do Anota AI, do Sisfood ou de uma planilha do Excel: produtos, fotos, complementos e preços sem digitar de novo.',
     badge: 'Novo',
   },
   {
@@ -53,8 +53,9 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   },
   {
     icon: Plug,
-    title: 'Todos os canais num quadro',
-    text: 'Pedidos do site, WhatsApp, telefone e balcão juntos. Os do iFood e outros apps o atendente lança em segundos.',
+    title: 'iFood, 99Food e Quero',
+    text: 'Os pedidos dos apps entram sozinhos, junto com os do site, WhatsApp, telefone e balcão. Cada etapa que você avança é avisada ao app, com aceite automático se quiser.',
+    badge: 'Novo',
   },
   {
     icon: Gift,

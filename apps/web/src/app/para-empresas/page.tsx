@@ -10,13 +10,16 @@ import { PLATFORM_NAME } from '@/lib/platform';
 export const metadata: Metadata = {
   title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
   description:
-    'Cardápio online com a sua marca, pedidos num só quadro, cartão fidelidade, pedido agendado, cupons, artes e links por rede, entregador no mapa e relatórios.',
+    'Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, cartão fidelidade, pedido agendado, cupons, artes e links por rede, entregador no mapa e relatórios.',
   icons: { icon: '/oxe-icon.svg' },
 };
 
 const FAQ = [
   { q: 'Preciso ter um domínio próprio?', a: 'Não. Sua loja já nasce num endereço pronto. Se tiver um domínio (ex.: pedidos.suamarca.com.br), dá para usar.' },
-  { q: 'Funciona junto com o iFood?', a: 'Sim. Os pedidos do iFood e de outros apps são lançados em segundos no mesmo quadro do seu site, WhatsApp e balcão, com a origem marcada em cada pedido.' },
+  {
+    q: 'Funciona junto com o iFood, a 99Food e a Quero Delivery?',
+    a: 'Sim. Com a integração ligada, os pedidos desses apps entram sozinhos no mesmo quadro do seu site, WhatsApp e balcão, com a origem marcada, e cada etapa que você avança (aceito, pronto, saiu, entregue ou cancelado) é avisada ao app. Os de outros apps o atendente lança em segundos.',
+  },
   {
     q: 'Consigo ver onde está o entregador?',
     a: 'Sim. Durante a rota, o celular do motoboy manda a posição a cada 2 minutos e você acompanha no mapa, junto com as entregas que faltam. A localização é usada só durante a entrega.',
@@ -35,7 +38,14 @@ const FAQ = [
     q: 'Meus motoboys são terceirizados. Eles conseguem conferir o que têm a receber?',
     a: 'Sim. O motoboy instala o app do entregador, entra com o código ou o QR da sua loja e você aprova. Ele vê as entregas, o veículo cadastrado e quanto tem a receber de cada loja, pela mesma conta do seu acerto. Se você encerrar o acesso, ele continua vendo o que falta receber até você pagar.',
   },
-  { q: 'Já uso Cardápio Web, Anota AI ou Sisfood. Preciso cadastrar tudo de novo?', a: 'Não. Você exporta o cardápio de lá e importa aqui: produtos, fotos, preços, complementos e, quando o arquivo traz, os bairros com a taxa. Também dá para importar uma planilha do Excel.' },
+  {
+    q: 'Já vendo pelo iFood ou uso Cardápio Web, Anota AI ou Sisfood. Preciso cadastrar tudo de novo?',
+    a: 'Não. Com a loja ligada ao iFood, à 99Food ou à Quero, o cardápio vem direto de lá com um toque. Do Cardápio Web, do Anota AI e do Sisfood, você exporta o arquivo e importa aqui: produtos, fotos, preços, complementos e, quando o arquivo traz, os bairros com a taxa. Também dá para importar uma planilha do Excel.',
+  },
+  {
+    q: 'Tenho como divulgar o cardápio dentro da loja?',
+    a: 'Sim. Em Divulgar, você gera uma placa 10×15 cm com o QR Code do cardápio e a sua marca, pronta para imprimir e colocar no balcão ou nas mesas. Os pedidos que chegam por ela aparecem como panfleto no relatório.',
+  },
   { q: 'Dá para aceitar encomendas para outro dia?', a: 'Sim. Ligando o pedido agendado na loja, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. O pedido chega na hora com o horário marcado.' },
   { q: 'Como faço o cliente voltar a pedir?', a: 'Com o cartão fidelidade (a cada tantos pedidos, um desconto), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },
   { q: 'Tenho mais de uma loja. Atende?', a: 'Sim. Cada loja tem endereço, horários, bairros de entrega e cardápio próprios, tudo numa conta só. Cada pessoa da equipe vê só as lojas em que trabalha.' },
@@ -55,8 +65,8 @@ export default function ForBusinessPage() {
               Seu delivery com a <span className="rounded-lg bg-brand px-2 text-brand-contrast">sua marca</span>.
             </h1>
             <p className="max-w-xl text-lg text-zinc-600">
-              Cardápio online, pedidos num só quadro, cartão fidelidade, cupons, artes para o Instagram, rotas de entrega e relatórios. No seu endereço, com seu logo e
-              suas cores.
+              Cardápio online, pedidos do site, do iFood, da 99Food e da Quero num só quadro, cartão fidelidade, cupons, artes para o Instagram, rotas de entrega e
+              relatórios. No seu endereço, com seu logo e suas cores.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link href="#solicitar" className="rounded-xl bg-brand px-6 py-3 font-semibold text-brand-contrast shadow-sm hover:brightness-95">
@@ -218,7 +228,7 @@ export default function ForBusinessPage() {
             <ul className="mt-2 flex flex-col gap-2 text-sm text-zinc-700">
               <li>✓ Ajuda para cadastrar o cardápio</li>
               <li>✓ Sua marca no catálogo desde o primeiro dia</li>
-              <li>✓ Funciona junto com as plataformas que você já usa</li>
+              <li>✓ Integração com iFood, 99Food e Quero Delivery</li>
             </ul>
           </div>
           <SignupRequestForm />
