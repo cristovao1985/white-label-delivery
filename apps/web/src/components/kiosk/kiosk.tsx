@@ -1,8 +1,9 @@
 'use client';
 
+import { ChevronLeft, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ItemCard, type MenuItem } from '@/components/catalog/menu-highlights';
+import { categoryImage, ItemCard, type MenuItem } from '@/components/catalog/menu-highlights';
 import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { formatBRL } from '@/lib/api';
@@ -21,6 +22,20 @@ const IDLE_MS = 60_000;
 const IDLE_ANSWER_S = 15;
 /** tela da senha: volta ao início sozinha */
 const DONE_S = 30;
+
+/** Botão de voltar do totem (mesmo visual em todas as telas). */
+function BackButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-2 rounded-2xl bg-white py-4 pl-4 pr-6 text-xl font-semibold text-zinc-800 shadow-sm ring-2 ring-zinc-200 hover:ring-zinc-300 active:scale-[0.98]"
+    >
+      <ChevronLeft aria-hidden className="h-7 w-7" strokeWidth={2.25} />
+      {children}
+    </button>
+  );
+}
 
 const signature = (l: Omit<CartLine, 'key'>) => JSON.stringify([l.productId, l.pizza ?? null, l.options.map((o) => [o.optionId, o.quantity]), l.notes.trim()]);
 
@@ -148,6 +163,18 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   const count = lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0);
   const subtotal = lines.reduce((n, l) => n + lineTotal(l), 0);
 
+  /** foto do item no resumo: a do produto; na pizza, a do primeiro sabor com foto (ou a da categoria) */
+  function lineImage(l: CartLine) {
+    if (l.imageUrl) return l.imageUrl;
+    const cat = menu?.categories.find((c) => (l.pizza ? c.id === l.pizza.categoryId : c.products.some((p) => p.id === l.productId)));
+    if (!cat) return null;
+    if (l.pizza) {
+      const flavor = l.pizza.flavorIds.map((id) => cat.products.find((p) => p.id === id)).find((p) => p?.imageUrl);
+      if (flavor?.imageUrl) return flavor.imageUrl;
+    }
+    return categoryImage(cat);
+  }
+
   function add(line: Omit<CartLine, 'key'>) {
     setLines((cur) => {
       const sig = signature(line);
@@ -256,10 +283,10 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
           <div className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             {(
               [
-                ['dine_in', '🍽️', 'Comer aqui'],
-                ['pickup', '🛍️', 'Para levar'],
+                ['dine_in', UtensilsCrossed, 'Comer aqui'],
+                ['pickup', ShoppingBag, 'Para levar'],
               ] as const
-            ).map(([t, icon, label]) => (
+            ).map(([t, Icon, label]) => (
               <button
                 key={t}
                 type="button"
@@ -269,14 +296,14 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                 }}
                 className="flex flex-col items-center gap-4 rounded-3xl bg-white p-10 shadow-lg ring-2 ring-zinc-200 hover:ring-brand active:scale-[0.98]"
               >
-                <span className="text-8xl">{icon}</span>
+                <span className="flex h-32 w-32 items-center justify-center rounded-full bg-brand text-brand-contrast">
+                  <Icon aria-hidden className="h-16 w-16" strokeWidth={1.75} />
+                </span>
                 <span className="text-4xl font-bold">{label}</span>
               </button>
             ))}
           </div>
-          <button type="button" onClick={reset} className="text-xl text-zinc-500 underline">
-            Voltar
-          </button>
+          <BackButton onClick={reset}>Voltar</BackButton>
         </main>
       )}
 
@@ -316,7 +343,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                   {current.description && <p className="mb-4 text-lg text-zinc-500">{current.description}</p>}
                   <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
                     {current.products.map((p) => (
-                      <ItemCard key={p.id} item={{ p, c: current }} onOpen={open} className="w-full [&_span]:text-base" />
+                      <ItemCard key={p.id} item={{ p, c: current }} onOpen={open} className="w-full" />
                     ))}
                   </div>
                 </>
@@ -344,9 +371,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
       {phase === 'cart' && (
         <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-8">
           <div className="flex items-center gap-4">
-            <button type="button" onClick={() => setPhase('menu')} className="rounded-2xl px-5 py-3 text-xl font-semibold ring-2 ring-zinc-300 hover:bg-white">
-              ← Adicionar mais itens
-            </button>
+            <BackButton onClick={() => setPhase('menu')}>Adicionar mais itens</BackButton>
             <h1 className="flex-1 text-right text-4xl font-bold">Seu pedido</h1>
           </div>
           <p className="text-xl text-zinc-500">{typeLabel}</p>
@@ -354,11 +379,11 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
           <ul className="divide-y divide-zinc-200 rounded-3xl bg-white ring-1 ring-zinc-200">
             {lines.map((l) => (
               <li key={l.key} className="flex items-center gap-4 p-5">
-                {l.imageUrl ? (
+                {lineImage(l) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={l.imageUrl} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                  <img src={lineImage(l)!} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
                 ) : (
-                  <span className="h-20 w-20 shrink-0 rounded-xl bg-zinc-100" />
+                  <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-3xl font-bold text-brand">{l.name[0]}</span>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-xl font-semibold">{l.name}</p>

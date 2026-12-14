@@ -147,8 +147,9 @@ export default function ScreensPage() {
               <option value="totem">{DEVICE_KIND_LABEL.totem}</option>
             </Select>
           </Field>
+          {kind === 'kitchen' ? (
           <Field label="Local">
-            <Select value={station} disabled={kind === 'totem'} onChange={(e) => setStation(e.target.value as DeviceStation)}>
+            <Select value={station} onChange={(e) => setStation(e.target.value as DeviceStation)}>
               {OPTIONS.map((s) => (
                 <option key={s} value={s}>
                   {DEVICE_STATION_LABEL[s]}
@@ -156,6 +157,9 @@ export default function ScreensPage() {
               ))}
             </Select>
           </Field>
+          ) : (
+            <p className="self-end pb-2.5 text-sm text-zinc-600">O totem mostra o cardápio inteiro: o cliente escolhe <strong>Comer aqui</strong> ou <strong>Para levar</strong>.</p>
+          )}
           <div className="sm:col-span-2 lg:col-span-4">
             <Button disabled={saving || digits.length !== 6 || !storeId}>{saving ? 'Conectando…' : 'Conectar'}</Button>
           </div>
