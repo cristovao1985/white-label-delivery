@@ -15,7 +15,8 @@ export function GET() {
       start_url: '/painel/pedidos',
       scope: '/painel/',
       display: 'standalone',
-      orientation: 'any',
+      // sempre em pé no celular/tablet (no PC o navegador ignora)
+      orientation: 'portrait',
       background_color: '#111111',
       theme_color: '#111111',
       icons: [
