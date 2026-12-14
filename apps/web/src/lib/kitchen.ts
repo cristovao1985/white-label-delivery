@@ -1,5 +1,6 @@
 'use client';
 
+import type { PublicMenu } from '@/lib/catalog';
 import { api } from './api';
 import type { OrderChannel, OrderStatus } from './orders';
 
@@ -64,6 +65,11 @@ export const DEVICE_STATION_LABEL: Record<DeviceStation, string> = { all: 'Tudo 
 
 /** acesso do aparelho, guardado só nele */
 export const DEVICE_KEY = 'dwl.kds.device';
+/** acesso do totem, guardado só nele */
+export const KIOSK_KEY = 'dwl.totem.device';
+
+export type DeviceKind = 'kitchen' | 'totem';
+export const DEVICE_KIND_LABEL: Record<DeviceKind, string> = { kitchen: 'Monitor da cozinha', totem: 'Totem de autoatendimento' };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
@@ -76,7 +82,7 @@ async function deviceCall<T>(token: string, path: string, init: RequestInit = {}
   });
   if (res.status === 401) throw new DeviceUnauthorized('Aparelho desconectado');
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.message ?? 'Não foi possível falar com o servidor');
+  if (!res.ok) throw new Error((Array.isArray(body?.message) ? body.message[0] : body?.message) ?? 'Não foi possível falar com o servidor');
   return body as T;
 }
 
@@ -105,7 +111,7 @@ export async function pairingStatus(id: string, pollToken: string) {
   if (res.status === 404) return { status: 'expired' as const };
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.message ?? 'Sem conexão');
-  return body as { status: 'pending' | 'approved' | 'expired' | 'used'; token?: string };
+  return body as { status: 'pending' | 'approved' | 'expired' | 'used'; token?: string; kind?: DeviceKind };
 }
 
 // ---------------------------------------------------------------- painel: aparelhos da loja
@@ -114,13 +120,36 @@ export interface KitchenDeviceRow {
   id: string;
   name: string;
   station: DeviceStation;
+  kind: DeviceKind;
   createdAt: string;
   lastSeenAt: string | null;
 }
 
 export const listDevices = (storeId: string) => api<KitchenDeviceRow[]>(`/stores/${storeId}/kitchen-devices`);
-export const approveDevice = (storeId: string, body: { code: string; name: string; station: DeviceStation }) =>
+export const approveDevice = (storeId: string, body: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind }) =>
   api<KitchenDeviceRow>(`/stores/${storeId}/kitchen-devices`, { method: 'POST', json: body });
 export const updateDevice = (id: string, body: { name?: string; station?: DeviceStation }) =>
   api<KitchenDeviceRow>(`/kitchen-devices/${id}`, { method: 'PATCH', json: body });
 export const revokeDevice = (id: string) => api<{ ok: true }>(`/kitchen-devices/${id}`, { method: 'DELETE' });
+
+// ---------------------------------------------------------------- totem
+
+export interface KioskInfo {
+  id: string;
+  name: string;
+  tenant: string;
+  store: string;
+  storeName: string;
+}
+
+export const kioskMenu = (token: string) => deviceCall<{ device: KioskInfo; menu: PublicMenu }>(token, '/kds/kiosk');
+
+export interface KioskOrderBody {
+  type: 'pickup' | 'dine_in';
+  customer: { name: string; phone?: string };
+  items: { productId?: string; pizza?: { categoryId: string; sizeId: string; flavorIds: string[] }; quantity: number; notes?: string; options: { optionId: string; quantity: number }[] }[];
+  expectedTotalCents?: number;
+}
+
+export const kioskOrder = (token: string, body: KioskOrderBody) =>
+  deviceCall<{ id: string; number: number; totalCents: number }>(token, '/kds/kiosk/orders', { method: 'POST', body: JSON.stringify(body) });

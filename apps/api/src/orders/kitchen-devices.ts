@@ -23,7 +23,10 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { CatalogService } from '../catalog/catalog.service';
+import { CartItemDto } from '../catalog/catalog.dto';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { interval, map, merge, Observable } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -41,6 +44,8 @@ import { OrderEventsService } from './order-events.service';
  */
 
 export const DEVICE_STATIONS = ['all', ...KITCHEN_STATIONS] as const;
+export const DEVICE_KINDS = ['kitchen', 'totem'] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
 export type DeviceStation = (typeof DEVICE_STATIONS)[number];
 
 const CODE_MINUTES = 10;
@@ -53,6 +58,7 @@ export interface KitchenDevice {
   storeId: string;
   name: string;
   station: DeviceStation;
+  kind: DeviceKind;
 }
 
 /** Contexto do aparelho nas consultas: cliente e loja dele, sem usuário (o histórico fica "sistema"). */
@@ -112,7 +118,8 @@ export class KitchenDevicesService {
     if (row.deviceId && row.deviceToken) {
       // entrega o acesso uma única vez
       await this.db.updateTable('kitchenPairings').set({ deviceToken: null }).where('id', '=', id).execute();
-      return { status: 'approved' as const, token: row.deviceToken };
+      const d = await this.db.selectFrom('kitchenDevices').select('kind').where('id', '=', row.deviceId).executeTakeFirst();
+      return { status: 'approved' as const, token: row.deviceToken, kind: (d?.kind ?? 'kitchen') as DeviceKind };
     }
     if (row.deviceId) return { status: 'used' as const };
     if (new Date(row.expiresAt) < new Date()) return { status: 'expired' as const };
@@ -126,7 +133,7 @@ export class KitchenDevicesService {
     if (type !== 'Device' || !id || !secret || !/^[0-9a-f-]{36}$/.test(id)) throw new UnauthorizedException('Aparelho não conectado');
     const d = await this.db
       .selectFrom('kitchenDevices')
-      .select(['id', 'tenantId', 'storeId', 'name', 'station', 'secretHash', 'lastSeenAt'])
+      .select(['id', 'tenantId', 'storeId', 'name', 'station', 'kind', 'secretHash', 'lastSeenAt'])
       .where('id', '=', id)
       .where('revokedAt', 'is', null)
       .executeTakeFirst();
@@ -134,7 +141,7 @@ export class KitchenDevicesService {
     if (!d.lastSeenAt || Date.now() - new Date(d.lastSeenAt).getTime() > 60_000) {
       await this.db.updateTable('kitchenDevices').set({ lastSeenAt: new Date() }).where('id', '=', id).execute();
     }
-    return { id: d.id, tenantId: d.tenantId, storeId: d.storeId, name: d.name, station: d.station as DeviceStation };
+    return { id: d.id, tenantId: d.tenantId, storeId: d.storeId, name: d.name, station: d.station as DeviceStation, kind: d.kind as DeviceKind };
   }
 
   async describe(d: KitchenDevice) {
@@ -154,7 +161,7 @@ export class KitchenDevicesService {
     await this.assertStore(user, storeId);
     return this.db
       .selectFrom('kitchenDevices')
-      .select(['id', 'name', 'station', 'createdAt', 'lastSeenAt'])
+      .select(['id', 'name', 'station', 'kind', 'createdAt', 'lastSeenAt'])
       .where('tenantId', '=', user.tenantId)
       .where('storeId', '=', storeId)
       .where('revokedAt', 'is', null)
@@ -162,7 +169,7 @@ export class KitchenDevicesService {
       .execute();
   }
 
-  async approve(user: AuthUser, storeId: string, dto: { code: string; name: string; station: DeviceStation }) {
+  async approve(user: AuthUser, storeId: string, dto: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind }) {
     await this.assertStore(user, storeId);
     const pairing = await this.db
       .selectFrom('kitchenPairings')
@@ -176,8 +183,16 @@ export class KitchenDevicesService {
     return this.db.transaction().execute(async (trx) => {
       const device = await trx
         .insertInto('kitchenDevices')
-        .values({ tenantId: user.tenantId, storeId, name: dto.name.trim(), station: dto.station, secretHash: sha(secret), createdBy: user.userId || null })
-        .returning(['id', 'name', 'station', 'createdAt', 'lastSeenAt'])
+        .values({
+          tenantId: user.tenantId,
+          storeId,
+          name: dto.name.trim(),
+          kind: dto.kind ?? 'kitchen',
+          station: dto.kind === 'totem' ? 'all' : (dto.station ?? 'kitchen'),
+          secretHash: sha(secret),
+          createdBy: user.userId || null,
+        })
+        .returning(['id', 'name', 'station', 'kind', 'createdAt', 'lastSeenAt'])
         .executeTakeFirstOrThrow();
       const used = await trx
         .updateTable('kitchenPairings')
@@ -208,7 +223,7 @@ export class KitchenDevicesService {
       .updateTable('kitchenDevices')
       .set({ ...(dto.name?.trim() ? { name: dto.name.trim() } : {}), ...(dto.station ? { station: dto.station } : {}) })
       .where('id', '=', id)
-      .returning(['id', 'name', 'station', 'createdAt', 'lastSeenAt'])
+      .returning(['id', 'name', 'station', 'kind', 'createdAt', 'lastSeenAt'])
       .executeTakeFirstOrThrow();
   }
 
@@ -225,7 +240,11 @@ export class DeviceGuard implements CanActivate {
   constructor(private readonly devices: KitchenDevicesService) {}
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest();
-    req.device = await this.devices.authenticate(req.headers.authorization);
+    const device = await this.devices.authenticate(req.headers.authorization);
+    // tela da cozinha só abre o monitor; totem só abre o cardápio
+    const want: DeviceKind = String(req.path ?? req.url ?? '').includes('/kds/kiosk') ? 'totem' : 'kitchen';
+    if (device.kind !== want) throw new UnauthorizedException('Esta tela é de outro tipo');
+    req.device = device;
     return true;
   }
 }
@@ -238,7 +257,22 @@ class DeviceMarkDto {
 class ApproveDto {
   @Matches(/^\d{3}\s?\d{3}$/, { message: 'O código tem 6 números' }) code: string;
   @IsString() @MinLength(1) @MaxLength(40) name: string;
-  @IsIn(DEVICE_STATIONS) station: DeviceStation;
+  @IsOptional() @IsIn(DEVICE_STATIONS) station?: DeviceStation;
+  @IsOptional() @IsIn(DEVICE_KINDS) kind?: DeviceKind;
+}
+
+class KioskCustomerDto {
+  @IsString() @MinLength(2) @MaxLength(80) name: string;
+  @IsOptional() @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Telefone inválido' }) phone?: string;
+}
+
+/** Pedido do totem: comer aqui ou levar, pagamento no caixa. */
+class KioskOrderDto {
+  @IsIn(['pickup', 'dine_in']) type: 'pickup' | 'dine_in';
+  @ValidateNested() @Type(() => KioskCustomerDto) customer: KioskCustomerDto;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];
+  @IsOptional() @IsInt() @Min(0) expectedTotalCents?: number;
 }
 
 class UpdateDeviceDto {
@@ -288,6 +322,55 @@ export class KdsDeviceController {
       this.events.forStore(d.tenantId, d.storeId).pipe(map(({ tenantId: _t, storeId: _s, ...e }) => ({ type: 'order', data: e }) as MessageEvent)),
       interval(25_000).pipe(map(() => ({ type: 'ping', data: { t: Date.now() } }) as MessageEvent)),
     );
+  }
+}
+
+// ---------------------------------------------------------------- totem
+const kioskHits = new Map<string, number[]>();
+function kioskLimit(deviceId: string) {
+  const now = Date.now();
+  const list = (kioskHits.get(deviceId) ?? []).filter((t) => now - t < 10 * 60_000);
+  if (list.length >= 40) throw new HttpException('Muitos pedidos seguidos neste totem. Chame um atendente.', HttpStatus.TOO_MANY_REQUESTS);
+  list.push(now);
+  kioskHits.set(deviceId, list);
+}
+
+/** Rotas do totem: o cardápio da loja dele e o pedido (pelo mesmo fluxo do cardápio online). */
+@Controller('kds/kiosk')
+@UseGuards(DeviceGuard)
+export class KioskController {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly catalog: CatalogService,
+  ) {}
+
+  private async keys(d: KitchenDevice) {
+    // a loja tem RLS: consulta no contexto do cliente do aparelho
+    const row = await this.database.withTenant({ tenantId: d.tenantId }, (trx) =>
+      trx
+        .selectFrom('stores as s')
+        .innerJoin('tenants as t', 't.id', 's.tenantId')
+        .select(['t.slug as tenant', 's.slug as store', 's.name as storeName'])
+        .where('s.id', '=', d.storeId)
+        .where('t.id', '=', d.tenantId)
+        .executeTakeFirst(),
+    );
+    if (!row) throw new NotFoundException('Loja não encontrada');
+    return row;
+  }
+
+  @Get()
+  async menu(@CurrentDevice() d: KitchenDevice) {
+    const k = await this.keys(d);
+    const menu = await this.catalog.getStoreMenu(k.tenant, k.store);
+    return { device: { id: d.id, name: d.name, tenant: k.tenant, store: k.store, storeName: k.storeName }, menu };
+  }
+
+  @Post('orders')
+  async order(@CurrentDevice() d: KitchenDevice, @Body() dto: KioskOrderDto) {
+    kioskLimit(d.id);
+    const k = await this.keys(d);
+    return this.catalog.placeOrder(k.tenant, k.store, dto, { channel: 'totem' });
   }
 }
 

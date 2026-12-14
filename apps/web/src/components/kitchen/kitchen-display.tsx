@@ -321,8 +321,8 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
         <div className="ml-auto flex items-center gap-2">
           <span className="tabular-nums text-xl font-semibold">{new Date(now).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
           {canManage && (
-            <Link href="/painel/monitores" className="rounded-lg bg-white/10 px-3 py-1 text-sm font-medium hover:bg-white/15" title="Conectar TVs e tablets">
-              📺 Monitores
+            <Link href="/painel/telas" className="rounded-lg bg-white/10 px-3 py-1 text-sm font-medium hover:bg-white/15" title="Conectar TVs e tablets">
+              📺 Telas
             </Link>
           )}
           <button onClick={() => setSettings((s) => !s)} className="rounded-lg px-2 py-1 text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Ajustes do monitor" title="Ajustes">

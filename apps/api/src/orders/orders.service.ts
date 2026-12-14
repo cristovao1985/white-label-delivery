@@ -366,7 +366,7 @@ export class OrdersService {
           ...(dto.paymentMethod === 'tab' && current.tabSettledAt ? { isPaid: true } : {}),
           ...(dto.paymentMethod !== 'tab' && current.paymentMethod === 'tab' ? { tabSettledAt: null, tabSettledBy: null, tabSettledWith: null } : {}),
           // pedido do catálogo continua sendo do catálogo; os demais podem trocar de canal
-          channel: current.channel === 'catalog' ? 'catalog' : dto.channel,
+          channel: current.channel === 'catalog' || current.channel === 'totem' ? current.channel : dto.channel,
         })
         .where('id', '=', id)
         .execute();

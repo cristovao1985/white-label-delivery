@@ -8,7 +8,8 @@ import { ManualOrderDto } from './manual-order.dto';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, RECEIVE_METHODS } from './orders.service';
 import { KITCHEN_STATIONS, KitchenService, type KitchenStation } from './kitchen.service';
-import { DeviceGuard, KdsDeviceController, KitchenDevicesController, KitchenDevicesService } from './kitchen-devices';
+import { CatalogModule } from '../catalog/catalog.module';
+import { DeviceGuard, KdsDeviceController, KioskController, KitchenDevicesController, KitchenDevicesService } from './kitchen-devices';
 
 class SetStatusDto {
   @IsIn(['placed', 'preparing', 'dispatch', 'completed', 'cancelled']) status: OrderStatus;
@@ -123,6 +124,7 @@ export class OrdersController {
 }
 
 @Module({
-  controllers: [OrdersController, KdsDeviceController, KitchenDevicesController],
+  imports: [CatalogModule],
+  controllers: [OrdersController, KdsDeviceController, KioskController, KitchenDevicesController],
   providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}

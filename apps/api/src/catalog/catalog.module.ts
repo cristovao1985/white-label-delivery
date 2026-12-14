@@ -66,5 +66,5 @@ export class CatalogController {
   }
 }
 
-@Module({ controllers: [CatalogController], providers: [CatalogService] })
+@Module({ controllers: [CatalogController], providers: [CatalogService], exports: [CatalogService] })
 export class CatalogModule {}

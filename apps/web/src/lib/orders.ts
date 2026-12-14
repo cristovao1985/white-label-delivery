@@ -17,6 +17,7 @@ export type OrderChannel =
   | 'quero'
   | 'rappi'
   | 'aiqfome'
+  | 'totem'
   | 'other';
 
 export interface BoardOrder {
@@ -193,6 +194,7 @@ export const CHANNEL: Record<OrderChannel, { label: string; className: string }>
   quero: { label: 'Quero Delivery', className: 'bg-rose-600 text-white' },
   rappi: { label: 'Rappi', className: 'bg-orange-500 text-white' },
   aiqfome: { label: 'aiqfome', className: 'bg-purple-600 text-white' },
+  totem: { label: 'Totem', className: 'bg-indigo-100 text-indigo-800' },
   other: { label: 'Outro', className: 'bg-zinc-200 text-zinc-700' },
 };
 

@@ -41,7 +41,7 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Numeric = ColumnType<string, number | string, number | string>;
 
-export type OrderChannel = "aiqfome" | "catalog" | "counter" | "facebook" | "ifood" | "instagram" | "ninety_nine_food" | "other" | "phone" | "quero" | "rappi" | "whatsapp";
+export type OrderChannel = "aiqfome" | "catalog" | "counter" | "facebook" | "ifood" | "instagram" | "ninety_nine_food" | "other" | "phone" | "quero" | "rappi" | "totem" | "whatsapp";
 
 export type OrderStatus = "cancelled" | "completed" | "dispatch" | "placed" | "preparing";
 
@@ -884,6 +884,7 @@ export interface KitchenDevices {
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   id: Generated<string>;
+  kind: Generated<string>;
   lastSeenAt: Timestamp | null;
   name: string;
   revokedAt: Timestamp | null;

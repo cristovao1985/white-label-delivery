@@ -293,7 +293,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
     if (total < 0) return fail('O desconto é maior que o valor do pedido');
 
     const body = {
-      channel: channel === 'catalog' ? 'counter' : channel, // pedido do catálogo continua do catálogo (a API mantém)
+      channel: channel === 'catalog' || channel === 'totem' ? 'counter' : channel, // pedido do catálogo ou do totem continua com a origem dele (a API mantém)
       ...(isMarketplace && externalId.trim() ? { externalDisplayId: externalId.trim() } : {}),
       type: mode === 'delivery' ? 'delivery' : mode === 'pickup' ? 'pickup' : 'dine_in',
       ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: table.trim() } : {}), serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
@@ -583,8 +583,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Origem do pedido">
-                {channel === 'catalog' ? (
-                  <Input value="Catálogo online" disabled />
+                {channel === 'catalog' || channel === 'totem' ? (
+                  <Input value={channel === 'totem' ? 'Totem' : 'Catálogo online'} disabled />
                 ) : (
                   <Select
                     value={channel}

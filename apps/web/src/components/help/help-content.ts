@@ -297,25 +297,40 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'cozinha',
     icon: Tv,
-    title: 'Monitor da cozinha (TV e tablet)',
-    where: 'Menu → Monitor da cozinha e Menu → Monitores',
-    href: '/painel/monitores',
+    title: 'Telas: monitor da cozinha e totem',
+    where: 'Menu → Monitor da cozinha e Menu → Telas',
+    href: '/painel/telas',
     intro: 'Os pedidos em preparo aparecem numa tela na cozinha e no bar, com o tempo de cada um. Substitui a comanda de papel: o cozinheiro vê o que fazer e toca em Pronto.',
     topics: [
       {
         title: 'Conectar a TV ou o tablet (sem login)',
         steps: [
-          'Na TV, TV box ou tablet, abra o navegador e entre no endereço do painel seguido de **/monitor**. O endereço completo aparece na tela **Monitores**. A TV mostra um **código de 6 números**.',
-          'No painel, abra **Monitores**, digite o código, dê um **nome** (ex.: TV da cozinha) e escolha o **local**: Cozinha, Cozinha 2, Bar ou Tudo.',
+          'Na TV, TV box ou tablet, abra o navegador e entre no endereço do painel seguido de **/monitor**. O endereço completo aparece na tela **Telas**. A TV mostra um **código de 6 números**.',
+          'No painel, abra **Telas**, digite o código, dê um **nome** (ex.: TV da cozinha), escolha o tipo **Monitor da cozinha** e o **local**: Cozinha, Cozinha 2, Bar ou Tudo.',
           'Toque em **Conectar**. Em poucos segundos a TV sai da tela do código e abre os pedidos sozinha.',
           'Na TV, toque uma vez na tela para **ativar o som** (regra do navegador) e use o botão ⛶ para tela cheia.',
         ],
         items: [
           'A TV não precisa de login nem senha, e só mostra o monitor daquela loja. Quem tiver o link em casa vê apenas a tela do código.',
-          'Em **Monitores** você vê se cada TV está ligada, muda o nome ou o local (a TV troca sozinha) e **desconecta** (a TV volta para a tela do código na hora).',
+          'Em **Telas** você vê se cada TV está ligada, muda o nome ou o local (a TV troca sozinha) e **desconecta** (a TV volta para a tela do código na hora).',
           'O código vale 10 minutos e só pode ser usado uma vez. Depois a TV mostra outro.',
         ],
-        tip: 'Só o dono e o gerente veem o menu Monitores.',
+        tip: 'Só o dono e o gerente veem o menu Telas.',
+      },
+      {
+        title: 'Totem de autoatendimento',
+        steps: [
+          'No tablet ou na tela do totem, abra o endereço do painel seguido de **/totem** (aparece em **Telas**). A tela mostra um código.',
+          'Em **Telas**, digite o código, dê um nome (ex.: Totem da entrada) e escolha o tipo **Totem de autoatendimento**. O totem abre sozinho com a marca da loja.',
+          'O cliente toca na tela, escolhe **Comer aqui** ou **Para levar** (só aparece o que a loja aceita), monta o pedido no cardápio e informa o nome. O WhatsApp é opcional, para o cartão fidelidade.',
+          'No fim aparece a **senha** (o número do pedido), o valor a pagar no caixa e um **QR Code** para acompanhar no celular.',
+        ],
+        items: [
+          'O pedido entra no quadro com a origem **Totem**, a receber, pelo mesmo fluxo do cardápio online (aceite, monitor da cozinha, impressão). Ao receber, use **Receber pagamento**.',
+          'Depois da senha, ou se o cliente deixar a tela parada por 1 minuto ("Ainda está aí?"), tudo é apagado e o totem volta para o início. Nada fica guardado no aparelho.',
+          'Com a loja fechada ou pausada, o totem mostra "Estamos fechados no momento".',
+          'Para o cliente não sair do cardápio, fixe a tela no tablet (Android: Configurações → Segurança → Fixar app).',
+        ],
       },
       {
         title: 'Separar cozinha e bar',

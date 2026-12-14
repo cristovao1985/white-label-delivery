@@ -131,7 +131,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     // pedidos do catálogo (os do balcão/iFood não têm acompanhamento do cliente)
     this.sub = this.events.all().subscribe((e) => {
-      if (e.channel !== 'catalog') return;
+      if (e.channel !== 'catalog' && e.channel !== 'totem') return;
       this.onOrderChanged(e.tenantId, e.orderId).catch((err) => this.logger.warn(`Aviso do pedido ${e.orderId}: ${(err as Error).message}`));
     });
   }
@@ -177,7 +177,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     if (!dto.url.includes(orderId)) throw new BadRequestException('Página de acompanhamento inválida');
     const tenantId = await this.tenantId(key);
     await this.database.withTenant({ tenantId }, async (trx) => {
-      const order = await trx.selectFrom('orders').select(['status']).where('id', '=', orderId).where('channel', '=', 'catalog').executeTakeFirst();
+      const order = await trx.selectFrom('orders').select(['status']).where('id', '=', orderId).where('channel', 'in', ['catalog', 'totem']).executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
       if (order.status === 'completed' || order.status === 'cancelled') throw new BadRequestException('Este pedido já foi finalizado');
       const count = await trx.selectFrom('pushSubscriptions').select(sql<number>`count(*)::int`.as('n')).where('orderId', '=', orderId).executeTakeFirstOrThrow();

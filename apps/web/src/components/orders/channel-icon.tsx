@@ -1,4 +1,4 @@
-import { Camera, MessageCircle, Phone, ShoppingBag, Store } from 'lucide-react';
+import { Camera, MessageCircle, MonitorSmartphone, Phone, ShoppingBag, Store } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { OrderChannel } from '@/lib/orders';
 
@@ -22,6 +22,7 @@ const ICONS: Record<OrderChannel, { bg: string; fg: string; glyph: ReactNode }> 
   quero: { bg: 'bg-rose-600', fg: 'text-white', glyph: <span className="text-[0.8em] font-black leading-none">Q</span> },
   rappi: { bg: 'bg-[#FF441F]', fg: 'text-white', glyph: <span className="text-[0.8em] font-black leading-none">R</span> },
   aiqfome: { bg: 'bg-[#7B1FA2]', fg: 'text-white', glyph: <span className="text-[0.62em] font-black leading-none">aí</span> },
+  totem: { bg: 'bg-indigo-600', fg: 'text-white', glyph: <MonitorSmartphone aria-hidden strokeWidth={2.25} className="h-[60%] w-[60%]" /> },
   other: { bg: 'bg-zinc-400', fg: 'text-white', glyph: <span className="text-[0.8em] font-black leading-none">?</span> },
 };
 

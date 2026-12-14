@@ -5,10 +5,12 @@ import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/u
 import { api, type StoreSummary } from '@/lib/api';
 import {
   approveDevice,
+  DEVICE_KIND_LABEL,
   DEVICE_STATION_LABEL,
   listDevices,
   revokeDevice,
   updateDevice,
+  type DeviceKind,
   type DeviceStation,
   type KitchenDeviceRow,
 } from '@/lib/kitchen';
@@ -24,10 +26,10 @@ function seen(d: KitchenDeviceRow): { text: string; on: boolean } {
 }
 
 /**
- * Monitores da cozinha (TV, tablet). A TV abre /monitor e mostra um código; aqui a loja digita o
- * código, dá um nome e escolhe o local (Cozinha, Bar…). A TV abre o monitor sozinha.
+ * Telas da loja: monitores da cozinha (TV, tablet) e totens de autoatendimento. A tela abre /monitor
+ * ou /totem e mostra um código; aqui a loja digita o código, dá um nome e escolhe o tipo e o local.
  */
-export default function MonitorsPage() {
+export default function ScreensPage() {
   const [stores, setStores] = useState<StoreSummary[]>([]);
   const [storeId, setStoreId] = useState('');
   const [list, setList] = useState<KitchenDeviceRow[] | null>(null);
@@ -36,6 +38,7 @@ export default function MonitorsPage() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [station, setStation] = useState<DeviceStation>('kitchen');
+  const [kind, setKind] = useState<DeviceKind>('kitchen');
   const [saving, setSaving] = useState(false);
   const [origin, setOrigin] = useState('');
 
@@ -69,8 +72,9 @@ export default function MonitorsPage() {
     setError('');
     setOk('');
     try {
-      const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || DEVICE_STATION_LABEL[station], station });
-      setOk(`"${d.name}" conectado. A TV abre o monitor sozinha em alguns segundos.`);
+      const fallback = kind === 'totem' ? 'Totem' : DEVICE_STATION_LABEL[station];
+      const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || fallback, kind, ...(kind === 'kitchen' ? { station } : {}) });
+      setOk(`"${d.name}" conectado. A tela abre sozinha em alguns segundos.`);
       setCode('');
       setName('');
       load();
@@ -91,7 +95,7 @@ export default function MonitorsPage() {
   }
 
   async function remove(d: KitchenDeviceRow) {
-    if (!confirm(`Desconectar "${d.name}"? A TV volta para a tela do código.`)) return;
+    if (!confirm(`Desconectar "${d.name}"? A tela volta para o código.`)) return;
     try {
       await revokeDevice(d.id);
       setList((l) => l?.filter((x) => x.id !== d.id) ?? null);
@@ -105,8 +109,8 @@ export default function MonitorsPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
-          <h1 className="text-xl font-semibold md:text-2xl">Monitores</h1>
-          <p className="text-sm text-zinc-500">TVs e tablets que mostram os pedidos na cozinha e no bar. Não precisam de login nem senha.</p>
+          <h1 className="text-xl font-semibold md:text-2xl">Telas</h1>
+          <p className="text-sm text-zinc-500">TVs da cozinha e do bar e totens de autoatendimento. Não precisam de login nem senha.</p>
         </div>
         {stores.length > 1 && (
           <Select value={storeId} onChange={(e) => setStoreId(e.target.value)} className="w-auto" aria-label="Loja">
@@ -119,12 +123,12 @@ export default function MonitorsPage() {
         )}
       </header>
 
-      <Card title="Conectar monitor">
+      <Card title="Conectar tela">
         <p className="mb-4 text-sm text-zinc-600">
-          Na TV ou no tablet, abra <strong className="select-all">{origin ? `${origin}/monitor` : '/monitor'}</strong>. Vai aparecer um código: digite aqui, dê um nome e escolha o local.
+          Monitor da cozinha: na TV ou no tablet, abra <strong className="select-all">{origin}/monitor</strong>. Totem: abra <strong className="select-all">{origin}/totem</strong>. Vai aparecer um código: digite aqui, dê um nome e escolha o tipo.
         </p>
-        <form onSubmit={connect} className="grid gap-3 sm:grid-cols-[10rem_1fr_12rem_auto] sm:items-end">
-          <Field label="Código da TV">
+        <form onSubmit={connect} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-end [&_label]:min-w-0">
+          <Field label="Código da tela">
             <Input
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, '').slice(0, 7))}
@@ -137,8 +141,14 @@ export default function MonitorsPage() {
           <Field label="Nome">
             <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="TV da cozinha" />
           </Field>
+          <Field label="Tipo">
+            <Select value={kind} onChange={(e) => setKind(e.target.value as DeviceKind)}>
+              <option value="kitchen">{DEVICE_KIND_LABEL.kitchen}</option>
+              <option value="totem">{DEVICE_KIND_LABEL.totem}</option>
+            </Select>
+          </Field>
           <Field label="Local">
-            <Select value={station} onChange={(e) => setStation(e.target.value as DeviceStation)}>
+            <Select value={station} disabled={kind === 'totem'} onChange={(e) => setStation(e.target.value as DeviceStation)}>
               {OPTIONS.map((s) => (
                 <option key={s} value={s}>
                   {DEVICE_STATION_LABEL[s]}
@@ -146,19 +156,24 @@ export default function MonitorsPage() {
               ))}
             </Select>
           </Field>
-          <Button disabled={saving || digits.length !== 6 || !storeId}>{saving ? 'Conectando…' : 'Conectar'}</Button>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <Button disabled={saving || digits.length !== 6 || !storeId}>{saving ? 'Conectando…' : 'Conectar'}</Button>
+          </div>
         </form>
-        <p className="mt-3 text-xs text-zinc-500">O local define o que aparece na TV: cada categoria do cardápio vai para Cozinha, Cozinha 2 ou Bar (ajuste em Cardápio).</p>
+        <p className="mt-3 text-xs text-zinc-500">
+          Monitor: o local define o que aparece na TV (cada categoria do cardápio vai para Cozinha, Cozinha 2 ou Bar, em Cardápio). Totem: o cliente faz o pedido
+          sozinho e paga no caixa.
+        </p>
       </Card>
 
       <Alert>{error}</Alert>
       <Alert kind="success">{ok}</Alert>
 
-      <Card title="Monitores conectados">
+      <Card title="Telas conectadas">
         {!list ? (
           <p className="text-sm text-zinc-500">Carregando…</p>
         ) : !list.length ? (
-          <p className="text-sm text-zinc-500">Nenhum monitor conectado ainda.</p>
+          <p className="text-sm text-zinc-500">Nenhuma tela conectada ainda.</p>
         ) : (
           <ul className="divide-y divide-zinc-100">
             {list.map((d) => {
@@ -170,10 +185,12 @@ export default function MonitorsPage() {
                       key={d.name}
                       defaultValue={d.name}
                       onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== d.name && change(d, { name: e.target.value })}
-                      aria-label="Nome do monitor"
+                      aria-label="Nome da tela"
                     />
                   </div>
+                  <Badge tone={d.kind === 'totem' ? 'brand' : 'zinc'}>{d.kind === 'totem' ? 'Totem' : 'Monitor'}</Badge>
                   <Badge tone={s.on ? 'emerald' : 'zinc'}>{s.text}</Badge>
+                  {d.kind !== 'totem' && (
                   <Select value={d.station} onChange={(e) => change(d, { station: e.target.value as DeviceStation })} className="w-auto" aria-label="Local do monitor">
                     {OPTIONS.map((o) => (
                       <option key={o} value={o}>
@@ -181,6 +198,7 @@ export default function MonitorsPage() {
                       </option>
                     ))}
                   </Select>
+                  )}
                   <Button variant="danger" className="px-3 py-1.5 text-sm" onClick={() => remove(d)}>
                     Desconectar
                   </Button>

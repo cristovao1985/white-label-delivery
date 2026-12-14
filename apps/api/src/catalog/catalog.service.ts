@@ -375,7 +375,17 @@ export class CatalogService {
 
   // ---------------------------------------------------------------- pedido
 
-  async placeOrder(key: string, storeSlug: string, dto: PlaceOrderDto) {
+  /**
+   * Pedido do cardápio. O totem usa o mesmo caminho (channel 'totem'): telefone opcional e
+   * pagamento no caixa (sem forma de pagamento: fica a receber).
+   */
+  async placeOrder(
+    key: string,
+    storeSlug: string,
+    dto: Omit<PlaceOrderDto, 'paymentMethod' | 'customer'> & { paymentMethod?: PlaceOrderDto['paymentMethod']; customer: { name: string; phone?: string } },
+    opts: { channel?: 'catalog' | 'totem' } = {},
+  ) {
+    const channel = opts.channel ?? 'catalog';
     const tenant = await this.resolveTenant(key);
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
       const store = await this.findStore(trx, storeSlug);
@@ -427,7 +437,7 @@ export class CatalogService {
       }
 
       // cupom: regras conferidas aqui, com o cupom travado até o pedido ser gravado (limite de usos)
-      const phone = onlyDigits(dto.customer.phone);
+      const phone = onlyDigits(dto.customer.phone ?? '');
       if (dto.useLoyaltyReward && dto.couponCode?.trim()) {
         throw new BadRequestException('Use o cupom ou o prêmio do cartão fidelidade: os dois juntos não dá');
       }
@@ -462,13 +472,15 @@ export class CatalogService {
         throw new BadRequestException('O troco deve ser para um valor maior que o total');
       }
 
-      // 4. cliente (um cadastro por telefone em cada tenant)
-      const customer = await trx
-        .insertInto('customers')
-        .values({ tenantId: tenant.id, name: dto.customer.name.trim(), phone })
-        .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name: dto.customer.name.trim() }))
-        .returning('id')
-        .executeTakeFirstOrThrow();
+      // 4. cliente (um cadastro por telefone em cada tenant; no totem o telefone é opcional)
+      const customer = phone
+        ? await trx
+            .insertInto('customers')
+            .values({ tenantId: tenant.id, name: dto.customer.name.trim(), phone })
+            .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name: dto.customer.name.trim() }))
+            .returning('id')
+            .executeTakeFirstOrThrow()
+        : null;
 
       // 5. pedido
       // agendado: a previsão é o horário escolhido (pronto um pouco antes, na entrega)
@@ -490,13 +502,13 @@ export class CatalogService {
           tenantId: tenant.id,
           storeId: store.id,
           number,
-          channel: 'catalog',
-          source: dto.source ?? null,
+          channel,
+          source: channel === 'catalog' ? (dto.source ?? null) : null,
           ...(prepareNow ? { status: 'preparing' as const, preparingAt: new Date() } : {}),
           type: dto.type,
-          customerId: customer.id,
+          customerId: customer?.id ?? null,
           customerName: dto.customer.name.trim(),
-          customerPhone: phone,
+          customerPhone: phone || null,
           deliveryAddress:
             dto.type === 'delivery' && dto.address && neighborhood
               ? {
@@ -519,7 +531,7 @@ export class CatalogService {
           couponId: coupon?.id ?? null,
           couponCode: coupon?.code ?? null,
           totalCents,
-          paymentMethod: dto.paymentMethod,
+          paymentMethod: dto.paymentMethod ?? null,
           changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
           notes: dto.notes?.trim() || null,
           estimatedReadyAt: minutes(readyIn),
@@ -588,7 +600,7 @@ export class CatalogService {
           's.phone as storePhone',
         ])
         .where('o.id', '=', orderId)
-        .where('o.channel', '=', 'catalog')
+        .where('o.channel', 'in', ['catalog', 'totem'])
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
 
@@ -668,7 +680,7 @@ export class CatalogService {
         .selectFrom('orders')
         .select(['storeId', 'status', 'completedAt'])
         .where('id', '=', orderId)
-        .where('channel', '=', 'catalog')
+        .where('channel', 'in', ['catalog', 'totem'])
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
       if (!this.canReview(order)) throw new UnprocessableEntityException('Este pedido não pode mais ser avaliado');
