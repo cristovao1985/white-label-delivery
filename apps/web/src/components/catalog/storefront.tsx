@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, LayoutGrid, Search, TicketPercent } from 'luc
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
-import { CategoryGrid, ItemCard, ItemsRow, popularItems, promoItems, type MenuItem } from './menu-highlights';
+import { CategoryGrid, ItemCard, ItemsRow, popularItems, promoItems, topSellers, type MenuItem } from './menu-highlights';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
@@ -43,6 +43,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   /** o que está na tela: início, uma categoria (grade) ou todas as promoções */
   const [view, setView] = useState<{ kind: 'home' } | { kind: 'category'; id: string } | { kind: 'promos' }>({ kind: 'home' });
   const promos = useMemo(() => promoItems(categories), [categories]);
+  const top = useMemo(() => topSellers(menu.popular), [menu.popular]);
   const popular = useMemo(() => popularItems(categories, menu.popular), [categories, menu.popular]);
 
   // abrir categoria ou promoções entra no histórico: o voltar do celular volta para o início, sem sair do cardápio
@@ -188,9 +189,14 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                   onClick={() => setSelected(p)}
                   className={`relative flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${p.isAvailable ? '' : 'opacity-60'}`}
                 >
-                  {p.badge && (
-                    <span className="absolute -top-2 right-3 z-[1] rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-contrast shadow-sm">
-                      {p.badge}
+                  {(p.badge || top.has(p.id)) && (
+                    <span className="absolute -top-2 right-3 z-[1] flex gap-1">
+                      {top.has(p.id) && !/mais (vendido|pedido)/i.test(p.badge ?? '') && (
+                        <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-zinc-900 shadow-sm">🔥 Mais pedido</span>
+                      )}
+                      {p.badge && (
+                        <span className="rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-contrast shadow-sm">{p.badge}</span>
+                      )}
                     </span>
                   )}
                   <div className="flex min-w-0 flex-1 flex-col">
@@ -245,7 +251,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
       <ul className="grid grid-cols-2 gap-3 pb-6 sm:grid-cols-3">
         {promos.map((i) => (
           <li key={`${i.c.id}-${i.p.id}`}>
-            <ItemCard item={i} onOpen={openItem} className="h-full w-full" />
+            <ItemCard item={i} onOpen={openItem} className="h-full w-full" top={top.has(i.p.id)} />
           </li>
         ))}
       </ul>
@@ -256,8 +262,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
     </>
   ) : (
     <>
-      {branding.showPromos !== false && <ItemsRow title="Promoções" items={promos.slice(0, 12)} onOpen={openItem} onSeeAll={promos.length > 2 ? () => go({ kind: 'promos' }) : undefined} />}
-      {branding.showPopular !== false && <ItemsRow title="Mais pedidos" items={popular} onOpen={openItem} />}
+      {branding.showPromos !== false && <ItemsRow title="Promoções" items={promos.slice(0, 12)} onOpen={openItem} top={top} onSeeAll={promos.length > 2 ? () => go({ kind: 'promos' }) : undefined} />}
+      {branding.showPopular !== false && <ItemsRow title="Mais pedidos" items={popular} onOpen={openItem} top={top} />}
       {grid ? <CategoryGrid categories={categories} onOpen={(c) => go({ kind: 'category', id: c.id })} /> : visible.map(renderCategory)}
     </>
   );

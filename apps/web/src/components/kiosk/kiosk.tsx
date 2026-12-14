@@ -3,7 +3,7 @@
 import { ChevronLeft, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { categoryImage, ItemCard, type MenuItem } from '@/components/catalog/menu-highlights';
+import { categoryImage, ItemCard, popularItems, promoItems, topSellers, type MenuItem } from '@/components/catalog/menu-highlights';
 import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { formatBRL } from '@/lib/api';
@@ -158,7 +158,19 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
     () => (menu?.categories ?? []).map((c) => ({ ...c, products: c.products.filter((p) => p.isAvailable) })).filter((c) => c.products.length),
     [menu],
   );
-  const current = categories.find((c) => c.id === catId) ?? categories[0];
+  const top = useMemo(() => topSellers(menu?.popular), [menu]);
+  // seções no topo da lista: Promoções e Mais pedidos (só com produto e se a loja mostra no cardápio)
+  const sections = useMemo(() => {
+    if (!menu) return [];
+    const list: { id: string; name: string; items: MenuItem[] }[] = [];
+    const promos = menu.branding.showPromos !== false ? promoItems(categories) : [];
+    const popular = menu.branding.showPopular !== false ? popularItems(categories, menu.popular, 12) : [];
+    if (promos.length) list.push({ id: '__promos', name: '🏷️ Promoções', items: promos });
+    if (popular.length) list.push({ id: '__popular', name: '🔥 Mais pedidos', items: popular });
+    return [...list, ...categories.map((c) => ({ id: c.id, name: c.name, items: c.products.map((p) => ({ p, c })) }))];
+  }, [menu, categories]);
+  const current = sections.find((s) => s.id === catId) ?? sections[0];
+  const currentCategory = categories.find((c) => c.id === current?.id);
   const groupsById = useMemo(() => new Map((menu?.optionGroups ?? []).map((g) => [g.id, g])), [menu]);
   const count = lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0);
   const subtotal = lines.reduce((n, l) => n + lineTotal(l), 0);
@@ -325,12 +337,12 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
           </header>
           <div className="flex min-h-0 flex-1">
             <nav className="w-64 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white p-3" aria-label="Categorias">
-              {categories.map((c) => (
+              {sections.map((c, i) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => setCatId(c.id)}
-                  className={`mb-2 block w-full rounded-2xl px-4 py-5 text-left text-xl font-semibold ${c.id === current?.id ? 'bg-brand text-brand-contrast' : 'hover:bg-zinc-100'}`}
+                  className={`mb-2 block w-full rounded-2xl px-4 py-5 text-left text-xl font-semibold ${c.id === current?.id ? 'bg-brand text-brand-contrast' : 'hover:bg-zinc-100'} ${c.id.startsWith('__') && !sections[i + 1]?.id.startsWith('__') ? 'mb-4' : ''}`}
                 >
                   {c.name}
                 </button>
@@ -340,10 +352,10 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
               {current && (
                 <>
                   <h2 className="mb-1 text-3xl font-bold">{current.name}</h2>
-                  {current.description && <p className="mb-4 text-lg text-zinc-500">{current.description}</p>}
+                  {currentCategory?.description && <p className="mb-4 text-lg text-zinc-500">{currentCategory.description}</p>}
                   <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
-                    {current.products.map((p) => (
-                      <ItemCard key={p.id} item={{ p, c: current }} onOpen={open} className="w-full" />
+                    {current.items.map((i) => (
+                      <ItemCard key={`${i.c.id}-${i.p.id}`} item={i} onOpen={open} className="w-full" top={top.has(i.p.id)} large />
                     ))}
                   </div>
                 </>
