@@ -16,6 +16,7 @@ export interface Base87Store {
   storeId: string;
   tenantId: string;
   tenantSlug: string;
+  customDomain: string | null;
   storeSlug: string;
 }
 
@@ -53,6 +54,18 @@ function localPhone(phone: string) {
   return phoneVariants(full)
     .sort((a, b) => b.length - a.length)[0]
     .slice(2);
+}
+
+/**
+ * Endereço público do cardápio da loja, igual ao do painel (apps/web/src/lib/catalog-link.ts):
+ * domínio próprio do cliente ou, sem ele, o endereço da plataforma (APP_URL).
+ */
+function menuUrl(s: Base87Store) {
+  const store = encodeURIComponent(s.storeSlug);
+  if (s.customDomain) return `https://${s.customDomain}/${store}`;
+  const app = (process.env.APP_URL || process.env.WEB_ORIGIN?.split(',')[0] || '').trim().replace(/\/$/, '');
+  // sem https (ambiente local ou servidor mal configurado): melhor sem link do que um que não abre
+  return app.startsWith('https://') ? `${app}/c/${encodeURIComponent(s.tenantSlug)}/${store}` : null;
 }
 
 const cart = (items: Base87ItemDto[]) => items.map((i) => ({ ...i, options: i.options ?? [] }));
@@ -215,7 +228,7 @@ export class Base87Service {
     const c = await this.db
       .selectFrom('base87Connections as c')
       .innerJoin('tenants as t', 't.id', 'c.tenantId')
-      .select(['c.storeId', 'c.tenantId', 't.slug as tenantSlug'])
+      .select(['c.storeId', 'c.tenantId', 't.slug as tenantSlug', 't.customDomain'])
       .where('c.keyHash', '=', sha(key))
       .where('t.isActive', '=', true)
       .executeTakeFirst();
@@ -247,6 +260,7 @@ export class Base87Service {
       id: s.storeId,
       name: t.name,
       phone: t.phone,
+      menuUrl: menuUrl(s),
       address: { street: t.street, number: t.number, neighborhood: t.neighborhood, city: t.city, state: t.state },
       timezone: t.timezone,
       isOpenNow: t.isOpenNow,

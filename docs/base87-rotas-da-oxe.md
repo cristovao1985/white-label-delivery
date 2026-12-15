@@ -22,6 +22,7 @@ Valores em centavos. Datas em ISO 8601 (UTC). Limite: 60 chamadas por minuto, po
 ```json
 {
   "id": "...", "name": "Pizzaria Centro", "phone": "87999990000",
+  "menuUrl": "https://pedidos.pizzariacentro.com.br/centro",
   "address": { "street": "...", "number": "...", "neighborhood": "...", "city": "...", "state": "PE" },
   "timezone": "America/Recife",
   "isOpenNow": true,
@@ -35,6 +36,8 @@ Valores em centavos. Datas em ISO 8601 (UTC). Limite: 60 chamadas por minuto, po
   "coupons": [{ "code": "BEMVINDO", "description": "...", "summary": "...", "endsAt": null }]
 }
 ```
+
+`menuUrl` é o endereço público do cardápio desta loja, pronto para mandar ao cliente. Usa o domínio próprio do cliente quando houver. Pode vir `null` se o servidor não tiver um endereço https configurado; nesse caso, não mande link.
 
 `weekday`: 0 é domingo. `types` também pode trazer `dine_in` (no local). Use `isOpenNow` para saber se está aberta: ele já considera feriados e pausa.
 Formas de pagamento: `pix`, `cash`, `credit_card`, `debit_card`. O pagamento é combinado na entrega ou na retirada; a Oxe! não cobra pela conversa.
