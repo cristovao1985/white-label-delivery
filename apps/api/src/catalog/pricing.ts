@@ -113,6 +113,8 @@ export class CartError extends Error {
   constructor(
     message: string,
     public itemIndex?: number,
+    /** acabou (produto, sabor ou opção existe, mas está em falta) */
+    public soldOut = false,
   ) {
     super(message);
   }
@@ -153,7 +155,7 @@ function priceOptions(
     const group = groupIds.map((gid) => groups.get(gid)).find((g) => g?.options.some((o) => o.id === sel.optionId));
     const option = group?.options.find((o) => o.id === sel.optionId);
     if (!group || !option) throw new CartError(`Uma opção de "${label}" não existe mais`, index);
-    if (rules.enforceAvailability && !option.isAvailable) throw new CartError(`"${option.name}" está indisponível`, index);
+    if (rules.enforceAvailability && !option.isAvailable) throw new CartError(`"${option.name}" está indisponível`, index, true);
     if (sel.quantity < 1 || sel.quantity > option.maxQuantity) throw new CartError(`Quantidade inválida para "${option.name}"`, index);
     const price = sizeId && option.sizePrices?.[sizeId] !== undefined ? option.sizePrices[sizeId] : option.priceCents;
     const list = chosenByGroup.get(group.id) ?? [];
@@ -199,7 +201,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
       const flavors = unique.map((fid) => {
         const f = cat.flavors.get(fid);
         if (!f || (rules.enforceSellable && !f.showInCatalog)) throw new CartError('Uma escolha não está mais no cardápio', index);
-        if (rules.enforceAvailability && !f.isAvailable) throw new CartError(`"${f.name}" está esgotado`, index);
+        if (rules.enforceAvailability && !f.isAvailable) throw new CartError(`"${f.name}" está esgotado`, index, true);
         const price = f.prices[sizeId];
         if (price === undefined) throw new CartError(`"${f.name}" não é vendido no tamanho ${size.name}`, index);
         return { ...f, price };
@@ -235,7 +237,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
     if (!item.productId) throw new CartError('Item inválido no carrinho', index);
     const product = data.products.get(item.productId);
     if (!product || (rules.enforceSellable && !product.isSellable)) throw new CartError('Um produto do carrinho não está mais no cardápio', index);
-    if (rules.enforceAvailability && !product.isAvailable) throw new CartError(`"${product.name}" está esgotado`, index);
+    if (rules.enforceAvailability && !product.isAvailable) throw new CartError(`"${product.name}" está esgotado`, index, true);
 
     // valor na hora: só a loja lança, e o valor vem do item (ex.: self-service pela balança)
     if (product.openPrice && !rules.allowOpenPrice) throw new CartError('Um produto do carrinho não está mais no cardápio', index);

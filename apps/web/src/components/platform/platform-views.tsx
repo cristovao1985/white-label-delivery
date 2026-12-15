@@ -469,11 +469,12 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
 
 /** Apps de delivery liberados em cada loja do cliente (contratados à parte, loja por loja). */
 function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
-  type Flags = { ifood: boolean; quero: boolean; ninetyNine: boolean; kds: boolean; totem: boolean; paperTab: boolean };
+  type Flags = { ifood: boolean; quero: boolean; ninetyNine: boolean; base87: boolean; kds: boolean; totem: boolean; paperTab: boolean };
   type Row = { id: string; name: string; slug: string; isActive: boolean } & Flags;
   type App = keyof Flags;
-  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food', kds: 'Monitor da cozinha', totem: 'Totem', paperTab: 'Comanda de papel' };
+  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food', base87: 'Base87', kds: 'Monitor da cozinha', totem: 'Totem', paperTab: 'Comanda de papel' };
   const MODULE_OFF: Partial<Record<App, string>> = {
+    base87: 'O atendente de IA deixa de ver o cardápio e de lançar pedidos nesta loja.',
     kds: 'As TVs da cozinha conectadas param de abrir e o menu Monitor da cozinha some do painel.',
     totem: 'Os totens conectados param de abrir e não dá para conectar outros.',
     paperTab: 'O menu Comanda de papel some e a leitura pela câmera deixa de lançar pedidos.',
@@ -494,7 +495,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
 
   async function set(s: Row, app: App, on: boolean) {
     const label = APP_LABEL[app];
-    const art = app === 'ninetyNine' || app === 'paperTab' ? 'a' : 'o';
+    const art = app === 'ninetyNine' || app === 'base87' || app === 'paperTab' ? 'a' : 'o';
     const effect = MODULE_OFF[app] ?? `Os pedidos novos d${art} ${label} deixam de entrar nesta loja.`;
     if (!on && !confirm(`Bloquear ${art} ${label} em ${s.name}? ${effect}`)) return;
     setError('');
@@ -502,7 +503,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
     try {
       const r = await platformApi<Flags>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
         method: 'PUT',
-        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, kds: s.kds, totem: s.totem, paperTab: s.paperTab, [app]: on },
+        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, base87: s.base87, kds: s.kds, totem: s.totem, paperTab: s.paperTab, [app]: on },
       });
       setStores((list) => list?.map((x) => (x.id === s.id ? { ...x, ...r } : x)) ?? null);
     } catch (e) {
@@ -516,7 +517,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
     <Modal title={`Integrações e recursos · ${tenant.name}`} onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
       <div className="flex flex-col gap-4 text-sm">
         <p className="text-zinc-600">
-          Libere o iFood, a 99Food e a Quero Delivery em cada loja que contratou. Liberado, o dono liga a integração em Lojas → Integrações. Bloqueado, a loja não consegue ligar
+          Libere o iFood, a 99Food, a Quero Delivery e a Base87 (atendente de IA no WhatsApp) em cada loja que contratou. Liberado, o dono liga a integração em Lojas → Integrações. Bloqueado, a loja não consegue ligar
           nem trazer o cardápio, e os pedidos novos daquele app deixam de entrar.
         </p>
         {!stores && !error && <p className="text-zinc-500">Carregando…</p>}
@@ -529,6 +530,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
                 <th className="py-1 text-center font-medium">iFood</th>
                 <th className="py-1 text-center font-medium">99Food</th>
                 <th className="py-1 text-center font-medium">Quero</th>
+                <th className="py-1 text-center font-medium">Base87</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -551,6 +553,11 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
                   <td className="py-2 text-center">
                     <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
                       <Switch label={`Quero Delivery em ${s.name}`} checked={s.quero} onChange={(v) => set(s, 'quero', v)} />
+                    </span>
+                  </td>
+                  <td className="py-2 text-center">
+                    <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
+                      <Switch label={`Base87 em ${s.name}`} checked={s.base87} onChange={(v) => set(s, 'base87', v)} />
                     </span>
                   </td>
                 </tr>

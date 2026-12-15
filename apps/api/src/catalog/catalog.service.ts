@@ -48,6 +48,25 @@ type StoreTimes = { deliveryTimeMin: number; deliveryTimeMax: number; pickupTime
 const leadTimes = (store: StoreTimes, type: OrderType) =>
   type === 'delivery' ? { ready: store.deliveryTimeMin, done: store.deliveryTimeMax } : { ready: store.pickupTimeMin, done: store.pickupTimeMax };
 
+/** Recusa com código, para quem chama por programa (atendente de IA) saber o motivo; as telas usam só a mensagem. */
+const refuse = (code: string, message: string) => new UnprocessableEntityException({ statusCode: 422, code, message });
+
+export interface PlacedOrder {
+  id: string;
+  number: number;
+  totalCents: number;
+}
+export interface PlaceOrderOptions {
+  channel?: 'catalog' | 'totem' | 'whatsapp';
+  /** marca de quem lançou (nos canais que não são o catálogo) */
+  source?: string;
+  /** na mesma transação, antes de tudo: devolve o pedido que já existe (chamada repetida) */
+  existing?: (trx: Trx) => Promise<PlacedOrder | null>;
+  /** na mesma transação, depois de gravar */
+  created?: (trx: Trx, order: PlacedOrder) => Promise<void>;
+}
+type OrderInput = Omit<PlaceOrderDto, 'paymentMethod' | 'customer'> & { paymentMethod?: PlaceOrderDto['paymentMethod']; customer: { name: string; phone?: string } };
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 @Injectable()
@@ -378,189 +397,220 @@ export class CatalogService {
 
   /**
    * Pedido do cardápio. O totem usa o mesmo caminho (channel 'totem'): telefone opcional e
-   * pagamento no caixa (sem forma de pagamento: fica a receber).
+   * pagamento no caixa (sem forma de pagamento: fica a receber). O atendente de IA também (channel 'whatsapp').
    */
-  async placeOrder(
-    key: string,
-    storeSlug: string,
-    dto: Omit<PlaceOrderDto, 'paymentMethod' | 'customer'> & { paymentMethod?: PlaceOrderDto['paymentMethod']; customer: { name: string; phone?: string } },
-    opts: { channel?: 'catalog' | 'totem' } = {},
-  ) {
-    const channel = opts.channel ?? 'catalog';
+  async placeOrder(key: string, storeSlug: string, dto: OrderInput, opts: PlaceOrderOptions = {}): Promise<PlacedOrder> {
     const tenant = await this.resolveTenant(key);
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
-      const store = await this.findStore(trx, storeSlug);
-      const h = await this.hours(trx, [store.id]);
+      const before = await opts.existing?.(trx);
+      if (before) return before;
+      const order = await this.saveOrder(trx, tenant.id, await this.checkOrder(trx, tenant.id, storeSlug, dto), dto, opts);
+      await opts.created?.(trx, order);
+      return order;
+    });
+  }
 
-      // 1. loja aberta (ou horário agendado válido) e modalidade aceita
-      const scheduledFor = dto.scheduledFor ? new Date(dto.scheduledFor) : null;
-      if (scheduledFor) {
-        if (!store.acceptsScheduled) throw new UnprocessableEntityException('Esta loja não aceita pedidos agendados');
-        if (!this.slotOk(store, h, dto.type, scheduledFor)) throw new UnprocessableEntityException('Este horário não está mais disponível. Escolha outro.');
-      } else if (!this.isOpen(store, h)) {
-        throw new UnprocessableEntityException(store.acceptsScheduled ? 'A loja está fechada agora: escolha um horário para agendar' : 'A loja está fechada no momento');
-      }
-      const accepts = { delivery: store.acceptsDelivery, pickup: store.acceptsPickup, dine_in: store.acceptsDineIn }[dto.type];
-      if (!accepts) throw new UnprocessableEntityException('A loja não aceita esta modalidade de pedido');
+  /** Confere o pedido inteiro e devolve os valores, sem gravar nada (nem o cliente). */
+  async simulateOrder(key: string, storeSlug: string, dto: OrderInput) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const c = await this.checkOrder(trx, tenant.id, storeSlug, dto);
+      return {
+        subtotalCents: c.cart.subtotalCents,
+        deliveryFeeCents: c.deliveryFeeCents,
+        discountCents: c.discountCents,
+        totalCents: c.totalCents,
+        estimatedMinutes: c.scheduledFor ? null : leadTimes(c.store, dto.type).done + (dto.type === 'delivery' ? c.extraTimeMin : 0),
+        items: c.cart.items.map((i) => ({
+          name: i.name,
+          quantity: i.quantity,
+          soldByWeight: i.soldByWeight,
+          totalCents: i.totalCents,
+          options: i.options.map((o) => ({ groupName: o.groupName, name: o.name, quantity: o.quantity, unitPriceCents: o.unitPriceCents })),
+        })),
+      };
+    });
+  }
 
-      // 2. carrinho: preços e regras de complementos calculados aqui
-      const pricingData = await loadPricingData(trx, store.id, dto.items);
-      let cart: ReturnType<typeof priceCart>;
-      try {
-        cart = priceCart(dto.items, pricingData);
-      } catch (e) {
-        if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
-        throw e;
-      }
+  /** Loja aberta, itens, bairro, mínimo, desconto e total: tudo o que pode recusar um pedido, antes de gravar. */
+  private async checkOrder(trx: Trx, tenantId: string, storeSlug: string, dto: OrderInput) {
+    const store = await this.findStore(trx, storeSlug);
+    const h = await this.hours(trx, [store.id]);
 
-      // 3. entrega: bairro, taxa e pedido mínimo
-      let deliveryFeeCents = 0;
-      let minOrderCents = store.minOrderCents;
-      let extraTimeMin = 0;
-      let neighborhood: { id: string; name: string; city: string } | null = null;
-      if (dto.type === 'delivery') {
-        if (!dto.address) throw new BadRequestException('Informe o endereço de entrega');
-        const n = await trx
-          .selectFrom('deliveryNeighborhoods')
-          .select(['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin'])
-          .where('id', '=', dto.address.neighborhoodId)
-          .where('storeId', '=', store.id)
-          .where('isActive', '=', true)
-          .executeTakeFirst();
-        if (!n) throw new UnprocessableEntityException('A loja não entrega neste bairro');
-        neighborhood = n;
-        deliveryFeeCents = n.feeCents;
-        minOrderCents = n.minOrderCents ?? store.minOrderCents;
-        extraTimeMin = n.extraTimeMin;
-      }
-      if (cart.subtotalCents < minOrderCents) {
-        throw new UnprocessableEntityException(`O pedido mínimo é de R$ ${(minOrderCents / 100).toFixed(2).replace('.', ',')}`);
-      }
+    // 1. loja aberta (ou horário agendado válido) e modalidade aceita
+    const scheduledFor = dto.scheduledFor ? new Date(dto.scheduledFor) : null;
+    if (scheduledFor) {
+      if (!store.acceptsScheduled) throw refuse('HORARIO_INDISPONIVEL', 'Esta loja não aceita pedidos agendados');
+      if (!this.slotOk(store, h, dto.type, scheduledFor)) throw refuse('HORARIO_INDISPONIVEL', 'Este horário não está mais disponível. Escolha outro.');
+    } else if (!this.isOpen(store, h)) {
+      throw refuse('LOJA_FECHADA', store.acceptsScheduled ? 'A loja está fechada agora: escolha um horário para agendar' : 'A loja está fechada no momento');
+    }
+    const accepts = { delivery: store.acceptsDelivery, pickup: store.acceptsPickup, dine_in: store.acceptsDineIn }[dto.type];
+    if (!accepts) throw refuse('MODALIDADE_NAO_ACEITA', 'A loja não aceita esta modalidade de pedido');
 
-      // cupom: regras conferidas aqui, com o cupom travado até o pedido ser gravado (limite de usos)
-      const phone = onlyDigits(dto.customer.phone ?? '');
-      if (dto.useLoyaltyReward && dto.couponCode?.trim()) {
-        throw new BadRequestException('Use o cupom ou o prêmio do cartão fidelidade: os dois juntos não dá');
-      }
-      // prêmio do cartão fidelidade: um pedido por vez para o mesmo telefone (não usa o mesmo prêmio duas vezes)
-      let loyaltyCents = 0;
-      if (dto.useLoyaltyReward) {
-        const program = await activeProgram(trx);
-        if (!program) throw new UnprocessableEntityException('O cartão fidelidade não está mais ativo');
-        await sql`SELECT pg_advisory_xact_lock(hashtext(${`loyalty:${tenant.id}:${phone}`}))`.execute(trx);
-        const status = await loyaltyStatus(trx, program, phone);
-        if (!status.available) throw new UnprocessableEntityException('Este telefone ainda não tem prêmio do cartão fidelidade');
-        loyaltyCents = Math.min(program.rewardCents, cart.subtotalCents);
-      }
-      const coupon = dto.couponCode?.trim()
-        ? await evaluateCoupon(trx, {
-            storeId: store.id,
-            code: dto.couponCode,
-            subtotalCents: cart.subtotalCents,
-            deliveryFeeCents,
-            orderType: dto.type,
-            phone: phone || null,
-            lock: true,
-          })
-        : null;
-      const discountCents = coupon?.discountCents ?? loyaltyCents;
+    // 2. carrinho: preços e regras de complementos calculados aqui
+    const pricingData = await loadPricingData(trx, store.id, dto.items);
+    let cart: ReturnType<typeof priceCart>;
+    try {
+      cart = priceCart(dto.items, pricingData);
+    } catch (e) {
+      if (e instanceof CartError) throw new UnprocessableEntityException({ code: e.soldOut ? 'PRODUTO_EM_FALTA' : 'ITEM_INVALIDO', message: e.message, itemIndex: e.itemIndex });
+      throw e;
+    }
 
-      const totalCents = cart.subtotalCents + deliveryFeeCents - discountCents;
-      if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
-        throw new ConflictException({ message: 'Os preços mudaram. Revise o carrinho.', totalCents });
-      }
-      if (dto.paymentMethod === 'cash' && dto.changeForCents !== undefined && dto.changeForCents < totalCents) {
-        throw new BadRequestException('O troco deve ser para um valor maior que o total');
-      }
+    // 3. entrega: bairro, taxa e pedido mínimo
+    let deliveryFeeCents = 0;
+    let minOrderCents = store.minOrderCents;
+    let extraTimeMin = 0;
+    let neighborhood: { id: string; name: string; city: string } | null = null;
+    if (dto.type === 'delivery') {
+      if (!dto.address) throw new BadRequestException('Informe o endereço de entrega');
+      const n = await trx
+        .selectFrom('deliveryNeighborhoods')
+        .select(['id', 'name', 'city', 'feeCents', 'minOrderCents', 'extraTimeMin'])
+        .where('id', '=', dto.address.neighborhoodId)
+        .where('storeId', '=', store.id)
+        .where('isActive', '=', true)
+        .executeTakeFirst();
+      if (!n) throw refuse('BAIRRO_NAO_ATENDIDO', 'A loja não entrega neste bairro');
+      neighborhood = n;
+      deliveryFeeCents = n.feeCents;
+      minOrderCents = n.minOrderCents ?? store.minOrderCents;
+      extraTimeMin = n.extraTimeMin;
+    }
+    if (cart.subtotalCents < minOrderCents) {
+      throw refuse('PEDIDO_MINIMO', `O pedido mínimo é de R$ ${(minOrderCents / 100).toFixed(2).replace('.', ',')}`);
+    }
 
-      // 4. cliente (um cadastro por telefone em cada tenant; no totem o telefone é opcional)
-      const customer = phone
-        ? await trx
-            .insertInto('customers')
-            .values({ tenantId: tenant.id, name: dto.customer.name.trim(), phone })
-            .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name: dto.customer.name.trim() }))
-            .returning('id')
-            .executeTakeFirstOrThrow()
-        : null;
-
-      // 5. pedido
-      // agendado: a previsão é o horário escolhido (pronto um pouco antes, na entrega)
-      const now = scheduledFor ? scheduledFor.getTime() : Date.now();
-      const minutes = (m: number) => new Date(now + m * 60_000);
-      const lead = leadTimes(store, dto.type);
-      const readyIn = scheduledFor ? -(lead.done - lead.ready) : lead.ready;
-      const doneIn = scheduledFor ? 0 : lead.done + (dto.type === 'delivery' ? extraTimeMin : 0);
-      const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${store.id}) AS n`
-        .execute(trx)
-        .then((r) => r.rows[0]);
-      // loja que dispensa o aceite: o pedido já entra em preparo (o agendado espera o atendente)
-      const { autoPrepareCatalog } = await trx.selectFrom('stores').select('autoPrepareCatalog').where('id', '=', store.id).executeTakeFirstOrThrow();
-      const prepareNow = autoPrepareCatalog && !scheduledFor;
-
-      const order = await trx
-        .insertInto('orders')
-        .values({
-          tenantId: tenant.id,
+    // cupom: regras conferidas aqui, com o cupom travado até o pedido ser gravado (limite de usos)
+    const phone = onlyDigits(dto.customer.phone ?? '');
+    if (dto.useLoyaltyReward && dto.couponCode?.trim()) {
+      throw new BadRequestException('Use o cupom ou o prêmio do cartão fidelidade: os dois juntos não dá');
+    }
+    // prêmio do cartão fidelidade: um pedido por vez para o mesmo telefone (não usa o mesmo prêmio duas vezes)
+    let loyaltyCents = 0;
+    if (dto.useLoyaltyReward) {
+      const program = await activeProgram(trx);
+      if (!program) throw new UnprocessableEntityException('O cartão fidelidade não está mais ativo');
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${`loyalty:${tenantId}:${phone}`}))`.execute(trx);
+      const status = await loyaltyStatus(trx, program, phone);
+      if (!status.available) throw new UnprocessableEntityException('Este telefone ainda não tem prêmio do cartão fidelidade');
+      loyaltyCents = Math.min(program.rewardCents, cart.subtotalCents);
+    }
+    const coupon = dto.couponCode?.trim()
+      ? await evaluateCoupon(trx, {
           storeId: store.id,
-          number,
-          channel,
-          source: channel === 'catalog' ? (dto.source ?? null) : null,
-          ...(prepareNow ? { status: 'preparing' as const, preparingAt: new Date() } : {}),
-          type: dto.type,
-          customerId: customer?.id ?? null,
-          customerName: dto.customer.name.trim(),
-          customerPhone: phone || null,
-          deliveryAddress:
-            dto.type === 'delivery' && dto.address && neighborhood
-              ? {
-                  zipCode: dto.address.zipCode ?? null,
-                  street: dto.address.street.trim(),
-                  number: dto.address.number.trim(),
-                  complement: dto.address.complement?.trim() || null,
-                  reference: dto.address.reference?.trim() || null,
-                  neighborhood: neighborhood.name,
-                  city: neighborhood.city,
-                  state: store.state,
-                }
-              : null,
-          neighborhoodId: neighborhood?.id ?? null,
-          // mesa é opcional: o cliente pode não saber o número (a equipe localiza pelo nome)
-          tableLabel: dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null,
+          code: dto.couponCode,
           subtotalCents: cart.subtotalCents,
           deliveryFeeCents,
-          discountCents,
-          couponId: coupon?.id ?? null,
-          couponCode: coupon?.code ?? null,
-          totalCents,
-          paymentMethod: dto.paymentMethod ?? null,
-          changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
-          notes: dto.notes?.trim() || null,
-          estimatedReadyAt: minutes(readyIn),
-          estimatedDeliveryAt: minutes(doneIn),
-          scheduledFor,
-          loyaltyReward: loyaltyCents > 0 && !coupon,
+          orderType: dto.type,
+          phone: phone || null,
+          lock: true,
         })
-        .returning(['id', 'number'])
-        .executeTakeFirstOrThrow();
+      : null;
+    const discountCents = coupon?.discountCents ?? loyaltyCents;
 
-      await insertOrderItems(trx, tenant.id, order.id, cart.items);
+    const totalCents = cart.subtotalCents + deliveryFeeCents - discountCents;
+    if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
+      throw new ConflictException({ code: 'TOTAL_MUDOU', message: 'Os preços mudaram. Revise o carrinho.', totalCents });
+    }
+    if (dto.paymentMethod === 'cash' && dto.changeForCents !== undefined && dto.changeForCents < totalCents) {
+      throw new BadRequestException('O troco deve ser para um valor maior que o total');
+    }
+    return { store, cart, neighborhood, phone, coupon, loyaltyCents, deliveryFeeCents, discountCents, totalCents, extraTimeMin, scheduledFor };
+  }
 
-      // "Estou no endereço de entrega": o GPS do cliente vira o ponto da rota (mais preciso que localizar o endereço).
-      // Ignorado se impreciso ou longe da loja (ex.: pediu de outro lugar para entregar em casa).
-      const a = dto.type === 'delivery' ? dto.address : undefined;
-      if (a?.latitude != null && a.longitude != null && (a.accuracyM == null || a.accuracyM <= 500)) {
-        await sql`
-          UPDATE orders o
-             SET delivery_location = ST_SetSRID(ST_MakePoint(${a.longitude}, ${a.latitude}), 4326)::geography,
-                 delivery_location_source = 'gps'
-            FROM stores s
-           WHERE o.id = ${order.id}
-             AND s.id = o.store_id
-             AND ST_DWithin(s.location, ST_SetSRID(ST_MakePoint(${a.longitude}, ${a.latitude}), 4326)::geography, 60000)`.execute(trx);
-      }
+  private async saveOrder(trx: Trx, tenantId: string, checked: Awaited<ReturnType<CatalogService['checkOrder']>>, dto: OrderInput, opts: PlaceOrderOptions): Promise<PlacedOrder> {
+    const channel = opts.channel ?? 'catalog';
+    const { store, cart, neighborhood, phone, coupon, loyaltyCents, deliveryFeeCents, discountCents, totalCents, extraTimeMin, scheduledFor } = checked;
 
-      return { id: order.id, number: order.number, totalCents };
-    });
+    // 4. cliente (um cadastro por telefone em cada tenant; no totem o telefone é opcional)
+    const customer = phone
+      ? await trx
+          .insertInto('customers')
+          .values({ tenantId, name: dto.customer.name.trim(), phone })
+          .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name: dto.customer.name.trim() }))
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      : null;
+
+    // 5. pedido
+    // agendado: a previsão é o horário escolhido (pronto um pouco antes, na entrega)
+    const now = scheduledFor ? scheduledFor.getTime() : Date.now();
+    const minutes = (m: number) => new Date(now + m * 60_000);
+    const lead = leadTimes(store, dto.type);
+    const readyIn = scheduledFor ? -(lead.done - lead.ready) : lead.ready;
+    const doneIn = scheduledFor ? 0 : lead.done + (dto.type === 'delivery' ? extraTimeMin : 0);
+    const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${store.id}) AS n`
+      .execute(trx)
+      .then((r) => r.rows[0]);
+    // loja que dispensa o aceite: o pedido já entra em preparo (o agendado espera o atendente)
+    const { autoPrepareCatalog } = await trx.selectFrom('stores').select('autoPrepareCatalog').where('id', '=', store.id).executeTakeFirstOrThrow();
+    const prepareNow = autoPrepareCatalog && !scheduledFor;
+
+    const order = await trx
+      .insertInto('orders')
+      .values({
+        tenantId,
+        storeId: store.id,
+        number,
+        channel,
+        source: channel === 'catalog' ? (dto.source ?? null) : (opts.source ?? null),
+        ...(prepareNow ? { status: 'preparing' as const, preparingAt: new Date() } : {}),
+        type: dto.type,
+        customerId: customer?.id ?? null,
+        customerName: dto.customer.name.trim(),
+        customerPhone: phone || null,
+        deliveryAddress:
+          dto.type === 'delivery' && dto.address && neighborhood
+            ? {
+                zipCode: dto.address.zipCode ?? null,
+                street: dto.address.street.trim(),
+                number: dto.address.number.trim(),
+                complement: dto.address.complement?.trim() || null,
+                reference: dto.address.reference?.trim() || null,
+                neighborhood: neighborhood.name,
+                city: neighborhood.city,
+                state: store.state,
+              }
+            : null,
+        neighborhoodId: neighborhood?.id ?? null,
+        // mesa é opcional: o cliente pode não saber o número (a equipe localiza pelo nome)
+        tableLabel: dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null,
+        subtotalCents: cart.subtotalCents,
+        deliveryFeeCents,
+        discountCents,
+        couponId: coupon?.id ?? null,
+        couponCode: coupon?.code ?? null,
+        totalCents,
+        paymentMethod: dto.paymentMethod ?? null,
+        changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
+        notes: dto.notes?.trim() || null,
+        estimatedReadyAt: minutes(readyIn),
+        estimatedDeliveryAt: minutes(doneIn),
+        scheduledFor,
+        loyaltyReward: loyaltyCents > 0 && !coupon,
+      })
+      .returning(['id', 'number'])
+      .executeTakeFirstOrThrow();
+
+    await insertOrderItems(trx, tenantId, order.id, cart.items);
+
+    // "Estou no endereço de entrega": o GPS do cliente vira o ponto da rota (mais preciso que localizar o endereço).
+    // Ignorado se impreciso ou longe da loja (ex.: pediu de outro lugar para entregar em casa).
+    const a = dto.type === 'delivery' ? dto.address : undefined;
+    if (a?.latitude != null && a.longitude != null && (a.accuracyM == null || a.accuracyM <= 500)) {
+      await sql`
+        UPDATE orders o
+           SET delivery_location = ST_SetSRID(ST_MakePoint(${a.longitude}, ${a.latitude}), 4326)::geography,
+               delivery_location_source = 'gps'
+          FROM stores s
+         WHERE o.id = ${order.id}
+           AND s.id = o.store_id
+           AND ST_DWithin(s.location, ST_SetSRID(ST_MakePoint(${a.longitude}, ${a.latitude}), 4326)::geography, 60000)`.execute(trx);
+    }
+
+    return { id: order.id, number: order.number, totalCents };
   }
 
   /** Acompanhamento público do pedido (o id é um UUID aleatório, difícil de adivinhar). */

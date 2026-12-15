@@ -74,6 +74,8 @@ export interface BoardOrder {
   waiterName?: string | null;
   /** monitor da cozinha: todas as telas marcaram pronto */
   kitchenReadyAt?: string | null;
+  /** o cliente pediu para cancelar e a loja ainda não respondeu */
+  cancelAskedAt?: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */
   routeStarted?: boolean | null;
   items: {
@@ -100,6 +102,8 @@ export interface OrderDetail extends BoardOrder {
   deliveryLat?: number | null;
   deliveryLng?: number | null;
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedByName: string | null }[];
+  /** o cliente pediu para cancelar pelo WhatsApp (atendente de IA) */
+  cancelRequest?: { cancelRequestedAt: string; cancelReason: string | null; cancelAnswer: 'accepted' | 'refused' | null } | null;
   /** pedido do Quero Delivery: o que já foi avisado para a Quero */
   quero?: {
     deliveredBy: string | null;

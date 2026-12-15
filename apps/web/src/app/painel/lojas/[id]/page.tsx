@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Base87Integration } from '@/components/integrations/base87-integration';
 import { IfoodIntegration } from '@/components/integrations/ifood-integration';
 import { NinetyNineIntegration } from '@/components/integrations/ninety-nine-integration';
 import { QueroIntegration } from '@/components/integrations/quero-integration';
@@ -105,6 +106,7 @@ function StoreDetail() {
           <IfoodIntegration storeId={id} />
           <NinetyNineIntegration storeId={id} />
           <QueroIntegration storeId={id} />
+          <Base87Integration storeId={id} />
         </div>
       )}
     </div>

@@ -23,6 +23,7 @@ MIGRATIONS_DATABASE_URL=postgres://postgres:<senha_do_postgres>@<host_do_postgre
 JWT_SECRET=<openssl rand -base64 32>
 WEB_ORIGIN=https://app.suaplataforma.com.br,https://suaplataforma.com.br
 APP_URL=https://app.suaplataforma.com.br
+PUBLIC_API_URL=https://api.suaplataforma.com.br/api
 PLATFORM_NAME=Oxe Delivery
 PLATFORM_COLOR=FFCC00
 MAIL_FROM=Oxe Delivery <nao-responda@seudominio.com.br>

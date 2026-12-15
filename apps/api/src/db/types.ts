@@ -715,7 +715,33 @@ export interface SignupRequests {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface Base87Connections {
+  company: string | null;
+  connectedAt: Timestamp | null;
+  connectionId: string | null;
+  keyHash: string | null;
+  lastError: string | null;
+  lastUsedAt: Timestamp | null;
+  storeId: string;
+  tenantId: string;
+  tokenEnc: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Base87Orders {
+  cancelAnswer: string | null;
+  cancelAnsweredAt: Timestamp | null;
+  cancelReason: string | null;
+  cancelRequestedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string | null;
+  orderId: string;
+  storeId: string;
+  tenantId: string;
+}
+
 export interface StoreIntegrationAccess {
+  base87: Generated<boolean>;
   ifood: Generated<boolean>;
   kds: Generated<boolean>;
   ninetyNine: Generated<boolean>;
@@ -926,6 +952,8 @@ export interface DB {
   cashMovements: CashMovements;
   cashRegisters: CashRegisters;
   categories: Categories;
+  base87Connections: Base87Connections;
+  base87Orders: Base87Orders;
   categoryOptionGroups: CategoryOptionGroups;
   categorySizes: CategorySizes;
   coupons: Coupons;

@@ -109,6 +109,10 @@ const CARD_COLUMNS = [
 const waiterOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
   eb.selectFrom('waiters as w').select('w.name').whereRef('w.id', '=', 'o.waiterId').as('waiterName');
 
+/** O cliente pediu para cancelar (pelo atendente de IA) e a loja ainda não respondeu. */
+const cancelAskedOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
+  eb.selectFrom('base87Orders as b').select('b.cancelRequestedAt').whereRef('b.orderId', '=', 'o.id').where('b.cancelAnswer', 'is', null).as('cancelAskedAt');
+
 @Injectable()
 export class OrdersService {
   constructor(private readonly database: DatabaseService) {}
@@ -126,6 +130,7 @@ export class OrdersService {
         .select(courierOf)
         .select(waiterOf)
         .select(routeStartedOf)
+        .select(cancelAskedOf)
         .where('o.storeId', '=', storeId)
         .where((eb) =>
           eb.or([
@@ -147,6 +152,7 @@ export class OrdersService {
         .select(courierOf)
         .select(waiterOf)
         .select(routeStartedOf)
+        .select(cancelAskedOf)
         .select([
           'o.storeId',
           'o.deliveryLocationSource as locationSource',
@@ -223,7 +229,14 @@ export class OrdersService {
         .where('orderId', '=', id)
         .where('tenantId', '=', user.tenantId)
         .executeTakeFirst();
-      return { ...withItems, history, quero: quero ?? null, ifood: ifood ?? null, ninetyNine: ninetyNine ?? null };
+      // pedido feito ou consultado pela Base87: o cliente pediu para cancelar pelo WhatsApp?
+      const cancelRequest = await trx
+        .selectFrom('base87Orders')
+        .select(['cancelRequestedAt', 'cancelReason', 'cancelAnswer'])
+        .where('orderId', '=', id)
+        .where('cancelRequestedAt', 'is not', null)
+        .executeTakeFirst();
+      return { ...withItems, history, cancelRequest: cancelRequest ?? null, quero: quero ?? null, ifood: ifood ?? null, ninetyNine: ninetyNine ?? null };
     });
   }
 

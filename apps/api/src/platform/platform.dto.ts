@@ -69,6 +69,8 @@ export class StoreIntegrationsDto {
   @IsBoolean() ifood: boolean;
   @IsBoolean() quero: boolean;
   @IsOptional() @IsBoolean() ninetyNine?: boolean;
+  /** atendente de IA no WhatsApp */
+  @IsOptional() @IsBoolean() base87?: boolean;
   /** módulos: monitor da cozinha, totem e comanda de papel */
   @IsOptional() @IsBoolean() kds?: boolean;
   @IsOptional() @IsBoolean() totem?: boolean;

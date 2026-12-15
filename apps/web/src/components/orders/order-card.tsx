@@ -95,6 +95,12 @@ export function OrderCard({
             {TYPE_LABEL[order.type]}
           </span>
         </div>
+        {active && order.cancelAskedAt && (
+          <span className="flex w-fit items-center gap-1 rounded-md bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-800">
+            <TriangleAlert aria-hidden strokeWidth={2} className="h-3.5 w-3.5" />
+            Cliente pediu para cancelar
+          </span>
+        )}
         {order.status === 'preparing' && order.kitchenReadyAt && (
           <span className="w-fit rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">Pronto na cozinha</span>
         )}

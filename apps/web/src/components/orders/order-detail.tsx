@@ -365,6 +365,18 @@ export function OrderDetailModal({
         </section>
 
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
+        {order.cancelRequest && (
+          <CancelRequestLine
+            orderId={order.id}
+            request={order.cancelRequest}
+            open={order.status !== 'cancelled' && order.status !== 'completed'}
+            readOnly={readOnly}
+            onAnswered={(o) => {
+              setOrder(o);
+              onChanged(o);
+            }}
+          />
+        )}
         {order.quero && <QueroSyncLine orderId={order.id} sync={order.quero} />}
         {order.ifood && <IfoodSyncLine orderId={order.id} sync={order.ifood} cancelled={order.status === 'cancelled'} />}
         {order.ninetyNine && <NinetyNineSyncLine orderId={order.id} sync={order.ninetyNine} cancelled={order.status === 'cancelled'} />}
@@ -560,6 +572,60 @@ function QueroSyncLine({ orderId, sync }: { orderId: string; sync: NonNullable<D
           Tentar de novo
         </button>
       )}
+    </div>
+  );
+}
+
+/** O cliente pediu para cancelar pelo WhatsApp: a loja decide. */
+function CancelRequestLine({
+  orderId,
+  request,
+  open,
+  readOnly,
+  onAnswered,
+}: {
+  orderId: string;
+  request: NonNullable<Detail['cancelRequest']>;
+  open: boolean;
+  readOnly?: boolean;
+  onAnswered: (o: Detail) => void;
+}) {
+  const [answering, setAnswering] = useState(false);
+  const [error, setError] = useState('');
+  if (request.cancelAnswer === 'refused') return <p className="rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">O cliente pediu para cancelar e a loja recusou.</p>;
+  if (request.cancelAnswer || !open) return null;
+
+  async function reply(accept: boolean) {
+    setAnswering(true);
+    setError('');
+    try {
+      onAnswered(
+        await api<Detail>(`/orders/${orderId}/base87-cancel`, { method: 'POST', json: { accept }, notify: accept ? 'Pedido cancelado' : 'Cancelamento recusado' }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAnswering(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900 ring-1 ring-red-200">
+      <p>
+        <strong>O cliente pediu para cancelar pelo WhatsApp.</strong>
+        {request.cancelReason && <> Motivo: {request.cancelReason}</>}
+      </p>
+      {!readOnly && (
+        <div className="mt-2 flex gap-2">
+          <Button variant="danger" disabled={answering} onClick={() => reply(true)}>
+            Aceitar e cancelar
+          </Button>
+          <Button variant="ghost" disabled={answering} onClick={() => reply(false)}>
+            Recusar
+          </Button>
+        </div>
+      )}
+      {error && <p className="mt-1 text-xs">{error}</p>}
     </div>
   );
 }
