@@ -39,6 +39,12 @@ export class ManualAddressDto {
   @IsOptional() @IsString() @MaxLength(80) neighborhoodName?: string;
 }
 
+/** Comanda de papel lida pela câmera: número impresso e a foto (JPEG em base64), como comprovante */
+export class PaperTabRefDto {
+  @IsInt() @Min(1) @Max(999) number: number;
+  @IsOptional() @IsString() @MaxLength(900_000) @Matches(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, { message: 'Foto inválida' }) photo?: string;
+}
+
 export class ManualOrderDto {
   @IsIn(MANUAL_CHANNELS) channel: (typeof MANUAL_CHANNELS)[number];
   /** Código do pedido na outra plataforma (ex.: #4821 do iFood) */
@@ -65,4 +71,6 @@ export class ManualOrderDto {
   @IsOptional() @IsUUID() waiterId?: string | null;
   /** Mesa/comanda: cobra a taxa de serviço da loja (padrão sim); false = cliente não quis pagar */
   @IsOptional() @IsBoolean() serviceFee?: boolean;
+  /** Só na criação: pedido lançado pela leitura da comanda de papel */
+  @IsOptional() @ValidateNested() @Type(() => PaperTabRefDto) paperTab?: PaperTabRefDto;
 }

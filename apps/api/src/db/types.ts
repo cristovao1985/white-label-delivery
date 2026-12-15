@@ -525,6 +525,8 @@ export interface Orders {
   neighborhoodId: string | null;
   notes: string | null;
   number: number;
+  paperTabNumber: number | null;
+  paperTabPhoto: string | null;
   paymentMethod: PaymentMethod | null;
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
@@ -602,6 +604,7 @@ export interface Products {
   imageUrl: string | null;
   isAvailable: Generated<boolean>;
   name: string;
+  openPrice: Generated<boolean>;
   priceCents: number;
   promoPriceCents: number | null;
   serves: number | null;
@@ -714,8 +717,11 @@ export interface SignupRequests {
 
 export interface StoreIntegrationAccess {
   ifood: Generated<boolean>;
+  kds: Generated<boolean>;
   ninetyNine: Generated<boolean>;
+  paperTab: Generated<boolean>;
   quero: Generated<boolean>;
+  totem: Generated<boolean>;
   storeId: string;
   tenantId: string;
   updatedAt: Generated<Timestamp>;
@@ -770,6 +776,7 @@ export interface Stores {
   location: string;
   minOrderCents: Generated<number>;
   name: string;
+  paperTab: Json | null;
   neighborhood: string;
   number: string;
   phone: string | null;

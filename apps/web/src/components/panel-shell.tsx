@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { api, auth, type StoreSummary } from '@/lib/api';
+import { api, auth, type StoreModule, type StoreSummary } from '@/lib/api';
 import { can, pagePermission, ROLE_LABEL, useStoreScope, type Permission, type Role } from '@/lib/permissions';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
@@ -12,10 +12,12 @@ import { LOGIN_PATH } from '@/lib/pwa';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 
-const NAV: { href: string; label: string; perm: Permission; waitersOnly?: boolean }[] = [
+/** modules: só aparece se alguma loja tem um destes recursos liberado pela plataforma */
+const NAV: { href: string; label: string; perm: Permission; waitersOnly?: boolean; modules?: StoreModule[] }[] = [
   { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' },
-  { href: '/painel/cozinha', label: 'Monitor da cozinha', perm: 'orders.view' },
-  { href: '/painel/telas', label: 'Telas (TV e totem)', perm: 'menu' },
+  { href: '/painel/cozinha', label: 'Monitor da cozinha', perm: 'orders.view', modules: ['kds'] },
+  { href: '/painel/telas', label: 'Telas (TV e totem)', perm: 'menu', modules: ['kds', 'totem'] },
+  { href: '/painel/comanda-papel', label: 'Comanda de papel', perm: 'orders.manage', modules: ['paperTab'] },
   { href: '/painel/caixa', label: 'Caixa', perm: 'cash' },
   { href: '/painel/cardapio', label: 'Cardápio', perm: 'menu' },
   { href: '/painel/cupons', label: 'Cupons e fidelidade', perm: 'coupons' },
@@ -72,15 +74,26 @@ function SupportBanner() {
   );
 }
 
-/** Alguma loja usa garçons? (o menu Garçons só aparece nesse caso; atualiza ao salvar uma loja) */
-function useUsesWaiters(allowed: boolean) {
-  const [uses, setUses] = useState(false);
+/**
+ * O que as lojas ativas usam: garçons (menu Garçons) e os recursos liberados pela plataforma (monitor,
+ * totem, comanda de papel). Atualiza ao salvar uma loja.
+ */
+function useStoreFlags() {
+  const [flags, setFlags] = useState({ waiters: false, kds: false, totem: false, paperTab: false });
   useEffect(() => {
-    if (!allowed) return;
     let alive = true;
     const check = () =>
       api<StoreSummary[]>('/stores')
-        .then((list) => alive && setUses(list.some((s) => s.isActive && s.useWaiters)))
+        .then((list) => {
+          const active = list.filter((s) => s.isActive);
+          if (alive)
+            setFlags({
+              waiters: active.some((s) => s.useWaiters),
+              kds: active.some((s) => s.modules?.kds),
+              totem: active.some((s) => s.modules?.totem),
+              paperTab: active.some((s) => s.modules?.paperTab),
+            });
+        })
         .catch(() => {});
     check();
     window.addEventListener('dwl:stores-changed', check);
@@ -88,8 +101,8 @@ function useUsesWaiters(allowed: boolean) {
       alive = false;
       window.removeEventListener('dwl:stores-changed', check);
     };
-  }, [allowed]);
-  return allowed && uses;
+  }, []);
+  return flags;
 }
 
 function Shell({ children }: { children: ReactNode }) {
@@ -100,12 +113,13 @@ function Shell({ children }: { children: ReactNode }) {
   const [changingPassword, setChangingPassword] = useState(false);
   const role = useSyncExternalStore(auth.subscribe, () => auth.role, () => null);
   const restricted = !!useStoreScope();
-  const usesWaiters = useUsesWaiters(can(role, 'waiters', restricted));
+  const flags = useStoreFlags();
+  const usesWaiters = can(role, 'waiters', restricted) && flags.waiters;
 
   const nav = (
     <>
       <nav className="flex flex-col gap-1">
-        {NAV.filter((item) => can(role, item.perm, restricted) && (!item.waitersOnly || usesWaiters)).map((item) => {
+        {NAV.filter((item) => can(role, item.perm, restricted) && (!item.waitersOnly || usesWaiters) && (!item.modules || item.modules.some((m) => flags[m]))).map((item) => {
           const active = item.href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(item.href);
           return (
             <Link

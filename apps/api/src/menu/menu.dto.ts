@@ -61,6 +61,8 @@ export class CreateProductDto {
   @IsOptional() @IsBoolean() isAvailable?: boolean;
   /** vendido a cada 100 g: o preço é o de 100 g e o cliente escolhe de 100 em 100 g */
   @IsOptional() @IsBoolean() soldByWeight?: boolean;
+  /** valor na hora (ex.: self-service por valor): o preço é informado ao lançar; fora do cardápio online */
+  @IsOptional() @IsBoolean() openPrice?: boolean;
   /** selo no card do catálogo ("Promoção", "Mais vendido", "Novo"…); null = sem selo */
   @IsOptional() @Transform(badgeText) @IsString() @MaxLength(20) badge?: string | null;
   /** Grupos de complementos, na ordem em que aparecem para o cliente. */

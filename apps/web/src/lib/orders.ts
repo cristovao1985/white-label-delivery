@@ -92,6 +92,9 @@ export interface BoardOrder {
 }
 
 export interface OrderDetail extends BoardOrder {
+  /** lançado pela leitura da comanda de papel: número e foto tirada na leitura */
+  paperTabNumber?: number | null;
+  paperTabPhoto?: string | null;
   /** ponto de entrega no mapa e de onde veio (gps = enviado pelo cliente no catálogo) */
   locationSource?: 'geocoded' | 'approximate' | 'manual' | 'gps' | null;
   deliveryLat?: number | null;

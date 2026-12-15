@@ -17,6 +17,8 @@ export interface PricingProduct {
   isSellable: boolean;
   /** vendido a cada 100 g: preço de 100 g e quantidade em porções de 100 g */
   soldByWeight?: boolean;
+  /** valor na hora (self-service por valor): o preço vem do item, não do cadastro */
+  openPrice?: boolean;
   groupIds: string[];
 }
 
@@ -69,6 +71,8 @@ export interface CartItemInput {
   pizza?: PizzaPick | null;
   quantity: number;
   notes?: string | null;
+  /** só no produto "valor na hora", lançado pela loja: o valor de uma unidade */
+  priceCents?: number | null;
   options: { optionId: string; quantity: number }[];
 }
 
@@ -99,6 +103,8 @@ export interface PricingRules {
   enforceAvailability: boolean;
   /** Recusar produto fora do catálogo ou de categoria oculta (catálogo: sim; painel: não) */
   enforceSellable: boolean;
+  /** Aceitar produto "valor na hora" com o preço do item (só a loja, no painel) */
+  allowOpenPrice?: boolean;
 }
 
 const CATALOG_RULES: PricingRules = { enforceAvailability: true, enforceSellable: true };
@@ -116,6 +122,8 @@ const FRACTION = ['', '', '½', '⅓', '¼'];
 /** limite de unidades por item (o produto vendido por peso vai até 500 x 100 g = 50 kg) */
 const MAX_UNITS = 99;
 const MAX_WEIGHT_UNITS = 500;
+/** maior valor de um item "valor na hora": R$ 10.000,00 */
+const MAX_OPEN_PRICE = 1_000_000;
 
 /** Nome do item montado ("Pizza Grande", "Açaí 500 ml"): usa o nome do item da categoria, se houver. */
 export function itemLabelOf(categoryName: string, itemLabel?: string | null) {
@@ -229,10 +237,14 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
     if (!product || (rules.enforceSellable && !product.isSellable)) throw new CartError('Um produto do carrinho não está mais no cardápio', index);
     if (rules.enforceAvailability && !product.isAvailable) throw new CartError(`"${product.name}" está esgotado`, index);
 
+    // valor na hora: só a loja lança, e o valor vem do item (ex.: self-service pela balança)
+    if (product.openPrice && !rules.allowOpenPrice) throw new CartError('Um produto do carrinho não está mais no cardápio', index);
+    if (product.openPrice && (item.priceCents == null || item.priceCents < 1 || item.priceCents > MAX_OPEN_PRICE))
+      throw new CartError(`Informe o valor de "${product.name}"`, index);
     const options = priceOptions(index, product.name, product.groupIds, item.options, data.groups, rules);
-    const base = product.promoPriceCents ?? product.priceCents;
+    const base = product.openPrice ? item.priceCents! : (product.promoPriceCents ?? product.priceCents);
     const extras = options.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
-    const byWeight = !!product.soldByWeight;
+    const byWeight = !!product.soldByWeight && !product.openPrice;
     if (item.quantity > (byWeight ? MAX_WEIGHT_UNITS : MAX_UNITS))
       throw new CartError(byWeight ? `"${product.name}": no máximo ${MAX_WEIGHT_UNITS / 10} kg` : `Quantidade máxima: ${MAX_UNITS}`, index);
     // por peso: preço de 100 g x porções, e os complementos uma vez só (ex.: "fatiado")

@@ -13,7 +13,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
     ? await trx
         .selectFrom('products as p')
         .innerJoin('categories as c', 'c.id', 'p.categoryId')
-        .select(['p.id', 'p.name', 'p.priceCents', 'p.promoPriceCents', 'p.isAvailable', 'p.showInCatalog', 'p.soldByWeight', 'c.isActive as categoryActive'])
+        .select(['p.id', 'p.name', 'p.priceCents', 'p.promoPriceCents', 'p.isAvailable', 'p.showInCatalog', 'p.soldByWeight', 'p.openPrice', 'c.isActive as categoryActive'])
         .where('p.storeId', '=', storeId)
         .where('c.kind', '=', 'standard')
         .where('p.id', 'in', productIds)
@@ -83,6 +83,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
         isAvailable: r.isAvailable,
         isSellable: r.showInCatalog && r.categoryActive,
         soldByWeight: r.soldByWeight,
+        openPrice: r.openPrice,
         groupIds: links.filter((l) => l.productId === r.id).map((l) => l.groupId),
       },
     ]),

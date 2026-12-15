@@ -378,23 +378,40 @@ export class PlatformService {
     if (!stores.length) return [];
     const access = await this.database.db
       .selectFrom('storeIntegrationAccess')
-      .select(['storeId', 'ifood', 'quero', 'ninetyNine'])
+      .select(['storeId', 'ifood', 'quero', 'ninetyNine', 'kds', 'totem', 'paperTab'])
       .where('tenantId', '=', tenantId)
       .execute();
     const byStore = new Map(access.map((a) => [a.storeId, a]));
-    return stores.map((s) => ({ ...s, ifood: byStore.get(s.id)?.ifood ?? false, quero: byStore.get(s.id)?.quero ?? false, ninetyNine: byStore.get(s.id)?.ninetyNine ?? false }));
+    return stores.map((s) => {
+      const a = byStore.get(s.id);
+      return { ...s, ifood: a?.ifood ?? false, quero: a?.quero ?? false, ninetyNine: a?.ninetyNine ?? false, kds: a?.kds ?? false, totem: a?.totem ?? false, paperTab: a?.paperTab ?? false };
+    });
   }
 
   /** Libera ou bloqueia o iFood, a Quero e a 99Food numa loja. Bloqueado, os pedidos novos daquele app deixam de entrar. */
-  async setStoreIntegrations(tenantId: string, storeId: string, dto: { ifood: boolean; quero: boolean; ninetyNine?: boolean }) {
+  async setStoreIntegrations(tenantId: string, storeId: string, dto: { ifood: boolean; quero: boolean; ninetyNine?: boolean; kds?: boolean; totem?: boolean; paperTab?: boolean }) {
     const store = await this.database.withTenant({ tenantId }, (trx) => trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst());
     if (!store) throw new NotFoundException('Loja não encontrada');
     await this.database.db
       .insertInto('storeIntegrationAccess')
-      .values({ storeId, tenantId, ifood: dto.ifood, quero: dto.quero, ninetyNine: dto.ninetyNine ?? false })
-      .onConflict((oc) => oc.column('storeId').doUpdateSet({ ifood: dto.ifood, quero: dto.quero, ...(dto.ninetyNine !== undefined ? { ninetyNine: dto.ninetyNine } : {}), updatedAt: new Date() }))
+      .values({ storeId, tenantId, ifood: dto.ifood, quero: dto.quero, ninetyNine: dto.ninetyNine ?? false, kds: dto.kds ?? false, totem: dto.totem ?? false, paperTab: dto.paperTab ?? false })
+      .onConflict((oc) =>
+        oc.column('storeId').doUpdateSet({
+          ifood: dto.ifood,
+          quero: dto.quero,
+          ...(dto.ninetyNine !== undefined ? { ninetyNine: dto.ninetyNine } : {}),
+          ...(dto.kds !== undefined ? { kds: dto.kds } : {}),
+          ...(dto.totem !== undefined ? { totem: dto.totem } : {}),
+          ...(dto.paperTab !== undefined ? { paperTab: dto.paperTab } : {}),
+          updatedAt: new Date(),
+        }),
+      )
       .execute();
-    const row = await this.database.db.selectFrom('storeIntegrationAccess').select(['ifood', 'quero', 'ninetyNine']).where('storeId', '=', storeId).executeTakeFirstOrThrow();
+    const row = await this.database.db
+      .selectFrom('storeIntegrationAccess')
+      .select(['ifood', 'quero', 'ninetyNine', 'kds', 'totem', 'paperTab'])
+      .where('storeId', '=', storeId)
+      .executeTakeFirstOrThrow();
     return { storeId, ...row };
   }
 }

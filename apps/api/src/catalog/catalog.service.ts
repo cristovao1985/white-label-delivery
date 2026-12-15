@@ -156,6 +156,7 @@ export class CatalogService {
           .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable', 'soldByWeight'])
           .where('storeId', '=', store.id)
           .where('showInCatalog', '=', true)
+          .where('openPrice', '=', false)
           .orderBy('sortOrder')
           .execute(),
         trx

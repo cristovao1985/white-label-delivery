@@ -74,6 +74,8 @@ export const DEVICE_KIND_LABEL: Record<DeviceKind, string> = { kitchen: 'Monitor
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
 export class DeviceUnauthorized extends Error {}
+/** recurso bloqueado pela plataforma: a tela continua conectada, mas não abre até liberar de novo */
+export class DeviceBlocked extends Error {}
 
 async function deviceCall<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
@@ -82,6 +84,7 @@ async function deviceCall<T>(token: string, path: string, init: RequestInit = {}
   });
   if (res.status === 401) throw new DeviceUnauthorized('Aparelho desconectado');
   const body = await res.json().catch(() => null);
+  if (res.status === 403) throw new DeviceBlocked(body?.message ?? 'Recurso não liberado para esta loja');
   if (!res.ok) throw new Error((Array.isArray(body?.message) ? body.message[0] : body?.message) ?? 'Não foi possível falar com o servidor');
   return body as T;
 }

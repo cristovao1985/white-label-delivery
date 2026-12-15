@@ -469,9 +469,15 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
 
 /** Apps de delivery liberados em cada loja do cliente (contratados à parte, loja por loja). */
 function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
-  type Row = { id: string; name: string; slug: string; isActive: boolean; ifood: boolean; quero: boolean; ninetyNine: boolean };
-  type App = 'ifood' | 'quero' | 'ninetyNine';
-  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food' };
+  type Flags = { ifood: boolean; quero: boolean; ninetyNine: boolean; kds: boolean; totem: boolean; paperTab: boolean };
+  type Row = { id: string; name: string; slug: string; isActive: boolean } & Flags;
+  type App = keyof Flags;
+  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food', kds: 'Monitor da cozinha', totem: 'Totem', paperTab: 'Comanda de papel' };
+  const MODULE_OFF: Partial<Record<App, string>> = {
+    kds: 'As TVs da cozinha conectadas param de abrir e o menu Monitor da cozinha some do painel.',
+    totem: 'Os totens conectados param de abrir e não dá para conectar outros.',
+    paperTab: 'O menu Comanda de papel some e a leitura pela câmera deixa de lançar pedidos.',
+  };
   const [stores, setStores] = useState<Row[] | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
@@ -488,14 +494,15 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
 
   async function set(s: Row, app: App, on: boolean) {
     const label = APP_LABEL[app];
-    const art = app === 'ninetyNine' ? 'a' : 'o';
-    if (!on && !confirm(`Bloquear ${art} ${label} em ${s.name}? Os pedidos novos d${art} ${label} deixam de entrar nesta loja.`)) return;
+    const art = app === 'ninetyNine' || app === 'paperTab' ? 'a' : 'o';
+    const effect = MODULE_OFF[app] ?? `Os pedidos novos d${art} ${label} deixam de entrar nesta loja.`;
+    if (!on && !confirm(`Bloquear ${art} ${label} em ${s.name}? ${effect}`)) return;
     setError('');
     setSaving(s.id);
     try {
-      const r = await platformApi<{ ifood: boolean; quero: boolean; ninetyNine: boolean }>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
+      const r = await platformApi<Flags>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
         method: 'PUT',
-        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, [app]: on },
+        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, kds: s.kds, totem: s.totem, paperTab: s.paperTab, [app]: on },
       });
       setStores((list) => list?.map((x) => (x.id === s.id ? { ...x, ...r } : x)) ?? null);
     } catch (e) {
@@ -506,7 +513,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
   }
 
   return (
-    <Modal title={`Integrações · ${tenant.name}`} onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
+    <Modal title={`Integrações e recursos · ${tenant.name}`} onClose={onClose} footer={<Button onClick={onClose}>Concluir</Button>}>
       <div className="flex flex-col gap-4 text-sm">
         <p className="text-zinc-600">
           Libere o iFood, a 99Food e a Quero Delivery em cada loja que contratou. Liberado, o dono liga a integração em Lojas → Integrações. Bloqueado, a loja não consegue ligar
@@ -551,9 +558,91 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
             </tbody>
           </table>
         )}
+        {stores && stores.length > 0 && (
+          <>
+            <p className="mt-2 text-zinc-600">
+              <strong>Recursos</strong> (contratados à parte): liberado, o menu aparece no painel da loja. Bloqueado, o menu some, as telas conectadas param de abrir e o servidor recusa o uso.
+            </p>
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-zinc-500">
+                <tr>
+                  <th className="py-1 font-medium">Loja</th>
+                  <th className="py-1 text-center font-medium">Monitor da cozinha</th>
+                  <th className="py-1 text-center font-medium">Totem</th>
+                  <th className="py-1 text-center font-medium">Comanda de papel</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {stores.map((s) => (
+                  <tr key={s.id} className={s.isActive ? '' : 'text-zinc-400'}>
+                    <td className="py-2">
+                      {s.name}
+                      {!s.isActive && <span className="ml-1 text-xs">(desativada)</span>}
+                    </td>
+                    {(['kds', 'totem', 'paperTab'] as const).map((m) => (
+                      <td key={m} className="py-2 text-center">
+                        <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
+                          <Switch label={`${APP_LABEL[m]} em ${s.name}`} checked={s[m]} onChange={(v) => set(s, m, v)} />
+                        </span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
         <Alert>{error}</Alert>
       </div>
     </Modal>
+  );
+}
+
+/** Menu "Mais" de cada cliente: abre por cima da tabela (posição fixa, não é cortado pela rolagem). */
+function RowMenu({ items }: { items: { label: string; onClick: () => void }[] }) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [pos]);
+  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
+    if (pos) return setPos(null);
+    const b = e.currentTarget.getBoundingClientRect();
+    const below = window.innerHeight - b.bottom > 44 * items.length + 16;
+    setPos({ top: below ? b.bottom + 4 : b.top - 4 - 40 * items.length - 8, right: window.innerWidth - b.right });
+  }
+  return (
+    <>
+      <Button variant="ghost" className="whitespace-nowrap px-2.5 py-1 text-xs" onClick={toggle} aria-haspopup="menu" aria-expanded={!!pos}>
+        Mais ▾
+      </Button>
+      {pos && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setPos(null)} />
+          <div role="menu" className="fixed z-50 min-w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-zinc-200" style={{ top: pos.top, right: pos.right }}>
+            {items.map((it) => (
+              <button
+                key={it.label}
+                role="menuitem"
+                className="block w-full px-4 py-2 text-left text-sm hover:bg-zinc-50"
+                onClick={() => {
+                  setPos(null);
+                  it.onClick();
+                }}
+              >
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -610,12 +699,11 @@ Motivo (opcional, fica registrado):`);
     <div className="flex flex-col gap-3">
       {error && <Alert>{error}</Alert>}
       <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-zinc-200">
-        <table className="w-full min-w-[880px] text-sm">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
             <tr>
               <th className="px-4 py-2 font-medium">Cliente</th>
               <th className="px-4 py-2 font-medium">Contato</th>
-              <th className="px-4 py-2 font-medium">Cidade</th>
               <th className="px-4 py-2 font-medium">Desde</th>
               <th className="px-4 py-2 text-center font-medium">Ativo</th>
               <th className="px-4 py-2" />
@@ -636,14 +724,14 @@ Motivo (opcional, fica registrado):`);
                   </a>
                 </td>
                 <td className="px-4 py-2.5">
-                  {t.contactName ?? '—'}
+                  {t.contactName ?? (t.phone ? '' : '—')}
                   {t.phone && (
                     <a href={whatsapp(t.phone)} target="_blank" rel="noreferrer" className="block text-xs text-amber-700 hover:underline">
                       {t.phone}
                     </a>
                   )}
+                  {t.city && <span className="block text-xs text-zinc-500">{`${t.city}/${t.state}`}</span>}
                 </td>
-                <td className="px-4 py-2.5">{t.city ? `${t.city}/${t.state}` : '—'}</td>
                 <td className="px-4 py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
                 <td className="px-4 py-2.5 text-center">
                   <Switch label={t.isActive ? 'Desativar cliente' : 'Reativar cliente'} checked={t.isActive} onChange={(v) => toggle(t, v)} />
@@ -653,18 +741,16 @@ Motivo (opcional, fica registrado):`);
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => support(t)}>
                       Acessar painel
                     </Button>
-                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => resetPassword(t)}>
-                      Redefinir senha
-                    </Button>
-                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setLoginOf(t)}>
-                      Alterar login
-                    </Button>
-                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setDomainOf(t)}>
-                      Endereço
-                    </Button>
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setIntegrationsOf(t)}>
-                      Integrações
+                      Integrações e recursos
                     </Button>
+                    <RowMenu
+                      items={[
+                        { label: 'Redefinir senha', onClick: () => resetPassword(t) },
+                        { label: 'Alterar login', onClick: () => setLoginOf(t) },
+                        { label: 'Endereço do site', onClick: () => setDomainOf(t) },
+                      ]}
+                    />
                   </span>
                 </td>
               </tr>

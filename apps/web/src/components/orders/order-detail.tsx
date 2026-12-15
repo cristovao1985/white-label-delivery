@@ -263,6 +263,14 @@ export function OrderDetailModal({
               <p>
                 Mesa/comanda {order.tableLabel}
                 {order.waiterName && <span className="text-zinc-600"> · Garçom: {order.waiterName}</span>}
+                {order.paperTabPhoto && (
+                  <>
+                    {' · '}
+                    <a href={order.paperTabPhoto} target="_blank" rel="noreferrer" download={`comanda-${order.paperTabNumber ?? ''}.jpg`} className="text-brand underline">
+                      ver foto da comanda
+                    </a>
+                  </>
+                )}
               </p>
             ) : order.type === 'dine_in' ? (
               <p className="text-zinc-600">

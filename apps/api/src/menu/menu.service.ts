@@ -27,6 +27,7 @@ const PRODUCT_COLUMNS = [
   'sku',
   'serves',
   'soldByWeight',
+  'openPrice',
   'showInCatalog',
   'isAvailable',
   'sortOrder',

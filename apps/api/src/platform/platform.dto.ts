@@ -69,6 +69,10 @@ export class StoreIntegrationsDto {
   @IsBoolean() ifood: boolean;
   @IsBoolean() quero: boolean;
   @IsOptional() @IsBoolean() ninetyNine?: boolean;
+  /** módulos: monitor da cozinha, totem e comanda de papel */
+  @IsOptional() @IsBoolean() kds?: boolean;
+  @IsOptional() @IsBoolean() totem?: boolean;
+  @IsOptional() @IsBoolean() paperTab?: boolean;
 }
 
 export class UpdateTenantDto {

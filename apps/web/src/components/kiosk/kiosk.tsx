@@ -9,7 +9,7 @@ import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { formatBRL } from '@/lib/api';
 import { lineTotal, type CartLine } from '@/lib/cart';
 import { brandStyle, type PublicMenu, type PublicProduct } from '@/lib/catalog';
-import { DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
+import { DeviceBlocked, DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
 import { formatPhone } from '@/lib/orders';
 import { qtyLabel } from '@/lib/weight';
 
@@ -91,7 +91,11 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
       setLoadError('');
     } catch (e) {
       if (e instanceof DeviceUnauthorized) onDisconnected();
-      else setLoadError((e as Error).message);
+      else {
+        // bloqueado pela plataforma: tira o cardápio da tela (volta sozinho ao liberar)
+        if (e instanceof DeviceBlocked) setData(null);
+        setLoadError((e as Error).message);
+      }
     }
   }, [token, onDisconnected]);
 

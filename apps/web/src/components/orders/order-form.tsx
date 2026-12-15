@@ -30,6 +30,8 @@ const PAYMENTS: Payment[] = ['pix', 'cash', 'credit_card', 'debit_card', 'vouche
 interface FormLine extends CartLine {
   /** produto foi removido do cardápio depois do pedido */
   missing?: boolean;
+  /** valor na hora: o preço é o digitado (o servidor usa o valor do item) */
+  openPrice?: boolean;
 }
 
 /** Preço atual de uma pizza montada pelo cardápio (mesma regra da API). */
@@ -111,6 +113,8 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [serviceFee, setServiceFee] = useState(order ? (order.serviceFeeCents ?? 0) > 0 : true);
   /** janela de escolha dos produtos */
   const [catalogOpen, setCatalogOpen] = useState(false);
+  /** produto "valor na hora" esperando o valor */
+  const [askPrice, setAskPrice] = useState<{ product: Product; value: string } | null>(null);
   const [lines, setLines] = useState<FormLine[]>(() =>
     (order?.items ?? []).map((i) => ({
       key: i.id,
@@ -137,9 +141,11 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
         // reprecifica pelo cardápio atual e marca produtos removidos
         setLines((ls) =>
           ls.map((l) => {
+            const prod = l.productId ? m.categories.flatMap((c) => c.products).find((p) => p.id === l.productId) : undefined;
+            // valor na hora: continua o valor lançado
+            if (prod?.openPrice) return { ...l, openPrice: true };
             const price = l.pizza ? pizzaLinePrice(m, l.pizza, l.options) : l.productId ? linePrice(m, l.productId, l.options) : null;
             if (price == null) return { ...l, missing: true };
-            const prod = l.productId ? m.categories.flatMap((c) => c.products).find((p) => p.id === l.productId) : undefined;
             return { ...l, unitPriceCents: price, soldByWeight: prod?.soldByWeight || undefined };
           }),
         );
@@ -268,6 +274,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
   function addProduct(p: Product) {
     // complementos ou peso a escolher: abre a ficha do produto
+    if (p.openPrice) return setAskPrice({ product: p, value: '' });
     if (p.optionGroupIds.length || p.soldByWeight) return setPicking(p);
     setLines((ls) => {
       const same = ls.find((l) => l.productId === p.id && !l.options.length && !l.notes);
@@ -320,6 +327,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
       items: lines.map((l) => ({
         ...(l.pizza ? { pizza: l.pizza } : { productId: l.productId }),
         quantity: l.quantity,
+        ...(l.openPrice ? { priceCents: l.unitPriceCents } : {}),
         ...(l.notes.trim() ? { notes: l.notes.trim() } : {}),
         options: l.options.map((o) => ({ optionId: o.optionId, quantity: o.quantity })),
       })),
@@ -410,6 +418,22 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                 <div className="min-w-0 flex-1">
                   <div className={`font-medium ${l.missing ? 'text-red-600 line-through' : ''}`}>{l.name}</div>
                   {l.missing && <div className="text-xs text-red-600">Não está mais no cardápio: remova este item</div>}
+                  {l.openPrice && (
+                    <label className="mt-1 flex items-center gap-1 text-xs text-zinc-600">
+                      Valor R$
+                      <input
+                        inputMode="decimal"
+                        defaultValue={centsToInput(l.unitPriceCents)}
+                        onBlur={(e) => {
+                          const v = parseBRL(e.target.value);
+                          if (v > 0) setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, unitPriceCents: v } : x)));
+                          else e.target.value = centsToInput(l.unitPriceCents);
+                        }}
+                        className="w-20 rounded border border-zinc-300 px-1.5 py-0.5 text-xs"
+                        aria-label={`Valor de ${l.name}`}
+                      />
+                    </label>
+                  )}
                   {l.flavorNames?.map((n) => (
                     <div key={n} className="text-xs text-zinc-700">
                       {n}
@@ -765,7 +789,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                               <span className="line-clamp-2 font-medium leading-tight">{p.name}</span>
                               <span className="mt-auto pt-1 text-zinc-700">
                                 {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
-                                <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>
+                                {p.openPrice ? <span className="font-semibold">Valor na hora</span> : <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>}
                               </span>
                               {!p.showInCatalog && <span className="text-xs text-zinc-400">fora do catálogo</span>}
                             </span>
@@ -828,6 +852,35 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
             setPicking(null);
           }}
         />
+      )}
+      {/* depois da janela de produtos, para ficar por cima dela */}
+      {askPrice && (
+        <Modal
+          title={`Valor de ${askPrice.product.name}`}
+          onClose={() => setAskPrice(null)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setAskPrice(null)}>
+                Cancelar
+              </Button>
+              <Button
+                disabled={parseBRL(askPrice.value) <= 0}
+                onClick={() => {
+                  const p = askPrice.product;
+                  const v = parseBRL(askPrice.value);
+                  setLines((ls) => [...ls, { key: crypto.randomUUID(), productId: p.id, name: p.name, imageUrl: p.imageUrl, unitPriceCents: v, quantity: 1, notes: '', options: [], openPrice: true }]);
+                  setAskPrice(null);
+                }}
+              >
+                Adicionar
+              </Button>
+            </>
+          }
+        >
+          <Field label="Valor (R$)" hint="Ex.: o valor da balança no self-service">
+            <Input autoFocus inputMode="decimal" placeholder="0,00" value={askPrice.value} onChange={(e) => setAskPrice({ ...askPrice, value: e.target.value })} />
+          </Field>
+        </Modal>
       )}
     </div>
   );

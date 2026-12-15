@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import type { OrderStatus } from '../db/types';
 import { ManualOrderDto } from './manual-order.dto';
+import { PaperTabsController, PaperTabsService } from './paper-tabs';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, RECEIVE_METHODS } from './orders.service';
 import { KITCHEN_STATIONS, KitchenService, type KitchenStation } from './kitchen.service';
@@ -125,6 +126,6 @@ export class OrdersController {
 
 @Module({
   imports: [CatalogModule],
-  controllers: [OrdersController, KdsDeviceController, KioskController, KitchenDevicesController],
-  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard], exports: [OrdersService, OrderEventsService] })
+  controllers: [OrdersController, KdsDeviceController, KioskController, KitchenDevicesController, PaperTabsController],
+  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}

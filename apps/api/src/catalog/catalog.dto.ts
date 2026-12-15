@@ -39,6 +39,8 @@ export class CartItemDto {
   /** unidades; no produto vendido por peso, porções de 100 g (até 50 kg; o limite de 99 vale para os outros) */
   @IsInt() @Min(1) @Max(500) quantity: number;
   @IsOptional() @IsString() @MaxLength(200) notes?: string;
+  /** só no produto "valor na hora" (lançado pela loja): o valor de uma unidade */
+  @IsOptional() @IsInt() @Min(1) @Max(1_000_000) priceCents?: number;
   @IsArray() @ValidateNested({ each: true }) @Type(() => CartOptionDto) @ArrayMaxSize(100) options: CartOptionDto[];
 }
 

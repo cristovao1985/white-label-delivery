@@ -31,6 +31,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { interval, map, merge, Observable } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
+import { assertModuleEnabled } from '../common/integration-access';
 import { DatabaseService } from '../db/database.service';
 import { KitchenService, KITCHEN_STATIONS } from './kitchen.service';
 import { OrderEventsService } from './order-events.service';
@@ -79,7 +80,7 @@ function limit(ip: string) {
 export class KitchenDevicesService {
   constructor(private readonly database: DatabaseService) {}
 
-  private get db() {
+  get db() {
     return this.database.db;
   }
 
@@ -171,6 +172,7 @@ export class KitchenDevicesService {
 
   async approve(user: AuthUser, storeId: string, dto: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind }) {
     await this.assertStore(user, storeId);
+    await assertModuleEnabled(this.db, storeId, dto.kind === 'totem' ? 'totem' : 'kds');
     const pairing = await this.db
       .selectFrom('kitchenPairings')
       .select(['id'])
@@ -244,6 +246,8 @@ export class DeviceGuard implements CanActivate {
     // tela da cozinha só abre o monitor; totem só abre o cardápio
     const want: DeviceKind = String(req.path ?? req.url ?? '').includes('/kds/kiosk') ? 'totem' : 'kitchen';
     if (device.kind !== want) throw new UnauthorizedException('Esta tela é de outro tipo');
+    // recurso liberado pela plataforma para a loja (bloqueado: a tela continua conectada, mas não abre)
+    await assertModuleEnabled(this.devices.db, device.storeId, device.kind === 'totem' ? 'totem' : 'kds');
     req.device = device;
     return true;
   }

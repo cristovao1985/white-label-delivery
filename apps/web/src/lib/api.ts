@@ -136,6 +136,14 @@ export interface Branding {
   fontFamily: string | null;
 }
 
+/** Recursos que o administrador da plataforma libera loja por loja. */
+export interface StoreModules {
+  kds: boolean;
+  totem: boolean;
+  paperTab: boolean;
+}
+export type StoreModule = keyof StoreModules;
+
 export interface StoreSummary {
   id: string;
   name: string;
@@ -144,6 +152,8 @@ export interface StoreSummary {
   state: string;
   isPaused: boolean;
   isActive: boolean;
+  /** recursos liberados pela plataforma nesta loja */
+  modules?: StoreModules;
   /** loja usa garçons (menu Garçons, campo nos pedidos de mesa) */
   useWaiters?: boolean;
   /** vende fiado (pagar depois) */
@@ -231,6 +241,8 @@ export interface Product {
   isAvailable: boolean;
   /** vendido a cada 100 g: o preço é o de 100 g */
   soldByWeight?: boolean;
+  /** valor na hora (ex.: self-service por valor): o preço é informado ao lançar */
+  openPrice?: boolean;
   sortOrder: number;
   optionGroupIds: string[];
   /** só em categoria de pizza: { sizeId: centavos } */

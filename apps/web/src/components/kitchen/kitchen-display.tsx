@@ -113,7 +113,9 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
     if (device) return;
     api<StoreSummary[]>('/stores')
       .then((list) => {
-        const active = list.filter((s) => s.isActive);
+        // só lojas com o monitor da cozinha liberado pela plataforma
+        const active = list.filter((s) => s.isActive && s.modules?.kds);
+        if (!active.length) setError('O monitor da cozinha não está liberado para a sua loja. Fale com o suporte para contratar.');
         setStoreSounds(active);
         setStores(active);
         const saved = read(KEY_STORE);

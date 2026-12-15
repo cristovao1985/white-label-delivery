@@ -1,6 +1,7 @@
 ﻿import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql, type ExpressionBuilder } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
+import { assertModuleEnabled } from '../common/integration-access';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { DB, OrderStatus, PaymentMethod } from '../db/types';
 import { CartError, priceCart } from '../catalog/pricing';
@@ -149,6 +150,8 @@ export class OrdersService {
         .select([
           'o.storeId',
           'o.deliveryLocationSource as locationSource',
+          'o.paperTabNumber',
+          'o.paperTabPhoto',
           sql<number | null>`ST_Y(o.delivery_location::geometry)`.as('deliveryLat'),
           sql<number | null>`ST_X(o.delivery_location::geometry)`.as('deliveryLng'),
         ])
@@ -305,6 +308,7 @@ export class OrdersService {
 
   /** Gestor lança um pedido (balcão, mesa, telefone, WhatsApp ou digitado de outra plataforma). */
   async createManual(user: AuthUser, storeId: string, dto: ManualOrderDto) {
+    if (dto.paperTab) await assertModuleEnabled(this.database.db, storeId, 'paperTab');
     const id = await this.database.withTenant(user, async (trx) => {
       const store = await trx
         .selectFrom('stores')
@@ -330,6 +334,8 @@ export class OrdersService {
           number,
           channel: dto.channel,
           createdBy: user.userId,
+          paperTabNumber: dto.paperTab?.number ?? null,
+          paperTabPhoto: dto.paperTab?.photo ?? null,
           status: startPreparing ? 'preparing' : 'placed',
           preparingAt: startPreparing ? new Date(now) : null,
           estimatedReadyAt: minutes(dto.type === 'delivery' ? store.deliveryTimeMin : store.pickupTimeMin),
@@ -391,7 +397,7 @@ export class OrdersService {
     const pricingData = await loadPricingData(trx, storeId, dto.items);
     let cart: ReturnType<typeof priceCart>;
     try {
-      cart = priceCart(dto.items, pricingData, { enforceAvailability: false, enforceSellable: false });
+      cart = priceCart(dto.items, pricingData, { enforceAvailability: false, enforceSellable: false, allowOpenPrice: true });
     } catch (e) {
       if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
       throw e;

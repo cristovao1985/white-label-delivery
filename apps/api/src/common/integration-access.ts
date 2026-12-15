@@ -18,3 +18,30 @@ export async function assertIntegrationEnabled(db: Kysely<DB>, storeId: string, 
   if (!(await integrationEnabled(db, storeId, app)))
     throw new ForbiddenException(`A integração com ${app === 'ninetyNine' ? 'a' : 'o'} ${NAMES[app]} não está liberada para esta loja. Fale com o suporte para contratar.`);
 }
+
+// ----------------------------------------------------------------- módulos
+
+/** Recursos liberados pelo administrador da plataforma, loja por loja (na mesma tabela). */
+export type StoreModule = 'kds' | 'totem' | 'paperTab';
+export const STORE_MODULES: StoreModule[] = ['kds', 'totem', 'paperTab'];
+const MODULE_NAMES: Record<StoreModule, string> = { kds: 'O monitor da cozinha', totem: 'O totem de autoatendimento', paperTab: 'A comanda de papel' };
+
+export async function moduleEnabled(db: Kysely<DB>, storeId: string, mod: StoreModule) {
+  const row = await db.selectFrom('storeIntegrationAccess').select(mod).where('storeId', '=', storeId).executeTakeFirst();
+  return row?.[mod] === true;
+}
+
+export async function assertModuleEnabled(db: Kysely<DB>, storeId: string, mod: StoreModule) {
+  if (!(await moduleEnabled(db, storeId, mod)))
+    throw new ForbiddenException(`${MODULE_NAMES[mod]} não está liberad${mod === 'kds' || mod === 'totem' ? 'o' : 'a'} para esta loja. Fale com o suporte para contratar.`);
+}
+
+/** Módulos liberados em cada loja (lojas sem linha: nada liberado). */
+export async function storeModules(db: Kysely<DB>, storeIds: string[]) {
+  const rows = storeIds.length ? await db.selectFrom('storeIntegrationAccess').select(['storeId', ...STORE_MODULES]).where('storeId', 'in', storeIds).execute() : [];
+  const byId = new Map(rows.map((r) => [r.storeId, r]));
+  return (storeId: string) => {
+    const r = byId.get(storeId);
+    return { kds: r?.kds ?? false, totem: r?.totem ?? false, paperTab: r?.paperTab ?? false };
+  };
+}

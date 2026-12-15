@@ -43,6 +43,7 @@ export function ProductModal({
     showInCatalog: product?.showInCatalog ?? true,
     isAvailable: product?.isAvailable ?? true,
     soldByWeight: product?.soldByWeight ?? false,
+    openPrice: product?.openPrice ?? false,
   });
   const [groupIds, setGroupIds] = useState<string[]>(product?.optionGroupIds ?? []);
   const [error, setError] = useState('');
@@ -77,7 +78,8 @@ export function ProductModal({
         serves: form.serves ? Number(form.serves) : null,
         showInCatalog: form.showInCatalog,
         isAvailable: form.isAvailable,
-        soldByWeight: form.soldByWeight,
+        soldByWeight: form.soldByWeight && !form.openPrice,
+        openPrice: form.openPrice,
         optionGroupIds: groupIds,
       };
       if (product) await api(`/products/${product.id}`, { method: 'PATCH', json: body });
@@ -136,11 +138,21 @@ export function ProductModal({
           <Checkbox
             label="Vendido a cada 100 g (fracionado)"
             checked={form.soldByWeight}
-            onChange={(e) => set('soldByWeight', e.target.checked)}
+            onChange={(e) => setForm((f) => ({ ...f, soldByWeight: e.target.checked, openPrice: e.target.checked ? false : f.openPrice }))}
           />
           {form.soldByWeight && (
             <p className="text-xs text-zinc-500">
               O cliente escolhe de 100 em 100 g (100 g, 200 g… 1 kg) e paga o preço de 100 g vezes a quantidade. Complementos (ex.: fatiado) são cobrados uma vez por item.
+            </p>
+          )}
+          <Checkbox
+            label="Valor na hora (ex.: self-service por valor)"
+            checked={form.openPrice}
+            onChange={(e) => setForm((f) => ({ ...f, openPrice: e.target.checked, soldByWeight: e.target.checked ? false : f.soldByWeight }))}
+          />
+          {form.openPrice && (
+            <p className="text-xs text-zinc-500">
+              O valor é informado ao lançar o pedido no painel ou lido da comanda de papel (o valor da balança). Não aparece no cardápio online nem no totem. O preço acima fica só como referência.
             </p>
           )}
         </div>

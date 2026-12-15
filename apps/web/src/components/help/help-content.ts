@@ -334,6 +334,24 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Comanda de papel lida pela câmera',
+        steps: [
+          'Para o self-service por valor, cadastre um produto (ex.: **Self-service**) e marque **Valor na hora** no **Cardápio**. Ele não aparece no cardápio online nem no totem: o valor é informado ao lançar.',
+          'Em **Comanda de papel**, escolha a **linha do valor** (o produto Self-service) e os **itens com quantidade** (bebidas, sobremesas, prato feito…), até 14. Salve o modelo.',
+          'Em **Onde imprimir**, escolha **Folha A4** (papel comum, 4 ou 2 comandas por folha; corte na linha pontilhada) ou **Impressora térmica 80 mm** (a mesma dos pedidos, uma comanda por corte). Em **Imprimir**, escolha os números (ex.: 1 a 40). Na térmica, use margens “Nenhuma” e escala 100%.',
+          'No salão, o atendente **pinta as bolinhas**: o valor da balança, um número por linha (R$ 32,50 = Centena 0, Dezena 3, Unidade 2, Centavo ×10 5, Centavo 0), e a quantidade de cada item. Pode somar: pintar 2 e 3 dá 5.',
+          'No caixa, abra **Ler comanda com a câmera** no celular, fotografe a comanda inteira (os 4 quadrados pretos precisam aparecer), confira, escolha a forma de pagamento e toque em **Receber e lançar**.',
+        ],
+        items: [
+          'O pedido entra como **Balcão**, já recebido e concluído, com o nome "Comanda 012", e vai para o caixa e os relatórios. A foto da comanda fica guardada no pedido (**ver foto da comanda**).',
+          'Se a mesma comanda já foi lançada no dia, a tela avisa antes de lançar de novo.',
+          'A foto pode ser tirada de lado ou torta: o leitor endireita sozinho. Evite sombra forte sobre a comanda.',
+          'Ao mudar o modelo, as comandas impressas antes deixam de ser lidas: imprima de novo.',
+          'O produto **Valor na hora** também pode ser lançado à mão em **Novo pedido**: ao escolher o produto, o painel pede o valor.',
+        ],
+        tip: 'Use caneta escura e pinte a bolinha inteira. Um X fraco pode não ser lido; nesse caso corrija na tela de conferência.',
+      },
+      {
         title: 'Separar cozinha e bar',
         items: [
           'Em **Cardápio**, cada categoria tem o seletor **Monitor**: Cozinha, Cozinha 2, Bar ou **Não vai para a cozinha** (ex.: produtos prontos de geladeira).',

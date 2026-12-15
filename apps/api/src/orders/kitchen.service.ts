@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
+import { assertModuleEnabled } from '../common/integration-access';
 import { DatabaseService, Trx } from '../db/database.service';
 import { OrdersService } from './orders.service';
 
@@ -25,7 +26,8 @@ export class KitchenService {
     private readonly orders: OrdersService,
   ) {}
 
-  list(user: AuthUser, storeId: string) {
+  async list(user: AuthUser, storeId: string) {
+    await assertModuleEnabled(this.database.db, storeId, 'kds');
     return this.database.withTenant(user, async (trx) => {
       const store = await trx.selectFrom('stores').select('id').where('id', '=', storeId).executeTakeFirst();
       if (!store) throw new NotFoundException('Loja não encontrada');
@@ -69,11 +71,12 @@ export class KitchenService {
     const res = await this.database.withTenant(user, async (trx) => {
       const order = await trx
         .selectFrom('orders')
-        .select(['status', 'type', 'kitchenDone', 'kitchenReadyAt'])
+        .select(['status', 'type', 'kitchenDone', 'kitchenReadyAt', 'storeId'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
+      if (!deviceId) await assertModuleEnabled(this.database.db, order.storeId, 'kds');
       const present = [...new Set((await this.items(trx, [id])).map((i) => i.station))].filter((s): s is KitchenStation => s !== 'none');
       const cur = (order.kitchenDone ?? {}) as Done;
       const next: Done = { ...cur };

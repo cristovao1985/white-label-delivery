@@ -39,6 +39,8 @@ export default function ScreensPage() {
   const [name, setName] = useState('');
   const [station, setStation] = useState<DeviceStation>('kitchen');
   const [kind, setKind] = useState<DeviceKind>('kitchen');
+  /** nenhuma loja com o monitor ou o totem liberado pela plataforma */
+  const [blocked, setBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [origin, setOrigin] = useState('');
 
@@ -47,7 +49,9 @@ export default function ScreensPage() {
     setOrigin(window.location.origin);
     api<StoreSummary[]>('/stores')
       .then((l) => {
-        const active = l.filter((s) => s.isActive);
+        // só lojas com o monitor da cozinha ou o totem liberado pela plataforma
+        const active = l.filter((s) => s.isActive && (s.modules?.kds || s.modules?.totem));
+        setBlocked(!active.length);
         setStores(active);
         setStoreId(active[0]?.id ?? '');
       })
@@ -66,14 +70,18 @@ export default function ScreensPage() {
     return () => clearInterval(t);
   }, [load]);
 
+  // tipos liberados na loja escolhida (a escolha cai no tipo liberado)
+  const mods = stores.find((s) => s.id === storeId)?.modules;
+  const kindNow: DeviceKind = kind === 'totem' ? (mods?.totem || !mods?.kds ? 'totem' : 'kitchen') : mods?.kds || !mods?.totem ? 'kitchen' : 'totem';
+
   async function connect(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError('');
     setOk('');
     try {
-      const fallback = kind === 'totem' ? 'Totem' : DEVICE_STATION_LABEL[station];
-      const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || fallback, kind, ...(kind === 'kitchen' ? { station } : {}) });
+      const fallback = kindNow === 'totem' ? 'Totem' : DEVICE_STATION_LABEL[station];
+      const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || fallback, kind: kindNow, ...(kindNow === 'kitchen' ? { station } : {}) });
       setOk(`"${d.name}" conectado. A tela abre sozinha em alguns segundos.`);
       setCode('');
       setName('');
@@ -105,6 +113,14 @@ export default function ScreensPage() {
   }
 
   const digits = code.replace(/\D/g, '');
+  if (blocked)
+    return (
+      <div className="mx-auto flex max-w-xl flex-col gap-4">
+        <h1 className="text-xl font-semibold md:text-2xl">Telas</h1>
+        <Alert kind="info">O monitor da cozinha e o totem não estão liberados para a sua loja. Fale com o suporte para contratar.</Alert>
+      </div>
+    );
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
@@ -142,12 +158,12 @@ export default function ScreensPage() {
             <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder="TV da cozinha" />
           </Field>
           <Field label="Tipo">
-            <Select value={kind} onChange={(e) => setKind(e.target.value as DeviceKind)}>
-              <option value="kitchen">{DEVICE_KIND_LABEL.kitchen}</option>
-              <option value="totem">{DEVICE_KIND_LABEL.totem}</option>
+            <Select value={kindNow} onChange={(e) => setKind(e.target.value as DeviceKind)}>
+              {mods?.kds && <option value="kitchen">{DEVICE_KIND_LABEL.kitchen}</option>}
+              {mods?.totem && <option value="totem">{DEVICE_KIND_LABEL.totem}</option>}
             </Select>
           </Field>
-          {kind === 'kitchen' ? (
+          {kindNow === 'kitchen' ? (
           <Field label="Local">
             <Select value={station} onChange={(e) => setStation(e.target.value as DeviceStation)}>
               {OPTIONS.map((s) => (
