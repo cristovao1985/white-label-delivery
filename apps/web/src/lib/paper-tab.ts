@@ -58,7 +58,10 @@ const VALUE_ROWS = ['Centena', 'Dezena', 'Unidade', 'Centavo ×10', 'Centavo'];
 const VALUE_ROWS_SHORT = ['Centena', 'Dezena', 'Unidade', 'Cent. ×10', 'Centavo'];
 const VALUE_MULT = [10000, 1000, 100, 10, 1];
 const ITEM_QTY = [1, 2, 3, 4, 5];
-/** código: 16 quadradinhos (10 bits do número, 4 da versão, 2 de conferência) */
+/**
+ * código: 16 quadradinhos (10 bits do número, 4 da versão, 2 de conferência), com um quadrado preto fixo em
+ * cada ponta (marca onde o código começa e termina: sem isso, ler deslocado de uma casa pode dar outro número)
+ */
 const CODE_BITS = 16;
 
 /** Onde fica cada coisa na comanda, em mm. O desenho e a leitura usam a mesma conta. */
@@ -202,7 +205,8 @@ export function paperTabSvg(opts: { brandName: string; storeName: string; number
     text(G.W - 17, 19, `Nº ${String(number).padStart(3, '0')}`, 9, 'font-weight="700" text-anchor="end"');
   }
   const { code } = G;
-  encode(number, config.version).forEach((b, i) => {
+  [1, ...encode(number, config.version), 1].forEach((b, j) => {
+    const i = j - 1;
     const x = code.x0 + i * code.step - code.size / 2;
     const y = code.y - code.size / 2;
     out.push(
@@ -291,7 +295,9 @@ export function paperTabPrintHtml(opts: {
 <style>
 @page { size: portrait; margin: 0; }
 html, body { margin: 0; padding: 0; }
-.card { width: ${W}mm; margin: 0 auto; padding: 3mm 0; page-break-after: always; break-after: page; }
+/* 64 mm: folga de sobra nas laterais (muitas térmicas não imprimem rente à borda) */
+.card { width: 64mm; margin: 0 auto; padding: 3mm 0; page-break-after: always; break-after: page; }
+.card svg { width: 64mm; height: auto; }
 .card:last-child { page-break-after: auto; break-after: auto; }
 .card svg { display: block; }
 </style></head><body>${svgs.map((svg) => `<div class="card">${svg}</div>`).join('')}
@@ -532,9 +538,13 @@ export async function readPaperTab(file: Blob, config: PaperTabConfig): Promise<
   const G = geometryOf(config, config.itemIds.length);
   const FC = G.fidCenters;
   const C = G.code;
-  // a comanda pode estar de lado ou de cabeça para baixo: tenta as 4 posições e fica com a que tem o código certo
-  let found: { H: Mat; number: number; version: number } | null = null;
-  for (let rot = 0; rot < 4 && !found; rot++) {
+  // a comanda pode estar de lado ou de cabeça para baixo: tenta as 4 posições e fica com a que tem o código certo.
+  // Papel de bobina enrola e a foto nunca é perfeita: o código é procurado em volta do lugar esperado (até 4 mm),
+  // e cada quadradinho é comparado com o papel logo acima e abaixo dele (sombra não atrapalha).
+  type Found = { H: Mat; number: number; version: number; dx: number; dy: number; contrast: number; margin: number; score: number };
+  let found: Found | null = null;
+  const off = C.size / 2 + 1;
+  for (let rot = 0; rot < 4; rot++) {
     const dst = [0, 1, 2, 3].map((i) => [corners[(i + rot) % 4].cx, corners[(i + rot) % 4].cy] as [number, number]);
     let H: Mat;
     try {
@@ -543,32 +553,96 @@ export async function readPaperTab(file: Blob, config: PaperTabConfig): Promise<
       continue;
     }
     const black = discMean(g, H, FC[0][0], FC[0][1], G.fid / 4);
-    const white = Math.max(...G.white.xs.map((x) => discMean(g, H, x, G.white.y, 1.2)));
-    if (white - black < 30) continue;
-    const bits = Array.from({ length: CODE_BITS }, (_, i) => {
-      const v = discMean(g, H, C.x0 + i * C.step, C.y, C.size * 0.275);
-      return (white - v) / (white - black) > 0.5 ? 1 : 0;
-    });
-    const code = decode(bits);
-    if (code) found = { H, ...code };
+    const paper = Math.max(...G.white.xs.map((x) => discMean(g, H, x, G.white.y, 1.2)));
+    if (paper - black < 30) continue;
+    // quanto o preto do canto escurece em relação ao papel (o mesmo vale para caneta e impressão)
+    const contrast = Math.max(0.3, 1 - black / paper);
+    for (let dy = -4; dy <= 4.001; dy += 0.3) {
+      for (let dx = -2; dx <= 2.001; dx += 0.4) {
+        // posições -2 a 17: branco, ponta preta, 16 quadradinhos, ponta preta, branco
+        const vals = Array.from({ length: CODE_BITS + 4 }, (_, j) => {
+          const x = C.x0 + (j - 2) * C.step + dx;
+          const y = C.y + dy;
+          const w = Math.max(discMean(g, H, x, y - off, 0.6), discMean(g, H, x, y + off, 0.6), 1);
+          return (1 - discMean(g, H, x, y, C.size * 0.275) / w) / contrast;
+        });
+        if (vals[0] > 0.5 || vals[1] < 0.5 || vals[CODE_BITS + 2] < 0.5 || vals[CODE_BITS + 3] > 0.5) continue;
+        const code = decode(vals.slice(2, CODE_BITS + 2).map((v) => (v > 0.5 ? 1 : 0)));
+        if (!code) continue;
+        const margin = Math.min(...vals.map((v) => Math.abs(v - 0.5)));
+        if (margin < 0.12) continue;
+        const score = margin + (code.version === config.version ? 1 : 0) - Math.abs(dy) * 0.01 - Math.abs(dx) * 0.01;
+        if (!found || score > found.score) found = { H, ...code, dx, dy, contrast, margin, score };
+      }
+    }
   }
-  if (!found) throw new ReadError('Não consegui ler o número da comanda. Confira se o código abaixo do nome da loja está limpo e tente de novo.');
-  const { H, number, version } = found;
+  if (!found) throw new ReadError('Não consegui ler o número da comanda. Deixe a comanda bem esticada, sem sombra do celular em cima, e tente de novo.');
+  const { H, number, version, contrast } = found;
   if (version !== config.version)
     throw new ReadError(`A comanda Nº ${number} foi impressa com um modelo antigo. Imprima as comandas de novo com o modelo atual.`);
 
   const { hasValue, value: V, items: I, bubbleR } = G;
-  const black = discMean(g, H, FC[0][0], FC[0][1], G.fid * 0.3);
-  // branco do papel: mediana de pontos da faixa sem impressão entre o cabeçalho e o código
-  const whites = G.white.xs.map((x) => discMean(g, H, x, G.white.y, 1.2));
-  whites.sort((a, b) => a - b);
-  const white = whites[Math.floor(whites.length / 2)];
-  const ink = (x: number, y: number) => Math.max(0, Math.min(1, (white - discMean(g, H, x, y, bubbleR * 0.62)) / Math.max(30, white - black)));
+  const R = bubbleR;
+  /**
+   * Quanto a bolinha está pintada: cada ponto de dentro é comparado com o papel logo do lado de fora, na mesma
+   * direção. Assim a borda de uma sombra passando pela bolinha não parece tinta.
+   */
+  const ink = (x: number, y: number) => {
+    let sum = 0;
+    let n = 0;
+    const at = (r: number, t: number) => {
+      const [u, v] = project(H, x + r * Math.cos(t), y + r * Math.sin(t));
+      return sample(g, u, v);
+    };
+    for (let k = 0; k < 12; k++) {
+      const t = (k / 12) * Math.PI * 2;
+      const out = Math.max(1, at(R + 0.8, t), at(R + 1.1, t));
+      for (const r of [R * 0.3, R * 0.6]) {
+        sum += Math.max(0, 1 - at(r, t) / out);
+        n++;
+      }
+    }
+    return Math.max(0, Math.min(1, sum / n / contrast));
+  };
+  /** quão bem uma fileira de bolinhas cai em cima dos círculos impressos (contorno escuro, papel claro em volta) */
+  const ringAt = (x: number, y: number, r: number) => {
+    let sum = 0;
+    for (let k = 0; k < 16; k++) {
+      const t = (k / 16) * Math.PI * 2;
+      const [u, v] = project(H, x + r * Math.cos(t), y + r * Math.sin(t));
+      sum += sample(g, u, v);
+    }
+    return sum / 16;
+  };
+  const rowFit = (xs: number[], y: number, dx: number, dy: number) => xs.reduce((n, x) => n + ringAt(x + dx, y + dy, R + 0.9) - ringAt(x + dx, y + dy, R), 0);
+  // cada fileira é encaixada nos seus círculos, de cima para baixo, partindo do deslocamento achado no código
+  type Row = { xs: number[]; y: number; dx: number; dy: number };
+  const rows: Row[] = [
+    ...V.rowsY.map((y) => ({ xs: Array.from({ length: 10 }, (_, d) => V.x0 + d * V.step), y, dx: 0, dy: 0 })),
+    ...I.rowsY.map((y) => ({ xs: ITEM_QTY.map((_, k) => I.x0 + k * I.step), y, dx: 0, dy: 0 })),
+  ];
+  let prev = { dx: found.dx, dy: found.dy };
+  rows.forEach((row, i) => {
+    const span = i === 0 ? 3.5 : 1.6;
+    let best = { dx: prev.dx, dy: prev.dy, fit: -Infinity };
+    for (let dy = prev.dy - span; dy <= prev.dy + span + 1e-9; dy += 0.25) {
+      for (let dx = prev.dx - 1.5; dx <= prev.dx + 1.5 + 1e-9; dx += 0.5) {
+        const fit = rowFit(row.xs, row.y, dx, dy);
+        if (fit > best.fit) best = { dx, dy, fit };
+      }
+    }
+    row.dx = best.dx;
+    row.dy = best.dy;
+    prev = best;
+  });
+  const at = (row: Row, k: number): [number, number] => [row.xs[k] + row.dx, row.y + row.dy];
+  const valueRows = rows.slice(0, V.rowsY.length);
+  const itemRows = rows.slice(V.rowsY.length);
 
-  const valueInk = V.rowsY.map((y) => Array.from({ length: 10 }, (_, d) => ink(V.x0 + d * V.step, y)));
-  const itemInk = I.rowsY.map((y) => ITEM_QTY.map((_, k) => ink(I.x0 + k * I.step, y)));
+  const valueInk = valueRows.map((row) => row.xs.map((_, d) => ink(...at(row, d))));
+  const itemInk = itemRows.map((row) => row.xs.map((_, k) => ink(...at(row, k))));
   // bolinha vazia de referência: a maioria está vazia, então um valor baixo do conjunto
-  const all = [...valueInk.flat(), ...itemInk.flat()].sort((a, b) => a - b);
+  const all = [...valueInk.flat(), ...itemInk.flat()].sort((p, q) => p - q);
   const base = all.length ? all[Math.floor(all.length * 0.25)] : 0;
   const marked = (v: number) => v >= base + 0.28;
 
@@ -579,19 +653,19 @@ export async function readPaperTab(file: Blob, config: PaperTabConfig): Promise<
     let any = false;
     let cents = 0;
     valueInk.forEach((row, r) => {
-      const order = row.map((v, d) => [v, d] as const).sort((a, b) => b[0] - a[0]);
+      const order = row.map((v, d) => [v, d] as const).sort((p, q) => q[0] - p[0]);
       if (!marked(order[0][0])) return;
       any = true;
       if (marked(order[1][0])) warnings.push(`Valor: mais de um número pintado em "${VALUE_ROWS[r]}". Confira.`);
       cents += order[0][1] * VALUE_MULT[r];
-      marks.push([V.x0 + order[0][1] * V.step, V.rowsY[r]]);
+      marks.push(at(valueRows[r], order[0][1]));
     });
     if (any) valueCents = cents;
   }
   const quantities = itemInk.map((row, i) =>
     row.reduce((n, v, k) => {
       if (!marked(v)) return n;
-      marks.push([I.x0 + k * I.step, I.rowsY[i]]);
+      marks.push(at(itemRows[i], k));
       return n + ITEM_QTY[k];
     }, 0),
   );
