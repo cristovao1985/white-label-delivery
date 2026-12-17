@@ -92,6 +92,8 @@ export interface CourierPayment {
   deliveryFeesCents: number;
   dailyCents: number;
   adjustmentCents: number;
+  /** fiado do entregador descontado do pagamento */
+  tabDiscountCents: number;
   totalCents: number;
   notes: string | null;
   paidAt: string;
@@ -112,6 +114,8 @@ export interface CourierReport {
     customerFeesCents: number;
     pending: { deliveries: number; feesCents: number; days: string[]; dailyCents: number; totalCents: number };
     paid: { deliveries: number };
+    /** fiado em aberto do entregador */
+    tabOpenCents: number;
     lines: ReportLine[];
   }[];
   payments: CourierPayment[];

@@ -17,11 +17,13 @@ import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import {
   CreateNeighborhoodDto,
   CreateStoreDto,
+  PauseDto,
   SetOpeningHoursDto,
   SpecialHourDto,
   UpdateNeighborhoodDto,
   UpdateStoreDto,
 } from './stores.dto';
+import { ResumeStoresService } from './resume-stores.service';
 import { StoresService } from './stores.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -56,8 +58,8 @@ export class StoresController {
 
   /** Pausar/retomar pedidos rapidamente: atendente também pode. */
   @Put(':id/paused')
-  setPaused(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() body: { isPaused: boolean }) {
-    return this.stores.update(user, id, { isPaused: Boolean(body.isPaused) });
+  setPaused(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: PauseDto) {
+    return this.stores.setPaused(user, id, dto.isPaused, dto.minutes);
   }
 
   @Put(':id/opening-hours')
@@ -109,5 +111,5 @@ export class StoresController {
   }
 }
 
-@Module({ controllers: [StoresController], providers: [StoresService], exports: [StoresService] })
+@Module({ controllers: [StoresController], providers: [StoresService, ResumeStoresService], exports: [StoresService] })
 export class StoresModule {}

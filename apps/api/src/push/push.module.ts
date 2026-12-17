@@ -74,6 +74,8 @@ interface OrderSnapshot {
   routeStarted: boolean | null;
   stopsBefore: number | null;
   courierName: string | null;
+  /** pedido de mais de um dia: "entregue, bom apetite" agora só confunde */
+  old: boolean;
 }
 
 function stageOf(o: OrderSnapshot): Stage {
@@ -216,6 +218,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         sql<number | null>`CASE WHEN d.id IS NULL THEN NULL ELSE (SELECT count(*)::int FROM delivery_orders x
                  WHERE x.delivery_id = d.id AND x.delivered_at IS NULL AND x.stop_sequence < mine.stop_sequence) END`.as('stopsBefore'),
         'c.name as courierName',
+        sql<boolean>`greatest(o.placed_at, o.scheduled_for) < now() - interval '24 hours'`.as('old'),
       ])
       .where('o.id', 'in', orderIds)
       .execute();
@@ -243,7 +246,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       const out: { sub: { id: string; endpoint: string; p256dh: string; auth: string; url: string }; payload: string; final: boolean; orderId: string }[] = [];
       for (const o of await this.snapshots(trx, ids)) {
         const stage = stageOf(o);
-        const body = message(o, stage);
+        const body = stage === 'completed' && o.old ? null : message(o, stage);
         // só quem ainda não recebeu esta etapa (e só uma instância da API pega cada aviso)
         const subs = await trx
           .updateTable('pushSubscriptions')

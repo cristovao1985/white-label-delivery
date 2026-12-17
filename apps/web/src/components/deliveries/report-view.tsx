@@ -58,7 +58,7 @@ export function ReportView({ stores }: { stores: StoreSummary[] }) {
   }, [load]);
 
   async function undo(id: string, name: string, total: number) {
-    if (!confirm(`Estornar o pagamento de ${formatBRL(total)} para ${name}? As entregas voltam a ficar pendentes.`)) return;
+    if (!confirm(`Estornar o pagamento de ${formatBRL(total)} para ${name}? As entregas voltam a ficar pendentes e o fiado descontado volta a ficar em aberto.`)) return;
     try {
       await api(`/courier-payments/${id}`, { method: 'DELETE' });
       load();
@@ -172,6 +172,7 @@ export function ReportView({ stores }: { stores: StoreSummary[] }) {
                         ) : (
                           <span className="text-xs text-zinc-500">sem entregador para pagar</span>
                         )}
+                        {c.tabOpenCents > 0 && <div className="text-xs text-amber-800">deve {formatBRL(c.tabOpenCents)} no fiado</div>}
                       </div>
                       {c.courierId && c.pending.totalCents > 0 && <Button onClick={() => setPaying(c)}>Pagar</Button>}
                     </div>
@@ -217,6 +218,7 @@ export function ReportView({ stores }: { stores: StoreSummary[] }) {
                       {p.periodStart === p.periodEnd ? br(p.periodStart) : `${br(p.periodStart)} a ${br(p.periodEnd)}`} · {p.deliveries} entrega(s)
                       {p.dailyCents ? ` · diárias ${formatBRL(p.dailyCents)}` : ''}
                       {p.adjustmentCents ? ` · ajuste ${p.adjustmentCents > 0 ? '+' : '−'}${formatBRL(Math.abs(p.adjustmentCents))}` : ''}
+                      {p.tabDiscountCents ? ` · fiado descontado ${formatBRL(p.tabDiscountCents)}` : ''}
                       {p.notes ? ` · ${p.notes}` : ''}
                     </div>
                     <div className="text-xs text-zinc-400">
@@ -286,16 +288,22 @@ function PaymentModal({
   const [saving, setSaving] = useState(false);
 
   const adjustmentCents = (adjust ? parseBRL(adjust) : 0) * (kind === 'discount' ? -1 : 1);
-  const total = row.pending.totalCents + adjustmentCents;
+  const beforeTab = row.pending.totalCents + adjustmentCents;
+  // sugere descontar tudo o que couber no pagamento
+  const [tab, setTab] = useState<string | null>(null);
+  const tabMax = Math.min(row.tabOpenCents, Math.max(beforeTab, 0));
+  const tabCents = tab === null ? tabMax : tab.trim() ? parseBRL(tab) : 0;
+  const total = beforeTab - tabCents;
 
   async function pay() {
     setError('');
+    if (tabCents > row.tabOpenCents) return setError(`O fiado em aberto é de ${formatBRL(row.tabOpenCents)}`);
     if (total < 0) return setError('O desconto é maior que o valor a pagar');
     setSaving(true);
     try {
       await api(`/couriers/${row.courierId}/payments`, {
         method: 'POST',
-        json: { from, to, ...(storeId ? { storeId } : {}), ...(adjustmentCents ? { adjustmentCents } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) },
+        json: { from, to, ...(storeId ? { storeId } : {}), ...(adjustmentCents ? { adjustmentCents } : {}), ...(tabCents ? { tabDiscountCents: tabCents } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) },
       });
       onPaid();
     } catch (e) {
@@ -329,6 +337,7 @@ function PaymentModal({
             <Line label={`${row.pending.days.length} diária(s): ${row.pending.days.map((d) => br(d).slice(0, 5)).join(', ')}`} value={formatBRL(row.pending.dailyCents)} />
           )}
           {adjustmentCents !== 0 && <Line label={kind === 'bonus' ? 'Bônus' : 'Desconto'} value={`${adjustmentCents > 0 ? '+' : '−'} ${formatBRL(Math.abs(adjustmentCents))}`} />}
+          {tabCents > 0 && <Line label="Fiado descontado" value={`− ${formatBRL(tabCents)}`} />}
           <div className="mt-1 flex justify-between border-t border-zinc-200 pt-2 text-base font-semibold">
             <dt>Total a pagar</dt>
             <dd>{formatBRL(Math.max(total, 0))}</dd>
@@ -345,8 +354,16 @@ function PaymentModal({
             <Input inputMode="decimal" value={adjust} onChange={(e) => setAdjust(e.target.value)} placeholder="0,00" />
           </Field>
         </div>
+        {row.tabOpenCents > 0 && (
+          <Field
+            label="Descontar do fiado (R$)"
+            hint={`${row.courierName} deve ${formatBRL(row.tabOpenCents)}.${tabCents < row.tabOpenCents ? ` Continua devendo ${formatBRL(row.tabOpenCents - tabCents)}.` : ' A conta fica quitada.'}`}
+          >
+            <Input inputMode="decimal" value={tab ?? (tabMax ? (tabMax / 100).toFixed(2).replace('.', ',') : '')} onChange={(e) => setTab(e.target.value)} placeholder="0,00" />
+          </Field>
+        )}
         <Field label="Observação (opcional)">
-          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="Ex.: pago via Pix, vale de R$ 20 descontado" />
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="Ex.: pago via Pix" />
         </Field>
         <Alert>{error}</Alert>
       </div>

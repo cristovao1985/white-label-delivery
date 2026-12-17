@@ -64,12 +64,20 @@ export class CreateStoreDto {
   /** som de pedido novo e se repete até o pedido ser aceito */
   @IsOptional() @IsIn(['chime', 'bell', 'phone', 'alarm', 'horn', 'hotel']) alertSound?: 'chime' | 'bell' | 'phone' | 'alarm' | 'horn' | 'hotel';
   @IsOptional() @IsBoolean() alertRepeat?: boolean;
+  /** finaliza sozinho o pedido em aberto há mais de 24 horas */
+  @IsOptional() @IsBoolean() autoFinishOrders?: boolean;
   /** vende fiado (pagar depois) */
   @IsOptional() @IsBoolean() acceptsTab?: boolean;
   /** taxa de serviço nos pedidos de mesa/comanda; null = não cobra */
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.5) @Max(30) serviceFeePercent?: number | null;
   /** garçom recebe a taxa de serviço cobrada ou uma comissão paga pela loja */
   @IsOptional() @IsIn(['service_fee', 'commission']) waiterPayMode?: 'service_fee' | 'commission';
+}
+
+/** Pausar (por um tempo ou até alguém retomar) e retomar os pedidos. */
+export class PauseDto {
+  @IsBoolean() isPaused: boolean;
+  @IsOptional() @IsInt() @Min(5) @Max(720) minutes?: number;
 }
 
 export class UpdateStoreDto extends PartialType(CreateStoreDto) {

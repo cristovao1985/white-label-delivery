@@ -38,6 +38,7 @@ const STORE_COLUMNS = [
   'pickupTimeMax',
   'minOrderCents',
   'isPaused',
+  'pausedUntil',
   'isActive',
   'pizzaPricing',
   'showInMarketplace',
@@ -49,6 +50,7 @@ const STORE_COLUMNS = [
   'serviceFeePercent',
   'waiterPayMode',
   'acceptsTab',
+  'autoFinishOrders',
   'alertSound',
   'alertRepeat',
 ] as const;
@@ -115,7 +117,8 @@ export class StoresService {
     // a validação pode deixar campos com undefined: só entra o que veio de fato
     const patch = Object.fromEntries(
       Object.entries({ ...rest, ...(hasLocation ? { location: point(latitude, longitude) } : {}) }).filter(([, v]) => v !== undefined),
-    ) as typeof rest;
+    ) as typeof rest & { pausedUntil?: null };
+    if (patch.isPaused !== undefined) patch.pausedUntil = null; // pausa sem hora para acabar
     const updated = await this.database.withTenant(user, (trx) =>
       // nada para mudar: só confere se a loja existe (UPDATE sem SET é erro de SQL)
       Object.keys(patch).length
@@ -123,6 +126,14 @@ export class StoresService {
         : trx.selectFrom('stores').select('id').where('id', '=', id).executeTakeFirst(),
     );
     if (!updated) throw new NotFoundException('Loja não encontrada');
+    return this.get(user, id);
+  }
+
+  /** Pausa os pedidos; com minutos, a loja volta sozinha (ResumeStoresService). */
+  async setPaused(user: AuthUser, id: string, isPaused: boolean, minutes?: number) {
+    const pausedUntil = isPaused && minutes ? new Date(Date.now() + minutes * 60_000) : null;
+    const r = await this.database.withTenant(user, (trx) => trx.updateTable('stores').set({ isPaused, pausedUntil }).where('id', '=', id).executeTakeFirst());
+    if (!r.numUpdatedRows) throw new NotFoundException('Loja não encontrada');
     return this.get(user, id);
   }
 

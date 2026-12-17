@@ -1,15 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { ICON, OrderTypeIcon, StickyNote } from '@/components/icons';
-import { Alert, Button, Modal } from '@/components/ui';
+import { Alert, Button, Modal, SidePanel } from '@/components/ui';
 import { api, formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
 import {
   ALLOWED,
-  CHANNEL,
   NEXT,
   PAYMENT_LABEL,
   STATUS_LABEL,
@@ -25,11 +25,32 @@ import {
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
+import { useCan } from '@/lib/permissions';
+import { ChannelIcon } from './channel-icon';
+import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
 import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
 import { CalendarClock } from 'lucide-react';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
+
+/** Fiado: quanto já foi pago; receber e estornar é na conta da pessoa. */
+function TabStatus({ order }: { order: Detail }) {
+  const manager = useCan()('customers');
+  if (order.status === 'cancelled') return null;
+  if (order.isPaid) return <span className="text-xs font-medium text-emerald-700">Pago</span>;
+  const paid = order.tabPaidCents ?? 0;
+  return (
+    <span className="text-right text-xs text-amber-800">
+      {paid ? `Falta ${formatBRL(order.totalCents - paid)}` : 'A receber'}
+      {manager && (
+        <Link href={`/painel/clientes?aba=fiado&loja=${order.storeId}`} className="ml-2 font-medium text-zinc-900 underline">
+          Receber
+        </Link>
+      )}
+    </span>
+  );
+}
 
 export function OrderDetailModal({
   orderId,
@@ -39,12 +60,21 @@ export function OrderDetailModal({
   startWithCancel,
   onDispatch,
   readOnly = false,
+  fromHistory = false,
+  dock = false,
+  version,
 }: {
   orderId: string;
   storeName: string;
   onClose: () => void;
   onChanged: (o: BoardOrder) => void;
   startWithCancel?: boolean;
+  /** tela de histórico: voltar um concluído pede motivo */
+  fromHistory?: boolean;
+  /** quadro em tela larga: abre ao lado, sem cobrir os pedidos */
+  dock?: boolean;
+  /** muda quando o pedido muda no quadro (o painel fica aberto enquanto a equipe trabalha): busca de novo */
+  version?: string;
   /** cozinha: só vê e imprime */
   readOnly?: boolean;
   /** abrir "Quem vai levar?" para este pedido */
@@ -52,6 +82,8 @@ export function OrderDetailModal({
   onDispatch?: (o: BoardOrder, mode?: 'dispatch' | 'complete' | 'assign') => void;
 }) {
   const router = useRouter();
+  const manager = useCan()('cash.manage') && !readOnly;
+  const [fixing, setFixing] = useState<'correct' | 'reopen' | null>(null);
   const [order, setOrder] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,7 +96,7 @@ export function OrderDetailModal({
     api<Detail>(`/orders/${orderId}`)
       .then(setOrder)
       .catch((e) => setError(e.message));
-  }, [orderId]);
+  }, [orderId, version]);
 
   async function move(status: OrderStatus, cancelReason?: string) {
     setBusy(true);
@@ -99,30 +131,38 @@ export function OrderDetailModal({
     }
   }
 
+  function fixed(o: Detail) {
+    setOrder(o);
+    onChanged(o);
+    setFixing(null);
+  }
+
   /** concluir: se ainda falta receber, pede o pagamento antes */
   function complete(go: () => void) {
     if (order && needsPayment(order)) return setReceiving({ then: go });
     go();
   }
 
+  const Frame = dock ? SidePanel : Modal;
   if (!order) {
     return (
-      <Modal title="Pedido" onClose={onClose}>
+      <Frame title="Pedido" onClose={onClose}>
         {error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando…</p>}
-      </Modal>
+      </Frame>
     );
   }
 
   const next = readOnly ? undefined : NEXT[order.status];
   // etapa anterior (para corrigir clique errado)
   const PREV: Partial<Record<OrderStatus, OrderStatus>> = { preparing: 'placed', dispatch: 'preparing', completed: 'dispatch' };
-  const back = readOnly ? undefined : PREV[order.status];
+  const back = readOnly || (fromHistory && order.status === 'completed') ? undefined : PREV[order.status];
+  const canReopen = manager && (order.status === 'cancelled' ? !order.fromPlatform : order.status === 'completed' && fromHistory);
   const canCancel = !readOnly && ALLOWED[order.status].includes('cancelled');
   const phone = order.customerPhone?.replace(/\D/g, '');
 
   return (
     <>
-    <Modal
+    <Frame
       title={`Pedido #${order.number}`}
       onClose={onClose}
       footer={
@@ -137,8 +177,22 @@ export function OrderDetailModal({
               Imprimir
             </Button>
             {!readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
-              <Button variant="ghost" onClick={() => router.push(`/painel/pedidos/${order.id}/editar`)}>
+              <Button variant="ghost" onClick={() => {
+                // a tela de trás fica guardada: sem fechar, o detalhe reaparece ao voltar da edição
+                onClose();
+                router.push(`/painel/pedidos/${order.id}/editar`);
+              }}>
                 Editar
+              </Button>
+            )}
+            {manager && order.status === 'completed' && (
+              <Button variant="ghost" onClick={() => setFixing('correct')}>
+                Corrigir dados
+              </Button>
+            )}
+            {canReopen && (
+              <Button variant="ghost" onClick={() => setFixing('reopen')}>
+                Reabrir
               </Button>
             )}
             {back && (
@@ -166,15 +220,22 @@ export function OrderDetailModal({
         )
       }
     >
-      <div className="flex flex-col gap-4 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded px-2 py-0.5 text-xs font-semibold ${CHANNEL[order.channel].className}`}>{channelLabel(order)}</span>
-          <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{STATUS_LABEL[order.status]}</span>
-          <span className="flex items-center gap-1 text-zinc-700">
-            <OrderTypeIcon type={order.type} />
-            {TYPE_LABEL[order.type]}
-          </span>
-          <span className="ml-auto text-zinc-500">Feito às {clock(order.placedAt)}</span>
+      <div className={`flex flex-col text-sm ${dock ? 'gap-3' : 'gap-4'}`}>
+        <div className="flex items-center gap-3">
+          <ChannelIcon channel={order.channel} source={order.source} size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-x-2">
+              <span className="font-semibold">{channelLabel(order)}</span>
+              <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{STATUS_LABEL[order.status]}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 text-zinc-600">
+              <span className="flex items-center gap-1">
+                <OrderTypeIcon type={order.type} />
+                {TYPE_LABEL[order.type]}
+              </span>
+              <span>· Feito {fromHistory ? `em ${new Date(order.placedAt).toLocaleDateString('pt-BR')} ` : ''}às {clock(order.placedAt)}</span>
+            </div>
+          </div>
         </div>
 
         {cancelling && (
@@ -209,7 +270,7 @@ export function OrderDetailModal({
           </section>
         )}
 
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className={`grid gap-4 ${dock ? '' : 'sm:grid-cols-2'}`}>
           <div>
             <h3 className="mb-1 font-medium">Cliente</h3>
             <p>{order.customerName}</p>
@@ -353,7 +414,9 @@ export function OrderDetailModal({
                 </span>
               ) : null}
             </span>
-            {readOnly ? (
+            {order.paymentMethod === 'tab' ? (
+              <TabStatus order={order} />
+            ) : readOnly ? (
               order.isPaid && <span className="text-xs font-medium text-emerald-700">Pago</span>
             ) : (
               <label className="flex items-center gap-2 text-xs">
@@ -395,12 +458,32 @@ export function OrderDetailModal({
             ))}
           </ul>
         </details>
+        {!!order.changes?.length && !readOnly && (
+          <section className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <h3 className="font-semibold">Alterações depois de encerrado</h3>
+            <ul className="mt-1 flex flex-col gap-1.5">
+              {order.changes.map((c, i) => (
+                <li key={i}>
+                  <ChangeText change={c} />
+                  <span className="block text-amber-900">
+                    {new Date(c.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    {` · ${c.changedByName ?? 'sistema'}`}
+                    {c.reason && ` · ${c.reason}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
-    </Modal>
-    {/* depois do detalhe: abre por cima dele */}
+    </Frame>
+    {/* depois do detalhe: abrem por cima dele */}
+    {fixing === 'correct' && <CorrectOrderModal order={order} onClose={() => setFixing(null)} onSaved={fixed} />}
+    {fixing === 'reopen' && <ReopenOrderModal order={order} onClose={() => setFixing(null)} onSaved={fixed} />}
     {receiving && (
       <ReceivePaymentModal
         order={order}
+        storeId={order.storeId ?? ''}
         onClose={() => setReceiving(null)}
         onPaid={(o) => {
           setOrder(o);

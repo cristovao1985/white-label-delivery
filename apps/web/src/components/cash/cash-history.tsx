@@ -8,6 +8,7 @@ import { api, formatBRL } from '@/lib/api';
 import { when, type CashDetail, type CashList } from '@/lib/cash';
 import { PAYMENT_LABEL } from '@/lib/orders';
 import { addDays, shortDay } from '@/lib/reports';
+import { ChangeText } from '@/components/orders/correct-order';
 import { MovementList, Split, SummaryView, channelName } from './cash-view';
 import { printCash } from './print-cash';
 
@@ -102,6 +103,7 @@ export function CashHistory({ storeId, storeName }: { storeId: string; storeName
                     value={formatBRL(data.registers.reduce((n, r) => n + (r.differenceCents ?? 0), 0))}
                     hint="soma de sobras e faltas"
                   />
+                  {!!t.tabReceivedCents && <Box label="Fiado recebido" value={formatBRL(t.tabReceivedCents)} hint="de vendas de qualquer dia" />}
                 </div>
                 <div className="grid gap-6 md:grid-cols-2">
                   <Split
@@ -149,6 +151,7 @@ export function CashHistory({ storeId, storeName }: { storeId: string; storeName
                         <td className="px-2 py-2 text-right tabular-nums">
                           {formatBRL(r.summary.salesCents)}
                           <span className="block text-xs text-zinc-500">{r.summary.orders} pedido(s)</span>
+                          {r.atClosing && <span className="block text-xs text-amber-800">recalculado</span>}
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{formatBRL(r.summary.withdrawalsCents)}</td>
                         <td className="px-2 py-2 text-right tabular-nums">
@@ -199,7 +202,7 @@ function DetailModal({ storeId, storeName, id, onClose }: { storeId: string; sto
       wide
       footer={
         d && r ? (
-          <Button variant="ghost" onClick={() => printCash(storeName, r, d.summary, d.movements)}>
+          <Button variant="ghost" onClick={() => printCash(storeName, r, d.summary, d.movements, d.atClosing)}>
             <Printer aria-hidden className="h-4 w-4" strokeWidth={1.75} />
             Imprimir
           </Button>
@@ -217,6 +220,25 @@ function DetailModal({ storeId, storeName, id, onClose }: { storeId: string; sto
             {r.openingNotes ? ` · abertura: ${r.openingNotes}` : ''}
             {r.closingNotes ? ` · fechamento: ${r.closingNotes}` : ''}
           </p>
+          {d.atClosing && (
+            <section className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              <p>
+                <strong>Caixa recalculado:</strong> pedidos dele mudaram depois do fechamento. Na hora de fechar, o faturamento era {formatBRL(d.atClosing.salesCents)} e o
+                esperado na gaveta, {formatBRL(d.atClosing.expectedCashCents)}.
+              </p>
+              <ul className="mt-2 flex flex-col gap-1.5 text-xs">
+                {d.changes.map((c) => (
+                  <li key={c.id}>
+                    <strong>#{c.number}</strong> <ChangeText change={c} />
+                    <span className="block text-amber-900">
+                      {when(c.createdAt)} · {c.changedByName ?? 'sistema'}
+                      {c.reason && ` · ${c.reason}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <SummaryView s={d.summary} counted={r.countedCashCents} movements={d.movements} />
           <div>
             <h3 className="mb-1 text-sm font-semibold text-zinc-700">Sangrias e reforços</h3>

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Bike } from '@/components/icons';
 import { NowView } from '@/components/deliveries/views';
 import { OrderBoard } from '@/components/orders/order-board';
+import { PauseOrders } from '@/components/orders/pause-orders';
 import { Alert, Button, Modal, Select } from '@/components/ui';
 import { useCan } from '@/lib/permissions';
 import { api, type StoreSummary } from '@/lib/api';
@@ -45,7 +46,7 @@ export default function OrdersPage() {
 
   const store = stores.find((s) => s.id === storeId);
   return (
-    <div className="flex h-[calc(100dvh-5.5rem)] flex-col gap-3 md:h-[calc(100dvh-4rem)]">
+    <div className="flex h-[calc(100dvh-5.75rem-var(--faixa,0px))] flex-col gap-3 md:h-[calc(100dvh-4rem-var(--faixa,0px))] low:h-[calc(100dvh-2rem-var(--faixa,0px))] low:gap-2">
       <header className="flex flex-wrap items-center gap-2 md:gap-3">
         <h1 className="text-xl font-semibold md:text-2xl">Pedidos</h1>
         {stores.length > 1 ? (
@@ -59,7 +60,7 @@ export default function OrdersPage() {
         ) : (
           <span className="text-zinc-500">{store?.name}</span>
         )}
-        {store?.isPaused && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Loja pausada</span>}
+        {store && canManage && <PauseOrders key={store.id} storeId={store.id} />}
         <span className="ml-auto flex items-center gap-2">
           {can('deliveries') && store && (
             <Button variant="ghost" onClick={() => setCouriersOpen(true)} title="Mapa e entregadores em rota">

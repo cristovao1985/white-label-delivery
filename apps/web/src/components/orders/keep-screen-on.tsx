@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Smartphone } from 'lucide-react';
+import { SwitchRow } from './order-list';
 
 const KEY = 'dwl.keepScreenOn';
 
@@ -16,7 +17,7 @@ const noop = () => () => {};
  * para o som de pedido novo tocar (com a tela bloqueada, o navegador congela a página).
  * A escolha fica salva neste aparelho e é retomada ao voltar para a aba.
  */
-export function KeepScreenOnButton() {
+export function KeepScreenOnRow() {
   // só no navegador (o servidor não sabe se o aparelho suporta)
   const supported = useSyncExternalStore(noop, () => !!wakeLock(), () => false);
   const [wanted, setWanted] = useState(() => typeof window !== 'undefined' && localStorage.getItem(KEY) === '1');
@@ -70,20 +71,12 @@ export function KeepScreenOnButton() {
 
   const on = wanted && state === 'on';
   return (
-    <button
-      onClick={toggle}
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${
-        !wanted ? 'bg-zinc-100 text-zinc-500' : on ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900'
-      }`}
-      title={
-        wanted
-          ? 'O celular não bloqueia enquanto o painel estiver aberto. Clique para desligar.'
-          : 'Impede o celular de bloquear a tela enquanto o painel estiver aberto (o som de pedido novo só toca com a tela ligada)'
-      }
-      aria-pressed={wanted}
-    >
-      <Smartphone aria-hidden strokeWidth={1.75} className="h-4 w-4" />
-      {!wanted ? 'Manter tela ligada' : on ? 'Tela sempre ligada' : 'Toque na tela para manter ligada'}
-    </button>
+    <SwitchRow
+      icon={<Smartphone aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+      label="Manter tela ligada"
+      note={!wanted ? 'Com a tela bloqueada, o som de pedido novo não toca.' : on ? undefined : 'Toque na tela para ativar.'}
+      checked={wanted}
+      onChange={toggle}
+    />
   );
 }

@@ -1,13 +1,16 @@
 'use client';
 
-import { ChevronLeft, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { categoryImage, ItemCard, popularItems, promoItems, topSellers, type MenuItem } from '@/components/catalog/menu-highlights';
 import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
+import { PointsBanner } from '@/components/catalog/points';
 import { formatBRL } from '@/lib/api';
+import { pts, rewardPointsByProduct } from '@/lib/points';
 import { lineTotal, type CartLine } from '@/lib/cart';
+import { clearDraft, loadDraft, saveDraft, touchDraft } from '@/lib/kiosk-draft';
 import { brandStyle, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { DeviceBlocked, DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
 import { formatPhone } from '@/lib/orders';
@@ -37,6 +40,69 @@ function BackButton({ onClick, children }: { onClick: () => void; children: Reac
   );
 }
 
+/** nome para ordenar e comparar: sem emoji na frente, acento ou maiúscula */
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^[^a-z0-9]+/i, '')
+    .toLowerCase();
+/** categoria que a própria loja criou para promoção (0) ou mais pedidos (1) também sobe; o resto (2) vai de A a Z */
+const rank = (name: string) => (/^(promo|oferta)/.test(plain(name)) ? 0 : /^(os |as )?mais (pedid|vendid)/.test(plain(name)) ? 1 : 2);
+
+/** Lista de categorias: rola sozinha, sem nada por cima, e avisa quando há mais embaixo. */
+function CategoryRail({ sections, currentId, onPick }: { sections: { id: string; name: string }[]; currentId?: string; onPick: (id: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 24);
+    // a lista encolhe quando aparece "Ver meu pedido"
+    const size = new ResizeObserver(check);
+    size.observe(el);
+    el.addEventListener('scroll', check, { passive: true });
+    return () => {
+      size.disconnect();
+      el.removeEventListener('scroll', check);
+    };
+  }, [sections]);
+  // ao voltar do resumo ou recarregar, a categoria aberta aparece na lista
+  useEffect(() => {
+    box.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, []);
+  return (
+    <nav className="relative flex w-28 shrink-0 flex-col border-r border-zinc-200 bg-white sm:w-56 lg:w-64 short:w-40!" aria-label="Categorias">
+      <div ref={box} className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3">
+        {sections.map((c, i) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-current={c.id === currentId ? 'true' : undefined}
+            onClick={() => onPick(c.id)}
+            className={`mb-1 block w-full hyphens-auto break-words rounded-xl px-2 py-3.5 text-left text-[13px] font-semibold leading-tight sm:mb-2 sm:rounded-2xl sm:px-4 sm:py-5 sm:text-xl short:mb-0.5! short:py-2.5! short:text-sm! ${c.id === currentId ? 'bg-brand text-brand-contrast' : 'hover:bg-zinc-100'} ${c.id.startsWith('__') && !sections[i + 1]?.id.startsWith('__') ? 'mb-3! sm:mb-4!' : ''}`}
+          >
+            {c.name}
+          </button>
+        ))}
+      </div>
+      {more && (
+        <button
+          type="button"
+          data-more
+          onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.8, behavior: 'smooth' })}
+          className="flex shrink-0 items-center justify-center gap-1 border-t border-zinc-200 bg-zinc-100 px-1 py-3 text-xs font-semibold text-zinc-700 sm:py-4 sm:text-lg short:py-1.5! short:text-xs!"
+        >
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 sm:h-6 sm:w-6" strokeWidth={2.25} />
+          <span>
+            Ver mais<span className="hidden sm:inline"> categorias</span>
+          </span>
+        </button>
+      )}
+    </nav>
+  );
+}
+
 const signature = (l: Omit<CartLine, 'key'>) => JSON.stringify([l.productId, l.pizza ?? null, l.options.map((o) => [o.optionId, o.quantity]), l.notes.trim()]);
 
 /** Mantém a tela ligada (tablet do totem). */
@@ -61,28 +127,30 @@ function useWakeLock() {
 /**
  * Totem de autoatendimento: o cliente escolhe comer aqui ou levar, monta o pedido no cardápio da
  * loja, informa o nome e paga no caixa. No fim aparece a senha e o QR para acompanhar no celular;
- * depois tudo é apagado para o próximo cliente (nada fica guardado no aparelho).
+ * depois tudo é apagado para o próximo cliente. Se a página recarregar no meio, o pedido continua (lib/kiosk-draft).
  */
 export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected: () => void }) {
   const [data, setData] = useState<{ device: KioskInfo; menu: PublicMenu } | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [phase, setPhase] = useState<Phase>('welcome');
-  const [type, setType] = useState<OrderType>('pickup');
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [catId, setCatId] = useState('');
+  // pedido que estava aberto quando a página recarregou
+  const [draft] = useState(() => loadDraft(IDLE_MS + IDLE_ANSWER_S * 1000));
+  const [phase, setPhase] = useState<Phase>(draft?.phase ?? 'welcome');
+  const [type, setType] = useState<OrderType>(draft?.type ?? 'pickup');
+  const [lines, setLines] = useState<CartLine[]>(draft?.lines ?? []);
+  const [catId, setCatId] = useState(draft?.catId ?? '');
   const [selected, setSelected] = useState<PublicProduct | null>(null);
   const [pizza, setPizza] = useState<{ categoryId: string; flavorId?: string } | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState(draft?.name ?? '');
+  const [phone, setPhone] = useState(draft?.phone ?? '');
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ id: string; number: number; totalCents: number; qr: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; number: number; totalCents: number; qr: string; points?: number } | null>(draft?.result ?? null);
   const [toast, setToast] = useState('');
   const [askCancel, setAskCancel] = useState(false);
   const [idle, setIdle] = useState<number | null>(null);
   const [doneLeft, setDoneLeft] = useState(DONE_S);
   // hora do último toque (o toque que começa o pedido já atualiza)
-  const lastTouch = useRef(0);
+  const lastTouch = useRef(draft?.touchedAt ?? 0);
   useWakeLock();
 
   const load = useCallback(async () => {
@@ -99,14 +167,21 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
     }
   }, [token, onDisconnected]);
 
-  // cardápio atualizado (preço, esgotado, loja aberta) e conferência de desconexão, na tela inicial
   useEffect(() => {
-    if (phase !== 'welcome') return;
+    if (phase === 'welcome') clearDraft();
+    else saveDraft({ phase, type, lines, name, phone, catId, result });
+  }, [phase, type, lines, name, phone, catId, result]);
+
+  // cardápio atualizado (preço, esgotado, loja aberta) e conferência de desconexão, na tela inicial;
+  // também quando a página recarregou no meio de um pedido (aí ainda não há cardápio na tela)
+  const hasMenu = !!data;
+  useEffect(() => {
+    if (phase !== 'welcome' && hasMenu) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega o cardápio ao voltar para o início
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(load, hasMenu ? 60_000 : 5_000);
     return () => clearInterval(t);
-  }, [phase, load]);
+  }, [phase, hasMenu, load]);
 
   /** apaga tudo do cliente e volta para o início */
   const reset = useCallback(() => {
@@ -127,6 +202,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   useEffect(() => {
     const touch = () => {
       lastTouch.current = Date.now();
+      touchDraft(lastTouch.current);
     };
     window.addEventListener('pointerdown', touch);
     window.addEventListener('keydown', touch);
@@ -163,7 +239,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
     [menu],
   );
   const top = useMemo(() => topSellers(menu?.popular), [menu]);
-  // seções no topo da lista: Promoções e Mais pedidos (só com produto e se a loja mostra no cardápio)
+  // Promoções e Mais pedidos primeiro (só com produto e se a loja mostra no cardápio); as demais de A a Z
   const sections = useMemo(() => {
     if (!menu) return [];
     const list: { id: string; name: string; items: MenuItem[] }[] = [];
@@ -171,13 +247,17 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
     const popular = menu.branding.showPopular !== false ? popularItems(categories, menu.popular, 12) : [];
     if (promos.length) list.push({ id: '__promos', name: '🏷️ Promoções', items: promos });
     if (popular.length) list.push({ id: '__popular', name: '🔥 Mais pedidos', items: popular });
-    return [...list, ...categories.map((c) => ({ id: c.id, name: c.name, items: c.products.map((p) => ({ p, c })) }))];
+    const own = [...categories].sort((a, b) => rank(a.name) - rank(b.name) || plain(a.name).localeCompare(plain(b.name), 'pt-BR', { numeric: true }));
+    return [...list, ...own.map((c) => ({ id: c.id, name: c.name, items: c.products.map((p) => ({ p, c })) }))];
   }, [menu, categories]);
   const current = sections.find((s) => s.id === catId) ?? sections[0];
   const currentCategory = categories.find((c) => c.id === current?.id);
   const groupsById = useMemo(() => new Map((menu?.optionGroups ?? []).map((g) => [g.id, g])), [menu]);
+  const rewardPoints = useMemo(() => rewardPointsByProduct(menu?.points), [menu]);
   const count = lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0);
   const subtotal = lines.reduce((n, l) => n + lineTotal(l), 0);
+  // só o que o pedido rende: o saldo não aparece no totem (tela em local público)
+  const willEarn = menu?.points ? Math.floor((subtotal * menu.points.pointsPerReal) / 100) : 0;
 
   /** foto do item no resumo: a do produto; na pizza, a do primeiro sabor com foto (ou a da categoria) */
   function lineImage(l: CartLine) {
@@ -211,6 +291,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   function start() {
     if (!menu) return;
     lastTouch.current = Date.now();
+    touchDraft(lastTouch.current);
     const both = menu.store.acceptsDineIn && menu.store.acceptsPickup;
     if (both) return setPhase('type');
     setType(menu.store.acceptsDineIn ? 'dine_in' : 'pickup');
@@ -236,7 +317,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
       });
       const url = `${window.location.origin}/c/${data.device.tenant}/pedido/${r.id}`;
       const qr = await QRCode.toDataURL(url, { margin: 1, width: 360 });
-      setResult({ ...r, qr });
+      setResult({ ...r, qr, points: digits ? willEarn : 0 });
       setDoneLeft(DONE_S);
       setLines([]);
       setName('');
@@ -294,8 +375,8 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
 
       {/* comer aqui ou levar */}
       {phase === 'type' && (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-10 p-8">
-          <h1 className="text-5xl font-bold">Onde você vai comer?</h1>
+        <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-5 sm:gap-10 sm:p-8">
+          <h1 className="text-center text-3xl font-bold sm:text-5xl">Onde você vai comer?</h1>
           <div className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             {(
               [
@@ -310,12 +391,12 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                   setType(t);
                   setPhase('menu');
                 }}
-                className="flex flex-col items-center gap-4 rounded-3xl bg-white p-10 shadow-lg ring-2 ring-zinc-200 hover:ring-brand active:scale-[0.98]"
+                className="flex flex-col items-center gap-4 rounded-3xl bg-white p-6 shadow-lg sm:p-10 ring-2 ring-zinc-200 hover:ring-brand active:scale-[0.98]"
               >
-                <span className="flex h-32 w-32 items-center justify-center rounded-full bg-brand text-brand-contrast">
-                  <Icon aria-hidden className="h-16 w-16" strokeWidth={1.75} />
+                <span className="flex h-24 w-24 items-center sm:h-32 sm:w-32 justify-center rounded-full bg-brand text-brand-contrast">
+                  <Icon aria-hidden className="h-12 w-12 sm:h-16 sm:w-16" strokeWidth={1.75} />
                 </span>
-                <span className="text-4xl font-bold">{label}</span>
+                <span className="text-2xl font-bold sm:text-4xl">{label}</span>
               </button>
             ))}
           </div>
@@ -325,41 +406,32 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
 
       {/* cardápio */}
       {phase === 'menu' && (
-        <div className="flex h-screen flex-col">
-          <header className="flex items-center gap-4 border-b border-zinc-200 bg-white px-6 py-4">
+        <div className="flex h-dvh flex-col">
+          <header className="flex items-center gap-3 border-b border-zinc-200 bg-white px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-4 short:py-1.5!">
             {branding.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={branding.logoUrl} alt="" className="h-14 w-14 rounded-xl object-contain" />
+              <img src={branding.logoUrl} alt="" className="h-10 w-10 rounded-xl object-contain sm:h-14 sm:w-14 short:h-8! short:w-8!" />
             )}
-            <div className="flex-1">
-              <p className="text-2xl font-bold">{branding.displayName}</p>
-              <p className="text-lg text-zinc-500">{typeLabel}</p>
+            <div className="min-w-0 flex-1 short:flex short:items-baseline short:gap-3">
+              <p className="truncate text-lg font-bold sm:text-2xl short:text-lg!">{branding.displayName}</p>
+              <p className="text-sm text-zinc-500 sm:text-lg short:shrink-0 short:text-sm!">{typeLabel}</p>
             </div>
-            <button type="button" onClick={() => setAskCancel(true)} className="rounded-2xl px-6 py-4 text-xl font-semibold text-red-600 ring-2 ring-red-200 hover:bg-red-50">
-              Cancelar pedido
+            <button type="button" onClick={() => setAskCancel(true)} className="shrink-0 rounded-2xl px-4 py-3 text-base font-semibold text-red-600 ring-2 ring-red-200 hover:bg-red-50 sm:px-6 sm:py-4 sm:text-xl short:px-4! short:py-2! short:text-sm!">
+              Cancelar<span className="hidden sm:inline"> pedido</span>
             </button>
           </header>
           <div className="flex min-h-0 flex-1">
-            <nav className="w-64 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white p-3" aria-label="Categorias">
-              {sections.map((c, i) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setCatId(c.id)}
-                  className={`mb-2 block w-full rounded-2xl px-4 py-5 text-left text-xl font-semibold ${c.id === current?.id ? 'bg-brand text-brand-contrast' : 'hover:bg-zinc-100'} ${c.id.startsWith('__') && !sections[i + 1]?.id.startsWith('__') ? 'mb-4' : ''}`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </nav>
-            <main className="min-h-0 flex-1 overflow-y-auto p-6 pb-40">
+            <CategoryRail sections={sections} currentId={current?.id} onPick={setCatId} />
+            {/* key: trocar de categoria começa do alto da lista */}
+            <main key={current?.id} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-6 short:p-3!">
               {current && (
                 <>
-                  <h2 className="mb-1 text-3xl font-bold">{current.name}</h2>
-                  {currentCategory?.description && <p className="mb-4 text-lg text-zinc-500">{currentCategory.description}</p>}
-                  <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
+                  {menu.points && current === sections[0] && <PointsBanner rules={menu.points} kiosk />}
+                  <h2 className="mb-1 break-words text-xl font-bold sm:text-3xl short:text-lg!">{current.name}</h2>
+                  {currentCategory?.description && <p className="mb-4 text-sm text-zinc-500 sm:text-lg">{currentCategory.description}</p>}
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] sm:gap-5 short:mt-2! short:grid-cols-[repeat(auto-fill,minmax(130px,1fr))]! short:gap-2.5!">
                     {current.items.map((i) => (
-                      <ItemCard key={`${i.c.id}-${i.p.id}`} item={i} onOpen={open} className="w-full" top={top.has(i.p.id)} large />
+                      <ItemCard key={`${i.c.id}-${i.p.id}`} item={i} onOpen={open} className="w-full" top={top.has(i.p.id)} large rewardPoints={rewardPoints.get(i.p.id)} />
                     ))}
                   </div>
                 </>
@@ -367,16 +439,17 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
             </main>
           </div>
           {lines.length > 0 && (
-            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white p-4 shadow-[0_-8px_24px_rgba(0,0,0,0.08)]">
+            // no fluxo da página, não por cima: a lista de categorias e os produtos terminam acima dele
+            <div className="z-10 shrink-0 border-t border-zinc-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] sm:p-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))] short:pt-1.5! short:pb-[max(0.375rem,env(safe-area-inset-bottom))]!">
               <button
                 type="button"
                 onClick={() => setPhase('cart')}
-                className="mx-auto flex w-full max-w-4xl items-center justify-between rounded-2xl bg-brand px-8 py-6 text-2xl font-bold text-brand-contrast"
+                className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-2xl bg-brand px-5 py-4 text-left text-lg font-bold text-brand-contrast sm:px-8 sm:py-6 sm:text-2xl short:py-2.5! short:text-base!"
               >
                 <span>
                   Ver meu pedido · {count} {count === 1 ? 'item' : 'itens'}
                 </span>
-                <span>{formatBRL(subtotal)}</span>
+                <span className="shrink-0">{formatBRL(subtotal)}</span>
               </button>
             </div>
           )}
@@ -385,24 +458,24 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
 
       {/* revisar e finalizar */}
       {phase === 'cart' && (
-        <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-8">
-          <div className="flex items-center gap-4">
+        <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 p-4 sm:gap-6 sm:p-8">
+          <div className="flex flex-wrap items-center gap-4">
             <BackButton onClick={() => setPhase('menu')}>Adicionar mais itens</BackButton>
-            <h1 className="flex-1 text-right text-4xl font-bold">Seu pedido</h1>
+            <h1 className="flex-1 whitespace-nowrap text-2xl font-bold sm:text-right sm:text-4xl">Seu pedido</h1>
           </div>
           <p className="text-xl text-zinc-500">{typeLabel}</p>
 
           <ul className="divide-y divide-zinc-200 rounded-3xl bg-white ring-1 ring-zinc-200">
             {lines.map((l) => (
-              <li key={l.key} className="flex items-center gap-4 p-5">
+              <li key={l.key} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:p-5">
                 {lineImage(l) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={lineImage(l)!} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                  <img src={lineImage(l)!} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20" />
                 ) : (
-                  <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-3xl font-bold text-brand">{l.name[0]}</span>
+                  <span className="flex h-16 w-16 shrink-0 sm:h-20 sm:w-20 items-center justify-center rounded-xl bg-brand/10 text-3xl font-bold text-brand">{l.name[0]}</span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xl font-semibold">{l.name}</p>
+                  <p className="break-words text-lg font-semibold sm:text-xl">{l.name}</p>
                   {l.flavorNames?.map((n) => (
                     <p key={n} className="text-zinc-500">
                       {n}
@@ -416,7 +489,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                   ))}
                   {l.notes && <p className="text-amber-700">Obs.: {l.notes}</p>}
                 </div>
-                <div className="flex flex-col items-end gap-2">
+                <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end">
                   <span className="text-xl font-semibold">{formatBRL(lineTotal(l))}</span>
                   <div className="origin-right scale-125">
                     <Stepper
@@ -432,14 +505,14 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
             {!lines.length && <li className="p-8 text-center text-xl text-zinc-500">Seu pedido está vazio.</li>}
           </ul>
 
-          <section className="grid gap-4 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 sm:grid-cols-2">
+          <section className="grid gap-4 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 sm:grid-cols-2 sm:p-6">
             <label className="flex flex-col gap-2 text-lg font-medium">
               Seu nome (para chamar no balcão)
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 80))}
                 autoComplete="off"
-                className="rounded-2xl border-2 border-zinc-300 px-5 py-4 text-2xl outline-none focus:border-brand"
+                className="w-full min-w-0 rounded-2xl border-2 border-zinc-300 px-4 py-3 text-xl sm:px-5 sm:py-4 sm:text-2xl outline-none focus:border-brand"
                 placeholder="Ex.: Maria"
               />
             </label>
@@ -452,10 +525,10 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
                 inputMode="tel"
                 autoComplete="off"
-                className="rounded-2xl border-2 border-zinc-300 px-5 py-4 text-2xl outline-none focus:border-brand"
+                className="w-full min-w-0 rounded-2xl border-2 border-zinc-300 px-4 py-3 text-xl sm:px-5 sm:py-4 sm:text-2xl outline-none focus:border-brand"
                 placeholder="(00) 00000-0000"
               />
-              <span className="text-sm font-normal text-zinc-500">Para juntar pontos no cartão fidelidade.</span>
+              <span className="text-sm font-normal text-zinc-500">{menu.points ? (willEarn > 0 ? `Informe para ganhar ${pts(willEarn)} com este pedido.` : 'Para juntar pontos e trocar por prêmios.') : menu.loyalty ? 'Para juntar selos no cartão fidelidade.' : 'Para a loja falar com você sobre o pedido.'}</span>
             </label>
           </section>
 
@@ -470,7 +543,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
               type="button"
               disabled={placing || !lines.length || name.trim().length < 2 || (phone.length > 0 && phone.length < 10)}
               onClick={finish}
-              className="rounded-3xl bg-brand px-8 py-7 text-3xl font-bold text-brand-contrast shadow-lg disabled:opacity-40"
+              className="rounded-3xl bg-brand px-6 py-5 text-2xl font-bold text-brand-contrast shadow-lg sm:px-8 sm:py-7 sm:text-3xl disabled:opacity-40"
             >
               {placing ? 'Enviando…' : 'Finalizar pedido'}
             </button>
@@ -484,9 +557,10 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
         <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
           <p className="text-3xl font-semibold text-emerald-700">Pedido recebido!</p>
           <p className="text-2xl text-zinc-600">Sua senha</p>
-          <p className="rounded-3xl bg-brand px-14 py-6 text-9xl font-black text-brand-contrast shadow-xl">#{result.number}</p>
+          <p className="rounded-3xl bg-brand px-8 py-5 text-7xl font-black sm:px-14 sm:py-6 sm:text-9xl text-brand-contrast shadow-xl">#{result.number}</p>
           <p className="text-3xl font-bold">Pague {formatBRL(result.totalCents)} no caixa</p>
-          <div className="mt-2 flex items-center gap-6 rounded-3xl bg-white p-6 text-left ring-1 ring-zinc-200">
+          {!!result.points && <p className="text-xl text-zinc-600">Você ganha {pts(result.points)} quando o pedido for concluído.</p>}
+          <div className="mt-2 flex flex-col items-center gap-4 rounded-3xl bg-white p-6 text-center ring-1 ring-zinc-200 sm:flex-row sm:gap-6 sm:text-left">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={result.qr} alt="QR Code para acompanhar o pedido" className="h-48 w-48" />
             <p className="max-w-xs text-xl text-zinc-700">
@@ -503,6 +577,8 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
       {selected && (
         <ProductSheet
           product={selected}
+          rewardPoints={rewardPoints.get(selected.id)}
+          rewardHint="peça ao atendente no caixa"
           groups={selected.optionGroupIds.map((id) => groupsById.get(id)).filter((g): g is NonNullable<typeof g> => !!g)}
           canOrder
           onClose={() => setSelected(null)}

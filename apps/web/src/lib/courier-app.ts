@@ -105,6 +105,7 @@ export interface Statement {
     deliveryFeesCents: number;
     dailyCents: number;
     adjustmentCents: number;
+    tabDiscountCents?: number;
     totalCents: number;
     notes: string | null;
     paidAt: string;

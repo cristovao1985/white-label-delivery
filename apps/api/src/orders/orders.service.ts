@@ -1,12 +1,15 @@
 ﻿import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql, type ExpressionBuilder } from 'kysely';
+import { activePoints, applyReward, pointsBalance, storeRewards } from '../points/points';
 import type { AuthUser } from '../common/auth-user';
 import { assertModuleEnabled } from '../common/integration-access';
+import { customerByPhone, saveCustomer, tabCustomer } from '../common/customers';
+import { assertNoTabPayment, assertTabLimit, chargePaidCents, tabPaidCents } from '../tabs/tab-account';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { DB, OrderStatus, PaymentMethod } from '../db/types';
 import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
-import { ManualOrderDto } from './manual-order.dto';
+import { CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
 import { routeStarted } from '../deliveries/route-state';
 import { refreshPendingCourierFees, removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
@@ -34,7 +37,7 @@ const LABELS: Record<OrderStatus, string> = {
   cancelled: 'Cancelado',
 };
 
-/** Formas que dá para escolher na hora de receber (fiado tem baixa própria, em Caixa → Fiado). */
+/** Formas que dá para escolher na hora de receber (fiado tem baixa própria, em Clientes e fiado). */
 export const RECEIVE_METHODS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace'] as const;
 
 /** Só conclui pedido com forma de pagamento definida e já pago (fiado: pago depois, na baixa). */
@@ -43,6 +46,15 @@ export function assertReadyToComplete(o: { number?: number; paymentMethod: Payme
   if (!o.paymentMethod) throw new BadRequestException(`Informe a forma de pagamento do pedido${which} antes de concluir`);
   if (!o.isPaid && o.paymentMethod !== 'tab') throw new BadRequestException(`Marque o pedido${which} como pago antes de concluir`);
 }
+
+/** Pedido concluído de um caixa já fechado: mudar recalcula o caixa, então é com o gerente. */
+async function assertMayTouchClosedCash(trx: Trx, user: AuthUser, order: { storeId: string; placedAt: Date }) {
+  if (user.role !== 'attendant' && user.role !== 'kitchen') return;
+  const closed = await trx.selectFrom('cashRegisters').select('id').where('storeId', '=', order.storeId).where('closedAt', '>', order.placedAt).limit(1).executeTakeFirst();
+  if (closed) throw new ForbiddenException('O caixa deste pedido já foi fechado. Peça a um gerente para alterar.');
+}
+
+const withReason = (trx: Trx, reason: string) => sql`SELECT set_config('app.change_reason', ${reason.trim()}, true)`.execute(trx);
 
 /** Entregador da rota mais recente do pedido (null se ainda não saiu). */
 const courierOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
@@ -98,6 +110,8 @@ const CARD_COLUMNS = [
   'o.updatedAt',
   'o.scheduledFor',
   'o.loyaltyReward',
+  'o.pointsUsed',
+  'o.pointsReward',
   'o.source',
   'o.serviceFeeCents',
   'o.extraFeeCents',
@@ -109,9 +123,28 @@ const CARD_COLUMNS = [
 const waiterOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
   eb.selectFrom('waiters as w').select('w.name').whereRef('w.id', '=', 'o.waiterId').as('waiterName');
 
+/** O mesmo número com ou sem o 55 do país e com ou sem o 9 (contas antigas do WhatsApp não têm o 9). */
+export function phoneVariants(digits: string) {
+  const local = digits.length > 11 && digits.startsWith('55') ? digits.slice(2) : digits;
+  const all = [local];
+  if (local.length === 11 && /[6-9]/.test(local[3])) all.push(local.slice(0, 2) + local.slice(3));
+  if (local.length === 10 && /[6-9]/.test(local[2])) all.push(`${local.slice(0, 2)}9${local.slice(2)}`);
+  return all.flatMap((n) => [n, `55${n}`]);
+}
+
 /** O cliente pediu para cancelar (pelo atendente de IA) e a loja ainda não respondeu. */
 const cancelAskedOf = (eb: ExpressionBuilder<DB & { o: DB['orders'] }, 'o'>) =>
   eb.selectFrom('base87Orders as b').select('b.cancelRequestedAt').whereRef('b.orderId', '=', 'o.id').where('b.cancelAnswer', 'is', null).as('cancelAskedAt');
+
+/** Tirou o desconto: o pedido deixa de usar pontos e eles voltam para o cliente. */
+const NO_POINTS = { pointsUsed: 0, pointsReward: null, pointsRewardKind: null };
+
+/** Os pontos são de quem fez o pedido: sem o desconto eles voltam para a pessoa; com ele, o cliente não muda. */
+function assertPointsOwner(before: { pointsUsed: number; discountCents: number; customerId: string | null }, after: { customerId: string | null; discountCents: number }) {
+  if (before.pointsUsed && before.discountCents && after.discountCents && after.customerId !== before.customerId) {
+    throw new BadRequestException('Este pedido usou pontos do cliente. Para trocar o cliente, tire o desconto antes (os pontos voltam para ele).');
+  }
+}
 
 @Injectable()
 export class OrdersService {
@@ -158,6 +191,11 @@ export class OrdersService {
           'o.deliveryLocationSource as locationSource',
           'o.paperTabNumber',
           'o.paperTabPhoto',
+          // veio pela integração: itens e valores são os da plataforma
+          sql<boolean>`o.external_id IS NOT NULL`.as('fromPlatform'),
+          'o.tabSettledAt',
+          'o.customerId',
+          tabPaidCents.as('tabPaidCents'),
           sql<number | null>`ST_Y(o.delivery_location::geometry)`.as('deliveryLat'),
           sql<number | null>`ST_X(o.delivery_location::geometry)`.as('deliveryLng'),
         ])
@@ -171,6 +209,14 @@ export class OrdersService {
         .select(['h.fromStatus', 'h.toStatus', 'h.reason', 'h.createdAt', 'u.name as changedByName'])
         .where('h.orderId', '=', id)
         .orderBy('h.id')
+        .execute();
+      // alterações depois de concluído/cancelado ou com o caixa já fechado
+      const changes = await trx
+        .selectFrom('orderChanges as c')
+        .leftJoin('users as u', 'u.id', 'c.changedBy')
+        .select(['c.reason', 'c.before', 'c.after', 'c.createdAt', 'u.name as changedByName'])
+        .where('c.orderId', '=', id)
+        .orderBy('c.id')
         .execute();
       // pedido do Quero Delivery: o que já foi avisado para a Quero
       const quero = await trx
@@ -236,7 +282,7 @@ export class OrdersService {
         .where('orderId', '=', id)
         .where('cancelRequestedAt', 'is not', null)
         .executeTakeFirst();
-      return { ...withItems, history, cancelRequest: cancelRequest ?? null, quero: quero ?? null, ifood: ifood ?? null, ninetyNine: ninetyNine ?? null };
+      return { ...withItems, history, changes, cancelRequest: cancelRequest ?? null, quero: quero ?? null, ifood: ifood ?? null, ninetyNine: ninetyNine ?? null };
     });
   }
 
@@ -249,7 +295,7 @@ export class OrdersService {
       // trava a linha para dois atendentes não moverem o mesmo pedido ao mesmo tempo
       const order = await trx
         .selectFrom('orders')
-        .select(['status', 'preparingAt', 'dispatchedAt', 'paymentMethod', 'isPaid'])
+        .select(['status', 'preparingAt', 'dispatchedAt', 'paymentMethod', 'isPaid', 'storeId', 'placedAt'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -266,6 +312,8 @@ export class OrdersService {
       if (!TRANSITIONS[order.status].includes(status)) {
         throw new BadRequestException(`Não é possível mover de "${LABELS[order.status]}" para "${LABELS[status]}"`);
       }
+      if (order.status === 'completed') await assertMayTouchClosedCash(trx, user, order);
+      if (status === 'cancelled' && order.paymentMethod === 'tab') await assertNoTabPayment(trx, id);
       const from = STEPS.indexOf(order.status);
       const to = STEPS.indexOf(status);
       const back = status !== 'cancelled' && to < from;
@@ -291,25 +339,60 @@ export class OrdersService {
     return this.get(user, id);
   }
 
+  /** Na hora de receber, o cliente pediu para pagar depois: o pedido vai para a conta dele. */
+  async putOnTab(user: AuthUser, id: string, dto: { customerId?: string; courierId?: string; name: string }) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .select(['o.storeId', 'o.placedAt', 'o.status', 'o.type', 'o.isPaid', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.discountCents', 'o.pointsUsed', 'o.customerName', 'o.customerPhone', 's.acceptsTab'])
+        .where('o.id', '=', id)
+        .forUpdate('o')
+        .executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (!o.acceptsTab) throw new BadRequestException('Esta loja não vende fiado (ligue em Lojas → Dados)');
+      if (o.paymentMethod === 'tab') throw new BadRequestException('Este pedido já está no fiado');
+      if (o.status === 'cancelled') throw new BadRequestException('Pedido cancelado não pode ir para o fiado');
+      if (o.isPaid) throw new BadRequestException('Este pedido já foi pago. Para trocar a forma de pagamento, use Corrigir dados.');
+      // finalizado sozinho sem receber: ainda dá para pôr na conta de alguém
+      if (o.status === 'completed') await assertMayTouchClosedCash(trx, user, o);
+      const name = dto.name.trim();
+      if (!name) throw new BadRequestException('No fiado, informe o nome de quem vai pagar');
+      // mesmo nome do pedido: a conta é a do telefone dele
+      const phone = !dto.customerId && !dto.courierId && name === o.customerName ? (o.customerPhone?.replace(/\D/g, '') || null) : null;
+      const customerId = await tabCustomer(trx, user.tenantId, { id: dto.customerId, courierId: dto.courierId, name, phone });
+      assertPointsOwner(o, { customerId, discountCents: o.discountCents });
+      await assertTabLimit(trx, customerId, o.totalCents, id);
+      await trx
+        .updateTable('orders')
+        .set({
+          paymentMethod: 'tab',
+          isPaid: false,
+          changeForCents: null,
+          customerId,
+          // na entrega fica o nome de quem recebe; nos outros, o de quem deve (antes podia ser só "Mesa 5")
+          ...(o.type === 'delivery' ? {} : { customerName: name }),
+        })
+        .where('id', '=', id)
+        .execute();
+    });
+    return this.get(user, id);
+  }
+
   async setPaid(user: AuthUser, id: string, isPaid: boolean, paymentMethod?: PaymentMethod) {
     const res = await this.database.withTenant(user, async (trx) => {
-      const cur = await trx.selectFrom('orders').select(['paymentMethod', 'status']).where('id', '=', id).forUpdate().executeTakeFirst();
+      const cur = await trx.selectFrom('orders').select(['paymentMethod', 'status', 'storeId', 'placedAt']).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!cur) throw new NotFoundException('Pedido não encontrado');
-      if (paymentMethod && cur.paymentMethod === 'tab') throw new BadRequestException('Pedido no fiado: dê baixa em Caixa → Fiado');
+      // fiado tem conta própria: o dinheiro entra no caixa do dia em que a pessoa paga
+      if (cur.paymentMethod === 'tab') throw new BadRequestException('Pedido no fiado: receba ou estorne em Clientes e fiado');
       if (isPaid && !paymentMethod && !cur.paymentMethod) throw new BadRequestException('Escolha a forma de pagamento');
-      if (!isPaid && cur.status === 'completed' && cur.paymentMethod !== 'tab') {
+      if (!isPaid && cur.status === 'completed') {
         throw new BadRequestException('Pedido concluído precisa ficar pago. Volte o pedido para Entrega antes de desmarcar.');
       }
+      if (cur.status === 'completed' && paymentMethod && paymentMethod !== cur.paymentMethod) await assertMayTouchClosedCash(trx, user, cur);
       return trx
         .updateTable('orders')
-        // fiado marcado como pago direto no pedido: registra a baixa (sem forma definida)
-        .set({
-          isPaid,
-          ...(paymentMethod ? { paymentMethod, changeForCents: paymentMethod === 'cash' ? sql<number | null>`change_for_cents` : null } : {}),
-          tabSettledAt: sql<Date | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? sql`now()` : sql`NULL`} ELSE tab_settled_at END`,
-          tabSettledBy: sql<string | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? user.userId : null}::uuid ELSE tab_settled_by END`,
-          tabSettledWith: sql<string | null>`CASE WHEN payment_method = 'tab' THEN ${isPaid ? 'other' : null}::text ELSE tab_settled_with END`,
-        })
+        .set({ isPaid, ...(paymentMethod ? { paymentMethod, changeForCents: paymentMethod === 'cash' ? sql<number | null>`change_for_cents` : null } : {}) })
         .where('id', '=', id)
         .executeTakeFirst();
     });
@@ -368,7 +451,7 @@ export class OrdersService {
       const current = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.tabSettledAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
+        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
         .where('o.id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -376,11 +459,21 @@ export class OrdersService {
       if (current.status === 'completed' || current.status === 'cancelled') {
         throw new BadRequestException('Pedidos concluídos ou cancelados não podem ser alterados');
       }
-      const fields = await this.buildOrderFields(trx, user, current.storeId, current, dto);
+      // mesma pessoa no pedido: a conta continua com o mesmo cadastro
+      if (current.customerId && !dto.customer.id && !dto.customer.courierId && dto.customer.name?.trim() === current.customerName && (dto.customer.phone?.replace(/\D/g, '') || null) === current.customerPhone) {
+        dto.customer.id = current.customerId;
+      }
+      if (dto.pointsRewardId && current.pointsUsed && current.discountCents) throw new BadRequestException('Este pedido já usou pontos');
+      const fields = await this.buildOrderFields(trx, user, current.storeId, current, dto, id);
+      assertPointsOwner(current, fields.values);
+      if (current.paymentMethod === 'tab' && (dto.paymentMethod !== 'tab' || fields.values.totalCents !== current.totalCents || fields.values.customerId !== current.customerId)) {
+        await assertNoTabPayment(trx, id);
+      }
       await trx
         .updateTable('orders')
         .set({
           ...fields.values,
+          ...(current.pointsUsed && !fields.values.discountCents ? NO_POINTS : {}),
           // fiado que já teve baixa continua pago; trocou do fiado para outra forma: some a baixa
           ...(dto.paymentMethod === 'tab' && current.tabSettledAt ? { isPaid: true } : {}),
           ...(dto.paymentMethod !== 'tab' && current.paymentMethod === 'tab' ? { tabSettledAt: null, tabSettledBy: null, tabSettledWith: null } : {}),
@@ -399,12 +492,117 @@ export class OrdersService {
   }
 
   /** Valida e calcula tudo que é comum entre criar e editar. */
+  /**
+   * Corrige dados de um pedido concluído. Os itens ficam como foram vendidos (o cardápio pode ter mudado de preço);
+   * para trocar itens, reabrir e editar. O registro da mudança é feito pelo banco (order_changes).
+   */
+  async correct(user: AuthUser, id: string, dto: CorrectOrderDto) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .select([
+          'o.status', 'o.type', 'o.externalId', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.paymentMethod', 'o.tabSettledAt', 'o.notes',
+          'o.subtotalCents', 'o.deliveryFeeCents', 'o.serviceFeeCents', 'o.extraFeeCents', 'o.discountCents', 'o.totalCents', 'o.pointsUsed', 's.acceptsTab',
+        ])
+        .where('o.id', '=', id)
+        .forUpdate('o')
+        .executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.status === 'cancelled') throw new BadRequestException('Pedido cancelado: reabra para corrigir');
+      if (o.status !== 'completed') throw new BadRequestException('Pedido em andamento: use Editar');
+
+      const deliveryFeeCents = dto.deliveryFeeCents ?? o.deliveryFeeCents;
+      const discountCents = dto.discountCents ?? o.discountCents;
+      const extraFeeCents = dto.extraFeeCents ?? o.extraFeeCents;
+      if (deliveryFeeCents !== o.deliveryFeeCents && o.type !== 'delivery') throw new BadRequestException('Só pedido de entrega tem taxa de entrega');
+      const moneyChanged = deliveryFeeCents !== o.deliveryFeeCents || discountCents !== o.discountCents || extraFeeCents !== o.extraFeeCents;
+      if (moneyChanged && o.externalId) throw new BadRequestException('Os valores deste pedido são os da plataforma e não podem ser alterados aqui');
+      if (discountCents > o.subtotalCents + deliveryFeeCents) throw new BadRequestException('O desconto é maior que o valor do pedido');
+      // a diferença vai sobre o total gravado: pedido de plataforma pode ter outras parcelas nele
+      const totalCents = o.totalCents + (deliveryFeeCents - o.deliveryFeeCents) + (extraFeeCents - o.extraFeeCents) - (discountCents - o.discountCents);
+      if (totalCents < 0) throw new BadRequestException('O total não pode ficar negativo');
+
+      const method = dto.paymentMethod ?? o.paymentMethod;
+      const methodChanged = method !== o.paymentMethod;
+      const name = dto.customerName !== undefined ? dto.customerName.trim() : o.customerName;
+      if (!name) throw new BadRequestException('Informe o nome do cliente');
+      if (methodChanged && method === 'tab' && !o.acceptsTab) throw new BadRequestException('Esta loja não vende fiado (ligue em Lojas → Dados)');
+
+      const phone = dto.customerPhone !== undefined ? dto.customerPhone.replace(/\D/g, '') || null : o.customerPhone;
+      let customerId = o.customerId;
+      if (phone !== o.customerPhone) {
+        customerId = phone ? await saveCustomer(trx, user.tenantId, name, phone) : null;
+      }
+      // fiado: a conta é sempre de alguém; mudar o nome ou o telefone passa a dívida para a outra pessoa
+      if (method === 'tab' && (methodChanged || !customerId || name !== o.customerName || phone !== o.customerPhone)) {
+        customerId = await tabCustomer(trx, user.tenantId, { name, phone });
+      }
+      assertPointsOwner(o, { customerId, discountCents });
+      if (o.paymentMethod === 'tab' && (methodChanged || totalCents !== o.totalCents || customerId !== o.customerId)) await assertNoTabPayment(trx, id);
+      if (method === 'tab' && (methodChanged || totalCents > o.totalCents)) await assertTabLimit(trx, customerId!, totalCents, id);
+      await withReason(trx, dto.reason);
+      await trx
+        .updateTable('orders')
+        .set({
+          customerName: name,
+          customerPhone: phone,
+          customerId,
+          notes: dto.notes !== undefined ? dto.notes.trim() || null : o.notes,
+          deliveryFeeCents,
+          discountCents,
+          ...(o.pointsUsed && !discountCents ? NO_POINTS : {}),
+          extraFeeCents,
+          totalCents,
+          paymentMethod: method,
+          // virou fiado: fica a receber; deixou de ser: foi pago na forma escolhida
+          ...(methodChanged ? { isPaid: method !== 'tab', changeForCents: null, tabSettledAt: null, tabSettledBy: null, tabSettledWith: null } : {}),
+        })
+        .where('id', '=', id)
+        .execute();
+      // entrega ainda não paga ao entregador: o valor dele acompanha a taxa
+      if (deliveryFeeCents !== o.deliveryFeeCents) await refreshPendingCourierFees(trx, { orderId: id });
+    });
+    return this.get(user, id);
+  }
+
+  /** Concluído volta para Entrega; cancelado volta para a etapa em que estava. */
+  async reopen(user: AuthUser, id: string, reason: string) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['status', 'externalId']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.status !== 'completed' && o.status !== 'cancelled') throw new BadRequestException('Este pedido já está em andamento');
+      await withReason(trx, reason);
+      if (o.status === 'completed') {
+        await trx.updateTable('orders').set({ status: 'dispatch', completedAt: null }).where('id', '=', id).execute();
+        await syncDeliveryOnStatus(trx, id, 'completed', 'dispatch');
+        return;
+      }
+      // a plataforma já cancelou (e estornou) do lado dela
+      if (o.externalId) throw new BadRequestException('Pedido cancelado na plataforma não pode ser reaberto. Lance um pedido novo.');
+      const last = await trx
+        .selectFrom('orderStatusHistory')
+        .select('fromStatus')
+        .where('orderId', '=', id)
+        .where('toStatus', '=', 'cancelled')
+        .orderBy('id', 'desc')
+        .executeTakeFirst();
+      await trx
+        .updateTable('orders')
+        .set({ status: last?.fromStatus ?? 'preparing', cancelReason: null, cancelledAt: null })
+        .where('id', '=', id)
+        .execute();
+    });
+    return this.get(user, id);
+  }
+
   private async buildOrderFields(
     trx: Trx,
     user: AuthUser,
     storeId: string,
     store: { city: string; state: string; useWaiters: boolean; serviceFeePercent: string | number | null; acceptsTab: boolean },
     dto: ManualOrderDto,
+    orderId?: string,
   ) {
     // preços sempre recalculados pelo cardápio; o gestor pode vender item esgotado ou fora do catálogo
     const pricingData = await loadPricingData(trx, storeId, dto.items);
@@ -451,7 +649,22 @@ export class OrdersService {
       };
     }
 
-    const discountCents = dto.discountCents ?? 0;
+    if (dto.pointsRewardId && dto.discountCents) throw new BadRequestException('Use o desconto ou os pontos: os dois juntos não dá');
+    const reward = dto.pointsRewardId
+      ? await applyReward(trx, {
+          rewardId: dto.pointsRewardId,
+          storeId,
+          tenantId: user.tenantId,
+          customerId: dto.customer.id,
+          phone: dto.customer.phone?.replace(/\D/g, '') || null,
+          items: cart.items,
+          pricing: pricingData,
+          subtotalCents: cart.subtotalCents,
+          deliveryFeeCents,
+          orderType: dto.type,
+        })
+      : null;
+    const discountCents = reward?.discountCents ?? dto.discountCents ?? 0;
     if (discountCents > cart.subtotalCents + deliveryFeeCents) throw new BadRequestException('O desconto é maior que o valor do pedido');
     const table = dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null;
 
@@ -488,14 +701,11 @@ export class OrdersService {
       if (!dto.customer.name?.trim()) throw new BadRequestException('No fiado, informe o nome de quem vai pagar');
     }
     let customerId: string | null = null;
-    if (phone) {
-      const c = await trx
-        .insertInto('customers')
-        .values({ tenantId: user.tenantId, name, phone })
-        .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name }))
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      customerId = c.id;
+    if (dto.paymentMethod === 'tab' || dto.customer.id || dto.customer.courierId) {
+      customerId = await tabCustomer(trx, user.tenantId, { id: dto.customer.id, courierId: dto.customer.courierId, name, phone });
+      if (dto.paymentMethod === 'tab') await assertTabLimit(trx, customerId, totalCents, orderId);
+    } else if (phone) {
+      customerId = await saveCustomer(trx, user.tenantId, name, phone);
     }
 
     const isMarketplace = !['counter', 'phone', 'whatsapp', 'instagram', 'facebook'].includes(dto.channel);
@@ -514,6 +724,7 @@ export class OrdersService {
         subtotalCents: cart.subtotalCents,
         deliveryFeeCents,
         discountCents,
+        ...(reward ? { pointsUsed: reward.points, pointsReward: reward.label, pointsRewardKind: reward.kind } : {}),
         serviceFeeCents,
         extraFeeCents,
         waiterId,
@@ -537,12 +748,11 @@ export class OrdersService {
   customerLookup(user: AuthUser, storeId: string, rawPhone: string) {
     const digits = rawPhone.replace(/\D/g, '');
     if (digits.length < 10) throw new BadRequestException('Informe o telefone com DDD');
-    const local = digits.length > 11 && digits.startsWith('55') ? digits.slice(2) : digits;
-    const variants = [local, `55${local}`];
+    const variants = phoneVariants(digits);
     return this.database.withTenant(user, async (trx) => {
       await this.assertStore(trx, storeId);
       const [customer, stats, recent] = await Promise.all([
-        trx.selectFrom('customers').select(['name', 'phone']).where('phone', 'in', variants).executeTakeFirst(),
+        trx.selectFrom('customers').select(['name', 'phone', 'editedAt']).where('phone', 'in', variants).executeTakeFirst(),
         trx
           .selectFrom('orders')
           .select((eb) => [
@@ -582,7 +792,10 @@ export class OrdersService {
         });
         if (addresses.length === 3) break;
       }
-      const name = recent[0]?.customerName ?? customer?.name ?? null;
+      const name = (customer?.editedAt ? customer.name : recent[0]?.customerName) ?? customer?.name ?? null;
+      const program = await activePoints(trx);
+      const account = program && (await customerByPhone(trx, user.tenantId, digits));
+      const points = program && { balance: account ? await pointsBalance(trx, account.id) : 0, rewards: await storeRewards(trx, storeId) };
       return {
         found: !!(customer || recent.length),
         name,
@@ -591,41 +804,62 @@ export class OrdersService {
         totalSpentCents: Number(stats.spent ?? 0),
         lastOrderAt: stats.lastAt,
         addresses,
+        points,
       };
     });
   }
 
   /**
-   * Clientes pelo nome (Novo pedido): quem já pediu nesta loja com parte do nome digitado, sem acentos.
-   * Um por telefone, com o nome do último pedido, quantos pedidos e a data do último. Até 8, mais recentes primeiro.
+   * Pessoas pelo nome (Novo pedido), sem acentos: quem já pediu nesta loja, funcionários, entregadores e cadastros do painel.
+   * Com quantos pedidos, a data do último e o fiado em aberto. Até 8; funcionários e entregadores primeiro.
    */
   customerSearch(user: AuthUser, storeId: string, rawName: string) {
     const words = rawName.trim().split(/\s+/).filter((w) => w.length > 0).slice(0, 5);
     if (words.join('').length < 2) throw new BadRequestException('Digite ao menos 2 letras do nome');
     return this.database.withTenant(user, async (trx) => {
       await this.assertStore(trx, storeId);
-      let q = trx
-        .selectFrom('orders')
-        .select((eb) => [
-          'customerPhone',
-          sql<string>`(array_agg(customer_name ORDER BY placed_at DESC))[1]`.as('name'),
-          eb.fn.countAll<string>().filterWhere('status', '<>', 'cancelled').as('orders'),
-          eb.fn.max('placedAt').as('lastAt'),
-        ])
-        .where('storeId', '=', storeId)
-        .where('customerPhone', 'is not', null)
-        .where('customerPhone', '<>', '');
-      for (const w of words) {
-        const like = `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-        q = q.where(sql<boolean>`search_norm(customer_name) LIKE search_norm(${like})`);
-      }
-      const rows = await q.groupBy('customerPhone').orderBy(sql`max(placed_at)`, 'desc').limit(8).execute();
-      return rows.map((r) => ({
-        phone: r.customerPhone as string,
-        name: r.name,
-        ordersCount: Number(r.orders),
-        lastOrderAt: r.lastAt,
-      }));
+      const likes = words.map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      const named = (column: string) => sql<boolean>`${sql.join(likes.map((l) => sql`search_norm(${sql.ref(column)}) LIKE search_norm(${l})`), sql` AND `)}`;
+      const people = await trx
+        .selectFrom('customers as c')
+        .leftJoin(
+          (eb) =>
+            eb
+              .selectFrom('orders as o')
+              .select([
+                'o.customerId',
+                sql<number>`count(*) FILTER (WHERE o.status <> 'cancelled')::int`.as('orders'),
+                sql<Date>`max(o.placed_at)`.as('lastAt'),
+                sql<number>`coalesce(sum(o.total_cents - ${tabPaidCents}) FILTER (WHERE o.payment_method = 'tab' AND NOT o.is_paid AND o.status <> 'cancelled'), 0)::int`.as('openCents'),
+              ])
+              .where('o.storeId', '=', storeId)
+              .where('o.customerId', 'is not', null)
+              .groupBy('o.customerId')
+              .as('s'),
+          (j) => j.onRef('s.customerId', '=', 'c.id'),
+        )
+        .select(['c.id', 'c.name', 'c.phone', 'c.kind', 's.orders', 's.lastAt', sql<number>`(coalesce(s.open_cents, 0) + coalesce((SELECT sum(t.amount_cents - ${chargePaidCents}) FROM tab_charges t WHERE t.customer_id = c.id AND t.store_id = ${storeId}), 0))::int`.as('openCents')])
+        .where((eb) => eb.or([eb('s.customerId', 'is not', null), eb('c.editedAt', 'is not', null), eb('c.kind', '<>', 'customer')]))
+        .where(named('c.name'))
+        .orderBy(sql`c.kind <> 'customer'`, 'desc')
+        .orderBy(sql`s.last_at DESC NULLS LAST`)
+        .limit(8)
+        .execute();
+      // entregador da loja que ainda não tem conta
+      const couriers = await trx
+        .selectFrom('couriers as k')
+        .select(['k.id', 'k.name', 'k.phone'])
+        .where('k.isActive', '=', true)
+        .where(named('k.name'))
+        .where(sql<boolean>`NOT EXISTS (SELECT 1 FROM customers c WHERE c.courier_id = k.id)`)
+        .where(sql<boolean>`(NOT EXISTS (SELECT 1 FROM courier_stores cs WHERE cs.courier_id = k.id) OR EXISTS (SELECT 1 FROM courier_stores cs WHERE cs.courier_id = k.id AND cs.store_id = ${storeId}))`)
+        .orderBy('k.name')
+        .limit(4)
+        .execute();
+      return [
+        ...couriers.map((k) => ({ id: null, courierId: k.id, kind: 'courier', phone: k.phone as string | null, name: k.name, ordersCount: 0, lastOrderAt: null as Date | null, openCents: 0 })),
+        ...people.map((c) => ({ id: c.id, courierId: null, kind: c.kind, phone: c.phone, name: c.name, ordersCount: c.orders ?? 0, lastOrderAt: c.lastAt, openCents: c.openCents })),
+      ].slice(0, 8);
     });
   }
 

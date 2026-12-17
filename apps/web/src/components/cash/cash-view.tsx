@@ -7,7 +7,6 @@ import { api, formatBRL, parseBRL, type StoreSummary } from '@/lib/api';
 import {
   CATEGORIES,
   CATEGORY_LABEL,
-  WHERE_LABEL,
   moneyParts,
   movementsByCategory,
   when,
@@ -22,7 +21,7 @@ import { CHANNEL, PAYMENT_LABEL, type OrderChannel } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 import { CashHistory } from './cash-history';
 import { printCash } from './print-cash';
-import { TabsView } from './tabs-view';
+import { TabReceived } from './tab-received';
 
 const paymentLabel = (p: string | null) => (p ? (PAYMENT_LABEL[p as keyof typeof PAYMENT_LABEL] ?? p) : 'Sem forma de pagamento');
 export const channelName = (c: OrderChannel) => CHANNEL[c]?.label ?? c;
@@ -81,7 +80,7 @@ export function SummaryView({ s, counted, movements }: { s: CashSummary; counted
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Total do caixa" value={formatBRL(money.totalCents)} hint="fundo de troco + faturamento + reforços − sangrias" strong />
+        <Stat label="Total do caixa" value={formatBRL(money.totalCents)} hint={money.tabSoldCents || money.received.length ? 'fundo + vendas sem o fiado + fiado recebido + reforços − sangrias' : 'fundo de troco + faturamento + reforços − sangrias'} strong />
         <Stat label="Faturamento" value={formatBRL(s.salesCents)} hint={`${s.orders} pedido(s), sem os cancelados`} />
         <Stat
           label="Já recebido"
@@ -104,7 +103,7 @@ export function SummaryView({ s, counted, movements }: { s: CashSummary; counted
               key={p.key}
               label={
                 <>
-                  {p.key === 'drawer' ? 'Na gaveta (dinheiro)' : (WHERE_LABEL[p.key] ?? paymentLabel(p.paymentMethod))}
+                  {p.label || paymentLabel(p.paymentMethod)}
                   {p.orders > 0 && <span className="text-xs text-zinc-500"> · {p.orders} pedido(s)</span>}
                 </>
               }
@@ -112,9 +111,12 @@ export function SummaryView({ s, counted, movements }: { s: CashSummary; counted
             />
           ))}
           <Row label="Total do caixa" value={money.totalCents} strong />
+          {money.tabSoldCents > 0 && (
+            <p className="mt-2 text-xs text-zinc-500">Vendido no fiado: {formatBRL(money.tabSoldCents)}. Fica fora deste total e entra no caixa do dia em que a pessoa pagar.</p>
+          )}
           {s.unpaid.orders > 0 && (
             <p className="mt-2 text-xs text-zinc-500">
-              Ainda não recebido: {formatBRL(s.unpaid.totalCents)} de {s.unpaid.orders} pedido(s) (já está nas linhas acima).
+              Ainda não recebido: {formatBRL(s.unpaid.totalCents)} de {s.unpaid.orders} pedido(s) {money.tabSoldCents > 0 ? '(contando o fiado em aberto)' : '(já está nas linhas acima)'}.
             </p>
           )}
         </div>
@@ -173,6 +175,8 @@ export function SummaryView({ s, counted, movements }: { s: CashSummary; counted
         </div>
       </div>
 
+      <TabReceived list={money.received} />
+
     </div>
   );
 }
@@ -214,7 +218,8 @@ export function MovementList({ list, onRemove }: { list: CashMovement[]; onRemov
             {m.kind === 'withdrawal' ? '− ' : '+ '}
             {formatBRL(m.amountCents)}
           </span>
-          {onRemove && (
+          {/* fiado recebido se estorna na conta da pessoa */}
+          {onRemove && m.category !== 'tab' && (
             <button onClick={() => onRemove(m)} className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600" aria-label="Apagar lançamento" title="Apagar lançamento">
               <Trash2 className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -229,7 +234,7 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
   const can = useCan();
   const manager = can('cash.manage');
   const [storeId, setStoreId] = useState(initialStoreId);
-  const [tab, setTab] = useState<'current' | 'history' | 'tabs'>('current');
+  const [tab, setTab] = useState<'current' | 'history'>('current');
   const [cash, setCash] = useState<CurrentCash | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -304,7 +309,6 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
               [
                 ['current', 'Caixa atual'],
                 ['history', 'Consultar caixas'],
-                ...(stores.find((x) => x.id === storeId)?.acceptsTab ? ([['tabs', 'Fiado']] as const) : []),
               ] as const
             ).map(([id, label]) => (
               <button
@@ -322,9 +326,7 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
       {error && <Alert>{error}</Alert>}
       {done && <Alert kind="success">{done}</Alert>}
 
-      {tab === 'tabs' && manager ? (
-        <TabsView key={storeId} storeId={storeId} />
-      ) : tab === 'history' && manager ? (
+      {tab === 'history' && manager ? (
         <CashHistory storeId={storeId} storeName={stores.find((x) => x.id === storeId)?.name ?? ''} />
       ) : !cash ? (
         <p className="text-zinc-500">Carregando…</p>

@@ -10,7 +10,7 @@ export class OpenCashDto {
 }
 
 export const MOVEMENT_KINDS = ['withdrawal', 'deposit'] as const;
-export const MOVEMENT_CATEGORIES = ['courier', 'waiter', 'supplier', 'expense', 'owner', 'change', 'tab', 'other'] as const;
+export const MOVEMENT_CATEGORIES = ['courier', 'waiter', 'supplier', 'expense', 'owner', 'change', 'tab', 'advance', 'other'] as const;
 
 export class CashMovementDto {
   /** sangria (saiu dinheiro) ou reforço (entrou troco) */

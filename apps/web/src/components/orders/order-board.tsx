@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
 import { Alert, Modal } from '@/components/ui';
-import { Columns3, Printer, Search, X } from 'lucide-react';
+import { ChevronsLeftRight, ChevronsRightLeft, Columns3, Printer, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useCan } from '@/lib/permissions';
 import {
@@ -22,8 +22,10 @@ import {
 } from '@/lib/orders';
 import { playOrderSound, playStoreSound, setWaitingOrders, storeSound, unlockSound } from '@/lib/order-sound';
 import { OrderCard } from './order-card';
+import { OrderList, SwitchRow } from './order-list';
 import { ReceivePaymentModal } from './receive-payment';
-import { KeepScreenOnButton } from './keep-screen-on';
+import { PauseOrders } from './pause-orders';
+import { KeepScreenOnRow } from './keep-screen-on';
 import { OrderDetailModal } from './order-detail';
 import { autoPrintSince as readAutoPrint, onAutoPrintChange, setAutoPrint } from '@/lib/auto-print';
 
@@ -50,7 +52,39 @@ function readColumns(storeId: string): OrderStatus[] {
   }
 }
 
-export function OrderBoard({ storeId, storeName }: { storeId: string; storeName: string }) {
+const openedKey = (storeId: string) => `dwl.quadro.abertas.${storeId}`;
+function readOpened(storeId: string): OrderStatus[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(openedKey(storeId)) ?? '[]');
+    return Array.isArray(v) ? ALL_STATUSES.filter((s) => v.includes(s)) : [];
+  } catch {
+    return [];
+  }
+}
+/** a partir desta largura cabe o pedido ao lado do quadro */
+const WIDE = '(min-width: 1340px)';
+const watchWide = (cb: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+
+export function OrderBoard({
+  storeId,
+  storeName,
+  asList,
+  options,
+  action,
+}: {
+  storeId: string;
+  storeName: string;
+  /** plugin do WhatsApp: pedidos em lista, no lugar das colunas */
+  asList?: boolean;
+  /** lista: outras chaves no mesmo card do som e da impressão */
+  options?: ReactNode;
+  /** lista: botão entre o card das chaves e a busca */
+  action?: ReactNode;
+}) {
   // cozinha: só vê os pedidos e imprime (sem mover, editar ou cancelar)
   const readOnly = !useCan()('orders.manage');
   const [orders, setOrders] = useState<BoardOrder[] | null>(null);
@@ -71,8 +105,17 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   const [toast, setToast] = useState('');
   /** colunas que aparecem no quadro (o resto fica agrupado acima, com o total) */
   const [visible, setVisible] = useState<OrderStatus[]>(ALL_STATUSES);
-  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** colunas que ficariam recolhidas e a pessoa abriu (salvas no aparelho) */
+  const [opened, setOpened] = useState<OrderStatus[]>([]);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => false);
+  /** pedido aberto ao lado do quadro, sem cobrir */
+  const docked = wide && !asList && !!detail;
+  const closeDetail = useCallback(() => setDetail(null), []);
   const [hiddenOpen, setHiddenOpen] = useState<OrderStatus | null>(null);
+  /** lista: só um status (null = todos) */
+  const [listFilter, setListFilter] = useState<OrderStatus | null>(null);
   /** busca: cliente, endereço, plataforma, pagamento, mesa/comanda, número… */
   const [query, setQuery] = useState('');
   const dragging = useRef<BoardOrder | null>(null);
@@ -128,6 +171,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     const saved = readColumns(storeId);
     queueMicrotask(() => {
       setVisible(saved);
+      setOpened(readOpened(storeId));
       setMobileColumn((c) => (saved.includes(c) ? c : saved[0]));
     });
   }, [storeId]);
@@ -144,6 +188,18 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
   function toggleAutoPrint() {
     setAutoPrintSince(setAutoPrint(storeId, !autoPrintSince));
   }
+
+  function toggleOpened(s: OrderStatus) {
+    const next = opened.includes(s) ? opened.filter((x) => x !== s) : [...opened, s];
+    setOpened(next);
+    localStorage.setItem(openedKey(storeId), JSON.stringify(next));
+  }
+
+  // as colunas estreitam ao abrir o painel: o card escolhido continua à vista
+  const detailId = detail?.id;
+  useEffect(() => {
+    if (docked && detailId) boardRef.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [docked, detailId]);
 
   function toggleColumn(s: OrderStatus) {
     const next = visible.includes(s) ? visible.filter((x) => x !== s) : ALL_STATUSES.filter((x) => x === s || visible.includes(x));
@@ -169,7 +225,8 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       onEvent: (e) => {
         if (reloadTimer.current) clearTimeout(reloadTimer.current);
         reloadTimer.current = setTimeout(load, 250);
-        if (e.op === 'INSERT') {
+        // no plugin, o pedido do WhatsApp que já entrou em preparo foi lançado ali mesmo; o que espera aceite (robô) avisa
+        if (e.op === 'INSERT' && !(asList && e.channel === 'whatsapp' && e.status !== 'placed')) {
           if (soundOnRef.current) playStoreSound(storeId);
           setNewIds((s) => new Set(s).add(e.orderId));
           setToast(`Novo pedido #${e.number}`);
@@ -177,7 +234,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
         }
       },
     });
-  }, [storeId, load]);
+  }, [storeId, load, asList]);
 
   // título da aba avisa quantos pedidos novos aguardam aceite
   const waiting = orders?.filter((o) => o.status === 'placed').length ?? 0;
@@ -197,6 +254,11 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     soundOnRef.current = on;
     localStorage.setItem(SOUND_KEY, on ? '1' : '0');
     if (on) unlockSound().then((ok) => (setSoundReady(ok), ok && playOrderSound(storeSound(storeId).sound)));
+  }
+
+  /** aviso do som: desligado, liga; bloqueado pelo navegador, o próprio toque já libera */
+  function toggleSoundChip() {
+    if (!soundOn) toggleSound();
   }
 
   async function move(order: BoardOrder, to: OrderStatus) {
@@ -277,6 +339,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       order={o}
       now={now}
       compact={finished}
+      selected={docked && detail?.id === o.id}
       isNew={newIds.has(o.id) && o.status === 'placed'}
       busy={busyIds.has(o.id)}
       readOnly={readOnly}
@@ -284,10 +347,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
         setHiddenOpen(null);
         setDetail({ id: o.id });
       }}
-      onAdvance={() => {
-        const next = NEXT[o.status];
-        if (next) move(o, next.to);
-      }}
+      onAdvance={() => advance(o)}
       onDragEnd={() => {
         setDragFrom(null);
         setDragOver(null);
@@ -301,81 +361,66 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
     />
   );
 
+  // coluna vazia vira faixa fina quando há pedidos em outra; Concluído e Cancelado começam recolhidos
+  const has = (s: OrderStatus) => orders.some((o) => o.status === s);
+  const working = shownColumns.filter((c) => !isFinished(c.status));
+  const canThin = (s: OrderStatus) =>
+    isFinished(s) ? working.length > 0 && !(query.trim() && count(s) > 0) : !has(s) && working.some((c) => has(c.status));
+
+  const open = detail && orders.find((o) => o.id === detail.id);
+  const detailView = detail && (
+    <OrderDetailModal
+      // outro pedido começa do zero: nada do anterior fica na tela
+      key={`${detail.id}${detail.cancel ? '-cancelar' : ''}`}
+      orderId={detail.id}
+      version={open ? `${open.status}${open.updatedAt}` : undefined}
+      dock={docked}
+      storeName={storeName}
+      startWithCancel={detail.cancel}
+      readOnly={readOnly}
+      onClose={closeDetail}
+      onDispatch={(o, mode) => {
+        // fecha o detalhe para a escolha do entregador ficar na frente
+        setDetail(null);
+        setDispatching({ order: o, mode: mode ?? (o.status === 'completed' ? 'assign' : 'dispatch') });
+      }}
+      onChanged={(o) => setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null)}
+    />
+  );
+
+  const advance = (o: BoardOrder) => {
+    const next = NEXT[o.status];
+    if (next) move(o, next.to);
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className={`flex items-center gap-1.5 ${connected ? 'text-emerald-700' : 'text-amber-700'}`}>
-          <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-500' : 'animate-pulse bg-amber-500'}`} />
-          {connected ? 'Ao vivo' : 'Reconectando…'}
-        </span>
-        <button
-          onClick={toggleSound}
-          className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${
-            !soundOn ? 'bg-zinc-100 text-zinc-500' : soundReady ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900'
-          }`}
-          title={soundOn ? 'Clique para desligar o som' : 'Clique para ligar o som'}
-        >
-          {soundOn ? <Bell aria-hidden strokeWidth={1.75} className="h-4 w-4" /> : <BellOff aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
-          {!soundOn ? 'Som desligado' : soundReady ? 'Som ligado' : 'Toque na tela para liberar o som'}
-        </button>
-        <KeepScreenOnButton />
-        <button
-          onClick={toggleAutoPrint}
-          aria-pressed={!!autoPrintSince}
-          className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${
-            autoPrintSince ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:ring-zinc-400'
-          }`}
-          title={
-            autoPrintSince
-              ? 'Este aparelho imprime sozinho cada pedido que entra em preparo. Clique para desligar.'
-              : 'Imprimir sozinho, neste aparelho, cada pedido que entrar em preparo'
-          }
-        >
-          <Printer aria-hidden strokeWidth={1.75} className="h-4 w-4" />
-          {autoPrintSince ? 'Impressão automática ligada' : 'Impressão automática'}
-        </button>
-        <div className="relative">
-          <button
-            onClick={() => setColumnsOpen((v) => !v)}
-            aria-expanded={columnsOpen}
-            className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-zinc-700 ring-1 ring-zinc-200 hover:ring-zinc-400"
-          >
-            <Columns3 aria-hidden strokeWidth={1.75} className="h-4 w-4" />
-            Colunas
-          </button>
-          {columnsOpen && (
-            <>
-              <button aria-label="Fechar" className="fixed inset-0 z-30 cursor-default" onClick={() => setColumnsOpen(false)} />
-              <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl bg-white p-3 shadow-xl ring-1 ring-zinc-200">
-                <p className="mb-2 text-xs text-zinc-500">Colunas do quadro neste aparelho. As outras ficam agrupadas acima, com o total.</p>
-                <ul className="flex flex-col gap-1">
-                  {COLUMNS.map((c) => (
-                    <li key={c.status}>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-zinc-50">
-                        <input
-                          type="checkbox"
-                          checked={visible.includes(c.status)}
-                          disabled={visible.length === 1 && visible.includes(c.status)}
-                          onChange={() => toggleColumn(c.status)}
-                          className="h-4 w-4 accent-[var(--brand-primary)]"
-                        />
-                        <span className="flex-1">{c.title}</span>
-                        <span className="text-xs text-zinc-400">{count(c.status)}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          )}
+      {asList ? (
+        <div className="divide-y divide-zinc-100 rounded-2xl bg-white py-1 ring-1 ring-zinc-200">
+          {!readOnly && <PauseOrders storeId={storeId} row />}
+          {options}
+          <SwitchRow
+            icon={soundOn ? <Bell aria-hidden strokeWidth={1.75} className="h-4 w-4" /> : <BellOff aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+            label={soundOn ? 'Som ligado' : 'Som desligado'}
+            note={soundOn && !soundReady ? 'Toque aqui na coluna para liberar o som.' : undefined}
+            checked={soundOn}
+            onChange={toggleSound}
+          />
+          <SwitchRow
+            icon={<Printer aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+            label="Impressão automática"
+            note={autoPrintSince ? 'Este computador imprime cada pedido que entra em preparo.' : undefined}
+            checked={!!autoPrintSince}
+            onChange={toggleAutoPrint}
+          />
+          {!connected && <p className="px-3 py-2 text-xs text-amber-700">Reconectando…</p>}
         </div>
-        <span className="hidden text-zinc-400 lg:inline">
-          {readOnly ? 'Toque no pedido para ver os itens e imprimir.' : 'Arraste os cards entre as colunas ou use o botão de cada pedido.'}
-        </span>
-      </div>
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-md">
+      {action}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-40 max-w-md flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
             type="search"
@@ -401,12 +446,95 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
             {found.length === 0 ? 'Nenhum pedido encontrado' : `${found.length} ${found.length === 1 ? 'pedido encontrado' : 'pedidos encontrados'}`}
           </span>
         )}
+        {!asList && (
+          <>
+            {/* só o que precisa de atenção fica à vista; o resto está em Ajustes */}
+            <span className={`order-last items-center gap-1.5 text-sm md:order-none md:ml-auto ${connected ? 'hidden text-emerald-700 md:flex' : 'flex text-amber-700'}`}>
+              <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-500' : 'animate-pulse bg-amber-500'}`} />
+              {connected ? 'Ao vivo' : 'Reconectando…'}
+            </span>
+            {(!soundOn || !soundReady) && (
+              <button
+                onClick={toggleSoundChip}
+                className={`order-last flex items-center gap-1.5 rounded-full px-3 py-1 text-sm md:order-none ${soundOn ? 'bg-amber-100 text-amber-900' : 'bg-zinc-200 text-zinc-700'}`}
+              >
+                {soundOn ? <Bell aria-hidden strokeWidth={1.75} className="h-4 w-4" /> : <BellOff aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+                {soundOn ? 'Toque na tela para liberar o som' : 'Som desligado: ligar'}
+              </button>
+            )}
+            <div className="relative">
+              <button
+                onClick={() => setSettingsOpen((v) => !v)}
+                aria-expanded={settingsOpen}
+                className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-medium text-zinc-700 shadow-sm ring-1 ring-zinc-200 hover:ring-zinc-400"
+              >
+                <SlidersHorizontal aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+                Ajustes
+                {autoPrintSince && <Printer aria-label="Impressão automática ligada" strokeWidth={1.75} className="h-4 w-4 text-emerald-700" />}
+              </button>
+              {settingsOpen && <button aria-label="Fechar ajustes" className="fixed inset-0 z-30 cursor-default" onClick={() => setSettingsOpen(false)} />}
+              {/* fica montado mesmo fechado: é ele que mantém a tela ligada */}
+              <div className={`absolute right-0 top-full z-40 mt-2 w-72 rounded-xl bg-white py-2 shadow-xl ring-1 ring-zinc-200 ${settingsOpen ? '' : 'hidden'}`}>
+                <p className="px-3 pb-1 text-xs text-zinc-500">Valem só para este aparelho.</p>
+                <SwitchRow
+                  icon={soundOn ? <Bell aria-hidden strokeWidth={1.75} className="h-4 w-4" /> : <BellOff aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+                  label="Som de pedido novo"
+                  checked={soundOn}
+                  onChange={toggleSound}
+                />
+                <KeepScreenOnRow />
+                <SwitchRow
+                  icon={<Printer aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+                  label="Impressão automática"
+                  note={autoPrintSince ? 'Imprime sozinho cada pedido que entra em preparo.' : undefined}
+                  checked={!!autoPrintSince}
+                  onChange={toggleAutoPrint}
+                />
+                <p className="mt-1 flex items-center gap-2.5 border-t border-zinc-100 px-3 pb-1 pt-3 text-sm">
+                  <Columns3 aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-500" /> Colunas do quadro
+                </p>
+                <p className="px-3 pb-1 text-xs text-zinc-500">As desmarcadas ficam acima do quadro, com o total.</p>
+                <ul className="px-1.5">
+                  {COLUMNS.map((c) => (
+                    <li key={c.status}>
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-50">
+                        <input
+                          type="checkbox"
+                          checked={visible.includes(c.status)}
+                          disabled={visible.length === 1 && visible.includes(c.status)}
+                          onChange={() => toggleColumn(c.status)}
+                          className="h-4 w-4 accent-[var(--brand-primary)]"
+                        />
+                        <span className="flex-1">{c.title}</span>
+                        <span className="text-xs text-zinc-500">{count(c.status)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {error && <Alert>{error}</Alert>}
 
+      {asList && (
+        <OrderList
+          groups={Object.fromEntries(ALL_STATUSES.map((s) => [s, isFinished(s) ? ordersIn(s) : ordersIn(s).sort((a, b) => b.placedAt.localeCompare(a.placedAt))])) as Record<OrderStatus, BoardOrder[]>}
+          now={now}
+          filter={listFilter}
+          onFilter={setListFilter}
+          isNew={(o) => newIds.has(o.id) && o.status === 'placed'}
+          isBusy={(o) => busyIds.has(o.id)}
+          readOnly={readOnly}
+          onOpen={(o) => setDetail({ id: o.id })}
+          onAdvance={advance}
+        />
+      )}
+
       {/* status escondidos do quadro: agrupados aqui, com o total; tocar abre a lista, e dá para soltar um card em cima */}
-      {hiddenColumns.length > 0 && (
+      {!asList && hiddenColumns.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {hiddenColumns.map((c) => {
             const n = count(c.status);
@@ -435,6 +563,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       )}
 
       {/* celular: uma coluna por vez */}
+      {!asList && (
       <div className="-mx-4 flex gap-1 overflow-x-auto px-4 md:hidden">
         {shownColumns.map((c) => (
           <button
@@ -449,41 +578,72 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
           </button>
         ))}
       </div>
+      )}
 
-      <div className="flex min-h-0 flex-1 flex-col md:grid md:auto-cols-[minmax(250px,1fr)] md:grid-flow-col md:gap-3 md:overflow-x-auto md:pb-2">
-        {shownColumns.map((col) => {
-          const finished = isFinished(col.status);
-          const list = ordersIn(col.status);
-          const canDrop = dragFrom ? ALLOWED[dragFrom].includes(col.status) : false;
-          // com poucas colunas, os finalizados não ficam espremidos
-          const narrow = finished && shownColumns.length > 2;
-          return (
-            <section
-              key={col.status}
-              onDragOver={(e) => {
-                if (!canDrop) return;
-                e.preventDefault();
-                setDragOver(col.status);
-              }}
-              onDragLeave={() => setDragOver((s) => (s === col.status ? null : s))}
-              onDrop={(e) => drop(e, col.status)}
-              className={`min-h-0 flex-col rounded-2xl p-2 transition md:flex ${mobileColumn === col.status ? 'flex flex-1' : 'hidden'} ${
-                dragOver === col.status ? 'bg-brand/15 ring-2 ring-brand' : finished ? 'bg-zinc-100/60' : 'bg-zinc-200/60'
-              } ${narrow ? 'md:max-w-72' : ''}`}
-            >
-              <header className="hidden items-baseline gap-2 px-1 pb-2 pt-1 md:flex">
-                <h2 className="font-semibold">{col.title}</h2>
-                <span className="rounded-full bg-white px-2 text-xs font-medium text-zinc-600">{list.length}</span>
-                {col.hint && <span className="truncate text-[11px] text-zinc-500">{col.hint}</span>}
-              </header>
-              <div className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto">
-                {list.map((o) => card(o, finished))}
-                {list.length === 0 && <p className="px-2 py-6 text-center text-xs text-zinc-400">Nenhum pedido</p>}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      {!asList && (
+        <div className="flex min-h-0 flex-1 gap-3">
+          <div ref={boardRef} className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row md:gap-3 md:overflow-x-auto low:gap-2">
+            {shownColumns.map((col) => {
+              const finished = isFinished(col.status);
+              const list = ordersIn(col.status);
+              const canDrop = dragFrom ? ALLOWED[dragFrom].includes(col.status) : false;
+              const thin = canThin(col.status) && !opened.includes(col.status);
+              const dropZone = {
+                onDragOver: (e: React.DragEvent) => {
+                  if (!canDrop) return;
+                  e.preventDefault();
+                  setDragOver(col.status);
+                },
+                onDragLeave: () => setDragOver((s) => (s === col.status ? null : s)),
+                onDrop: (e: React.DragEvent) => drop(e, col.status),
+              };
+              const tone = dragOver === col.status ? 'bg-brand/15 ring-2 ring-brand' : finished ? 'bg-zinc-100/60' : 'bg-zinc-200/60';
+              return (
+                <Fragment key={col.status}>
+                  {/* vazia ou de finalizados: faixa fina, que também recebe o card arrastado */}
+                  {thin && (
+                    <button
+                      {...dropZone}
+                      onClick={() => toggleOpened(col.status)}
+                      title={`Abrir ${col.title}`}
+                      aria-label={`Abrir a coluna ${col.title}, ${list.length} ${list.length === 1 ? 'pedido' : 'pedidos'}`}
+                      className={`hidden w-12 shrink-0 flex-col items-center gap-2 rounded-2xl py-3 transition hover:bg-zinc-200 md:flex ${tone} ${canDrop && dragOver !== col.status ? 'ring-1 ring-brand/50' : ''}`}
+                    >
+                      <ChevronsLeftRight aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-500" />
+                      <span className="rounded-full bg-white px-2 text-xs font-medium text-zinc-700">{list.length}</span>
+                      <span className="text-sm font-semibold text-zinc-700 [writing-mode:vertical-rl]">{col.title}</span>
+                    </button>
+                  )}
+                  <section
+                    {...dropZone}
+                    className={`min-h-0 flex-col rounded-2xl p-2 transition ${mobileColumn === col.status ? 'flex flex-1' : 'hidden'} ${thin ? 'md:hidden' : 'md:flex md:min-w-[195px] md:flex-1'} ${tone} ${
+                      // com poucas colunas, os finalizados não ficam espremidos
+                      finished && shownColumns.length > 2 ? 'md:max-w-72' : ''
+                    }`}
+                  >
+                    <header className="hidden items-center gap-2 px-1 pb-2 pt-1 md:flex">
+                      <h2 className="font-semibold">{col.title}</h2>
+                      <span className="rounded-full bg-white px-2 text-xs font-medium text-zinc-600">{list.length}</span>
+                      {col.hint && <span className="min-w-0 truncate text-[11px] text-zinc-500">{col.hint}</span>}
+                      {canThin(col.status) && (
+                        <button onClick={() => toggleOpened(col.status)} aria-label={`Recolher ${col.title}`} title="Recolher" className="ml-auto rounded-md p-1 text-zinc-500 hover:bg-white hover:text-zinc-800">
+                          <ChevronsRightLeft aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+                        </button>
+                      )}
+                    </header>
+                    {/* coluna larga: os cards se dividem lado a lado */}
+                    <div className="relative grid min-h-24 flex-1 content-start items-start gap-2 overflow-y-auto p-0.5 [scrollbar-color:rgb(0_0_0/0.25)_transparent] [scrollbar-width:thin] low:gap-1.5 md:grid-cols-[repeat(auto-fill,minmax(min(100%,195px),1fr))] min-[118rem]:grid-cols-[repeat(auto-fill,minmax(min(100%,235px),1fr))]">
+                      {list.map((o) => card(o, finished))}
+                      {list.length === 0 && <p className="col-span-full px-2 py-6 text-center text-xs text-zinc-500">Nenhum pedido</p>}
+                    </div>
+                  </section>
+                </Fragment>
+              );
+            })}
+          </div>
+          {detailView}
+        </div>
+      )}
 
       {hiddenOpen && (
         <Modal title={`${STATUS_LABEL[hiddenOpen]} · ${count(hiddenOpen)}`} onClose={() => setHiddenOpen(null)} wide>
@@ -504,6 +664,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
       {receiving && (
         <ReceivePaymentModal
           order={receiving}
+          storeId={storeId}
           onClose={() => setReceiving(null)}
           onPaid={(o) => {
             const paid = { ...receiving, ...o };
@@ -534,21 +695,7 @@ export function OrderBoard({ storeId, storeName }: { storeId: string; storeName:
         />
       )}
 
-      {detail && (
-        <OrderDetailModal
-          orderId={detail.id}
-          storeName={storeName}
-          startWithCancel={detail.cancel}
-          readOnly={readOnly}
-          onClose={() => setDetail(null)}
-          onDispatch={(o, mode) => {
-            // fecha o detalhe para a escolha do entregador ficar na frente
-            setDetail(null);
-            setDispatching({ order: o, mode: mode ?? (o.status === 'completed' ? 'assign' : 'dispatch') });
-          }}
-          onChanged={(o) => setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null)}
-        />
-      )}
+      {asList && detailView}
     </div>
   );
 }

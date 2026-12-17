@@ -89,6 +89,33 @@ export function Card({ title, actions, children }: { title?: string; actions?: R
   );
 }
 
+/** Painel ao lado do conteúdo (tela larga): mesma estrutura da janela, sem cobrir o que está atrás. */
+export function SidePanel({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Esc de um campo ou de uma janela aberta por cima não fecha o painel
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select') || document.querySelector('[aria-modal="true"]')) return;
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    // título e botões sempre à vista; só o meio rola, e só quando o pedido é grande
+    <aside aria-label={title} className="flex h-full w-[340px] shrink-0 flex-col overflow-hidden rounded-2xl 2xl:w-[400px] bg-white ring-1 ring-zinc-200">
+      <header className="flex shrink-0 items-center justify-between border-b border-zinc-100 px-4 py-2">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <button onClick={onClose} aria-label="Fechar" className="rounded-lg px-2 text-2xl leading-none text-zinc-400 hover:text-zinc-700">
+          ×
+        </button>
+      </header>
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-4 py-3 [scrollbar-width:thin]">{children}</div>
+      {footer && <footer className="flex shrink-0 flex-wrap justify-end gap-1.5 border-t border-zinc-100 px-3 py-2 [&_button]:px-3 [&_button]:py-1.5">{footer}</footer>}
+    </aside>
+  );
+}
+
 export function Modal({
   title,
   onClose,

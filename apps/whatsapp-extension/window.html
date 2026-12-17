@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Oxe no WhatsApp</title>
+    <link rel="icon" href="icon-192.png" />
+    <link rel="stylesheet" href="window.css" />
+  </head>
+  <body>
+    <aside id="list" aria-label="Conversas">
+      <header>
+        <strong>Conversas</strong>
+        <span id="status" role="status"></span>
+      </header>
+      <input id="search" type="search" placeholder="Buscar nome ou número" aria-label="Buscar conversa" />
+      <ul id="chats"></ul>
+    </aside>
+    <main id="talk">
+      <header id="who" hidden>
+        <span id="avatar"></span>
+        <div><strong id="name"></strong><small id="phone"></small></div>
+        <div id="care" hidden>
+          <span id="careState" class="tag"></span>
+          <button id="assume" type="button">Assumir</button>
+          <button id="release" type="button">Devolver ao robô</button>
+          <button id="off" type="button" class="quiet">Nunca usar robô</button>
+          <button id="test" type="button">Testar robô aqui</button>
+          <button id="untest" type="button" class="quiet">Parar teste</button>
+        </div>
+      </header>
+      <div id="notice" role="alert" hidden><p></p><button type="button"></button></div>
+      <div id="messages" role="log" aria-label="Mensagens"></div>
+      <p id="fail" role="alert" hidden></p>
+      <p id="hint" role="status" hidden></p>
+      <form id="compose" hidden>
+        <textarea id="text" rows="1" maxlength="4000" placeholder="Escreva a resposta" aria-label="Resposta"></textarea>
+        <button id="suggest" type="button" hidden>Sugerir resposta</button>
+        <button id="send">Enviar</button>
+      </form>
+    </main>
+    <section id="orders" aria-label="Pedidos">
+      <div id="wrong" role="alert" hidden>
+        <p>A Oxe não respondeu em <strong id="where"></strong>.</p>
+        <button id="change" type="button">Trocar endereço</button>
+      </div>
+      <form id="setup" hidden>
+        <strong>Conectar à Oxe</strong>
+        <label for="url">Endereço do painel da Oxe</label>
+        <input id="url" required placeholder="https://..." autocomplete="off" />
+        <p id="error" role="alert"></p>
+        <button>Continuar</button>
+      </form>
+    </section>
+    <script src="config.js"></script>
+    <script src="attendance.js"></script>
+    <script src="orders.js"></script>
+    <script src="window.js"></script>
+    <script src="robot.js"></script>
+  </body>
+</html>

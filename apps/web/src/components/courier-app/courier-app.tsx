@@ -529,6 +529,7 @@ function StatementView({ store, onBack }: { store: CourierStore; onBack: () => v
                     {dateBR(p.periodStart)} a {dateBR(p.periodEnd)} · {p.deliveries} entrega(s)
                     {p.dailyCents ? ` · diárias ${formatBRL(p.dailyCents)}` : ''}
                     {p.adjustmentCents ? ` · ${p.adjustmentCents > 0 ? 'bônus' : 'desconto'} ${formatBRL(Math.abs(p.adjustmentCents))}` : ''}
+                    {p.tabDiscountCents ? ` · fiado descontado ${formatBRL(p.tabDiscountCents)}` : ''}
                   </p>
                   {p.notes && <p className="mt-1 text-zinc-500">{p.notes}</p>}
                 </div>

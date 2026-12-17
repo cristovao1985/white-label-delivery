@@ -65,6 +65,8 @@ export class CreatePaymentDto {
   @IsOptional() @IsUUID() storeId?: string;
   /** bônus (+) ou desconto (-), em centavos */
   @IsOptional() @IsInt() @Min(-1_000_000) @Max(1_000_000) adjustmentCents?: number;
+  /** fiado do entregador descontado deste pagamento, em centavos */
+  @IsOptional() @IsInt() @Min(0) @Max(10_000_000) tabDiscountCents?: number;
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
 }
 

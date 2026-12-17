@@ -6,6 +6,7 @@ import { api, centsToInput, formatBRL, parseBRL, type StoreSummary } from '@/lib
 import type { CouponType } from '@/lib/coupons';
 import { useStoreScope } from '@/lib/permissions';
 import { LoyaltySettings } from './loyalty-settings';
+import { PointsSettings } from './points-settings';
 
 export interface Coupon {
   id: string;
@@ -50,7 +51,14 @@ const toLocalInput = (iso: string | null) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
+const TABS = [
+  ['coupons', 'Cupons', 'O cliente digita o código ao finalizar o pedido no catálogo. O desconto é conferido pelo sistema.'],
+  ['points', 'Pontos', 'O cliente junta pontos a cada compra e troca por prêmios que você escolhe.'],
+  ['stamps', 'Selos', 'A cada tantos pedidos, o cliente ganha um desconto.'],
+] as const;
+
 export function CouponsView() {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('coupons');
   const [coupons, setCoupons] = useState<Coupon[] | null>(null);
   const [stores, setStores] = useState<StoreSummary[]>([]);
   const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
@@ -91,18 +99,34 @@ export function CouponsView() {
       <header className="flex flex-wrap items-center gap-3">
         <div>
           <h1 className="text-xl font-semibold md:text-2xl">Cupons e fidelidade</h1>
-          <p className="text-sm text-zinc-500">O cliente digita o código ao finalizar o pedido no catálogo. O desconto é conferido pelo sistema.</p>
+          <p className="text-sm text-zinc-500">{TABS.find(([id]) => id === tab)![2]}</p>
         </div>
-        <Button className="ml-auto" onClick={() => setEditing('new')}>
-          + Novo cupom
-        </Button>
+        {tab === 'coupons' && (
+          <Button className="ml-auto" onClick={() => setEditing('new')}>
+            + Novo cupom
+          </Button>
+        )}
       </header>
 
-      <LoyaltySettings />
+      <div className="flex w-fit gap-1 rounded-full bg-white p-1 ring-1 ring-zinc-200">
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            className={`rounded-full px-4 py-1 text-sm ${tab === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'points' && <PointsSettings stores={stores} />}
+      {tab === 'stamps' && <LoyaltySettings />}
 
       {error && <Alert>{error}</Alert>}
-      {!coupons && !error && <p className="text-zinc-500">Carregando…</p>}
-      {coupons?.length === 0 && (
+      {tab === 'coupons' && !coupons && !error && <p className="text-zinc-500">Carregando…</p>}
+      {tab === 'coupons' && coupons?.length === 0 && (
         <Card>
           <div className="flex flex-col items-start gap-2 py-4 text-sm text-zinc-600">
             <p className="font-medium text-zinc-900">Nenhum cupom ainda.</p>
@@ -115,7 +139,7 @@ export function CouponsView() {
       )}
 
       <div className="flex flex-col gap-3">
-        {coupons?.map((c) => {
+        {tab === 'coupons' && coupons?.map((c) => {
           const st = status(c);
           return (
             <article key={c.id} className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-zinc-200">

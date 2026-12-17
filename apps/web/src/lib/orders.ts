@@ -62,6 +62,9 @@ export interface BoardOrder {
   scheduledFor?: string | null;
   /** usou o prêmio do cartão fidelidade (valor em discountCents) */
   loyaltyReward?: boolean;
+  /** usou pontos: quantos e o prêmio (valor em discountCents) */
+  pointsUsed?: number;
+  pointsReward?: string | null;
   /** pedido do catálogo: de qual link o cliente veio (instagram, facebook…) */
   source?: string | null;
   /** entregador da rota (null = ainda não saiu ou não é entrega) */
@@ -93,9 +96,61 @@ export interface BoardOrder {
   }[];
 }
 
+/** alteração em pedido já encerrado ou de caixa fechado; before/after só com os campos que mudaram */
+export interface OrderChange {
+  reason: string | null;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  createdAt: string;
+  changedByName: string | null;
+}
+
+export interface OrderHistory {
+  from: string;
+  to: string;
+  today: string;
+  count: number;
+  /** só para gerente e dono */
+  totals: { orders: number; revenueCents: number; cancelled: number; unpaidCents: number } | null;
+  orders: HistoryOrder[];
+}
+
+export interface HistoryOrder {
+  id: string;
+  number: number;
+  placedAt: string;
+  /** dia de operação da loja */
+  day: string;
+  status: BoardOrder['status'];
+  channel: BoardOrder['channel'];
+  source: BoardOrder['source'];
+  externalDisplayId: string | null;
+  type: BoardOrder['type'];
+  tableLabel: string | null;
+  customerName: string;
+  customerPhone: string | null;
+  paymentMethod: BoardOrder['paymentMethod'];
+  isPaid: boolean;
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  serviceFeeCents: number;
+  extraFeeCents: number;
+  discountCents: number;
+  totalCents: number;
+  cancelReason: string | null;
+  itemsText: string | null;
+  changed: boolean;
+}
+
 export interface OrderDetail extends BoardOrder {
+  /** veio pela integração: itens e valores são os da plataforma */
+  fromPlatform?: boolean;
+  changes?: OrderChange[];
   /** lançado pela leitura da comanda de papel: número e foto tirada na leitura */
   paperTabNumber?: number | null;
+  /** fiado: quanto já foi recebido deste pedido */
+  tabPaidCents?: number;
+  storeId?: string;
   paperTabPhoto?: string | null;
   /** ponto de entrega no mapa e de onde veio (gps = enviado pelo cliente no catálogo) */
   locationSource?: 'geocoded' | 'approximate' | 'manual' | 'gps' | null;
@@ -252,8 +307,8 @@ export function scheduleLabel(iso: string, now = Date.now()) {
 }
 
 /** Desconto do pedido: cupom, cartão fidelidade ou manual */
-export const discountLabel = (o: Pick<BoardOrder, 'couponCode' | 'loyaltyReward'>) =>
-  o.loyaltyReward ? 'Desconto (cartão fidelidade)' : o.couponCode ? `Desconto (cupom ${o.couponCode})` : 'Desconto';
+export const discountLabel = (o: Pick<BoardOrder, 'couponCode' | 'loyaltyReward' | 'pointsUsed' | 'pointsReward'>) =>
+  o.pointsUsed ? `Troca de pontos (${o.pointsReward})` : o.loyaltyReward ? 'Desconto (cartão fidelidade)' : o.couponCode ? `Desconto (cupom ${o.couponCode})` : 'Desconto';
 
 export const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 

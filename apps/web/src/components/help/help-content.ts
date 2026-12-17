@@ -1,4 +1,4 @@
-import { BarChart3, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, Palette, Plug, Route, ShoppingBag, Store, TicketPercent, Tv, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BarChart3, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, MessageCircle, Palette, Plug, Route, ShoppingBag, Store, TicketPercent, Tv, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 /**
  * Conteúdo da central de ajuda do painel. Texto simples para a busca funcionar;
@@ -46,7 +46,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**iPhone**: abra o painel no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O botão Instalar app do menu mostra esse passo a passo.',
           'Não precisa baixar nada da loja de aplicativos, e as atualizações chegam sozinhas.',
         ],
-        tip: 'No aparelho do balcão, instale o app e ligue **Manter tela ligada** no quadro de pedidos.',
+        tip: 'No aparelho do balcão, instale o app e ligue **Manter tela ligada** em **Pedidos → Ajustes**.',
       },
       {
         title: 'Trocar ou recuperar a senha',
@@ -106,6 +106,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo.',
           '**Ao receber o pedido**: marque **Pedido do cardápio (app) vai direto para preparo** para o pedido entrar em Em preparo sem o atendente aceitar (o agendado sempre espera). Para o que o atendente lança no painel, **Pedido lançado pelo atendente vai direto para preparo** define o padrão do Novo pedido.',
           '**Som de pedido novo**: escolha o som que toca nesta loja (do suave Plim-plim à Campainha de hotel, ao Alarme e à Buzina, mais fortes) e toque em **Ouvir** para testar. Marque **Repetir o som até o pedido ser aceito** para o som tocar de novo a cada poucos segundos enquanto houver pedido em Novos.',
+          '**Finalizar pedidos automaticamente após 24 horas** (em **Lojas → Dados**): o pedido esquecido em aberto é concluído sozinho. Nada é apagado. O que não foi pago continua **a receber**: abra o pedido no **Histórico** para marcar como pago ou colocar no fiado. Agendado conta a partir da data marcada; pedido reaberto ganha mais 24 horas.',
           '**Número do pedido recomeça todo dia**: o primeiro pedido do dia é o #1, depois #2, #3… O dia vira às 5h da manhã, então o pedido de madrugada ainda conta no dia anterior. Desmarcado, a numeração segue sem parar.',
           '**Garçons e taxa de serviço**: para quem atende mesa com garçom. Veja a seção Garçons. Desmarcado, nada muda.',
         ],
@@ -131,7 +132,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Bairros, taxas de entrega e pausar a loja',
         items: [
           'Cada bairro tem taxa de entrega, pedido mínimo e tempo extra próprios. O cliente só consegue pedir entrega nos bairros ativos.',
-          '**Pausar pedidos** fecha a loja na hora (ex.: cozinha cheia). Toque em **Retomar pedidos** para voltar.',
+          'Cozinha cheia? Na tela de **Pedidos**, toque em **Pausar** e escolha 15 minutos, 30 minutos, 1 hora ou até você retomar. Com tempo marcado, a loja volta sozinha; para voltar antes, toque em **Retomar**.',
+          'A pausa vale para o cardápio online e o totem. No iFood, na 99Food e na Quero, pause no aplicativo deles.',
         ],
       },
     ],
@@ -255,12 +257,16 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'O quadro de pedidos',
         items: [
           'Colunas **Pedido → Fazendo → Entrega → Concluído**. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
-          'Quer um quadro mais limpo? Em **Colunas**, escolha quais aparecem (ex.: só Pedido e Concluído). As outras ficam agrupadas acima do quadro com o total: toque para ver a lista, ou solte um card em cima para mover. A escolha vale para o aparelho.',
+          'Coluna vazia vira uma faixa fina, e **Concluído** e **Cancelado** começam recolhidos: sobra espaço para os pedidos em andamento. Toque na faixa para abrir. Dá para soltar um card em cima dela.',
+          'Toque em um pedido para abrir. No computador com tela larga ele abre **ao lado do quadro**, e você continua avançando os outros. Esc ou × fecha.',
+          'O **ícone colorido** de cada card mostra de onde veio o pedido: catálogo, WhatsApp, telefone, balcão, totem, iFood, 99Food, Quero e outros. Um selo pequeno no canto mostra o link de origem (ex.: Instagram) ou que foi o robô que atendeu.',
+          'Em **Ajustes** ficam o som, a tela ligada, a impressão automática e as colunas. Valem só para aquele aparelho.',
+          'Quer um quadro mais limpo? Em **Ajustes → Colunas do quadro**, escolha quais aparecem (ex.: só Pedido e Concluído). As outras ficam agrupadas acima do quadro com o total: toque para ver a lista, ou solte um card em cima para mover. A escolha vale para o aparelho.',
           'Cada card mostra o ícone de onde veio o pedido: catálogo, balcão, WhatsApp, Instagram, iFood, 99Food, Quero Delivery…',
           '**Buscar** (acima do quadro): digite o nome do cliente, a rua ou o bairro, o telefone, a plataforma (iFood, WhatsApp), a forma de pagamento (Pix, dinheiro), "mesa 12" ou o número do pedido (#123). Dá para juntar palavras, ex.: "flores pix". Esc limpa a busca.',
           'Pedido novo toca um som e aparece um aviso em qualquer tela do painel. Se o som não tocar, toque uma vez na tela (regra do navegador).',
-          'O som de cada loja é escolhido em **Lojas → Dados**. Com **Repetir o som** ligado, ele continua tocando enquanto houver pedido em Novos (inclusive agendado) e para quando todos forem aceitos. O botão de som do quadro desliga o som só naquele aparelho.',
-          '**Manter tela ligada** (no topo do quadro) impede o celular ou tablet de bloquear com o painel aberto. Com a tela bloqueada, o som de pedido novo não toca. Ideal para o aparelho do balcão, no carregador.',
+          'O som de cada loja é escolhido em **Lojas → Dados**. Com **Repetir o som** ligado, ele continua tocando enquanto houver pedido em Novos (inclusive agendado) e para quando todos forem aceitos. A chave de som em **Ajustes** desliga o som só naquele aparelho.',
+          '**Manter tela ligada** (em **Ajustes**) impede o celular ou tablet de bloquear com o painel aberto. Com a tela bloqueada, o som de pedido novo não toca. Ideal para o aparelho do balcão, no carregador.',
           'O card fica vermelho quando passa do horário prometido ao cliente.',
           'Cancelar pede o motivo, e o cliente vê esse motivo na página de acompanhamento.',
         ],
@@ -270,7 +276,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Toque em **+ Novo pedido**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
           '**Forma de pagamento**: se o cliente ainda não decidiu, deixe em **Na hora de pagar**. A forma é escolhida quando ele pagar.',
-          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Pedido no **fiado** conclui direto e fica a receber em Caixa → Fiado.',
+          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
           '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
           'Em Itens, toque em **+ Adicionar produtos**: abre uma janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. A busca procura em todo o cardápio. Toque nos produtos para adicionar e em **Concluir** para voltar.',
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
@@ -283,14 +289,52 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Histórico de pedidos',
+        items: [
+          'Em **Histórico de pedidos**, escolha Hoje, Ontem, 7 dias, 30 dias, Este mês ou **Período**. Dá para buscar por número, cliente ou telefone e filtrar por status, canal, tipo e pagamento.',
+          '**Exportar planilha** (gerente e dono) baixa os pedidos do filtro, com itens, taxas e descontos, para abrir no Excel.',
+          '**Corrigir dados**: no pedido concluído, muda cliente, forma de pagamento, taxas, desconto e observação. Ele continua concluído e o cliente não é avisado.',
+          '**Reabrir**: o pedido concluído ou cancelado volta para o quadro. Use para trocar itens; os itens novos usam os preços de hoje. Depois, conclua de novo.',
+          'Os dois pedem um motivo, que fica registrado com o nome de quem mudou. Os relatórios acompanham e, se o caixa do pedido já fechou, ele é recalculado.',
+        ],
+      },
+      {
         title: 'Imprimir a comanda',
         items: [
           'No detalhe do pedido, **Imprimir** sai no formato de impressora térmica (80 mm) ou comum.',
           'Pedido de entrega sai com um **QR para o entregador**: ele aponta a câmera e vê o endereço, a referência, o valor a cobrar, o troco e os **itens do pedido** (para conferir mesmo se a comanda não sair impressa), com botões para Google Maps, Waze, ligar e WhatsApp do cliente, e **Entreguei**.',
-          '**Impressão automática**: no quadro de pedidos do computador da cozinha, ligue **Impressão automática**. Cada pedido que entrar em **Em preparo** sai na impressora sozinho, sem ninguém clicar. Vale só para aquele aparelho e não repete o que já saiu. Depois de ligada, continua imprimindo em qualquer tela do painel e com a janela minimizada (só precisa do painel aberto).',
+          '**Impressão automática**: no computador da cozinha, abra **Pedidos → Ajustes** e ligue **Impressão automática**. Cada pedido que entrar em **Em preparo** sai na impressora sozinho, sem ninguém clicar. Vale só para aquele aparelho e não repete o que já saiu. Depois de ligada, continua imprimindo em qualquer tela do painel e com a janela minimizada (só precisa do painel aberto).',
           'Para sair direto, sem a janela de confirmação: abra o Chrome desse computador com a opção **--kiosk-printing** (no atalho do Chrome, em Propriedades → Destino, coloque --kiosk-printing no final) e deixe a impressora da cozinha como padrão.',
         ],
         tip: 'Junto com "Pedido do cardápio vai direto para preparo" (Lojas → Dados → Operação), o pedido do app já sai impresso na cozinha assim que o cliente finaliza.',
+      },
+    ],
+  },
+  {
+    id: 'whatsapp',
+    icon: MessageCircle,
+    title: 'WhatsApp e robô de atendimento',
+    where: 'Janela da Oxe, ao lado do WhatsApp Web',
+    intro: 'Uma janela com as conversas do WhatsApp Web e os pedidos da loja. O robô pode responder e montar o pedido sozinho.',
+    topics: [
+      {
+        title: 'Usar a janela',
+        steps: [
+          'Com a extensão da Oxe instalada no Chrome ou no Edge, abra o WhatsApp Web e toque no botão **Oxe** na borda direita. Na primeira vez, entre com o login da loja.',
+          'O WhatsApp Web precisa ficar aberto e conectado, em outra janela ou aba.',
+          'Escolha a conversa, responda e lance o pedido em **+ Novo pedido**. Com **Avisar o cliente do pedido** ligado, ele recebe o resumo e cada etapa na conversa.',
+        ],
+      },
+      {
+        title: 'O robô',
+        items: [
+          'Ligue e desligue na chave **Robô**, na coluna dos pedidos. Comece em **Só conversas de teste**; só depois passe para todos os clientes.',
+          'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros e taxas). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp.',
+          'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja.',
+          'Reclamação, chave Pix ou cliente que pede uma pessoa: ele chama a equipe e a janela toca até alguém assumir. Se ninguém assumir em 5 minutos, ele avisa o cliente e ajuda no que souber.',
+          'Alguém da equipe respondeu? A conversa fica com a equipe por 2 horas.',
+          'O computador, o WhatsApp Web e a janela da Oxe precisam ficar abertos para o robô funcionar.',
+        ],
       },
     ],
   },
@@ -322,11 +366,14 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'No tablet ou na tela do totem, abra o endereço do painel seguido de **/totem** (aparece em **Telas**). A tela mostra um código.',
           'Em **Telas**, digite o código, dê um nome (ex.: Totem da entrada) e escolha o tipo **Totem de autoatendimento**. O totem abre sozinho com a marca da loja.',
-          'O cliente toca na tela, escolhe **Comer aqui** ou **Para levar** (só aparece o que a loja aceita), monta o pedido no cardápio e informa o nome. O WhatsApp é opcional, para o cartão fidelidade.',
+          'O cliente toca na tela, escolhe **Comer aqui** ou **Para levar** (só aparece o que a loja aceita), monta o pedido no cardápio e informa o nome. O WhatsApp é opcional, para juntar pontos ou selos.',
           'No fim aparece a **senha** (o número do pedido), o valor a pagar no caixa e um **QR Code** para acompanhar no celular.',
         ],
         items: [
           'O pedido entra no quadro com a origem **Totem**, a receber, pelo mesmo fluxo do cardápio online (aceite, monitor da cozinha, impressão). Ao receber, use **Receber pagamento**.',
+          'As categorias aparecem com **Promoções** e **Mais pedidos** primeiro e as demais em **ordem alfabética**. Se não couberem na tela, aparece **Ver mais** no fim da lista. Para mostrar ou esconder as duas primeiras, use **Identidade visual**.',
+          'Com o **programa de pontos** ligado, o totem mostra os prêmios, quantos pontos custa cada produto e quanto o pedido rende. O saldo não aparece, porque a tela é pública. A troca é no caixa, com o atendente, ou no cardápio online.',
+          'Se a página recarregar no meio do pedido, ele continua de onde parou (até 1 minuto sem toque).',
           'Depois da senha, ou se o cliente deixar a tela parada por 1 minuto ("Ainda está aí?"), tudo é apagado e o totem volta para o início. Nada fica guardado no aparelho.',
           'Com a loja fechada ou pausada, o totem mostra "Estamos fechados no momento".',
           '**Instale como aplicativo**: na tela do código, toque em **Instalar como aplicativo (tela cheia)** (Chrome no Android). O totem ganha um ícone **Totem** na tela inicial e abre sempre em tela cheia, sem a barra de endereço. No iPad: Compartilhar → Adicionar à Tela de Início.',
@@ -454,12 +501,30 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'Cupons e fidelidade',
     where: 'Menu → Cupons e fidelidade',
     href: '/painel/cupons',
-    intro: 'Descontos que o cliente aplica ao finalizar o pedido e o cartão fidelidade, que faz o cliente voltar a pedir pelo seu link.',
+    intro: 'Descontos que o cliente aplica ao finalizar o pedido e os pontos ou selos, que fazem o cliente voltar a pedir pelo seu link.',
     topics: [
       {
-        title: 'Cartão fidelidade',
+        title: 'Programa de pontos',
         steps: [
-          'Toque em **Ligar** no Cartão fidelidade.',
+          'Abra **Pontos** e toque em **Ligar os pontos**. Escolha quantos pontos o cliente ganha a cada R$ 1 e, se quiser, um bônus no primeiro pedido e uma validade.',
+          'Toque em **+ Novo prêmio** e escolha: **desconto em R$**, **produto grátis** ou **entrega grátis**, e quantos pontos custa. A tela mostra quanto o cliente precisa gastar e quanto a loja devolve.',
+          'Pronto: no cardápio aparece a faixa **Junte pontos** com a lista de prêmios. O produto que é prêmio mostra quantos pontos custa.',
+          'O cliente digita o celular ao finalizar, vê o saldo e, no pagamento, marca o prêmio. O desconto entra na hora; se for um produto, ele vai para a sacola sozinho.',
+        ],
+        items: [
+          'Os pontos são do **telefone** do cliente e valem em todas as lojas da marca. Contam só os produtos, já com desconto; a entrega não conta.',
+          'Eles entram quando o pedido é **concluído e pago**. No fiado, quando o cliente paga. Pedidos do iFood, da 99Food e da Quero não contam.',
+          'Pedido cancelado ou reaberto: os pontos ganhos saem e os usados voltam.',
+          'Em **Novo pedido**, digite o WhatsApp do cliente: aparecem os pontos dele e os prêmios que já pode trocar.',
+          'Em **Clientes e fiado**, a ficha mostra o saldo, o extrato e os botões para dar ou tirar pontos, sempre com o motivo.',
+          'Os pontos não se somam a cupom. Pontos e cartão de selos não funcionam juntos: ligar um desliga o outro.',
+        ],
+        tip: 'O comum é devolver de 5% a 10%. Com 1 ponto por R$ 1, R$ 10 de desconto por 100 pontos devolve 10%.',
+      },
+      {
+        title: 'Cartão de selos',
+        steps: [
+          'Abra **Selos** e toque em **Ligar**.',
           'Defina quantos **pedidos para ganhar** (de 2 a 50), o **prêmio** em R$ de desconto e, se quiser, um **pedido mínimo** para o pedido contar.',
           'Pronto: vale para todas as lojas da marca, contando a partir do dia em que foi ligado.',
         ],
@@ -476,6 +541,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Tipos: **percentual** (com teto opcional), **valor fixo** ou **frete grátis**.',
           'Regras: pedido mínimo, início e fim, limite total de usos, usos por cliente (pelo telefone) e só no primeiro pedido.',
           '**Público** aparece no topo do catálogo; **privado** só funciona para quem tem o código.',
+          '**Frete grátis acima de um valor** (ex.: R$ 60): crie um cupom **frete grátis**, com pedido mínimo de R$ 60, **sem limite por cliente** (deixe vazio) e marque **Mostrar no catálogo**. O cliente toca no cupom ao finalizar.',
           'Cupom já usado não pode ser excluído: desative. O relatório mostra pedidos, clientes e faturamento de cada cupom.',
         ],
         tip: 'Frete grátis zera a taxa do cliente, mas o entregador continua recebendo normalmente.',
@@ -575,7 +641,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Totais e fechamento (gerente e dono)',
         items: [
-          '**Total do caixa** = fundo de troco + faturamento + reforços − sangrias. O quadro **Onde está o dinheiro** mostra cada parte: na gaveta (dinheiro), Pix, cartões (maquininha), pago no app (a plataforma repassa depois) e fiado (a receber).',
+          '**Total do caixa** = fundo de troco + faturamento + reforços − sangrias. A venda no **fiado** fica fora do total e entra no caixa do dia em que a pessoa paga. O quadro **Onde está o dinheiro** mostra cada parte: na gaveta (dinheiro), Pix, cartões (maquininha), pago no app (a plataforma repassa depois) e o fiado recebido.',
           'O resumo separa duas contas. **Faturamento**: tudo o que a loja vendeu (produtos + taxas de entrega + taxa de serviço − descontos), sem os cancelados, com quanto já foi recebido e quanto falta receber. **Dinheiro na gaveta**: só o dinheiro físico (fundo de troco + vendas em dinheiro + reforços − sangrias, com as sangrias por tipo). Pix, cartão e apps não passam pela gaveta.',
           'O resumo mostra o faturamento **por forma de pagamento** (dinheiro, Pix, crédito, débito, vale, pago no app) e **por plataforma** (balcão, catálogo, WhatsApp, iFood, 99Food, Quero…), além do que está a receber, cancelados e em andamento.',
           '**Dinheiro esperado na gaveta** = fundo de troco + vendas em dinheiro + reforços − sangrias.',
@@ -585,13 +651,25 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Clientes',
+        items: [
+          'Em **Clientes e fiado**, busque por nome ou telefone e ordene por pedido mais recente, quem mais compra ou maior fiado.',
+          'A ficha mostra os pedidos, o total comprado, os endereços usados, os pontos e o fiado em aberto.',
+          'Quem pede pelo cardápio ou informa o WhatsApp entra sozinho. Para funcionário, entregador ou cliente de caderno, use **Novo cadastro**.',
+        ],
+      },
+      {
         title: 'Fiado (vender para pagar depois)',
         steps: [
           'Em **Lojas → Dados**, marque **Vender fiado (pagar depois)**.',
-          'No **Novo pedido**, escolha a forma de pagamento **Fiado** e informe o nome de quem vai pagar (o WhatsApp é opcional). O pedido fica em aberto.',
-          'Em **Caixa → Fiado** (gerente e dono) aparece quanto cada pessoa deve, com os pedidos. Toque em **Receber**, escolha os pedidos e como pagou: dinheiro, Pix, cartão, **desconto no salário** ou outro.',
-          'Recebeu em dinheiro? O valor entra sozinho no caixa aberto como reforço **Fiado recebido**.',
-          'Em **Recebidos** ficam as baixas dos últimos 30 dias, com quem deu baixa e como foi pago.',
+          'Funcionário ou entregador? Cadastre em **Clientes e fiado → Novo cadastro** (o WhatsApp é opcional). Dá para pôr um **limite de fiado**: vazio é sem limite, zero não vende fiado para a pessoa.',
+          'O cliente só avisou na hora de pagar? Ao concluir o pedido, em **Receber pagamento**, escolha **Fiado (paga depois)** e a pessoa.',
+          'No **Novo pedido**, digite o nome e escolha a pessoa na lista. Em pagamento, escolha **Fiado**. O pedido entra na conta dela.',
+          'Para receber (gerente e dono), abra **Clientes e fiado → Fiado** e toque em **Receber**. Escolha como pagou: dinheiro, Pix, cartão, **desconto no salário** ou outro. Pagou só uma parte? Mude o valor: os pedidos mais antigos são quitados primeiro.',
+          'O valor entra no **caixa aberto no dia do pagamento**. O faturamento não muda: a venda já contou no dia em que foi feita. Desconto no salário quita a conta sem entrar dinheiro.',
+          '**Lançar na conta**, sem pedido: em **Clientes e fiado → Fiado** ou na ficha da pessoa. **Dívida ou cobrança** (caderno antigo, uniforme) só soma na conta. **Vale** em dinheiro sai da gaveta como sangria do caixa aberto; por Pix, não mexe no caixa.',
+          '**Entregador**: em **Entregadores → Acerto**, ao tocar em **Pagar**, o fiado dele aparece para descontar do valor das entregas.',
+          'Lançou errado? Em **Recebidos**, toque em **Estornar** enquanto o caixa daquele dia estiver aberto.',
         ],
       },
       {

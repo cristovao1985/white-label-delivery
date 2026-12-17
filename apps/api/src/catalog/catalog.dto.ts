@@ -81,6 +81,8 @@ export class PlaceOrderDto {
   @IsOptional() @IsISO8601() scheduledFor?: string;
   /** Usar o prêmio do cartão fidelidade (conferido aqui pelo telefone) */
   @IsOptional() @IsBoolean() useLoyaltyReward?: boolean;
+  /** Prêmio do programa de pontos escolhido pelo cliente (saldo e desconto conferidos aqui) */
+  @IsOptional() @IsUUID() pointsRewardId?: string;
   /** De qual link o cliente veio (?origem=instagram); inválido ou vazio = sem marcação */
   @IsOptional()
   @Transform(({ value }) => {

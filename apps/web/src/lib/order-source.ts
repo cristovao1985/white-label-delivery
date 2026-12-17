@@ -20,6 +20,7 @@ export function cleanSource(v: unknown): string | undefined {
 
 /** "instagram" → "Instagram"; marcação própria da loja ("radio-fm") → "Radio fm" */
 export function sourceLabel(source: string): string {
+  if (source === 'robo') return 'Robô'; // atendente virtual do WhatsApp
   const known = SOURCES.find((s) => s.id === source);
   if (known) return known.label;
   const t = source.replace(/[-_]+/g, ' ');

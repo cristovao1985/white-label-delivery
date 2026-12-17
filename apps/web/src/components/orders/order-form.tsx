@@ -2,7 +2,7 @@
 
 import { Plus, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
@@ -12,6 +12,11 @@ import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Ne
 import { notify } from '@/lib/notify';
 import { lineTotal, type CartLine } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, qtyLabel, weightLabel } from '@/lib/weight';
+import { ordersHome, useWhatsEmbed } from '@/lib/whats-embed';
+import { KIND_LABEL, type CustomerMatch } from '@/lib/customers';
+import { rewardValue, type PointsReward } from '@/lib/points';
+import { PointsOption } from './points-option';
+import { NewPersonRow, TabOff } from './tab-option';
 import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
 type Mode = 'delivery' | 'pickup' | 'counter' | 'table';
@@ -61,8 +66,25 @@ function linePrice(menu: Menu, productId: string, options: { optionId: string; q
   return (product.promoPriceCents ?? product.priceCents) + (product.soldByWeight ? 0 : extra);
 }
 
-export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDetail }) {
+export function OrderForm({
+  storeId,
+  order,
+  initial,
+  onClose,
+  onCreated,
+}: {
+  storeId: string;
+  order?: OrderDetail;
+  /** pedido novo já com o cliente e a origem (ex.: conversa do WhatsApp) */
+  initial?: { channel: OrderChannel; mode: Mode; name: string; phone: string };
+  /** depois de salvar ou cancelar; sem isto, volta para os pedidos */
+  onClose?: () => void;
+  /** pedido novo gravado */
+  onCreated?: (order: OrderDetail) => void;
+}) {
   const router = useRouter();
+  const embedded = useWhatsEmbed();
+  const leave = () => (onClose ? onClose() : router.push(ordersHome()));
   const editing = !!order;
   const [menu, setMenu] = useState<Menu | null>(null);
   const [hoods, setHoods] = useState<Neighborhood[]>([]);
@@ -73,14 +95,14 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState(''); // categoria aberta (começa pela primeira)
 
-  const [channel, setChannel] = useState<OrderChannel>(order?.channel ?? 'counter');
+  const [channel, setChannel] = useState<OrderChannel>(order?.channel ?? initial?.channel ?? 'counter');
   const [externalId, setExternalId] = useState(order?.externalDisplayId ?? '');
   const [mode, setMode] = useState<Mode>(
-    !order ? 'table' : order.type === 'dine_in' ? (order.tableLabel || order.waiterId || order.serviceFeeCents ? 'table' : 'counter') : order.type,
+    !order ? (initial?.mode ?? 'table') : order.type === 'dine_in' ? (order.tableLabel || order.waiterId || order.serviceFeeCents ? 'table' : 'counter') : order.type,
   );
   const [table, setTable] = useState(order?.tableLabel ?? '');
-  const [name, setName] = useState(order && !/^(Mesa |Consumo no balcão|Retirada no balcão)/.test(order.customerName) ? order.customerName : '');
-  const [phone, setPhone] = useState(formatPhone(order?.customerPhone ?? ''));
+  const [name, setName] = useState(order && !/^(Mesa |Consumo no balcão|Retirada no balcão)/.test(order.customerName) ? order.customerName : (initial?.name ?? ''));
+  const [phone, setPhone] = useState(formatPhone(order?.customerPhone ?? initial?.phone ?? ''));
   const [addr, setAddr] = useState({
     zipCode: order?.deliveryAddress?.zipCode ?? '',
     street: order?.deliveryAddress?.street ?? '',
@@ -101,10 +123,10 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const [notes, setNotes] = useState(order?.notes ?? '');
   const [startPreparing, setStartPreparing] = useState(true);
   /** garçons e taxa de serviço da loja */
-  const [storeCfg, setStoreCfg] = useState<{ useWaiters: boolean; serviceFeePercent: number | null; acceptsTab: boolean }>({
+  const [storeCfg, setStoreCfg] = useState<{ useWaiters: boolean; serviceFeePercent: number | null; acceptsTab: boolean | null }>({
     useWaiters: false,
     serviceFeePercent: null,
-    acceptsTab: false,
+    acceptsTab: null, // carregando
   });
   const [waiters, setWaiters] = useState<{ id: string; name: string }[]>([]);
   const [waiterId, setWaiterId] = useState(order?.waiterId ?? '');
@@ -209,9 +231,15 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   }, [phoneDigits, storeId]);
 
   // cliente pelo nome: enquanto digita o nome (sem WhatsApp ainda), sugere quem já pediu na loja
+  const nameInput = useRef<HTMLDivElement>(null);
   const [nameQuery, setNameQuery] = useState('');
   const [matches, setMatches] = useState<CustomerMatch[]>([]);
   const [matchesOpen, setMatchesOpen] = useState(false);
+  /** cadastro escolhido na lista (vale até mudar o nome ou o telefone) */
+  const [picked, setPicked] = useState<{ id?: string; courierId?: string; isNew?: boolean } | null>(null);
+  // fiado: a conta tem dono certo (da lista, pelo telefone, cadastro novo confirmado ou o mesmo que já estava no pedido)
+  const tabOwner = !!name.trim() && (!!picked || phoneDigits.length >= 10 || (order?.paymentMethod === 'tab' && name.trim() === order.customerName));
+  const offerNew = payment === 'tab' && !tabOwner && name.trim().length >= 2;
   const nameTerm = phoneDigits.length >= 10 ? '' : nameQuery.trim();
   useEffect(() => {
     if (nameTerm.replace(/\s/g, '').length < 2) {
@@ -235,12 +263,15 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
 
   function pickCustomer(c: CustomerMatch) {
     setName(c.name);
-    setPhone(formatPhone(c.phone));
+    setPhone(formatPhone(c.phone ?? ''));
+    setPicked(c.id ? { id: c.id } : c.courierId ? { courierId: c.courierId } : null);
     setNameQuery('');
     setMatches([]);
     setMatchesOpen(false);
   }
 
+  /** prêmio do programa de pontos escolhido para este pedido */
+  const [rewardId, setRewardId] = useState('');
   function applyAddress(a: LookupAddress) {
     setAddr((cur) => addressFields(a, hoods, cur));
     setFeeOverride(null);
@@ -250,7 +281,18 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
   const hood = hoods.find((h) => h.id === addr.neighborhoodId);
   const fee = mode !== 'delivery' ? 0 : feeOverride !== null && feeOverride !== '' ? parseBRL(feeOverride) : (hood?.feeCents ?? 0);
   const subtotal = lines.reduce((n, l) => n + lineTotal(l), 0);
-  const discountCents = discount ? parseBRL(discount) : 0;
+  // pontos do cliente: o prêmio entra no lugar do desconto digitado
+  const usedPoints = !!order?.pointsUsed && order.discountCents > 0;
+  const points = lookup.status === 'done' && !isMarketplace && !usedPoints && !order?.couponCode ? lookup.customer.points : null;
+  const productOf = (r: PointsReward) => menu?.categories.flatMap((c) => c.products).find((p) => p.id === r.productId);
+  const valueOf = (r: PointsReward) => {
+    const p = r.productId ? productOf(r) : undefined;
+    const here = !!p && lines.some((l) => l.productId === p.id);
+    const v = rewardValue(r, { subtotalCents: subtotal, feeCents: fee, delivery: mode === 'delivery', productPriceCents: p && here ? (p.promoPriceCents ?? p.priceCents) : null });
+    return { ...v, addable: !!p && !here && !p.optionGroupIds.length };
+  };
+  const reward = points?.rewards.find((r) => r.id === rewardId && r.points <= points.balance && !valueOf(r).problem);
+  const discountCents = reward ? valueOf(reward).cents : discount ? parseBRL(discount) : 0;
   const feePercent = mode === 'table' && serviceFee ? (storeCfg.serviceFeePercent ?? 0) : 0;
   const serviceFeeCents = feePercent > 0 ? Math.round(((subtotal - Math.min(discountCents, subtotal)) * feePercent) / 100) : 0;
   const extraFeeCents = extraFee ? parseBRL(extraFee) : 0;
@@ -294,9 +336,14 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
     };
     if (!lines.length) return fail('Adicione pelo menos um produto');
     if (lines.some((l) => l.missing)) return fail('Remova os itens que não estão mais no cardápio');
+    if (payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab') return fail('Esta loja não habilitou o fiado. Veja como habilitar em Origem e pagamento.');
+    if (payment === 'tab' && !tabOwner) {
+      nameInput.current?.querySelector('input')?.focus();
+      setMatchesOpen(true);
+      return fail(name.trim() ? `No fiado, escolha o cliente: toque em ${name.trim()} na lista ou em Cadastrar` : 'No fiado, escolha o cliente que vai pagar');
+    }
     if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente');
     if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro');
-    if (payment === 'tab' && !name.trim()) return fail('No fiado, informe o nome de quem vai pagar');
     if (total < 0) return fail('O desconto é maior que o valor do pedido');
 
     const body = {
@@ -304,7 +351,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
       ...(isMarketplace && externalId.trim() ? { externalDisplayId: externalId.trim() } : {}),
       type: mode === 'delivery' ? 'delivery' : mode === 'pickup' ? 'pickup' : 'dine_in',
       ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: table.trim() } : {}), serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
-      customer: { ...(name.trim() ? { name: name.trim() } : {}), ...(phone.replace(/\D/g, '') ? { phone } : {}) },
+      customer: { ...(name.trim() ? { name: name.trim() } : {}), ...(phone.replace(/\D/g, '') ? { phone } : {}), ...(picked?.id ? { id: picked.id } : picked?.courierId ? { courierId: picked.courierId } : {}) },
       ...(mode === 'delivery'
         ? {
             address: {
@@ -318,7 +365,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
             ...(feeOverride !== null && feeOverride !== '' ? { deliveryFeeCents: parseBRL(feeOverride) } : {}),
           }
         : {}),
-      ...(discountCents ? { discountCents } : {}),
+      ...(reward ? { pointsRewardId: reward.id } : discountCents ? { discountCents } : {}),
       ...(extraFeeCents ? { extraFeeCents } : {}),
       paymentMethod: payment || null,
       ...(payment === 'cash' && changeFor ? { changeForCents: parseBRL(changeFor) } : {}),
@@ -337,8 +384,12 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
     setSaving(true);
     try {
       if (editing) await api(`/orders/${order.id}`, { method: 'PUT', json: body, notify: 'Pedido atualizado' });
-      else await api(`/stores/${storeId}/orders`, { method: 'POST', json: body, notify: 'Pedido criado' });
-      router.push('/painel/pedidos');
+      else {
+        // fora do onCreated?.(…): sem onCreated, o JavaScript nem avaliaria o envio
+        const created = await api<OrderDetail>(`/stores/${storeId}/orders`, { method: 'POST', json: body, notify: 'Pedido criado' });
+        onCreated?.(created);
+      }
+      leave();
     } catch (e) {
       setError((e as Error).message);
       setSaving(false);
@@ -390,7 +441,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
           <div className="text-xs text-zinc-500">Total</div>
           <div className="text-xl font-semibold tabular-nums">{formatBRL(Math.max(total, 0))}</div>
         </div>
-        <Button variant="ghost" className="whitespace-nowrap px-3" onClick={() => router.push('/painel/pedidos')}>
+        <Button variant="ghost" className="whitespace-nowrap px-3" onClick={leave}>
           Cancelar
         </Button>
         <Button disabled={saving} onClick={save} className="whitespace-nowrap px-5">
@@ -508,55 +559,94 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
               <Field label="WhatsApp do cliente" hint="Com o número, buscamos o cadastro e os pedidos anteriores.">
                 <div className="relative">
                   <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                  <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 90000-0000" className="w-full pl-9!" />
+                  <Input type="tel" value={phone} onChange={(e) => {
+                      setPhone(e.target.value);
+                      setPicked(null);
+                    }} placeholder="(11) 90000-0000" className="w-full pl-9!" />
                 </div>
               </Field>
-              <Field label={mode === 'delivery' ? 'Nome do cliente' : 'Nome do cliente (opcional)'} hint="Ou digite o nome para achar quem já pediu.">
-                <div className="relative">
+              <Field label={payment === 'tab' ? 'Quem vai pagar o fiado' : mode === 'delivery' ? 'Nome do cliente' : 'Nome do cliente (opcional)'}
+                hint={payment === 'tab' ? tabOwner ? '✓ Cliente escolhido.' : 'Obrigatório: digite e escolha a pessoa na lista.' : 'Ou digite o nome para achar quem já pediu.'}
+             >
+                <div className="relative" ref={nameInput}>
                   <Input
                     value={name}
                     onChange={(e) => {
                       setName(e.target.value);
                       setNameQuery(e.target.value);
+                      setPicked(null);
                       setMatchesOpen(true);
                     }}
                     onFocus={() => setMatchesOpen(true)}
-                    onBlur={() => setTimeout(() => setMatchesOpen(false), 150)}
+                    onBlur={(e) => {
+                      const input = e.currentTarget;
+                      // o aviso de "escolha o cliente" devolve o foco: aí a lista continua aberta
+                      setTimeout(() => document.activeElement !== input && setMatchesOpen(false), 150);
+                    }}
                     onKeyDown={(e) => e.key === 'Escape' && setMatchesOpen(false)}
                     autoComplete="off"
                     role="combobox"
-                    aria-expanded={matchesOpen && matches.length > 0}
+                    aria-expanded={matchesOpen && (matches.length > 0 || offerNew)}
                     aria-controls="clientes-pelo-nome"
                     className="w-full"
                   />
-                  {matchesOpen && matches.length > 0 && (
+                  {matchesOpen && (matches.length > 0 || offerNew) && (
                     <ul
                       id="clientes-pelo-nome"
                       role="listbox"
                       className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-zinc-200"
                     >
                       {matches.map((c) => (
-                        <li key={c.phone} role="option" aria-selected={false}>
+                        <li key={c.id ?? c.courierId} role="option" aria-selected={false}>
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => pickCustomer(c)}
                             className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-zinc-100"
                           >
-                            <span className="text-sm font-medium text-zinc-900">{c.name}</span>
+                            <span className="text-sm font-medium text-zinc-900">
+                              {c.name}
+                              {c.kind !== 'customer' && <span className="font-normal text-zinc-500"> · {KIND_LABEL[c.kind]}</span>}
+                            </span>
                             <span className="text-xs text-zinc-500">
-                              {formatPhone(c.phone)} · {c.ordersCount} {c.ordersCount === 1 ? 'pedido' : 'pedidos'}
+                              {c.phone ? `${formatPhone(c.phone)} · ` : ''}
+                              {c.ordersCount} {c.ordersCount === 1 ? 'pedido' : 'pedidos'}
                               {c.lastOrderAt ? ` · último ${since(c.lastOrderAt)}` : ''}
+                              {c.openCents ? ` · deve ${formatBRL(c.openCents)}` : ''}
                             </span>
                           </button>
                         </li>
                       ))}
+                      {offerNew && (
+                        <li role="option" aria-selected={false}>
+                          <NewPersonRow
+                            name={name.trim()}
+                            onPick={() => {
+                              setPicked({ isNew: true });
+                              setMatchesOpen(false);
+                            }}
+                          />
+                        </li>
+                      )}
                     </ul>
                   )}
                 </div>
               </Field>
             </div>
             <CustomerInfo state={lookup} onUseAddress={applyAddress} showAddresses={mode === 'delivery'} current={addr} />
+            {points && points.rewards.length > 0 && (
+              <PointsOption
+                balance={points.balance}
+                rewards={points.rewards}
+                selected={reward?.id ?? ''}
+                value={valueOf}
+                onPick={(r) => {
+                  setRewardId(r?.id ?? '');
+                  const p = r && valueOf(r).addable ? productOf(r) : undefined;
+                  if (p) addProduct(p);
+                }}
+              />
+            )}
             {mode === 'delivery' && (
               <div className="grid grid-cols-6 gap-3">
                 <Field label="Rua" className="col-span-4">
@@ -644,9 +734,10 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                   }}
                 >
                   <option value="">Na hora de pagar</option>
-                  {PAYMENTS.filter((p) => p !== 'tab' || storeCfg.acceptsTab || payment === 'tab').map((p) => (
+                  {PAYMENTS.map((p) => (
                     <option key={p} value={p}>
                       {PAYMENT_LABEL[p]}
+                      {p === 'tab' && storeCfg.acceptsTab === false ? ' (desligado)' : ''}
                     </option>
                   ))}
                 </Select>
@@ -656,16 +747,18 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
                   <Input inputMode="decimal" value={changeFor} onChange={(e) => setChangeFor(e.target.value)} placeholder="opcional" />
                 </Field>
               )}
-              <Field label="Desconto (R$)">
-                <Input inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0,00" />
+              <Field label="Desconto (R$)" hint={reward ? 'Do prêmio trocado por pontos.' : usedPoints ? `Trocado por ${order.pointsUsed} pontos. Apagar devolve os pontos ao cliente.` : undefined}>
+                <Input inputMode="decimal" disabled={!!reward} value={reward ? centsToInput(discountCents) : discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0,00" />
               </Field>
               <Field label="Taxa extra (R$)" hint="Opcional. Soma no total (ex.: taxa de outra plataforma).">
                 <Input inputMode="decimal" value={extraFee} onChange={(e) => setExtraFee(e.target.value)} placeholder="0,00" />
               </Field>
             </div>
             <div className="flex flex-wrap gap-5">
-              {payment === 'tab' ? (
-                <span className="text-sm text-amber-800">Fiado: fica em aberto até a baixa em Caixa → Fiado.</span>
+              {payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab' ? (
+                <TabOff storeId={storeId} onTurnedOn={() => setStoreCfg((c) => ({ ...c, acceptsTab: true }))} />
+              ) : payment === 'tab' ? (
+                <span className="text-sm text-amber-800">Fiado: entra na conta de {name.trim() || 'quem vai pagar'} até receber em Clientes e fiado.</span>
               ) : !payment ? (
                 <span className="text-sm text-zinc-600">A forma de pagamento é escolhida quando o cliente pagar (obrigatória para concluir).</span>
               ) : (
@@ -690,7 +783,7 @@ export function OrderForm({ storeId, order }: { storeId: string; order?: OrderDe
         </div>
 
         {/* rodapé fixo na largura da página (ao lado do menu lateral); a página tem folga embaixo para nada ficar escondido */}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_rgba(0,0,0,0.08)] backdrop-blur md:left-60 md:px-8">
+        <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_rgba(0,0,0,0.08)] backdrop-blur ${embedded ? '' : 'md:left-60'} md:px-8`}>
           {summary}
         </div>
 
@@ -949,12 +1042,8 @@ interface CustomerLookup {
   totalSpentCents: number;
   lastOrderAt: string | null;
   addresses: LookupAddress[];
-}
-interface CustomerMatch {
-  phone: string;
-  name: string;
-  ordersCount: number;
-  lastOrderAt: string | null;
+  /** null = a marca não usa pontos */
+  points: { balance: number; rewards: PointsReward[] } | null;
 }
 type LookupState ={ status: 'idle' } | { status: 'loading' } | { status: 'done'; customer: CustomerLookup };
 type AddrForm = { zipCode: string; street: string; number: string; complement: string; reference: string; neighborhoodId: string; neighborhoodName: string };

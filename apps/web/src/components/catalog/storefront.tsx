@@ -18,6 +18,8 @@ import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { AppBackLink } from './app-back-link';
 import { ProductSheet } from './product-sheet';
 import { LoyaltyBanner } from './loyalty';
+import { PointsBanner } from './points';
+import { pts, rewardPointsByProduct } from '@/lib/points';
 import { ActiveOrderBanner, MyOrdersButton, MyOrdersSheet } from './my-orders';
 import { repriceLines } from '@/lib/my-orders';
 
@@ -44,6 +46,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const [view, setView] = useState<{ kind: 'home' } | { kind: 'category'; id: string } | { kind: 'promos' }>({ kind: 'home' });
   const promos = useMemo(() => promoItems(categories), [categories]);
   const top = useMemo(() => topSellers(menu.popular), [menu.popular]);
+  /** produto que é prêmio → quantos pontos custa (o mais barato) */
+  const rewardPoints = useMemo(() => rewardPointsByProduct(menu.points), [menu.points]);
   const popular = useMemo(() => popularItems(categories, menu.popular), [categories, menu.popular]);
 
   // abrir categoria ou promoções entra no histórico: o voltar do celular volta para o início, sem sair do cardápio
@@ -219,6 +223,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                         </span>
                       )}
                     </span>
+                    {p.isAvailable && rewardPoints.has(p.id) && <span className="mt-0.5 text-xs font-medium text-zinc-600">ou troque por {pts(rewardPoints.get(p.id)!)}</span>}
                   </div>
                   {p.imageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -251,7 +256,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
       <ul className="grid grid-cols-2 gap-3 pb-6 sm:grid-cols-3">
         {promos.map((i) => (
           <li key={`${i.c.id}-${i.p.id}`}>
-            <ItemCard item={i} onOpen={openItem} className="h-full w-full" top={top.has(i.p.id)} />
+            <ItemCard item={i} onOpen={openItem} className="h-full w-full" top={top.has(i.p.id)} rewardPoints={rewardPoints.get(i.p.id)} />
           </li>
         ))}
       </ul>
@@ -262,8 +267,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
     </>
   ) : (
     <>
-      {branding.showPromos !== false && <ItemsRow title="Promoções" items={promos.slice(0, 12)} onOpen={openItem} top={top} onSeeAll={promos.length > 2 ? () => go({ kind: 'promos' }) : undefined} />}
-      {branding.showPopular !== false && <ItemsRow title="Mais pedidos" items={popular} onOpen={openItem} top={top} />}
+      {branding.showPromos !== false && <ItemsRow rewardPoints={rewardPoints} title="Promoções" items={promos.slice(0, 12)} onOpen={openItem} top={top} onSeeAll={promos.length > 2 ? () => go({ kind: 'promos' }) : undefined} />}
+      {branding.showPopular !== false && <ItemsRow rewardPoints={rewardPoints} title="Mais pedidos" items={popular} onOpen={openItem} top={top} />}
       {grid ? <CategoryGrid categories={categories} onOpen={(c) => go({ kind: 'category', id: c.id })} /> : visible.map(renderCategory)}
     </>
   );
@@ -357,6 +362,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             </div>
           )}
           {menu.loyalty && <LoyaltyBanner rules={menu.loyalty} />}
+          {menu.points && <PointsBanner rules={menu.points} />}
         </div>
       </header>
 
@@ -549,6 +555,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
       {selected && (
         <ProductSheet
           product={selected}
+          rewardPoints={rewardPoints.get(selected.id)}
           groups={selected.optionGroupIds.map((id) => groupsById.get(id)).filter((g): g is NonNullable<typeof g> => !!g)}
           canOrder={canOrder}
           onClose={() => {

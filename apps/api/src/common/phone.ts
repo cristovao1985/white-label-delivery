@@ -21,3 +21,11 @@ export function phoneVariants(phone: string): string[] {
 
 /** É um e-mail (tem @) ou um telefone? */
 export const looksLikeEmail = (login: string) => login.includes('@');
+
+/** Mesmo cliente com ou sem 55 e com ou sem o 9. A extensão usa a mesma regra (attendance.js). */
+export function phoneKey(raw?: string | null) {
+  const d = (raw ?? '').replace(/\D/g, '');
+  if (d.length < 10) return null;
+  const local = d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
+  return local.length === 11 && local[2] === '9' ? local.slice(0, 2) + local.slice(3) : local;
+}

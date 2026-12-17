@@ -15,5 +15,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#111111' };
 
 export default function TotemLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      {/* arrastar para baixo não recarrega a página, e arrastar para o lado não volta */}
+      <style>{'html,body{overscroll-behavior:none}'}</style>
+      {children}
+    </>
+  );
 }

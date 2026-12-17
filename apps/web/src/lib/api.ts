@@ -83,9 +83,10 @@ const FAILED: Record<string, string> = { POST: 'Não foi possível salvar', PUT:
  * Chamada à API. Nas ações que gravam (criar, editar, excluir), o painel mostra um aviso no canto
  * superior direito: sucesso com o texto de `notify` (ou um padrão) e, em caso de erro, o motivo.
  * `notify: false` não mostra o aviso de sucesso (ações automáticas ou que já se mostram na tela).
+ * `ownError` não mostra o aviso de erro: quem chamou mostra o motivo em outro lugar.
  */
-export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; notify?: string | false } = {}): Promise<T> {
-  const { json, headers, notify: notice, ...rest } = init;
+export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; notify?: string | false; ownError?: boolean } = {}): Promise<T> {
+  const { json, headers, notify: notice, ownError, ...rest } = init;
   const method = (rest.method ?? 'GET').toUpperCase();
   const writes = method in DONE && !path.startsWith('/auth/');
   const res = await fetch(`${API_URL}${path}`, {
@@ -107,7 +108,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const msg = Array.isArray(body.message) ? body.message.join('\n') : body.message;
-    if (writes && res.status !== 401) notify.error(FAILED[method], msg ?? 'Erro inesperado');
+    if (writes && !ownError && res.status !== 401) notify.error(FAILED[method], msg ?? 'Erro inesperado');
     throw new ApiError(res.status, msg ?? 'Erro inesperado');
   }
   if (writes && notice !== false) notify.success(notice ?? DONE[method]);
@@ -151,11 +152,15 @@ export interface StoreSummary {
   city: string;
   state: string;
   isPaused: boolean;
+  /** pausa com hora para acabar (vazio = até alguém retomar) */
+  pausedUntil?: string | null;
   isActive: boolean;
   /** recursos liberados pela plataforma nesta loja */
   modules?: StoreModules;
   /** loja usa garçons (menu Garçons, campo nos pedidos de mesa) */
   useWaiters?: boolean;
+  /** finaliza sozinho o pedido em aberto há mais de 24 horas */
+  autoFinishOrders?: boolean;
   /** vende fiado (pagar depois) */
   acceptsTab?: boolean;
   /** som de pedido novo e se repete até o pedido ser aceito */

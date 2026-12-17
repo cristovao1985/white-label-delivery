@@ -74,6 +74,7 @@ const EMPTY: StorePayload = {
   autoPrepareManual: true,
   useWaiters: false,
   acceptsTab: false,
+  autoFinishOrders: false,
   alertSound: 'chime',
   alertRepeat: false,
   serviceFeePercent: null,
@@ -406,7 +407,13 @@ export function StoreForm({
             <div className="flex flex-col gap-1 sm:col-span-5">
               <Checkbox label="Vender fiado (pagar depois)" checked={form.acceptsTab ?? false} onChange={(e) => set('acceptsTab', e.target.checked)} />
               <span className="pl-6 text-xs text-zinc-500">
-                Aparece a forma de pagamento Fiado no Novo pedido (ex.: funcionário que desconta no salário). O que ficou em aberto e a baixa ficam em Caixa → Fiado.
+                Aparece a forma de pagamento Fiado no Novo pedido (ex.: funcionário que desconta no salário). O que ficou em aberto e a baixa ficam em Clientes e fiado.
+              </span>
+            </div>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <Checkbox label="Finalizar pedidos automaticamente após 24 horas" checked={form.autoFinishOrders ?? false} onChange={(e) => set('autoFinishOrders', e.target.checked)} />
+              <span className="pl-6 text-xs text-zinc-500">
+                Pedido em aberto há mais de 24 horas é concluído sozinho e sai da tela. Nada é apagado: ele fica no Histórico. Se não foi pago, continua como “a receber”.
               </span>
             </div>
             <div className="flex flex-col gap-1 sm:col-span-5">

@@ -10,7 +10,7 @@ import { PLATFORM_NAME } from '@/lib/platform';
 export const metadata: Metadata = {
   title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
   description:
-    'Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, cartão fidelidade, pedido agendado, monitor da cozinha, cupons, artes e links por rede, entregador no mapa e relatórios.',
+    'Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, programa de pontos, fiado, pedido agendado, monitor da cozinha, totem, cupons, artes e links por rede, entregador no mapa e relatórios.',
   icons: { icon: '/oxe-icon.svg' },
 };
 
@@ -50,8 +50,16 @@ const FAQ = [
     q: 'Dá para trocar a comanda de papel por uma tela na cozinha?',
     a: 'Sim. O monitor da cozinha mostra os pedidos em preparo numa TV ou tablet, com o tempo de cada um e as observações em destaque. A TV se conecta com um código, sem login, e você escolhe se ela é da cozinha ou do bar: cada uma vê só os itens dela. Tocou em Pronto, o quadro de pedidos atualiza sozinho.',
   },
+  {
+    q: 'Posso ter um totem de autoatendimento?',
+    a: 'Sim. Um tablet ou uma tela com toque abre o seu cardápio em tela cheia. O cliente escolhe comer ali ou levar, monta o pedido, recebe a senha e paga no caixa.',
+  },
+  {
+    q: 'Vendo fiado para funcionários e clientes conhecidos. Dá para controlar?',
+    a: 'Sim. O pedido entra na conta da pessoa, com limite se você quiser. Ela paga tudo ou uma parte, e o valor entra no caixa do dia do pagamento. O fiado do entregador pode ser descontado no acerto dele.',
+  },
   { q: 'Dá para aceitar encomendas para outro dia?', a: 'Sim. Ligando o pedido agendado na loja, o cliente escolhe o dia e o horário (até 7 dias), mesmo com a loja fechada. O pedido chega na hora com o horário marcado.' },
-  { q: 'Como faço o cliente voltar a pedir?', a: 'Com o cartão fidelidade (a cada tantos pedidos, um desconto), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },
+  { q: 'Como faço o cliente voltar a pedir?', a: 'Com o programa de pontos (ou o cartão de selos, se preferir), os cupons e o "Peça também" na sacola. O cliente ainda recebe aviso no celular a cada etapa do pedido.' },
   { q: 'Tenho mais de uma loja. Atende?', a: 'Sim. Cada loja tem endereço, horários, bairros de entrega e cardápio próprios, tudo numa conta só. Cada pessoa da equipe vê só as lojas em que trabalha.' },
   { q: 'Funciona no celular?', a: 'O painel e o catálogo funcionam no celular, no tablet e no computador, sem instalar nada.' },
   { q: 'Quanto custa?', a: 'Depende do número de lojas e dos módulos. Preencha o formulário e enviamos uma proposta para o seu caso.' },
@@ -69,7 +77,7 @@ export default function ForBusinessPage() {
               Seu delivery com a <span className="rounded-lg bg-brand px-2 text-brand-contrast">sua marca</span>.
             </h1>
             <p className="max-w-xl text-lg text-zinc-600">
-              Cardápio online, pedidos do site, do iFood, da 99Food e da Quero num só quadro, cartão fidelidade, cupons, artes para o Instagram, rotas de entrega e
+              Cardápio online, pedidos do site, do iFood, da 99Food e da Quero num só quadro, programa de pontos, cupons, artes para o Instagram, rotas de entrega e
               relatórios. No seu endereço, com seu logo e suas cores.
             </p>
             <div className="flex flex-wrap gap-3">
@@ -184,7 +192,7 @@ export default function ForBusinessPage() {
             <span className="w-fit rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold uppercase text-white">Novidade</span>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Quem pede uma vez, volta a pedir</h2>
             <p className="text-lg text-zinc-600">
-              Cartão fidelidade, sugestões na sacola, encomenda com hora marcada e aviso no celular. Seu cliente tem motivos para pedir de novo pelo seu link, não
+              Pontos que viram prêmio, sugestões na sacola, encomenda com hora marcada e aviso no celular. Seu cliente tem motivos para pedir de novo pelo seu link, não
               pelo aplicativo.
             </p>
             <ul className="flex flex-col gap-4">

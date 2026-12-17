@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { assertOwnStores, defaultOwnStores } from '../common/store-scope';
+import { openTabItems, spread, undoTabPayments } from '../tabs/tab-account';
+import { savePayment } from '../tabs/tabs.module';
 import { DatabaseService, Trx } from '../db/database.service';
 import { CreateCourierDto, CreatePaymentDto, DispatchDto, OrganizeRouteDto, ReportQueryDto, UpdateCourierDto } from './deliveries.dto';
 import { closeRoutes, recalcRouteFees, refreshPendingCourierFees, removeFromRoute, startRouteTx } from './delivery-sync';
@@ -558,6 +560,8 @@ export class DeliveriesService {
       const rows = await dq.execute();
       const courierIds = [...new Set(rows.map((r) => r.courierId).filter((x): x is string => !!x))];
       const paidDaysBy = await this.paidDays(trx, courierIds);
+      // fiado em aberto de cada entregador (pode ser descontado no pagamento)
+      const tabs = await openTabItems(trx, { storeId: q.storeId, courierIds });
 
       const byCourier = new Map<string, typeof rows>();
       for (const r of rows) {
@@ -588,6 +592,7 @@ export class DeliveriesService {
             totalCents: pending.reduce((n, r) => n + r.courierFeeCents, 0) + pendingDaily,
           },
           paid: { deliveries: paid.length },
+          tabOpenCents: tabs.filter((t) => t.courierId === key).reduce((n, t) => n + t.openCents, 0),
           lines: list.map(({ courierId: _c, courierName: _n, payType: _t, payValue: _v, ...l }) => ({ ...l, paid: !!l.paymentId })),
         };
       });
@@ -608,6 +613,7 @@ export class DeliveriesService {
           'p.deliveryFeesCents',
           'p.dailyCents',
           'p.adjustmentCents',
+          'p.tabDiscountCents',
           'p.totalCents',
           'p.notes',
           'p.paidAt',
@@ -652,10 +658,13 @@ export class DeliveriesService {
       const feesCents = pending.reduce((n, r) => n + r.courierFeeCents, 0);
       const dailyCents = days.length * courier.payValue;
       const adjustmentCents = dto.adjustmentCents ?? 0;
-      const totalCents = feesCents + dailyCents + adjustmentCents;
+      const tabDiscountCents = dto.tabDiscountCents ?? 0;
+      const totalCents = feesCents + dailyCents + adjustmentCents - tabDiscountCents;
 
       if (!pending.length && !adjustmentCents) throw new BadRequestException('Nada pendente para este entregador no período');
       if (totalCents < 0) throw new BadRequestException('O desconto é maior que o valor a pagar');
+      const tabs = tabDiscountCents ? await openTabItems(trx, { courierIds: [courierId], storeId: dto.storeId }, true) : [];
+      if (tabDiscountCents > tabs.reduce((n, o) => n + o.openCents, 0)) throw new BadRequestException('O desconto é maior que o fiado em aberto deste entregador. Atualize a tela.');
 
       const payment = await trx
         .insertInto('courierPayments')
@@ -669,6 +678,7 @@ export class DeliveriesService {
           deliveryFeesCents: feesCents,
           dailyCents,
           adjustmentCents,
+          tabDiscountCents,
           totalCents,
           days: sql<string[]>`${days}::date[]`,
           notes: dto.notes?.trim() || null,
@@ -686,13 +696,33 @@ export class DeliveriesService {
           .where('paymentId', 'is', null)
           .execute();
       }
-      return { id: payment.id, deliveries: pending.length, feesCents, dailyCents, adjustmentCents, totalCents: payment.totalCents, days };
+      // fiado descontado: quita os itens mais antigos da conta, no caixa aberto de cada loja (não entra dinheiro na gaveta)
+      const parts = spread(tabs, tabDiscountCents);
+      for (const storeId of new Set(parts.map((p) => p.order.storeId))) {
+        const register = await trx.selectFrom('cashRegisters').select('id').where('storeId', '=', storeId).where('closedAt', 'is', null).executeTakeFirst();
+        const mine = parts.filter((p) => p.order.storeId === storeId);
+        await savePayment(trx, user, {
+          storeId,
+          customerId: mine[0].order.customerId,
+          method: 'courier',
+          registerId: register?.id ?? null,
+          courierPaymentId: payment.id,
+          notes: null,
+          parts: mine,
+        });
+      }
+      return { id: payment.id, deliveries: pending.length, feesCents, dailyCents, adjustmentCents, tabDiscountCents, totalCents: payment.totalCents, days };
     });
   }
 
   /** Estorna um pagamento: as entregas voltam a ficar pendentes. */
   async deletePayment(user: AuthUser, id: string) {
-    const res = await this.database.withTenant(user, (trx) => trx.deleteFrom('courierPayments').where('id', '=', id).executeTakeFirst());
+    const res = await this.database.withTenant(user, async (trx) => {
+      // o fiado descontado volta a ficar em aberto
+      const tabs = await trx.selectFrom('tabPayments').select('id').where('courierPaymentId', '=', id).execute();
+      await undoTabPayments(trx, tabs.map((t) => t.id));
+      return trx.deleteFrom('courierPayments').where('id', '=', id).executeTakeFirst();
+    });
     if (!res.numDeletedRows) throw new NotFoundException('Pagamento não encontrado');
   }
 }

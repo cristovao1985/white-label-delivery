@@ -56,7 +56,7 @@ function StoreDetail() {
               store.isPaused ? 'bg-amber-100 text-amber-800' : store.isOpenNow ? 'bg-emerald-100 text-emerald-800' : 'bg-zinc-100 text-zinc-600'
             }`}
           >
-            {store.isPaused ? 'Pausada' : store.isOpenNow ? 'Aberta agora' : 'Fechada agora'}
+            {store.isPaused ? (store.pausedUntil ? `Pausada até ${new Date(store.pausedUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Pausada') : store.isOpenNow ? 'Aberta agora' : 'Fechada agora'}
           </span>
           {branding?.slug && (
             <a
@@ -74,14 +74,14 @@ function StoreDetail() {
         </header>
       </div>
 
-      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-zinc-200 px-4 md:mx-0 md:px-0">
+      <nav aria-label="Partes do cadastro da loja" className="flex w-fit flex-wrap gap-1 rounded-2xl bg-white p-1 ring-1 ring-zinc-200 sm:rounded-full">
         {TABS.map((t) => (
           <button
             key={t.id}
+            type="button"
+            aria-current={tab === t.id ? 'page' : undefined}
             onClick={() => router.replace(`/painel/lojas/${id}?aba=${t.id}`)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm ${
-              tab === t.id ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
           >
             {t.label}
           </button>

@@ -184,6 +184,7 @@ export interface CourierPayments {
   periodEnd: Timestamp;
   periodStart: Timestamp;
   storeId: string | null;
+  tabDiscountCents: Generated<number>;
   tenantId: string;
   totalCents: number;
 }
@@ -225,11 +226,16 @@ export interface CustomerAddresses {
 }
 
 export interface Customers {
+  courierId: string | null;
   createdAt: Generated<Timestamp>;
+  editedAt: Timestamp | null;
   email: string | null;
   id: Generated<string>;
+  kind: Generated<string>;
   name: string;
-  phone: string;
+  notes: string | null;
+  phone: string | null;
+  tabLimitCents: number | null;
   tenantId: string;
 }
 
@@ -367,6 +373,42 @@ export interface LoyaltyPrograms {
   startsAt: Generated<Timestamp>;
   tenantId: string;
   updatedAt: Generated<Timestamp>;
+}
+
+export interface PointsPrograms {
+  countStoreOrders: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  isActive: Generated<boolean>;
+  pointsPerReal: Generated<number>;
+  startsAt: Generated<Timestamp>;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+  validDays: number | null;
+  welcomePoints: Generated<number>;
+}
+
+export interface PointsRewards {
+  createdAt: Generated<Timestamp>;
+  discountCents: number | null;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  kind: string;
+  points: number;
+  productId: string | null;
+  tenantId: string;
+}
+
+export interface PointsEntries {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  customerId: string;
+  id: Generated<string>;
+  kind: string;
+  orderId: string | null;
+  points: number;
+  rate: number | null;
+  reason: string | null;
+  tenantId: string;
 }
 
 export interface NinetyNineEvents {
@@ -522,6 +564,9 @@ export interface Orders {
   isPaid: Generated<boolean>;
   kanbanPosition: Generated<number>;
   loyaltyReward: Generated<boolean>;
+  pointsReward: string | null;
+  pointsRewardKind: string | null;
+  pointsUsed: Generated<number>;
   neighborhoodId: string | null;
   notes: string | null;
   number: number;
@@ -546,6 +591,18 @@ export interface Orders {
   updatedAt: Generated<Timestamp>;
   waiterId: string | null;
   waiterPaymentId: string | null;
+}
+
+export interface OrderChanges {
+  after: Json;
+  before: Json;
+  changedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<Int8>;
+  orderId: string;
+  reason: string | null;
+  storeId: string;
+  tenantId: string;
 }
 
 export interface OrderStatusHistory {
@@ -788,6 +845,7 @@ export interface Stores {
   acceptsTab: Generated<boolean>;
   alertRepeat: Generated<boolean>;
   alertSound: Generated<string>;
+  autoFinishOrders: Generated<boolean>;
   autoPrepareCatalog: Generated<boolean>;
   autoPrepareManual: Generated<boolean>;
   city: string;
@@ -799,6 +857,7 @@ export interface Stores {
   id: Generated<string>;
   isActive: Generated<boolean>;
   isPaused: Generated<boolean>;
+  pausedUntil: Timestamp | null;
   location: string;
   minOrderCents: Generated<number>;
   name: string;
@@ -829,6 +888,52 @@ export interface StoreSpecialHours {
   isClosed: Generated<boolean>;
   note: string | null;
   opensAt: string | null;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface TabCharges {
+  amountCents: number;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  customerId: string;
+  description: string | null;
+  id: Generated<string>;
+  kind: string;
+  movementId: string | null;
+  occurredAt: Generated<Timestamp>;
+  registerId: string | null;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface TabPaymentCharges {
+  amountCents: number;
+  chargeId: string;
+  paymentId: string;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface TabPaymentOrders {
+  amountCents: number;
+  orderId: string;
+  paymentId: string;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface TabPayments {
+  amountCents: number;
+  courierPaymentId: string | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  customerId: string;
+  id: Generated<string>;
+  method: string;
+  movementId: string | null;
+  notes: string | null;
+  registerId: string | null;
   storeId: string;
   tenantId: string;
 }
@@ -900,6 +1005,32 @@ export interface WaiterPayments {
   tenantId: string;
   totalCents: number;
   waiterId: string;
+}
+
+export interface WhatsappChats {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  name: string | null;
+  phone: string | null;
+  state: string;
+  storeId: string;
+  tenantId: string;
+  until: Timestamp | null;
+}
+
+export interface WhatsappSettings {
+  answers: Generated<Json>;
+  knowledge: Generated<string>;
+  robotAudience: Generated<string>;
+  robotClient: string | null;
+  robotEnabled: Generated<boolean>;
+  robotName: string | null;
+  robotSeenAt: Timestamp | null;
+  storeId: string;
+  style: Generated<string>;
+  tenantId: string;
+  testChats: Generated<Json>;
+  updatedAt: Generated<Timestamp>;
 }
 
 export interface Waiters {
@@ -977,12 +1108,16 @@ export interface DB {
   kitchenPairings: KitchenPairings;
   integrationEvents: IntegrationEvents;
   loyaltyPrograms: LoyaltyPrograms;
+  pointsEntries: PointsEntries;
+  pointsPrograms: PointsPrograms;
+  pointsRewards: PointsRewards;
   ninetyNineEvents: NinetyNineEvents;
   ninetyNineIntegrations: NinetyNineIntegrations;
   ninetyNineOrders: NinetyNineOrders;
   optionGroups: OptionGroups;
   options: Options;
   optionSizePrices: OptionSizePrices;
+  orderChanges: OrderChanges;
   orderItemOptions: OrderItemOptions;
   orderItems: OrderItems;
   orderReviews: OrderReviews;
@@ -1007,10 +1142,16 @@ export interface DB {
   storeOrderCounters: StoreOrderCounters;
   stores: Stores;
   storeSpecialHours: StoreSpecialHours;
+  tabCharges: TabCharges;
+  tabPaymentCharges: TabPaymentCharges;
+  tabPaymentOrders: TabPaymentOrders;
+  tabPayments: TabPayments;
   tenantBranding: TenantBranding;
   tenants: Tenants;
   users: Users;
   userStores: UserStores;
   waiterPayments: WaiterPayments;
   waiters: Waiters;
+  whatsappChats: WhatsappChats;
+  whatsappSettings: WhatsappSettings;
 }

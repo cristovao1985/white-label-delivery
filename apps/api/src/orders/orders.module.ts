@@ -1,14 +1,15 @@
 import { Body, Controller, Get, MessageEvent, Module, Param, ParseUUIDPipe, Post, Put, Query, Sse, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { from, interval, map, merge, Observable, switchMap } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import type { OrderStatus } from '../db/types';
-import { ManualOrderDto } from './manual-order.dto';
+import { CorrectOrderDto, ManualOrderDto, ReopenOrderDto } from './manual-order.dto';
 import { PaperTabsController, PaperTabsService } from './paper-tabs';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, RECEIVE_METHODS } from './orders.service';
 import { KITCHEN_STATIONS, KitchenService, type KitchenStation } from './kitchen.service';
+import { AutoFinishService } from './auto-finish.service';
 import { CatalogModule } from '../catalog/catalog.module';
 import { DeviceGuard, KdsDeviceController, KioskController, KitchenDevicesController, KitchenDevicesService } from './kitchen-devices';
 
@@ -21,6 +22,13 @@ class SetPaidDto {
   @IsBoolean() isPaid: boolean;
   /** forma de pagamento escolhida na hora de receber (pedido sem forma ou troca) */
   @IsOptional() @IsIn(RECEIVE_METHODS) paymentMethod?: (typeof RECEIVE_METHODS)[number];
+}
+
+class PutOnTabDto {
+  /** quem vai pagar: cadastro ou entregador escolhido na lista; senão, pelo nome */
+  @IsOptional() @IsUUID() customerId?: string;
+  @IsOptional() @IsUUID() courierId?: string;
+  @IsString() @MaxLength(80) name: string;
 }
 
 class KitchenMarkDto {
@@ -107,6 +115,20 @@ export class OrdersController {
     return this.orders.updateOrder(user, id, dto);
   }
 
+  /** Corrigir pedido concluído sem tirar de concluído (o cliente não é avisado e a cozinha não vê) */
+  @Put('orders/:id/correct')
+  @Roles('owner', 'manager')
+  correct(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: CorrectOrderDto) {
+    return this.orders.correct(user, id, dto);
+  }
+
+  /** Concluído ou cancelado volta para o quadro */
+  @Post('orders/:id/reopen')
+  @Roles('owner', 'manager')
+  reopen(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ReopenOrderDto) {
+    return this.orders.reopen(user, id, dto.reason);
+  }
+
   @Get('orders/:id')
   @ForKitchen()
   get(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
@@ -122,10 +144,15 @@ export class OrdersController {
   setPaid(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPaidDto) {
     return this.orders.setPaid(user, id, dto.isPaid, dto.paymentMethod);
   }
+
+  @Put('orders/:id/tab')
+  putOnTab(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: PutOnTabDto) {
+    return this.orders.putOnTab(user, id, dto);
+  }
 }
 
 @Module({
   imports: [CatalogModule],
   controllers: [OrdersController, KdsDeviceController, KioskController, KitchenDevicesController, PaperTabsController],
-  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService], exports: [OrdersService, OrderEventsService] })
+  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService, AutoFinishService], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}

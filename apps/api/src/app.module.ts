@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { BrandingModule } from './branding/branding.module';
 import { CashModule } from './cash/cash.module';
 import { WaitersModule } from './waiters/waiters.module';
+import { CustomersModule } from './customers/customers.module';
 import { TabsModule } from './tabs/tabs.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { DatabaseModule } from './db/database.module';
@@ -25,11 +26,13 @@ import { RoutingModule } from './routing/routing.module';
 import { TeamModule } from './team/team.module';
 import { PushModule } from './push/push.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
+import { PointsModule } from './points/points.module';
 import { StoresModule } from './stores/stores.module';
+import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, CourierAppModule, QueroModule, IfoodModule,
-    NinetyNineModule, Base87Module, ReportsModule, CashModule, WaitersModule, TabsModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule],
+    NinetyNineModule, Base87Module, ReportsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule, PointsModule, WhatsappModule],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -25,6 +25,10 @@ export class ManualCustomerDto {
   /** Opcional no balcão/mesa: sem nome, o pedido usa "Mesa X" ou "Balcão" */
   @IsOptional() @IsString() @MaxLength(80) name?: string;
   @IsOptional() @Matches(/^[\d\s()+-]{8,20}$/, { message: 'Telefone inválido' }) phone?: string;
+  /** Cadastro escolhido na lista (fiado: a conta é desta pessoa) */
+  @IsOptional() @IsUUID() id?: string;
+  /** Entregador ainda sem cadastro de cliente (fiado) */
+  @IsOptional() @IsUUID() courierId?: string;
 }
 
 export class ManualAddressDto {
@@ -45,6 +49,23 @@ export class PaperTabRefDto {
   @IsOptional() @IsString() @MaxLength(900_000) @Matches(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, { message: 'Foto inválida' }) photo?: string;
 }
 
+/** Corrigir pedido já concluído: dados e valores, sem mexer nos itens nem nos preços da época. Só muda o que vier. */
+export class CorrectOrderDto {
+  @IsString() @MinLength(3, { message: 'Escreva o motivo da correção' }) @MaxLength(300) reason: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(80) customerName?: string;
+  /** vazio apaga o telefone */
+  @IsOptional() @Matches(/^([\d\s()+-]{8,20})?$/, { message: 'Telefone inválido' }) customerPhone?: string;
+  @IsOptional() @IsIn(MANUAL_PAYMENTS) paymentMethod?: (typeof MANUAL_PAYMENTS)[number];
+  @IsOptional() @IsInt() @Min(0) @Max(100_000) deliveryFeeCents?: number;
+  @IsOptional() @IsInt() @Min(0) discountCents?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000) extraFeeCents?: number;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
+}
+
+export class ReopenOrderDto {
+  @IsString() @MinLength(3, { message: 'Escreva o motivo' }) @MaxLength(300) reason: string;
+}
+
 export class ManualOrderDto {
   @IsIn(MANUAL_CHANNELS) channel: (typeof MANUAL_CHANNELS)[number];
   /** Código do pedido na outra plataforma (ex.: #4821 do iFood) */
@@ -57,6 +78,8 @@ export class ManualOrderDto {
   /** Sobrescreve a taxa do bairro (ex.: taxa combinada por telefone) */
   @IsOptional() @IsInt() @Min(0) @Max(100_000) deliveryFeeCents?: number;
   @IsOptional() @IsInt() @Min(0) discountCents?: number;
+  /** Troca de pontos: o desconto é o do prêmio (no lugar do desconto digitado) */
+  @IsOptional() @IsUUID() pointsRewardId?: string;
   /** Taxa extra em valor (ex.: cobrir a taxa de outra plataforma); soma no total */
   @IsOptional() @IsInt() @Min(0) @Max(1_000_000) extraFeeCents?: number;
   /** Vazio: o cliente escolhe na hora de pagar (obrigatório para concluir) */

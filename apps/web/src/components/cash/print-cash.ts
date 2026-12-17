@@ -1,5 +1,6 @@
 import { formatBRL } from '@/lib/api';
-import { CATEGORY_LABEL, WHERE_LABEL, moneyParts, movementsByCategory, when, type CashMovement, type CashRegister, type CashSummary } from '@/lib/cash';
+import { CATEGORY_LABEL, moneyParts, movementsByCategory, when, type AtClosing, type CashMovement, type CashRegister, type CashSummary } from '@/lib/cash';
+import { TAB_METHOD_LABEL } from '@/lib/customers';
 import { CHANNEL, PAYMENT_LABEL, type OrderChannel } from '@/lib/orders';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -11,7 +12,7 @@ const row = (label: string, cents: number, cls = '', sign = '') => `<div class="
  * faturamento e sua composição, por pagamento e plataforma, a conta da gaveta,
  * sangrias e reforços e espaço para assinatura.
  */
-export function printCash(storeName: string, reg: CashRegister, s: CashSummary, movements: CashMovement[]) {
+export function printCash(storeName: string, reg: CashRegister, s: CashSummary, movements: CashMovement[], atClosing?: AtClosing | null) {
   const w = window.open('', '_blank', 'width=380,height=760');
   if (!w) return;
   const counted = reg.countedCashCents;
@@ -38,11 +39,14 @@ export function printCash(storeName: string, reg: CashRegister, s: CashSummary, 
   <h2>${esc(storeName)}<br>Aberto ${esc(when(reg.openedAt))}${reg.openedByName ? ` · ${esc(reg.openedByName)}` : ''}${
     reg.closedAt ? `<br>Fechado ${esc(when(reg.closedAt))}${reg.closedByName ? ` · ${esc(reg.closedByName)}` : ''}` : `<br>Impresso ${esc(when(new Date().toISOString()))}`
   }</h2>
+  ${atClosing ? `<div class="note">Recalculado: pedidos mudaram após o fechamento. No fechamento: faturamento ${money(atClosing.salesCents)}, gaveta ${money(atClosing.expectedCashCents)}.</div>` : ''}
   <hr>
   ${row('TOTAL DO CAIXA', where.totalCents, 'big')}
-  <div class="note">fundo + faturamento + reforços - sangrias</div>
+  <div class="note">${where.tabSoldCents || where.received.length ? 'fundo + vendas sem o fiado + fiado recebido + reforços - sangrias' : 'fundo + faturamento + reforços - sangrias'}</div>
   <h3>Onde está o dinheiro</h3>
-  ${where.parts.map((p) => row(p.key === 'drawer' ? 'Na gaveta (dinheiro)' : (WHERE_LABEL[p.key] ?? pay(p.paymentMethod)), p.cents)).join('')}
+  ${where.parts.map((p) => row(p.label || pay(p.paymentMethod), p.cents)).join('')}
+  ${where.tabSoldCents ? `<div class="note">Vendido no fiado, fora do total: ${money(where.tabSoldCents)}</div>` : ''}
+  ${where.received.length ? `<hr><h3>Fiado recebido</h3>${where.received.map((t) => row(`${TAB_METHOD_LABEL[t.method]} (${t.payments})`, t.totalCents)).join('')}` : ''}
   <hr>
   ${row('FATURAMENTO', s.salesCents, 'big')}
   <div class="note">${s.orders} pedido(s), sem cancelados</div>

@@ -279,6 +279,7 @@ export class CourierAppService {
         deliveryFeesCents: p.deliveryFeesCents,
         dailyCents: p.dailyCents,
         adjustmentCents: p.adjustmentCents,
+        tabDiscountCents: p.tabDiscountCents,
         totalCents: p.totalCents,
         notes: p.notes,
         paidAt: p.paidAt,

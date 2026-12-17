@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import { CatalogService, type PlacedOrder } from '../catalog/catalog.service';
 import type { AuthUser } from '../common/auth-user';
 import { assertIntegrationEnabled, integrationEnabled } from '../common/integration-access';
+import { menuUrl } from '../common/menu-url';
 import { normalizePhone, phoneVariants } from '../common/phone';
 import { seal, unseal } from '../common/secret-box';
 import { DatabaseService, Trx } from '../db/database.service';
@@ -54,18 +55,6 @@ function localPhone(phone: string) {
   return phoneVariants(full)
     .sort((a, b) => b.length - a.length)[0]
     .slice(2);
-}
-
-/**
- * Endereço público do cardápio da loja, igual ao do painel (apps/web/src/lib/catalog-link.ts):
- * domínio próprio do cliente ou, sem ele, o endereço da plataforma (APP_URL).
- */
-function menuUrl(s: Base87Store) {
-  const store = encodeURIComponent(s.storeSlug);
-  if (s.customDomain) return `https://${s.customDomain}/${store}`;
-  const app = (process.env.APP_URL || process.env.WEB_ORIGIN?.split(',')[0] || '').trim().replace(/\/$/, '');
-  // sem https (ambiente local ou servidor mal configurado): melhor sem link do que um que não abre
-  return app.startsWith('https://') ? `${app}/c/${encodeURIComponent(s.tenantSlug)}/${store}` : null;
 }
 
 const cart = (items: Base87ItemDto[]) => items.map((i) => ({ ...i, options: i.options ?? [] }));

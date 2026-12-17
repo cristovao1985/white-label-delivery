@@ -12,6 +12,7 @@ import {
   ListOrdered,
   MapPinned,
   MonitorPlay,
+  NotebookPen,
   Plug,
   Printer,
   QrCode,
@@ -20,6 +21,7 @@ import {
   Smartphone,
   Sparkles,
   Star,
+  TabletSmartphone,
   TicketPercent,
   UtensilsCrossed,
   type LucideIcon,
@@ -54,9 +56,15 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
     badge: 'Novo',
   },
   {
+    icon: TabletSmartphone,
+    title: 'Totem de autoatendimento',
+    text: 'Um tablet vira totem: o cliente monta o pedido sozinho, com fotos, recebe a senha e paga no caixa. O pedido cai direto no seu quadro.',
+    badge: 'Novo',
+  },
+  {
     icon: LayoutDashboard,
     title: 'Quadro de pedidos ao vivo',
-    text: 'Pedido, Fazendo, Entrega e Concluído. Arrastar entre colunas, comanda impressa na térmica e aviso de pedido novo em qualquer tela.',
+    text: 'Pedido, Fazendo, Entrega e Concluído, com comanda impressa e aviso de pedido novo em qualquer tela. Cozinha cheia? Pause a loja por 15, 30 ou 60 minutos e ela volta sozinha.',
   },
   {
     icon: Plug,
@@ -66,8 +74,8 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
   },
   {
     icon: Gift,
-    title: 'Cartão fidelidade',
-    text: 'A cada tantos pedidos, o cliente ganha um desconto. Ele vê quantos selos já tem ao digitar o telefone na sacola. Liga e desliga quando quiser.',
+    title: 'Pontos ou cartão de selos',
+    text: 'O cliente junta pontos a cada compra e troca por desconto, produto ou entrega grátis. Você define as regras e os prêmios. Prefere simples? Use o cartão de selos.',
     badge: 'Novo',
   },
   {
@@ -106,14 +114,20 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
     badge: 'Novo',
   },
   {
+    icon: NotebookPen,
+    title: 'Clientes e fiado',
+    text: 'Quem compra, quanto gastou e o que pediu. Venda fiado com limite por pessoa, receba aos poucos e veja o valor entrar no caixa do dia em que foi pago.',
+    badge: 'Novo',
+  },
+  {
     icon: MapPinned,
     title: 'Várias lojas e equipe',
     text: 'Horários que viram a madrugada, bairros com taxa própria e loja pausada com um clique. Gerente, atendente e cozinha só veem as lojas em que trabalham.',
   },
   {
     icon: BarChart3,
-    title: 'Relatórios que respondem',
-    text: 'Quanto vendi hoje, horários de pico, dias mais fortes, mais vendidos, resultado de cada cupom e a nota que os clientes dão.',
+    title: 'Relatórios e histórico',
+    text: 'Quanto vendi, horários de pico, mais vendidos e o resultado de cada cupom. No histórico, ache qualquer pedido, corrija um lançamento e exporte para o Excel.',
   },
   {
     icon: Search,
@@ -124,7 +138,7 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
 
 /** Pontos da seção "o cliente volta" (fidelidade, peça também, agendado, aviso, avaliação). */
 export const LOYALTY_POINTS: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Gift, title: 'Cartão fidelidade', text: 'O cliente junta pedidos pelo telefone e ganha desconto. Um motivo a mais para pedir no seu link, não no aplicativo.' },
+  { icon: Gift, title: 'Pontos que viram prêmio', text: 'O cliente junta pontos pelo telefone e troca por desconto, produto ou entrega grátis. Um motivo a mais para pedir no seu link, não no aplicativo.' },
   { icon: Sparkles, title: 'Peça também', text: 'Bebida e sobremesa aparecem na sacola antes de fechar, e o ticket médio sobe sem esforço do atendente.' },
   { icon: CalendarClock, title: 'Pedido agendado', text: 'Encomenda para amanhã ou para o fim de semana, com dia e horário, mesmo com a loja fechada.' },
   { icon: BellRing, title: 'Aviso no celular', text: 'Pedido aceito, saiu para entrega, chegou: o cliente fica sabendo sem precisar ligar para a loja.' },
@@ -323,13 +337,11 @@ export function LoyaltyPreview() {
           </div>
         </div>
         <div className="rounded-xl bg-[#c62828]/10 p-2 ring-1 ring-[#c62828]/30">
-          <p className="font-semibold text-zinc-900">Cartão fidelidade · 7 de 10</p>
-          <div className="mt-1.5 grid grid-cols-10 gap-0.5">
-            {Array.from({ length: 10 }, (_, i) => (
-              <span key={i} className={`aspect-square rounded-full ${i < 7 ? 'bg-[#c62828]' : 'bg-white ring-1 ring-zinc-300'}`} />
-            ))}
+          <p className="font-semibold text-zinc-900">Seus pontos · 140</p>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white ring-1 ring-zinc-300">
+            <span className="block h-full w-[70%] bg-[#c62828]" />
           </div>
-          <p className="mt-1 text-zinc-600">Faltam 3 pedidos para ganhar R$ 20,00</p>
+          <p className="mt-1 text-zinc-600">Faltam 60 para ganhar R$ 20,00</p>
         </div>
         <p className="rounded-xl bg-[#c62828] py-2 text-center text-xs font-semibold text-white">Continuar · R$ 59,90</p>
       </div>

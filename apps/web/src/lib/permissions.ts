@@ -19,6 +19,7 @@ export type Permission =
   | 'cash'
   | 'cash.manage'
   | 'waiters'
+  | 'customers'
   | 'stores'
   | 'branding'
   | 'team';
@@ -40,6 +41,7 @@ const RULES: Record<Permission, Role[]> = {
   cash: STAFF,
   'cash.manage': MANAGERS,
   waiters: MANAGERS,
+  customers: MANAGERS,
   stores: MANAGERS,
   branding: MANAGERS,
   team: ['owner'],
@@ -96,7 +98,9 @@ export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
   ['/painel/pedidos/novo', 'orders.manage'],
   ['/painel/pedidos/', 'orders.manage'], // editar
   ['/painel/pedidos', 'orders.view'],
+  ['/painel/historico', 'orders.manage'],
   ['/painel/cozinha', 'orders.view'],
+  ['/painel/whatsapp', 'orders.view'],
   ['/painel/telas', 'menu'],
   ['/painel/comanda-papel', 'orders.manage'],
   ['/painel/cardapio', 'menu'],
@@ -106,6 +110,7 @@ export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
   ['/painel/relatorios', 'reports'],
   ['/painel/caixa', 'cash'],
   ['/painel/garcons', 'waiters'],
+  ['/painel/clientes', 'customers'],
   ['/painel/lojas', 'stores'],
   ['/painel/marca', 'branding'],
   ['/painel/equipe', 'team'],

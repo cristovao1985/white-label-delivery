@@ -2,6 +2,18 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
+import type { OrderChannel, OrderStatus, OrderType, PaymentMethod } from '../db/types';
+
+export interface OrdersFilter {
+  from?: string;
+  to?: string;
+  q?: string;
+  status?: OrderStatus | 'open';
+  channel?: OrderChannel;
+  type?: OrderType;
+  payment?: PaymentMethod | 'none';
+  unpaid?: boolean;
+}
 
 /** No máximo um ano por consulta. */
 const MAX_DAYS = 366;
@@ -173,6 +185,77 @@ export class ReportsService {
         topItems,
         topFlavors,
       };
+    });
+  }
+
+  /**
+   * Histórico de pedidos por período (dia de operação da loja), com busca e filtros.
+   * Atendente consulta, mas sem a soma do período (faturamento é do gerente).
+   */
+  orders(user: AuthUser, storeId: string, f: OrdersFilter, page: { limit: number; offset: number }) {
+    return this.database.withTenant(user, async (trx) => {
+      const clock = await this.storeClock(trx, storeId);
+      const to = f.to ?? clock.today;
+      const from = f.from ?? to;
+      if (from > to) throw new BadRequestException('A data inicial é depois da final');
+      if (daysBetween(from, to) > MAX_DAYS) throw new BadRequestException('Escolha um período de até 1 ano');
+      const day = clock.dayOf(sql.ref('o.placed_at'));
+      const term = f.q?.trim() ?? '';
+      const digits = term.replace(/\D/g, '');
+      const like = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+      const base = () => {
+        let q = trx
+          .selectFrom('orders as o')
+          .where('o.storeId', '=', storeId)
+          // folga de um dia para usar o índice; o corte exato é o dia de operação
+          .where(sql<boolean>`o.placed_at BETWEEN ${addDays(from, -1)}::date AND ${addDays(to, 3)}::date`)
+          .where(sql<boolean>`${day} BETWEEN ${from} AND ${to}`);
+        if (f.status === 'open') q = q.where('o.status', 'in', ['placed', 'preparing', 'dispatch']);
+        else if (f.status) q = q.where('o.status', '=', f.status);
+        if (f.channel) q = q.where('o.channel', '=', f.channel);
+        if (f.type) q = q.where('o.type', '=', f.type);
+        if (f.payment === 'none') q = q.where('o.paymentMethod', 'is', null);
+        else if (f.payment) q = q.where('o.paymentMethod', '=', f.payment);
+        if (f.unpaid) q = q.where('o.isPaid', '=', false).where('o.status', '<>', 'cancelled');
+        if (term)
+          q = q.where((eb) =>
+            eb.or([
+              eb('o.customerName', 'ilike', like),
+              // número curto é o do pedido; pedaço de código da plataforma, só a partir de 3 letras
+              ...(term.length >= 3 ? [eb('o.externalDisplayId', 'ilike', like)] : []),
+              ...(/^#?\d{1,6}$/.test(term) ? [eb('o.number', '=', Number(digits))] : []),
+              ...(digits.length >= 4 && /^[\d\s()+#-]+$/.test(term) ? [eb('o.customerPhone', 'like', `%${digits}%`)] : []),
+            ]),
+          );
+        return q;
+      };
+      const [rows, sum] = await Promise.all([
+        base()
+          .leftJoin('waiters as w', 'w.id', 'o.waiterId')
+          .select([
+            'o.id', 'o.number', 'o.placedAt', 'o.status', 'o.channel', 'o.source', 'o.externalDisplayId', 'o.type', 'o.tableLabel', 'o.customerName', 'o.customerPhone',
+            'o.paymentMethod', 'o.isPaid', 'o.subtotalCents', 'o.deliveryFeeCents', 'o.serviceFeeCents', 'o.extraFeeCents', 'o.discountCents', 'o.totalCents', 'o.cancelReason',
+            day.as('day'),
+            sql<string>`(SELECT string_agg(CASE WHEN i.sold_by_weight THEN (i.quantity * 100) || ' g ' ELSE i.quantity || 'x ' END || i.name, ', ' ORDER BY i.name) FROM order_items i WHERE i.order_id = o.id)`.as('itemsText'),
+            sql<boolean>`EXISTS (SELECT 1 FROM order_changes c WHERE c.order_id = o.id)`.as('changed'),
+          ])
+          .orderBy('o.placedAt', 'desc')
+          .orderBy('o.id')
+          .limit(page.limit)
+          .offset(page.offset)
+          .execute(),
+        base()
+          .select([
+            sql<number>`count(*)::int`.as('count'),
+            sql<number>`count(*) FILTER (WHERE o.status <> 'cancelled')::int`.as('orders'),
+            sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint::float8`.as('revenueCents'),
+            sql<number>`count(*) FILTER (WHERE o.status = 'cancelled')::int`.as('cancelled'),
+            sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE o.status <> 'cancelled' AND NOT o.is_paid), 0)::bigint::float8`.as('unpaidCents'),
+          ])
+          .executeTakeFirstOrThrow(),
+      ]);
+      const { count, ...totals } = sum;
+      return { from, to, today: clock.today, count, totals: user.role === 'attendant' ? null : totals, orders: rows };
     });
   }
 

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
+import { saveCustomer } from '../common/customers';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { PaymentMethod } from '../db/types';
 import { isVoucher } from '../common/voucher';
@@ -212,13 +213,7 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
       const name = clip(q.customer?.name, 120) ?? 'Cliente Quero';
       let customerId: string | null = null;
       if (phone) {
-        const c = await trx
-          .insertInto('customers')
-          .values({ tenantId: i.tenantId, name, phone })
-          .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name }))
-          .returning('id')
-          .executeTakeFirstOrThrow();
-        customerId = c.id;
+        customerId = await saveCustomer(trx, i.tenantId, name, phone);
       }
 
       const a = q.delivery?.deliveryAddress;

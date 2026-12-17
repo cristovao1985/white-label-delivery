@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql } from 'kysely';
+import { customerByPhone, saveCustomer } from '../common/customers';
 import { DatabaseService, Trx } from '../db/database.service';
 import { isOpenAt, localParts } from '../stores/opening-hours';
 import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
+import { activePoints, applyReward, pointsBalance, publicPoints } from '../points/points';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
 import { PlaceOrderDto, ReviewDto } from './catalog.dto';
 import { CartError, priceCart } from './pricing';
@@ -236,7 +238,7 @@ export class CatalogService {
         Object.fromEntries(sizePrices.filter((x) => x.productId === productId && x.promoPriceCents != null).map((x) => [x.sizeId, x.priceCents]));
 
       // "Peça também" no carrinho: os mais vendidos da loja (60 dias) · cartão fidelidade da marca
-      const [popular, loyalty] = await Promise.all([
+      const [popular, loyalty, points] = await Promise.all([
         trx
           .selectFrom('orderItems as i')
           .innerJoin('orders as o', 'o.id', 'i.orderId')
@@ -250,6 +252,7 @@ export class CatalogService {
           .limit(30)
           .execute(),
         activeProgram(trx),
+        publicPoints(trx, store.id),
       ]);
 
       const { id, ...publicStore } = store;
@@ -294,6 +297,7 @@ export class CatalogService {
         coupons: await this.publicCoupons(trx, id),
         popular: popular.map((p) => p.productId as string),
         loyalty: loyalty ? { ordersRequired: loyalty.ordersRequired, rewardCents: loyalty.rewardCents, minOrderCents: loyalty.minOrderCents } : null,
+        points,
       };
     });
   }
@@ -508,7 +512,25 @@ export class CatalogService {
           lock: true,
         })
       : null;
-    const discountCents = coupon?.discountCents ?? loyaltyCents;
+    if (dto.pointsRewardId && (dto.couponCode?.trim() || loyaltyCents)) throw new BadRequestException('Use o cupom ou os pontos: os dois juntos não dá');
+    const reward = dto.pointsRewardId
+      ? await applyReward(trx, {
+          rewardId: dto.pointsRewardId,
+          storeId: store.id,
+          tenantId,
+          phone: phone || null,
+          items: cart.items,
+          pricing: pricingData,
+          subtotalCents: cart.subtotalCents,
+          deliveryFeeCents,
+          orderType: dto.type,
+        })
+      : null;
+    // o produto que sai de graça não ajuda a chegar no mínimo
+    if (reward?.kind === 'product' && cart.subtotalCents - reward.discountCents < minOrderCents) {
+      throw refuse('PEDIDO_MINIMO', `O pedido mínimo é de R$ ${(minOrderCents / 100).toFixed(2).replace('.', ',')}, sem contar o prêmio`);
+    }
+    const discountCents = reward?.discountCents ?? coupon?.discountCents ?? loyaltyCents;
 
     const totalCents = cart.subtotalCents + deliveryFeeCents - discountCents;
     if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
@@ -517,22 +539,15 @@ export class CatalogService {
     if (dto.paymentMethod === 'cash' && dto.changeForCents !== undefined && dto.changeForCents < totalCents) {
       throw new BadRequestException('O troco deve ser para um valor maior que o total');
     }
-    return { store, cart, neighborhood, phone, coupon, loyaltyCents, deliveryFeeCents, discountCents, totalCents, extraTimeMin, scheduledFor };
+    return { store, cart, neighborhood, phone, coupon, reward, loyaltyCents, deliveryFeeCents, discountCents, totalCents, extraTimeMin, scheduledFor };
   }
 
   private async saveOrder(trx: Trx, tenantId: string, checked: Awaited<ReturnType<CatalogService['checkOrder']>>, dto: OrderInput, opts: PlaceOrderOptions): Promise<PlacedOrder> {
     const channel = opts.channel ?? 'catalog';
-    const { store, cart, neighborhood, phone, coupon, loyaltyCents, deliveryFeeCents, discountCents, totalCents, extraTimeMin, scheduledFor } = checked;
+    const { store, cart, neighborhood, phone, coupon, reward, loyaltyCents, deliveryFeeCents, discountCents, totalCents, extraTimeMin, scheduledFor } = checked;
 
     // 4. cliente (um cadastro por telefone em cada tenant; no totem o telefone é opcional)
-    const customer = phone
-      ? await trx
-          .insertInto('customers')
-          .values({ tenantId, name: dto.customer.name.trim(), phone })
-          .onConflict((oc) => oc.columns(['tenantId', 'phone']).doUpdateSet({ name: dto.customer.name.trim() }))
-          .returning('id')
-          .executeTakeFirstOrThrow()
-      : null;
+    const customerId = phone ? await saveCustomer(trx, tenantId, dto.customer.name.trim(), phone) : null;
 
     // 5. pedido
     // agendado: a previsão é o horário escolhido (pronto um pouco antes, na entrega)
@@ -558,7 +573,7 @@ export class CatalogService {
         source: channel === 'catalog' ? (dto.source ?? null) : (opts.source ?? null),
         ...(prepareNow ? { status: 'preparing' as const, preparingAt: new Date() } : {}),
         type: dto.type,
-        customerId: customer?.id ?? null,
+        customerId,
         customerName: dto.customer.name.trim(),
         customerPhone: phone || null,
         deliveryAddress:
@@ -590,6 +605,7 @@ export class CatalogService {
         estimatedDeliveryAt: minutes(doneIn),
         scheduledFor,
         loyaltyReward: loyaltyCents > 0 && !coupon,
+        ...(reward ? { pointsUsed: reward.points, pointsReward: reward.label, pointsRewardKind: reward.kind } : {}),
       })
       .returning(['id', 'number'])
       .executeTakeFirstOrThrow();
@@ -645,6 +661,9 @@ export class CatalogService {
           'o.estimatedDeliveryAt',
           'o.scheduledFor',
           'o.loyaltyReward',
+          'o.pointsUsed',
+          'o.pointsReward',
+          'o.customerId',
           'o.customerPhone',
           's.name as storeName',
           's.slug as storeSlug',
@@ -699,7 +718,7 @@ export class CatalogService {
         }
       }
       // avaliação (pedido concluído) e selos do cartão fidelidade deste telefone
-      const { customerPhone, ...publicOrder } = order;
+      const { customerPhone, customerId, ...publicOrder } = order;
       const [review, program] = await Promise.all([
         trx.selectFrom('orderReviews').select(['rating', 'comment']).where('orderId', '=', orderId).executeTakeFirst(),
         activeProgram(trx),
@@ -707,6 +726,7 @@ export class CatalogService {
       const loyalty = program && customerPhone ? await loyaltyStatus(trx, program, customerPhone) : null;
       return {
         ...publicOrder,
+        points: customerId ? await this.orderPoints(trx, orderId, customerId) : null,
         review: review ?? null,
         canReview: !review && this.canReview(order),
         loyalty,
@@ -714,6 +734,21 @@ export class CatalogService {
         items: items.map(({ id, ...i }) => ({ ...i, options: options.filter((o) => o.orderItemId === id).map(({ orderItemId: _o, ...o }) => o) })),
       };
     });
+  }
+
+  /** Pontos que este pedido rendeu e o saldo do cliente (null = a marca não usa pontos). */
+  private async orderPoints(trx: Trx, orderId: string, customerId: string) {
+    if (!(await activePoints(trx))) return null;
+    const [balance, mine] = await Promise.all([
+      pointsBalance(trx, customerId),
+      trx
+        .selectFrom('pointsEntries')
+        .select(sql<number>`coalesce(sum(points), 0)::int`.as('n'))
+        .where('orderId', '=', orderId)
+        .where('kind', 'in', ['earn', 'welcome'])
+        .executeTakeFirstOrThrow(),
+    ]);
+    return { balance, earned: mine.n };
   }
 
   // ------------------------------------------------------------- avaliação
@@ -758,8 +793,8 @@ export class CatalogService {
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
       const digits = onlyDigits(phone);
       const store = await this.findStore(trx, storeSlug);
-      const [customer, last, program] = await Promise.all([
-        trx.selectFrom('customers').select('name').where('phone', '=', digits).executeTakeFirst(),
+      const [customer, last, program, points] = await Promise.all([
+        customerByPhone(trx, tenant.id, digits),
         trx
           .selectFrom('orders')
           .select('neighborhoodId')
@@ -771,8 +806,11 @@ export class CatalogService {
           .limit(1)
           .executeTakeFirst(),
         activeProgram(trx),
+        activePoints(trx),
       ]);
       return {
+        /** null = a marca não usa pontos */
+        pointsBalance: points ? (customer ? await pointsBalance(trx, customer.id) : 0) : null,
         name: customer?.name ?? null,
         neighborhoodId: last?.neighborhoodId ?? null,
         loyalty: program && digits.length >= 10 ? await loyaltyStatus(trx, program, digits) : null,

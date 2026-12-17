@@ -7,6 +7,8 @@ import { Notifications } from '@/components/notifications';
 import { api, type StoreSummary } from '@/lib/api';
 import { CHANNEL, getBoardStore, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
 import { onAutoPrintChange, printDue } from '@/lib/auto-print';
+import { WHATS_PATH, WHATS_SHOW_STORE, isWhatsEmbed } from '@/lib/whats-embed';
+import { checkWhatsOrders, whatsOrderChanged } from '@/lib/whats-follow';
 import { markWaiting, playStoreSound, setStoreSounds, setWaitingOrders, unlockSound } from '@/lib/order-sound';
 
 interface Toast {
@@ -85,15 +87,23 @@ export function GlobalOrderAlerts() {
     const offs = stores.map((store) =>
       subscribeOrders(store.id, {
         // conectou (ou reconectou): imprime o que entrou em preparo enquanto estava fora
-        onStatus: (ok) => ok && printDue(store.id, store.name),
+        onStatus: (ok) => {
+          if (!ok) return;
+          printDue(store.id, store.name);
+          if (isWhatsEmbed()) checkWhatsOrders(store.id);
+        },
         onEvent: (e) => {
           // pedido entrou ou saiu de Novos (para o alarme que repete)
           markWaiting(store.id, e.orderId, e.status === 'placed');
           // impressão automática: pedido entrou em preparo
           if (e.status === 'preparing') printDue(store.id, store.name);
+          // janela do WhatsApp: o cliente recebe a etapa nova na conversa
+          if (isWhatsEmbed()) whatsOrderChanged(e.orderId);
           if (e.op !== 'INSERT') return;
           // o quadro aberto já avisa da própria loja
-          if (getBoardStore() === store.id && window.location.pathname.startsWith('/painel/pedidos')) return;
+          if (getBoardStore() === store.id && ['/painel/pedidos', WHATS_PATH].some((p) => window.location.pathname.startsWith(p))) return;
+          // barra lateral do WhatsApp: o pedido do WhatsApp foi lançado ali mesmo
+          if (isWhatsEmbed() && e.channel === 'whatsapp' && e.status !== 'placed') return;
           playStoreSound(store.id);
           const t: Toast = { key: `${e.orderId}`, storeId: store.id, storeName: store.name, number: e.number, channel: e.channel };
           setToasts((list) => [t, ...list.filter((x) => x.key !== t.key)].slice(0, 4));
@@ -148,7 +158,8 @@ export function GlobalOrderAlerts() {
             <button
               onClick={() => {
                 setToasts((list) => list.filter((x) => x.key !== t.key));
-                router.push(`/painel/pedidos?loja=${t.storeId}`);
+                if (isWhatsEmbed()) window.dispatchEvent(new CustomEvent(WHATS_SHOW_STORE, { detail: t.storeId }));
+                else router.push(`/painel/pedidos?loja=${t.storeId}`);
               }}
               className="mt-2 rounded-lg bg-white px-3 py-1 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
             >

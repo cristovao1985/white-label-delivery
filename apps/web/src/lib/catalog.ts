@@ -1,4 +1,5 @@
 import type { PublicCoupon } from './coupons';
+import type { PointsRules } from './points';
 import type { Branding, OpeningHour } from './api';
 
 // Tipos e acesso às rotas públicas do catálogo (sem login)
@@ -109,6 +110,8 @@ export interface PublicMenu {
   popular?: string[];
   /** cartão fidelidade da marca (null = não usa) */
   loyalty?: LoyaltyRules | null;
+  /** programa de pontos da marca (null = não usa) */
+  points?: PointsRules | null;
 }
 
 export interface LoyaltyRules {
@@ -155,6 +158,11 @@ export interface PublicOrder {
   review?: { rating: number; comment: string | null } | null;
   canReview?: boolean;
   loyalty?: LoyaltyStatus | null;
+  /** usou pontos: o prêmio (o valor está em discountCents) */
+  pointsUsed?: number;
+  pointsReward?: string | null;
+  /** saldo do cliente e o que este pedido rendeu (null = a marca não usa pontos) */
+  points?: { balance: number; earned: number } | null;
   storeName: string;
   storeSlug: string;
   storePhone: string | null;

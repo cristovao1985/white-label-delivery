@@ -12,6 +12,7 @@ import { MemoryGame } from './memory-game';
 import { PushCard } from './push-card';
 import { ReviewCard } from './review-card';
 import { Stamps } from './loyalty';
+import { pts } from '@/lib/points';
 import { WhatsAppOrderCard, whatsappNumber } from './whatsapp-order';
 
 const noop = () => () => {};
@@ -214,6 +215,19 @@ export function OrderTracker({
         </section>
       )}
 
+      {order.points && order.status !== 'cancelled' && (
+        <section className="flex flex-col gap-1 rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-zinc-200">
+          <p className="font-semibold">Seus pontos: {order.points.balance.toLocaleString('pt-BR')}</p>
+          <p className="text-zinc-600">
+            {order.points.earned > 0
+              ? `Você ganhou ${pts(order.points.earned)} com este pedido.`
+              : order.status === 'completed'
+                ? 'Use no próximo pedido, na tela de pagamento.'
+                : 'Os pontos deste pedido entram quando ele for concluído.'}
+          </p>
+        </section>
+      )}
+
       <section className="rounded-2xl bg-white p-5 text-sm shadow-sm ring-1 ring-zinc-200">
         <h2 className="mb-3 font-semibold">Resumo</h2>
         <ul className="flex flex-col gap-2">
@@ -248,7 +262,7 @@ export function OrderTracker({
           )}
           {order.discountCents > 0 && (
             <div className="flex justify-between text-emerald-700">
-              <dt>{order.loyaltyReward ? 'Cartão fidelidade' : `Desconto${order.couponCode ? ` (${order.couponCode})` : ''}`}</dt>
+              <dt>{order.pointsUsed ? `Pontos (${order.pointsReward})` : order.loyaltyReward ? 'Cartão fidelidade' : `Desconto${order.couponCode ? ` (${order.couponCode})` : ''}`}</dt>
               <dd>− {formatBRL(order.discountCents)}</dd>
             </div>
           )}

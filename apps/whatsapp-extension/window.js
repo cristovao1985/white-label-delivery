@@ -1,0 +1,405 @@
+// Janela da Oxe: conversas e mensagens lidas da aba do WhatsApp Web. Nada é gravado: fechou a janela, some.
+const $ = (id) => document.getElementById(id);
+const WA = 'https://web.whatsapp.com/';
+const known = new Map(); // conversas já vistas nesta janela (a lista do WhatsApp só mostra as de cima)
+const drafts = new Map(); // resposta começada, por conversa
+let tabId = null;
+let open = null; // conversa aberta, com as mensagens
+let opening = null; // conversa clicada, esperando o WhatsApp abrir
+let queued = null; // clicada enquanto outra abria: vale a última
+let previous = ''; // leitura anterior da conversa aberta
+let halfSince = 0; // desde quando o nome novo está com as mensagens da conversa anterior
+let drawnList = '';
+let drawnTalk = '';
+const groups = new Set(); // grupos já abertos: a lista do WhatsApp não diz quem é grupo
+let care = null; // robô e equipe, vindo da Oxe; null = sem conexão com ela
+const asked = new Set(); // pedidos de atendente já avisados, para não repetir
+
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+const avatar = (name, photo) => {
+  const a = el('span', { className: 'avatar', ariaHidden: 'true' });
+  const letter = (name.match(/\p{L}/u)?.[0] ?? '#').toUpperCase();
+  if (!photo) a.textContent = letter;
+  else a.append(el('img', { src: photo, alt: '', referrerPolicy: 'no-referrer', onerror: () => a.replaceChildren(letter) }));
+  return a;
+};
+const phoneText = (p) => {
+  if (!p) return 'Número não mostrado pelo WhatsApp';
+  let d = p.length > 11 && p.startsWith('55') ? p.slice(2) : p;
+  if (d.length === 10 && /[6-9]/.test(d[2])) d = `${d.slice(0, 2)}9${d.slice(2)}`; // conta antiga, sem o 9
+  return d.length === 11 || d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : `+${p}`;
+};
+
+// relógio à parte: o navegador quase para os da janela quando ela fica atrás de outra
+const clock = new Worker('clock.js');
+const sleepers = new Map();
+let naps = 0;
+clock.onmessage = ({ data }) => (data === 'tick' ? onTick() : (sleepers.get(data)?.(), sleepers.delete(data)));
+const sleep = (ms) => new Promise((done) => (sleepers.set(++naps, done), clock.postMessage({ id: naps, ms })));
+
+// ---------------------------------------------------------------- desenho
+
+function drawList() {
+  const term = $('search').value.trim().toLowerCase();
+  const digits = term.replace(/\D/g, '');
+  const all = [...known.values()];
+  const state = new Map(all.map((c) => [c.name, careOf({ name: c.name, phone: OxeAttendance.numberIn(c.name), group: c.group || groups.has(c.name) })]));
+  const waiting = (c) => (state.get(c.name)?.state === 'waiting' ? 0 : 1);
+  const chats = all.sort((a, b) => waiting(a) - waiting(b)).filter((c) => !term || c.name.toLowerCase().includes(term) || (digits && c.name.replace(/\D/g, '').includes(digits)));
+  const current = opening ?? open?.name;
+  const key = JSON.stringify([chats, chats.map((c) => [state.get(c.name)?.state, waitedMin(state.get(c.name)), missed.get(c.name)]), current, term]);
+  if (key === drawnList) return;
+  drawnList = key;
+  $('chats').replaceChildren(
+    ...(chats.length
+      ? chats.map((c) => {
+          const side = el('span', { className: 'side' }, c.time);
+          const unread = c.unread || missed.get(c.name);
+          if (unread) side.append(el('span', { className: 'badge', ariaLabel: `${unread} não lidas` }, String(unread)));
+          const mid = el('span', { className: 'mid' }, el('strong', {}, c.name), el('small', {}, c.preview));
+          const look = LOOK[state.get(c.name)?.state];
+          const mins = waitedMin(state.get(c.name));
+          if (look?.short) mid.append(el('span', { className: `tag ${look.color}` }, look.short + (mins ? ` há ${mins} min` : '')));
+          const pic = avatar(c.name, c.photo);
+          const b = el('button', { type: 'button', onclick: () => (OxeRobot.touch(), missed.delete(c.name), pick(c.name)) }, el('span', { className: `ring ${look?.color ?? ''}`, title: look?.text ?? '' }, pic), mid, side);
+          b.setAttribute('aria-current', String(c.name === current));
+          return el('li', {}, b);
+        })
+      : [el('li', { className: 'empty' }, term ? 'Nenhuma conversa encontrada.' : 'As conversas aparecem aqui.')]),
+  );
+}
+
+// ---------------------------------------------------------------- robô e equipe
+
+const LOOK = {
+  auto: { color: 'green', text: 'Com o robô' },
+  waiting: { color: 'orange', text: 'Pediu atendente', short: 'Pediu atendente' },
+  paused: { color: 'blue', text: 'Com a equipe', short: 'Com a equipe' },
+  off: { color: 'blue', text: 'Sem robô neste número', short: 'Sem robô' },
+};
+/** situação da conversa; null = robô desligado na loja, sem conexão com a Oxe, grupo ou fora do teste */
+const careOf = (chat) => {
+  if (!care?.robotEnabled || !chat || chat.group) return null;
+  const mine = OxeAttendance.find(care.chats, chat);
+  return mine.state !== 'auto' || OxeAttendance.served(care, chat) ? mine : null;
+};
+const act = (action, chat) => OxeOrders.command({ type: 'oxe:atender', action, name: chat.name, phone: chat.phone ?? OxeAttendance.numberIn(chat.name) });
+
+function drawCare() {
+  const testing = care?.robotEnabled && care.audience !== 'all' && open && !open.group;
+  const mine = careOf(open);
+  $('care').hidden = !mine && !testing;
+  const tested = testing && OxeAttendance.served(care, open);
+  $('test').hidden = !testing || tested;
+  $('untest').hidden = !tested;
+  if (!mine) {
+    $('careState').className = 'tag gray';
+    $('careState').textContent = 'Fora do teste do robô';
+    for (const id of ['assume', 'release', 'off']) $(id).hidden = true;
+    return;
+  }
+  const look = LOOK[mine.state];
+  $('careState').className = `tag ${look.color}`;
+  $('careState').textContent = look.text + (mine.state === 'paused' && mine.until ? ` até ${new Date(mine.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '');
+  $('assume').hidden = !['auto', 'waiting'].includes(mine.state);
+  $('release').hidden = !['paused', 'off'].includes(mine.state);
+  $('off').hidden = mine.state === 'off';
+}
+
+/** Cliente escreveu "quero falar com um atendente": avisa a equipe, uma vez por mensagem. */
+function watchAsks() {
+  if (!care?.robotEnabled) return;
+  const last = open?.messages.at(-1);
+  const found = [...known.values()].filter((c) => c.unread && !c.group && !groups.has(c.name)).map((c) => [`${c.name}|${c.time}|${c.preview}`, c.preview, { name: c.name, phone: null }]);
+  if (last && !last.own && !open.group) found.push([last.id, last.text, open]);
+  for (const [key, text, chat] of found) {
+    if (asked.has(key) || !OxeAttendance.asksHuman(text)) continue;
+    asked.add(key);
+    if (careOf(chat)?.state === 'auto') act('ask', chat);
+  }
+}
+
+let audio = null;
+function beep() {
+  audio ??= new AudioContext();
+  audio.resume().catch(() => {});
+  [0, 0.25, 0.5].forEach((t, i) => {
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.frequency.value = i % 2 ? 660 : 880;
+    g.gain.setValueAtTime(0.25, audio.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.22);
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + t);
+    o.stop(audio.currentTime + t + 0.23);
+  });
+}
+
+/** há quantos minutos o cliente espera a equipe */
+const waitedMin = (c) => (c?.state === 'waiting' && c.since ? Math.floor((Date.now() - new Date(c.since)) / 60_000) : 0);
+
+const REMIND_MS = 60_000;
+let lastBeep = 0;
+const waitingIds = () => (care?.robotEnabled ? care.chats.filter((c) => c.state === 'waiting').map((c) => c.phone ?? c.name) : []);
+OxeOrders.on('oxe:atendimento', ({ state }) => {
+  const before = waitingIds();
+  care = state ?? null;
+  const now = waitingIds();
+  // toca quando alguém começa a esperar e de novo a cada minuto, até a equipe assumir
+  if (now.some((id) => !before.includes(id)) || (now.length && Date.now() - lastBeep >= REMIND_MS)) {
+    lastBeep = Date.now();
+    beep();
+  }
+  drawSuggest();
+  document.title = `${now.length ? `(${now.length}) ` : ''}Oxe no WhatsApp ${chrome.runtime.getManifest().version}`;
+  drawCare();
+  drawList();
+});
+OxeOrders.on('oxe:falha', ({ error }) => showFail(String(error)));
+for (const action of ['assume', 'release', 'off', 'test', 'untest'])
+  $(action).addEventListener('click', () => {
+    if (!open) return;
+    const last = open.messages.at(-1);
+    if (last) asked.add(last.id); // devolvida ao robô, a mesma mensagem não chama de novo
+    if (action === 'release' || action === 'test') OxeRobot.handBack(open);
+    OxeRobot.hold(open.name, action === 'assume' || action === 'off');
+    act(action, open);
+  });
+
+const KIND = { audio: 'Áudio', video: 'Vídeo', image: 'Imagem', document: 'Documento' };
+
+function drawTalk() {
+  const key = JSON.stringify(open);
+  if (key === drawnTalk) return;
+  const changed = !drawnTalk || JSON.parse(drawnTalk)?.name !== open?.name;
+  drawnTalk = key;
+  $('who').hidden = $('compose').hidden = !open;
+  const box = $('messages');
+  const atEnd = changed || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  if (!open) return box.replaceChildren();
+  $('avatar').replaceChildren(avatar(open.name, known.get(open.name)?.photo));
+  $('name').textContent = open.name;
+  $('phone').textContent = open.group ? 'Grupo' : phoneText(open.phone);
+  let day = '';
+  const nodes = [];
+  for (const m of open.messages) {
+    const at = m.at ? new Date(m.at) : null;
+    const d = at?.toLocaleDateString('pt-BR') ?? day;
+    if (d !== day) nodes.push(el('span', { className: 'day' }, (day = d)));
+    const n = el('div', { className: m.own ? 'msg own' : 'msg' });
+    if (open.group && m.sender) n.append(el('small', { className: 'from' }, m.sender));
+    if (m.kind) n.append(el('em', {}, `${KIND[m.kind]} (abra no WhatsApp)${m.text ? '\n' : ''}`));
+    n.append(m.text);
+    if (at) n.append(el('small', {}, at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
+    nodes.push(n);
+  }
+  box.replaceChildren(...nodes);
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+function notice(text, label, action) {
+  $('notice').hidden = !text;
+  $('messages').hidden = !!text;
+  if (!text) return;
+  $('notice').firstElementChild.textContent = text;
+  const b = $('notice').lastElementChild;
+  b.hidden = !label;
+  b.textContent = label ?? '';
+  b.onclick = action ?? null;
+}
+
+function showFail(text) {
+  $('fail').hidden = !text;
+  $('fail').textContent = text ?? '';
+}
+
+function showHint(text, warn) {
+  $('hint').hidden = !text;
+  $('hint').className = warn ? 'warn' : '';
+  $('hint').textContent = text ?? '';
+}
+
+// ---------------------------------------------------------------- sugestão da I.A. (nunca envia: só preenche a caixa)
+
+let wish = null; // sugestão pedida e ainda sem resposta
+let wishes = 0;
+const replies = new Map(); // pedidos à I.A. esperando a página da Oxe
+
+/** Pede a próxima resposta da conversa. Sempre devolve algo: { reply, needsPerson, costUsd } ou { error, taken }. */
+function askReply(chat, extra) {
+  const id = ++wishes;
+  const messages = chat.messages.slice(-40).map(({ own, text, kind, at }) => ({ own, text, kind: kind ?? null, at: at ?? null }));
+  OxeOrders.command({ type: 'oxe:sugerir', id, phone: chat.phone, name: chat.name, messages, ...extra });
+  return new Promise((done) => {
+    replies.set(id, done);
+    sleep(75_000).then(() => done({ error: 'A I.A. demorou demais. Tente de novo.' }));
+  }).finally(() => replies.delete(id));
+}
+OxeOrders.on('oxe:sugestao', (r) => replies.get(r.id)?.(r));
+
+function drawSuggest() {
+  $('suggest').hidden = !care?.aiReady || !open || open.group;
+  $('suggest').disabled = !!wish;
+  $('suggest').textContent = wish ? 'Pensando…' : 'Sugerir resposta';
+}
+
+$('suggest').addEventListener('click', async () => {
+  if (!open || wish) return;
+  if ($('text').value.trim()) return showHint('Apague o texto da caixa para receber uma sugestão.', true);
+  const name = open.name;
+  const lastId = open.messages.at(-1)?.id;
+  wish = name;
+  showHint('');
+  drawSuggest();
+  const { reply, needsPerson, costUsd, error } = await askReply(open, { mode: 'suggest' });
+  wish = null;
+  drawSuggest();
+  const here = open?.name === name;
+  if (error || !reply) return void (here && showHint(String(error ?? 'A I.A. não respondeu.'), true));
+  // trocou de conversa no meio: a sugestão espera como rascunho da conversa certa
+  if (!here) return void (drafts.get(name)?.trim() || drafts.set(name, String(reply)));
+  if ($('text').value.trim()) return showHint('Você começou a escrever, então a sugestão não entrou.', true);
+  $('text').value = String(reply);
+  $('text').focus();
+  const fresh = open.messages.at(-1)?.id === lastId;
+  const cost = typeof costUsd === 'number' ? ` Custo: US$ ${costUsd.toFixed(5).replace('.', ',')}.` : '';
+  showHint(`${!fresh ? 'Chegou mensagem depois desta sugestão.' : needsPerson ? 'A I.A. recomenda que uma pessoa cuide desta conversa.' : 'Sugestão da I.A.'} Confira antes de enviar.${cost}`, !fresh || needsPerson === true);
+});
+
+// ---------------------------------------------------------------- leitura da aba do WhatsApp
+
+const ask = (msg) => chrome.tabs.sendMessage(tabId, msg);
+
+async function readTab() {
+  const tabs = await chrome.tabs.query({ url: `${WA}*` });
+  if (!tabs.some((t) => t.id === tabId)) {
+    tabId = tabs[0]?.id ?? null;
+    // o navegador não pode "adormecer" a aba: o WhatsApp precisa ficar ligado
+    if (tabId !== null) chrome.tabs.update(tabId, { autoDiscardable: false }).catch(() => {});
+  }
+  if (tabId === null) return { state: 'closed' };
+  return (await ask({ type: 'SNAPSHOT' }).catch(() => null)) ?? { state: 'reload' };
+}
+
+const focusTab = async () => {
+  const t = await chrome.tabs.update(tabId, { active: true });
+  chrome.windows.update(t.windowId, { focused: true });
+};
+/** [situação, explicação, botão, ação] */
+const STATES = {
+  closed: ['WhatsApp fechado', 'Abra o WhatsApp Web e deixe a página aberta em outra janela.', 'Abrir o WhatsApp Web', () => chrome.windows.create({ url: WA, focused: true })],
+  reload: ['Sem conexão', 'Recarregue a página do WhatsApp Web para conectar.', 'Recarregar o WhatsApp Web', () => chrome.tabs.reload(tabId)],
+  qr: ['Desconectado', 'O WhatsApp Web pede o QR code. Conecte o celular da loja.', 'Ir para o WhatsApp Web', focusTab],
+  loading: ['Abrindo…', 'O WhatsApp Web está carregando.'],
+};
+
+const missed = new Map(); // conversa → não lidas que um aviso automático abriu antes de a pessoa ver
+let visiting = false; // o robô passou por outra conversa: a coluna de pedidos continua na da pessoa
+function setOpen(next) {
+  if (next?.name !== open?.name) {
+    if (open) drafts.set(open.name, $('text').value);
+    $('text').value = (next && drafts.get(next.name)) ?? '';
+    showFail('');
+    showHint('');
+  }
+  open = next;
+  if (open?.group) groups.add(open.name);
+  if (!visiting) OxeOrders.setChat(open);
+}
+
+let reading = null;
+/** uma leitura por vez: quem chega no meio espera a que está em andamento */
+const refresh = () => (reading ??= readOnce().finally(() => (reading = null)));
+
+async function readOnce() {
+  const s = await readTab();
+  const bad = STATES[s.state];
+  $('status').className = bad ? '' : 'on';
+  $('status').textContent = bad ? bad[0] : 'Conectado';
+  if (bad) {
+    previous = '';
+    setOpen(null);
+    notice(...bad.slice(1));
+  } else {
+    // as de agora primeiro; as que saíram da parte visível continuam embaixo
+    const old = [...known.values()].filter((c) => !s.chats.some((x) => x.name === c.name));
+    known.clear();
+    for (const c of [...s.chats, ...old]) known.set(c.name, c);
+    // conversa só vale com duas leituras iguais de nome e número: na troca, o WhatsApp muda um antes do outro
+    const id = JSON.stringify(s.open && [s.open.name, s.open.phone]);
+    const half = OxeAttendance.halfSwitched(open, s.open);
+    halfSince = half ? halfSince || Date.now() : 0;
+    // mais de 5 s assim não é troca: o contato mudou de nome
+    if (id === previous && (!half || Date.now() - halfSince > 5000)) setOpen(s.open);
+    previous = id;
+    notice(open ? '' : 'Escolha uma conversa.');
+  }
+  watchAsks();
+  drawList();
+  drawTalk();
+  drawCare();
+  drawSuggest();
+}
+
+// ---------------------------------------------------------------- ações da pessoa
+
+async function pick(name) {
+  if (opening) return void (queued = name);
+  queued = null;
+  opening = name;
+  showFail('');
+  drawList();
+  const r = await ask({ type: 'OPEN_CHAT', name }).catch(() => null);
+  const end = Date.now() + 6000;
+  do {
+    await refresh();
+    await sleep(150);
+  } while (r?.ok && open?.name !== name && !queued && Date.now() < end);
+  opening = null;
+  if (queued && queued !== name) return pick(queued);
+  queued = null;
+  drawList();
+  if (!r?.ok) showFail(r?.error ?? 'Sem conexão com o WhatsApp Web.');
+  else $('text').focus();
+}
+
+$('compose').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  const button = $('send');
+  if (!text || !open || button.disabled) return;
+  const to = open;
+  OxeRobot.touch();
+  button.disabled = true;
+  showFail('');
+  const r = await ask({ type: 'SEND', text, expect: { name: to.name, phone: to.phone, lastId: to.messages.at(-1)?.id ?? null } }).catch(() => null);
+  button.disabled = false;
+  if (r?.ok) {
+    if (open?.name === to.name) showHint('');
+    drafts.delete(to.name);
+    // respondeu: a conversa fica com a equipe por um tempo
+    if (['auto', 'waiting', 'paused'].includes(careOf(to)?.state)) act('assume', to);
+    if (open?.name === to.name && $('text').value.trim() === text) $('text').value = '';
+  } else showFail(r?.error ?? 'Perdi a conexão com o WhatsApp Web. Confira por lá se a mensagem foi.');
+  refresh();
+});
+$('text').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  $('compose').requestSubmit();
+});
+$('text').addEventListener('input', () => showFail(''));
+$('search').addEventListener('input', drawList);
+
+// robot.js é carregado depois: o primeiro toque do relógio já encontra o robô pronto
+let ticks = 0;
+async function onTick() {
+  if (++ticks % 5 === 0) OxeOrders.command({ type: 'oxe:relogio' });
+  await refresh();
+  OxeRobot.step();
+}
+refresh();

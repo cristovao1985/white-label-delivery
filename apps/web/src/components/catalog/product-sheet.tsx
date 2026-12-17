@@ -5,6 +5,7 @@ import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, kgPriceCents, weightLabel } from '@/lib/weight';
 import type { PublicOptionGroup, PublicProduct } from '@/lib/catalog';
+import { pts } from '@/lib/points';
 import { Sheet } from './sheet';
 
 /** Quantidade escolhida de cada opção: optionId -> qtd */
@@ -15,6 +16,8 @@ export function ProductSheet({
   groups,
   canOrder,
   allowUnavailable,
+  rewardPoints,
+  rewardHint = 'escolha o prêmio no pagamento',
   onClose,
   onAdd,
 }: {
@@ -23,6 +26,10 @@ export function ProductSheet({
   canOrder: boolean;
   /** painel do gestor: pode vender item marcado como esgotado */
   allowUnavailable?: boolean;
+  /** é prêmio do programa de pontos: quantos pontos custa */
+  rewardPoints?: number;
+  /** como trocar (no totem, é com o atendente) */
+  rewardHint?: string;
   onClose: () => void;
   onAdd: (line: Omit<CartLine, 'key'>) => void;
 }) {
@@ -86,6 +93,7 @@ export function ProductSheet({
           {formatBRL(product.promoPriceCents ?? product.priceCents)}
           {byWeight && <span className="font-normal text-zinc-600"> / 100 g</span>}
         </p>
+        {!!rewardPoints && <p className="text-sm text-zinc-600">Ou leve grátis por {pts(rewardPoints)}: {rewardHint}.</p>}
         {byWeight && (
           <p className="text-xs text-zinc-500">
             {formatBRL(kgPriceCents(product.promoPriceCents ?? product.priceCents))} o quilo · escolha de 100 em 100 g

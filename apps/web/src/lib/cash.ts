@@ -1,7 +1,8 @@
-import type { OrderChannel } from './orders';
+import { TAB_METHOD_LABEL, TAB_MONEY, type TabMethod } from './customers';
+import type { OrderChange, OrderChannel } from './orders';
 
 export type MovementKind = 'withdrawal' | 'deposit';
-export type MovementCategory = 'courier' | 'waiter' | 'supplier' | 'expense' | 'owner' | 'change' | 'tab' | 'other';
+export type MovementCategory = 'courier' | 'waiter' | 'supplier' | 'expense' | 'owner' | 'change' | 'tab' | 'advance' | 'other';
 
 export const CATEGORY_LABEL: Record<MovementCategory, string> = {
   courier: 'Entregador',
@@ -11,6 +12,7 @@ export const CATEGORY_LABEL: Record<MovementCategory, string> = {
   owner: 'Retirada do dono',
   change: 'Troco',
   tab: 'Fiado recebido',
+  advance: 'Vale (na conta da pessoa)',
   other: 'Outro',
 };
 
@@ -45,6 +47,8 @@ export interface CashSummary {
   discountCents?: number;
   /** vendas em dinheiro ainda não pagas */
   cashUnpaidCents?: number;
+  /** fiado pago neste caixa, por forma (em dinheiro já está nos reforços) */
+  tabReceived?: { method: TabMethod; payments: number; totalCents: number }[];
   /** pedidos do dia feitos antes de abrir o caixa (já incluídos) */
   earlyOrders?: number;
 }
@@ -86,7 +90,7 @@ export interface CurrentCash {
 export interface CashList {
   from: string;
   to: string;
-  registers: (CashRegister & { summary: CashSummary; differenceCents: number | null })[];
+  registers: (CashRegister & { summary: CashSummary; differenceCents: number | null; atClosing: AtClosing | null })[];
   totals: {
     registers: number;
     orders: number;
@@ -95,12 +99,22 @@ export interface CashList {
     depositsCents: number;
     unpaidCents?: number;
     cancelledCents?: number;
+    tabReceivedCents?: number;
     byPayment: (Line & { paymentMethod: string | null })[];
     byChannel: (Line & { channel: OrderChannel })[];
   };
 }
 
+/** caixa recalculado porque um pedido dele mudou: como estava no fechamento */
+export interface AtClosing {
+  orders: number;
+  salesCents: number;
+  expectedCashCents: number;
+}
+
 export interface CashDetail {
+  atClosing: AtClosing | null;
+  changes: (OrderChange & { id: string; orderId: string; number: number })[];
   register: CashRegister;
   summary: CashSummary;
   movements: CashMovement[];
@@ -126,16 +140,26 @@ export function movementsByCategory(list: CashMovement[]) {
 
 /**
  * Onde está o dinheiro do caixa: a gaveta (dinheiro) e cada forma de pagamento que não passa por ela.
- * A soma é o total do caixa: fundo de troco + faturamento + reforços − sangrias.
+ * A venda no fiado fica fora do total: o dinheiro entra no caixa do dia em que a pessoa paga (linhas "Fiado recebido").
  */
 export function moneyParts(s: CashSummary) {
+  const tabSoldCents = s.byPayment.find((p) => p.paymentMethod === 'tab')?.totalCents ?? 0;
+  const received = s.tabReceived ?? [];
+  // em dinheiro já está na gaveta, pelos reforços
+  const extra = received.filter((t) => TAB_MONEY.includes(t.method) && t.method !== 'cash');
   const parts = [
     { key: 'drawer', paymentMethod: 'cash' as string | null, label: 'Na gaveta (dinheiro)', orders: 0, cents: s.expectedCashCents },
     ...s.byPayment
-      .filter((p) => p.paymentMethod !== 'cash')
-      .map((p) => ({ key: p.paymentMethod ?? 'none', paymentMethod: p.paymentMethod, label: '', orders: p.orders, cents: p.totalCents })),
+      .filter((p) => p.paymentMethod !== 'cash' && p.paymentMethod !== 'tab')
+      .map((p) => ({ key: p.paymentMethod ?? 'none', paymentMethod: p.paymentMethod, label: WHERE_LABEL[p.paymentMethod ?? 'none'] ?? '', orders: p.orders, cents: p.totalCents })),
+    ...extra.map((t) => ({ key: `tab-${t.method}`, paymentMethod: null, label: `Fiado recebido · ${TAB_METHOD_LABEL[t.method]}`, orders: 0, cents: t.totalCents })),
   ];
-  return { totalCents: s.openingCents + s.salesCents + s.depositsCents - s.withdrawalsCents, parts };
+  return {
+    totalCents: s.openingCents + s.salesCents - tabSoldCents + extra.reduce((n, t) => n + t.totalCents, 0) + s.depositsCents - s.withdrawalsCents,
+    parts,
+    tabSoldCents,
+    received,
+  };
 }
 
 /** como aparece cada forma de pagamento no "Onde está o dinheiro" */
@@ -146,6 +170,5 @@ export const WHERE_LABEL: Record<string, string> = {
   voucher: 'Vale-refeição',
   marketplace: 'Pago no app (repasse da plataforma)',
   online: 'Pago online',
-  tab: 'Fiado (a receber)',
   none: 'Sem forma de pagamento',
 };

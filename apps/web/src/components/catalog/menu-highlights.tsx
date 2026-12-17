@@ -3,6 +3,7 @@
 import { ChevronRight } from 'lucide-react';
 import { formatBRL } from '@/lib/api';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
+import { pts } from '@/lib/points';
 
 type Category = PublicMenu['categories'][number];
 /** um produto (ou sabor) com a categoria dele */
@@ -60,14 +61,14 @@ export function itemTags(item: MenuItem, top: boolean, off: number) {
 }
 
 /** Cartão vertical (carrossel e tela de promoções): foto, nome, preço e etiquetas. */
-export function ItemCard({ item, onOpen, className = 'w-40 shrink-0', top = false, large = false }: { item: MenuItem; onOpen: (i: MenuItem) => void; className?: string; top?: boolean; large?: boolean }) {
+export function ItemCard({ item, onOpen, className = 'w-40 shrink-0', top = false, large = false, rewardPoints }: { item: MenuItem; onOpen: (i: MenuItem) => void; className?: string; top?: boolean; large?: boolean; /** é prêmio: quantos pontos custa */ rewardPoints?: number }) {
   const { p } = item;
   const { now, before, from } = priceOf(item);
   const off = before ? Math.round(((before - now) / before) * 100) : 0;
   const tags = itemTags(item, top, off);
   return (
     <button type="button" onClick={() => onOpen(item)} className={`flex flex-col overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${className}`}>
-      <span className="relative block aspect-square w-full bg-zinc-100">
+      <span className={`relative block aspect-square w-full bg-zinc-100 ${large ? 'short:aspect-video' : ''}`}>
         {p.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -77,19 +78,20 @@ export function ItemCard({ item, onOpen, className = 'w-40 shrink-0', top = fals
         {tags.length > 0 && (
           <span className="absolute inset-x-2 top-2 flex flex-wrap gap-1">
             {tags.map((t) => (
-              <span key={t.label} className={`rounded-full font-bold shadow ${large ? 'px-3 py-1 text-sm' : 'px-2 py-0.5 text-xs'} ${t.className}`}>
+              <span key={t.label} className={`rounded-full font-bold shadow ${large ? 'px-2 py-0.5 text-[11px] sm:px-3 sm:py-1 sm:text-sm' : 'px-2 py-0.5 text-xs'} ${t.className}`}>
                 {t.label}
               </span>
             ))}
           </span>
         )}
       </span>
-      <span className={`flex flex-1 flex-col gap-1 ${large ? 'p-4' : 'p-2.5'}`}>
-        <span className={`line-clamp-2 font-medium leading-snug ${large ? 'text-xl' : 'text-sm'}`}>{p.name}</span>
-        <span className={`mt-auto ${large ? 'text-lg' : 'text-sm'}`}>
+      <span className={`flex flex-1 flex-col gap-1 ${large ? 'p-2.5 sm:p-4 short:p-2!' : 'p-2.5'}`}>
+        <span className={`line-clamp-2 break-words font-medium leading-snug ${large ? 'text-base sm:text-xl short:text-sm!' : 'text-sm'}`}>{p.name}</span>
+        <span className={`mt-auto ${large ? 'text-base sm:text-lg short:text-sm!' : 'text-sm'}`}>
           {from && <span className="text-xs text-zinc-500">a partir de </span>}
           <span className={`font-semibold ${before ? 'text-emerald-700' : ''}`}>{formatBRL(now)}</span>
-          {before && <span className="ml-1 text-xs text-zinc-400 line-through">{formatBRL(before)}</span>}
+          {before && <span className="ml-1 inline-block text-xs text-zinc-400 line-through">{formatBRL(before)}</span>}
+          {!!rewardPoints && <span className={`block font-medium text-zinc-600 ${large ? 'text-xs sm:text-sm short:text-xs!' : 'text-xs'}`}>ou {pts(rewardPoints)}</span>}
         </span>
       </span>
     </button>
@@ -97,7 +99,7 @@ export function ItemCard({ item, onOpen, className = 'w-40 shrink-0', top = fals
 }
 
 /** Faixa com rolagem lateral: título, "Ver todas" (opcional) e os cartões. */
-export function ItemsRow({ title, items, onOpen, onSeeAll, top }: { title: string; items: MenuItem[]; onOpen: (i: MenuItem) => void; onSeeAll?: () => void; top?: Set<string> }) {
+export function ItemsRow({ title, items, onOpen, onSeeAll, top, rewardPoints }: { rewardPoints?: Map<string, number>; title: string; items: MenuItem[]; onOpen: (i: MenuItem) => void; onSeeAll?: () => void; top?: Set<string> }) {
   if (!items.length) return null;
   return (
     <section className="pb-2 pt-4">
@@ -111,7 +113,7 @@ export function ItemsRow({ title, items, onOpen, onSeeAll, top }: { title: strin
       </div>
       <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
         {items.map((i) => (
-          <ItemCard key={`${i.c.id}-${i.p.id}`} item={i} onOpen={onOpen} top={top?.has(i.p.id)} />
+          <ItemCard key={`${i.c.id}-${i.p.id}`} item={i} onOpen={onOpen} top={top?.has(i.p.id)} rewardPoints={rewardPoints?.get(i.p.id)} />
         ))}
       </div>
     </section>

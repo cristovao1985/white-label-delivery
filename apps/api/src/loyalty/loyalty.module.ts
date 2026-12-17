@@ -80,13 +80,15 @@ export class LoyaltyService {
     // vale para a marca inteira: quem cuida só de algumas lojas não altera
     if (isStoreRestricted(user)) throw new ForbiddenException('O cartão fidelidade vale para todas as lojas: só quem acessa todas pode alterar');
     const values = { isActive: dto.isActive, ordersRequired: dto.ordersRequired, rewardCents: dto.rewardCents, minOrderCents: dto.minOrderCents };
-    await this.database.withTenant(user, (trx) =>
-      trx
+    await this.database.withTenant(user, async (trx) => {
+      await trx
         .insertInto('loyaltyPrograms')
         .values({ tenantId: user.tenantId, ...values })
         .onConflict((oc) => oc.column('tenantId').doUpdateSet(values))
-        .execute(),
-    );
+        .execute();
+      // selos ou pontos: os dois juntos dariam dois prêmios pelo mesmo pedido
+      if (dto.isActive) await trx.updateTable('pointsPrograms').set({ isActive: false }).where('isActive', '=', true).execute();
+    });
     return this.get(user);
   }
 }

@@ -32,6 +32,8 @@ export interface CashSummary {
   discountCents?: number;
   /** vendas em dinheiro ainda não pagas (com o entregador ou na mesa) */
   cashUnpaidCents?: number;
+  /** fiado pago neste caixa (venda de qualquer dia), por forma; em dinheiro já está nos reforços */
+  tabReceived?: { method: string; payments: number; totalCents: number }[];
   /** pedidos do dia feitos antes de abrir o caixa (já incluídos) */
   earlyOrders?: number;
   /** em andamento quando o resumo foi feito */
@@ -102,8 +104,9 @@ export class CashService {
         const waiter = await trx.selectFrom('waiters').select('id').where('id', '=', dto.waiterId).where('storeId', '=', storeId).executeTakeFirst();
         if (!waiter) throw new BadRequestException('Garçom não encontrado');
       }
+      if (dto.category === 'advance') throw new BadRequestException('Vale: lance em Clientes e fiado, na conta da pessoa');
       if (dto.kind === 'deposit' && !['change', 'other'].includes(dto.category)) throw new BadRequestException('Reforço: use troco ou outro');
-      if (dto.kind === 'deposit' && dto.category === 'tab') throw new BadRequestException('Fiado recebido: dê baixa em Caixa → Fiado');
+      if (dto.kind === 'deposit' && dto.category === 'tab') throw new BadRequestException('Fiado recebido: lance em Clientes e fiado');
       if (dto.kind === 'withdrawal' && (dto.category === 'change' || dto.category === 'tab')) throw new BadRequestException('Sangria: escolha para que foi o dinheiro');
       const m = await trx
         .insertInto('cashMovements')
@@ -129,6 +132,10 @@ export class CashService {
   removeMovement(user: AuthUser, storeId: string, movementId: string) {
     return this.database.withTenant(user, async (trx) => {
       const reg = await this.openRegister(trx, storeId);
+      const tab = await trx.selectFrom('tabPayments').select('id').where('movementId', '=', movementId).executeTakeFirst();
+      if (tab) throw new BadRequestException('Este reforço é um fiado recebido. Estorne em Clientes e fiado → Recebidos.');
+      const advance = await trx.selectFrom('tabCharges').select('id').where('movementId', '=', movementId).executeTakeFirst();
+      if (advance) throw new BadRequestException('Esta sangria é um vale na conta de uma pessoa. Apague o vale em Clientes e fiado.');
       const r = await trx.deleteFrom('cashMovements').where('id', '=', movementId).where('registerId', '=', reg.id).executeTakeFirst();
       if (!r.numDeletedRows) throw new NotFoundException('Lançamento não encontrado neste caixa');
       return { ok: true };
@@ -170,17 +177,8 @@ export class CashService {
         .where(sql<boolean>`(r.opened_at AT TIME ZONE ${store.timezone})::date BETWEEN ${from}::date AND ${to}::date`)
         .orderBy('r.openedAt', 'desc')
         .execute();
-      const list = await Promise.all(
-        regs.map(async (r) => {
-          const summary = (r.summary as CashSummary | null) ?? (await this.summarize(trx, storeId, r.id, r.openedAt, null, r.openingCents));
-          const { summary: _s, ...rest } = r;
-          return {
-            ...rest,
-            summary,
-            differenceCents: r.countedCashCents != null && r.expectedCashCents != null ? r.countedCashCents - r.expectedCashCents : null,
-          };
-        }),
-      );
+      const changed = await this.changedRegisters(trx, regs.map((r) => r.id));
+      const list = await Promise.all(regs.map((r) => this.withSummary(trx, storeId, r, changed.has(r.id))));
       return { from, to, registers: list, totals: totalsOf(list.map((r) => r.summary)) };
     });
   }
@@ -190,19 +188,72 @@ export class CashService {
       await this.assertStore(trx, storeId);
       const r = await this.registers(trx).where('r.id', '=', registerId).where('r.storeId', '=', storeId).executeTakeFirst();
       if (!r) throw new NotFoundException('Caixa não encontrado');
-      const summary = (r.summary as CashSummary | null) ?? (await this.summarize(trx, storeId, r.id, r.openedAt, null, r.openingCents));
+      const changed = (await this.changedRegisters(trx, [r.id])).has(r.id);
+      const { summary, differenceCents, atClosing, ...register } = await this.withSummary(trx, storeId, r, changed);
       const movements = await this.movements(trx, r.id);
-      const { summary: _s, ...rest } = r;
-      return {
-        register: rest,
-        summary,
-        movements,
-        differenceCents: r.countedCashCents != null && r.expectedCashCents != null ? r.countedCashCents - r.expectedCashCents : null,
-      };
+      return { register, summary, movements, differenceCents, atClosing, changes: changed ? await this.changesAfterClosing(trx, storeId, r) : [] };
     });
   }
 
   // ------------------------------------------------------------------ internos
+
+  /** Caixas fechados em que algum pedido mudou de valor, pagamento ou foi cancelado/reaberto depois do fechamento. */
+  private async changedRegisters(trx: Trx, ids: string[]) {
+    if (!ids.length) return new Set<string>();
+    const { rows } = await sql<{ id: string }>`
+      SELECT r.id FROM cash_registers r
+       WHERE r.id = ANY(${ids}::uuid[]) AND r.closed_at IS NOT NULL
+         AND EXISTS (SELECT 1 FROM order_changes c JOIN orders o ON o.id = c.order_id
+                      WHERE c.store_id = r.store_id AND c.created_at > r.closed_at AND c.after ?| ARRAY['totalCents', 'paymentMethod', 'status']
+                        AND o.placed_at < r.closed_at AND o.placed_at >= r.opened_at - interval '1 day')`.execute(trx);
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** Aberto: conta na hora. Fechado: vale o fechamento, recalculado se um pedido dele mudou depois (o original vai junto). */
+  private async withSummary(trx: Trx, storeId: string, r: Awaited<ReturnType<ReturnType<CashService['registers']>['executeTakeFirstOrThrow']>>, changed: boolean) {
+    const { summary: saved, ...rest } = r;
+    const old = saved as CashSummary | null;
+    const summary = old && !changed ? old : await this.summarize(trx, storeId, r.id, r.openedAt, r.closedAt, r.openingCents);
+    // caixas fechados antes desta conta existir
+    summary.tabReceived ??= await this.tabReceived(trx, r.id);
+    const pay = (s: CashSummary) => JSON.stringify(s.byPayment.map((p) => [p.paymentMethod, p.orders, p.totalCents]).sort());
+    const differs = !!old && old !== summary && (old.salesCents !== summary.salesCents || old.orders !== summary.orders || pay(old) !== pay(summary));
+    const expectedCashCents = r.closedAt ? summary.expectedCashCents : null;
+    return {
+      ...rest,
+      expectedCashCents,
+      summary,
+      differenceCents: r.countedCashCents != null && expectedCashCents != null ? r.countedCashCents - expectedCashCents : null,
+      /** como estava quando fechou (só se foi recalculado) */
+      atClosing: differs && old ? { orders: old.orders, salesCents: old.salesCents, expectedCashCents: old.expectedCashCents } : null,
+    };
+  }
+
+  private tabReceived(trx: Trx, registerId: string) {
+    return trx
+      .selectFrom('tabPayments')
+      .select(['method', sql<number>`count(*)::int`.as('payments'), sql<number>`sum(amount_cents)::int`.as('totalCents')])
+      .where('registerId', '=', registerId)
+      .groupBy('method')
+      .orderBy(sql`sum(amount_cents)`, 'desc')
+      .execute();
+  }
+
+  private changesAfterClosing(trx: Trx, storeId: string, r: { openedAt: Date; closedAt: Date | null }) {
+    return trx
+      .selectFrom('orderChanges as c')
+      .innerJoin('orders as o', 'o.id', 'c.orderId')
+      .leftJoin('users as u', 'u.id', 'c.changedBy')
+      .select(['c.id', 'o.id as orderId', 'o.number', 'c.reason', 'c.before', 'c.after', 'c.createdAt', 'u.name as changedByName'])
+      .where('c.storeId', '=', storeId)
+      .where('c.createdAt', '>', r.closedAt!)
+      .where('o.placedAt', '<', r.closedAt!)
+      .where('o.placedAt', '>=', new Date(r.openedAt.getTime() - 86_400_000))
+      .where(sql<boolean>`c.after ?| ARRAY['totalCents', 'paymentMethod', 'status']`)
+      .orderBy('c.id', 'desc')
+      .limit(100)
+      .execute();
+  }
 
   private async assertStore(trx: Trx, storeId: string) {
     const store = await trx.selectFrom('stores').select(['id', 'timezone']).where('id', '=', storeId).executeTakeFirst();
@@ -276,7 +327,7 @@ export class CashService {
       sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE ${valid}), 0)::int`.as('totalCents'),
     ] as const;
 
-    const [byPayment, byChannel, other, moves] = await Promise.all([
+    const [byPayment, byChannel, other, moves, tabReceived] = await Promise.all([
       inWindow().select(['o.paymentMethod', ...metrics]).groupBy('o.paymentMethod').execute(),
       inWindow().select(['o.channel', ...metrics]).groupBy('o.channel').execute(),
       inWindow()
@@ -304,6 +355,7 @@ export class CashService {
         ])
         .where('m.registerId', '=', registerId)
         .executeTakeFirstOrThrow(),
+      this.tabReceived(trx, registerId),
     ]);
 
     const cashSalesCents = byPayment.find((p) => p.paymentMethod === 'cash')?.totalCents ?? 0;
@@ -323,6 +375,7 @@ export class CashService {
       discountCents: other.discount,
       cashUnpaidCents: other.cashUnpaid,
       earlyOrders: other.early,
+      tabReceived,
       cashSalesCents,
       withdrawalsCents: moves.withdrawals,
       depositsCents: moves.deposits,
@@ -352,6 +405,7 @@ function totalsOf(list: CashSummary[]) {
     cancelledCents: sum((s) => s.cancelled.totalCents),
     withdrawalsCents: sum((s) => s.withdrawalsCents),
     depositsCents: sum((s) => s.depositsCents),
+    tabReceivedCents: sum((s) => (s.tabReceived ?? []).reduce((n, t) => n + t.totalCents, 0)),
     byPayment: merge(list.flatMap((s) => s.byPayment), 'paymentMethod'),
     byChannel: merge(list.flatMap((s) => s.byChannel), 'channel'),
   };

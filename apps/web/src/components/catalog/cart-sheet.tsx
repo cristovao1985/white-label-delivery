@@ -14,6 +14,8 @@ import { Stepper } from './product-sheet';
 import { MyLocationButton, type CustomerLocation, type FoundAddress } from './my-location';
 import { Sheet } from './sheet';
 import { LoyaltyCheckout } from './loyalty';
+import { PointsCheckout } from './points';
+import { rewardValue, type PointsReward } from '@/lib/points';
 import { SchedulePicker } from './schedule-picker';
 import { Upsell, pickSuggestions } from './upsell';
 import { currentSource } from '@/lib/order-source';
@@ -24,6 +26,8 @@ interface CustomerLookup {
   name: string | null;
   neighborhoodId: string | null;
   loyalty: LoyaltyStatus | null;
+  /** saldo do programa de pontos (null = a marca não usa) */
+  pointsBalance: number | null;
 }
 const STEPS = [
   ['dados', 'Seus dados'],
@@ -113,6 +117,8 @@ export function CartSheet({
   const phoneDigits = form.phone.replace(/\D/g, '');
   const [lookup, setLookup] = useState<({ phone: string } & CustomerLookup) | null>(null);
   const [useReward, setUseReward] = useState(false);
+  /** prêmio do programa de pontos escolhido */
+  const [pointsReward, setPointsReward] = useState('');
   useEffect(() => {
     if (phoneDigits.length < 10) return;
     let alive = true;
@@ -150,10 +156,36 @@ export function CartSheet({
   const fee = hood?.feeCents ?? 0;
   // cupom: recalculado aqui quando o pedido muda; a API confere de novo ao gravar
   const couponIssue = coupon ? couponProblem(coupon, cart.subtotalCents, fee, type) : null;
-  const discount = coupon && !couponIssue ? couponDiscount(coupon, cart.subtotalCents, fee) : rewardOn ? Math.min(loyaltyStatus!.rewardCents, cart.subtotalCents) : 0;
+  const otherDiscount = coupon && !couponIssue ? couponDiscount(coupon, cart.subtotalCents, fee) : rewardOn ? Math.min(loyaltyStatus!.rewardCents, cart.subtotalCents) : 0;
+  // pontos: o prêmio escolhido vale enquanto couber no pedido (a API confere saldo e valor ao gravar)
+  const rules = menu.points ?? null;
+  const balance = rules && found ? (found.pointsBalance ?? null) : null;
+  const productOf = (r: PointsReward) => menu.categories.flatMap((c) => c.products).find((p) => p.id === r.productId);
+  const valueOf = (r: PointsReward) => {
+    const p = r.productId ? productOf(r) : undefined;
+    const inCart = !!p && cart.lines.some((l) => l.productId === p.id);
+    const v = rewardValue(r, { subtotalCents: cart.subtotalCents, feeCents: fee, delivery: type === 'delivery', productPriceCents: p && inCart ? (p.promoPriceCents ?? p.priceCents) : null });
+    // sem escolha obrigatória, o toque no prêmio já coloca na sacola
+    return { ...v, addable: !!p && !inCart && !p.optionGroupIds.some((id) => (menu.optionGroups.find((g) => g.id === id)?.minSelect ?? 0) > 0) };
+  };
+  const picked = !coupon && balance !== null ? rules?.rewards.find((r) => r.id === pointsReward && r.points <= balance && !valueOf(r).problem) : undefined;
+  const pointsCents = picked ? valueOf(picked).cents : 0;
+  const discount = picked ? pointsCents : otherDiscount;
   const total = cart.subtotalCents + fee - discount;
+  const onProducts = picked?.kind === 'free_delivery' || (!picked && coupon?.type === 'free_delivery') ? 0 : discount;
+  const willEarn = rules ? Math.floor((Math.max(0, cart.subtotalCents - onProducts) * rules.pointsPerReal) / 100) : 0;
+  function pickReward(r: PointsReward | null) {
+    setPointsReward(r?.id ?? '');
+    if (!r) return;
+    const p = productOf(r);
+    if (p && valueOf(r).addable) cart.add({ productId: p.id, name: p.name, imageUrl: p.imageUrl, unitPriceCents: p.promoPriceCents ?? p.priceCents, quantity: 1, notes: '', options: [] });
+    // pontos e cupom não se somam
+    setCoupon(null);
+    setCouponError('');
+  }
   const minOrder = type === 'delivery' ? (hood?.minOrderCents ?? store.minOrderCents) : store.minOrderCents;
-  const belowMin = cart.subtotalCents < minOrder;
+  // o produto que sai de graça não ajuda a chegar no mínimo
+  const belowMin = cart.subtotalCents - (picked?.kind === 'product' ? pointsCents : 0) < minOrder;
 
   /** Endereço do ponto do GPS: substitui o digitado (o cliente disse que está lá); bairro só se a loja entrega nele */
   function fillFromLocation(a: FoundAddress) {
@@ -218,6 +250,7 @@ export function CartSheet({
           options: l.options.map((o) => ({ optionId: o.optionId, quantity: o.quantity })),
         })),
         ...(coupon && !couponIssue ? { couponCode: coupon.code } : {}),
+        ...(picked ? { pointsRewardId: picked.id } : {}),
         ...(rewardOn ? { useLoyaltyReward: true } : {}),
         ...(when === 'later' && slot.at ? { scheduledFor: slot.at } : {}),
         ...(currentSource(tenantKey) ? { source: currentSource(tenantKey) } : {}),
@@ -236,6 +269,12 @@ export function CartSheet({
           setCoupon(null);
           setCouponError(msg);
           setError(`${msg}. O cupom foi removido: confira o total e envie de novo.`);
+          return;
+        }
+        // pontos recusados ao gravar (ex.: usados em outro aparelho)
+        if (data.field === 'points') {
+          setPointsReward('');
+          setError(`${msg}. Tiramos o prêmio: confira o total e envie de novo.`);
           return;
         }
         if (res.status === 409 && data.totalCents) {
@@ -415,6 +454,11 @@ export function CartSheet({
                 <LoyaltyCheckout status={loyaltyStatus} using={false} subtotalCents={cart.subtotalCents} preview />
               </Section>
             )}
+            {rules && balance !== null && (
+              <Section title="Seus pontos">
+                <PointsCheckout rules={rules} balance={balance} selected="" value={valueOf} onPick={pickReward} willEarn={willEarn} preview />
+              </Section>
+            )}
           </div>
           <footer className="sticky bottom-0 border-t border-zinc-200 bg-white p-4">
             <button className={btn}>Continuar</button>
@@ -536,6 +580,12 @@ export function CartSheet({
               </Section>
             )}
 
+            {rules && balance !== null && (
+              <Section title="Seus pontos">
+                <PointsCheckout rules={rules} balance={balance} selected={picked?.id ?? ''} value={valueOf} onPick={pickReward} willEarn={willEarn} />
+              </Section>
+            )}
+
             <Section title="Cupom de desconto">
               <CouponField
                 tenantKey={tenantKey}
@@ -551,7 +601,10 @@ export function CartSheet({
                 onApply={(c) => {
                   setCoupon(c);
                   setCouponError('');
-                  if (c) setUseReward(false);
+                  if (c) {
+                    setUseReward(false);
+                    setPointsReward('');
+                  }
                 }}
                 error={couponError}
                 onError={setCouponError}
@@ -611,7 +664,7 @@ export function CartSheet({
               <Row label="Subtotal" value={formatBRL(cart.subtotalCents)} />
               {type === 'delivery' && <Row label="Taxa de entrega" value={fee ? formatBRL(fee) : 'Grátis'} />}
               {discount > 0 && (
-                <Row label={rewardOn ? 'Cartão fidelidade' : `Desconto (${coupon?.code})`} value={<span className="text-emerald-700">− {formatBRL(discount)}</span>} />
+                <Row label={picked ? `Pontos (${picked.label})` : rewardOn ? 'Cartão fidelidade' : `Desconto (${coupon?.code})`} value={<span className="text-emerald-700">− {formatBRL(discount)}</span>} />
               )}
               <Row label={<strong>Total</strong>} value={<strong>{formatBRL(total)}</strong>} />
             </dl>

@@ -76,7 +76,7 @@ export function LoyaltySettings() {
         <div className="flex flex-wrap items-start gap-3">
           <Gift aria-hidden strokeWidth={1.75} className="mt-0.5 h-5 w-5 shrink-0 text-zinc-700" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold text-zinc-900">Cartão fidelidade</h2>
+            <h2 className="text-base font-semibold text-zinc-900">Cartão de selos</h2>
             {p?.isActive ? (
               <p className="text-zinc-600">
                 A cada <strong>{p.ordersRequired} pedidos</strong>
@@ -89,8 +89,8 @@ export function LoyaltySettings() {
               </p>
             ) : (
               <p className="text-zinc-600">
-                {p ? 'Desligado. ' : ''}O cliente junta pedidos pelo telefone e ganha desconto: um motivo para pedir no seu cardápio e não no aplicativo. Vale em
-                todas as lojas.
+                {p ? 'Desligado. ' : ''}O cliente junta um selo por pedido e, ao completar, ganha desconto. Vale em todas as lojas. É um ou outro: ligar os
+                selos desliga o programa de pontos.
               </p>
             )}
           </div>

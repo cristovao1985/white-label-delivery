@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Checkbox, Field, Input, PasswordInput } from '@/components/ui';
 import { InstallAppButton, useStandalone } from '@/components/install-app';
 import { api, auth } from '@/lib/api';
+import { ordersHome } from '@/lib/whats-embed';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 
 /** Endereço do negócio e login lembrados neste aparelho (nunca a senha). */
@@ -21,7 +22,7 @@ export default function LoginPage() {
 
   // já logado (ex.: veio do "Área do lojista" do site): vai direto ao painel
   useEffect(() => {
-    if (auth.token) router.replace('/painel/pedidos');
+    if (auth.token) router.replace(ordersHome());
     try {
       const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as { tenantSlug?: string; login?: string } | null;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- preenche com o que ficou salvo neste aparelho
@@ -40,7 +41,7 @@ export default function LoginPage() {
       if (remember) localStorage.setItem(SAVED_KEY, JSON.stringify({ tenantSlug: form.tenantSlug.trim(), login: form.login.trim() }));
       else localStorage.removeItem(SAVED_KEY);
       auth.set(accessToken);
-      router.replace('/painel/pedidos');
+      router.replace(ordersHome());
     } catch (err) {
       setError((err as Error).message);
     } finally {
