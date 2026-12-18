@@ -66,6 +66,7 @@ services:
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:?defina PUBLIC_API_URL}
         NEXT_PUBLIC_PLATFORM_NAME: ${PLATFORM_NAME:-Oxe Delivery}
         NEXT_PUBLIC_PLATFORM_COLOR: ${PLATFORM_COLOR:-#FFCC00}
+        NEXT_PUBLIC_WHATSAPP_PLUGIN_URL: ${WHATSAPP_PLUGIN_URL:-}
     restart: unless-stopped
     depends_on:
       - api

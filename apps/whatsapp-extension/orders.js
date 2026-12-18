@@ -7,6 +7,8 @@ globalThis.OxeOrders = (() => {
   let waiting = 0;
   let chat = null;
   let ready = false;
+  /** versão publicada: o endereço já vem pronto e não dá para trocar */
+  const fixed = panelOrigin(globalThis.OXE_PANEL_URL ?? '');
   const listeners = {}; // oxe:atendimento e oxe:falha, para a janela
 
   /** Só https (ou localhost, para testes). Devolve a origem ou null. */
@@ -65,6 +67,7 @@ globalThis.OxeOrders = (() => {
     frame = null;
     listeners['oxe:atendimento']?.({ state: null });
     wrong.hidden = true;
+    if (fixed) return open(fixed);
     document.getElementById('url').value = origin;
     form.hidden = false;
   });
@@ -79,7 +82,8 @@ globalThis.OxeOrders = (() => {
   });
 
   (async () => {
-    const url = panelOrigin(globalThis.OXE_PANEL_URL) ?? (await chrome.storage.local.get('panelUrl')).panelUrl;
+    const url = fixed ?? (await chrome.storage.local.get('panelUrl')).panelUrl;
+    if (fixed) document.getElementById('change').textContent = 'Tentar de novo';
     if (url) open(url);
     else form.hidden = false;
   })();

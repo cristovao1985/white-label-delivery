@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Painel aberto dentro da janela da extensão "Oxe no WhatsApp" (apps/whatsapp-extension).
+ * Painel aberto dentro da janela da extensão "Oxe Delivery para WhatsApp" (apps/whatsapp-extension).
  * A extensão dá este nome à janela embutida, e o nome continua valendo entre as telas (login, editar…).
  */
 const EMBED_NAME = 'oxe-whatsapp';
+/** Página do plugin na Chrome Web Store (NEXT_PUBLIC_WHATSAPP_PLUGIN_URL). Vazio: ainda não publicado. */
+const pluginUrl = process.env.NEXT_PUBLIC_WHATSAPP_PLUGIN_URL?.trim() ?? '';
+export const PLUGIN_URL = /^https:\/\/(chromewebstore|chrome)\.google\.com\//.test(pluginUrl) ? pluginUrl : '';
 export const WHATS_PATH = '/painel/whatsapp';
 /** aviso de pedido novo tocado: mostra o quadro daquela loja na coluna de pedidos */
 export const WHATS_SHOW_STORE = 'dwl:whats-loja';

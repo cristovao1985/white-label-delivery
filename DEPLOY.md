@@ -51,6 +51,8 @@ APP=web
 NEXT_PUBLIC_API_URL=https://api.suaplataforma.com.br/api
 NEXT_PUBLIC_PLATFORM_NAME=Oxe Delivery
 NEXT_PUBLIC_PLATFORM_COLOR=FFCC00
+# depois de publicar o plugin do WhatsApp na Chrome Web Store (também entra no build)
+# NEXT_PUBLIC_WHATSAPP_PLUGIN_URL=https://chromewebstore.google.com/detail/...
 API_URL=http://<host_interno_do_app_api>:3001/api
 ROOT_DOMAIN=suaplataforma.com.br
 PLATFORM_HOSTS=suaplataforma.com.br,www.suaplataforma.com.br,app.suaplataforma.com.br

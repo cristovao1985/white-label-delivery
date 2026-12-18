@@ -1,4 +1,4 @@
-# Oxe no WhatsApp (extensão)
+# Oxe Delivery para WhatsApp (extensão)
 
 Janela própria com três partes: conversas do WhatsApp Web, mensagens com resposta, e os pedidos da loja na Oxe
 (a página `/painel/whatsapp` do site). O WhatsApp Web fica aberto em outra janela ou aba, conectado.
@@ -39,7 +39,10 @@ O que ele sabe além do cardápio se escreve em **Configurar**, na coluna de ped
 
 ## Publicar na Chrome Web Store
 
-Preencha o endereço de produção em `config.js` (assim ninguém precisa digitar) e envie a pasta em .zip.
+1. Suba a `version` do `manifest.json` (a loja recusa número repetido).
+2. `node apps/whatsapp-extension/empacotar.cjs` monta `dist/oxe-whatsapp-<versão>.zip` com o endereço de produção.
+3. Envie o .zip. Textos, respostas do formulário e imagens estão em `loja/`.
+4. Publicado, ponha o link em `NEXT_PUBLIC_WHATSAPP_PLUGIN_URL` (site) e faça novo deploy: o menu **WhatsApp** com o botão **Instalar** aparece para as lojas.
 
 ## Testes
 

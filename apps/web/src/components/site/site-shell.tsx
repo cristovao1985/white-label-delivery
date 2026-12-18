@@ -42,6 +42,9 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <Link href="/para-empresas#solicitar" className="hover:text-zinc-800">
               Solicitar acesso
             </Link>
+            <Link href="/privacidade-whatsapp" className="hover:text-zinc-800">
+              Privacidade do plugin
+            </Link>
             <StoreAreaLink className="hover:text-zinc-800" />
           </nav>
         </div>

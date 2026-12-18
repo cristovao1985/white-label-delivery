@@ -318,9 +318,19 @@ export const HELP_SECTIONS: HelpSection[] = [
     intro: 'Uma janela com as conversas do WhatsApp Web e os pedidos da loja. O robô pode responder e montar o pedido sozinho.',
     topics: [
       {
+        title: 'Instalar no computador',
+        steps: [
+          'Precisa de um computador com **Chrome** ou **Edge**. No celular não funciona.',
+          'Com o plugin publicado, abra **Menu → WhatsApp** e toque em **Instalar**. Se esse menu ainda não aparece, peça a instalação à equipe da Oxe.',
+          'Abra o WhatsApp Web e conecte o celular da loja pelo QR Code. Se ele já estava aberto, recarregue a página.',
+          'Toque no botão **Oxe**, na borda direita, e entre com o login da loja.',
+        ],
+        tip: 'Use o número da loja, não o seu pessoal. O plugin não é oficial do WhatsApp, e responder clientes de forma automática pode levar ao bloqueio do número: comece com **Só conversas de teste**.',
+      },
+      {
         title: 'Usar a janela',
         steps: [
-          'Com a extensão da Oxe instalada no Chrome ou no Edge, abra o WhatsApp Web e toque no botão **Oxe** na borda direita. Na primeira vez, entre com o login da loja.',
+          'Abra o WhatsApp Web e toque no botão **Oxe**, na borda direita.',
           'O WhatsApp Web precisa ficar aberto e conectado, em outra janela ou aba.',
           'Escolha a conversa, responda e lance o pedido em **+ Novo pedido**. Com **Avisar o cliente do pedido** ligado, ele recebe o resumo e cada etapa na conversa.',
         ],

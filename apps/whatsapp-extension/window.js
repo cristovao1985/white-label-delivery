@@ -155,7 +155,7 @@ OxeOrders.on('oxe:atendimento', ({ state }) => {
     beep();
   }
   drawSuggest();
-  document.title = `${now.length ? `(${now.length}) ` : ''}Oxe no WhatsApp ${chrome.runtime.getManifest().version}`;
+  document.title = `${now.length ? `(${now.length}) ` : ''}Oxe Delivery para WhatsApp ${chrome.runtime.getManifest().version}`;
   drawCare();
   drawList();
 });

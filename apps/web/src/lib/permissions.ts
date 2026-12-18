@@ -101,6 +101,7 @@ export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
   ['/painel/historico', 'orders.manage'],
   ['/painel/cozinha', 'orders.view'],
   ['/painel/whatsapp', 'orders.view'],
+  ['/painel/plugin-whatsapp', 'orders.view'],
   ['/painel/telas', 'menu'],
   ['/painel/comanda-papel', 'orders.manage'],
   ['/painel/cardapio', 'menu'],
