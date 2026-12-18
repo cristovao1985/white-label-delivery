@@ -380,6 +380,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'No fim aparece a **senha** (o número do pedido), o valor a pagar no caixa e um **QR Code** para acompanhar no celular.',
         ],
         items: [
+          'Enquanto ninguém está pedindo, a tela inicial passa os **produtos com foto** (promoções e mais pedidos primeiro, até 15, 6 segundos cada), com nome, descrição e preço. O botão **Toque para fazer seu pedido** fica sempre à vista e um toque em qualquer lugar começa o pedido. Produto sem foto ou em falta não entra. Sem nenhum produto com foto, aparece a tela inicial de antes, com a capa da loja.',
           'O pedido entra no quadro com a origem **Totem**, a receber, pelo mesmo fluxo do cardápio online (aceite, monitor da cozinha, impressão). Ao receber, use **Receber pagamento**.',
           'As categorias aparecem com **Promoções** e **Mais pedidos** primeiro e as demais em **ordem alfabética**. Se não couberem na tela, aparece **Ver mais** no fim da lista. Para mostrar ou esconder as duas primeiras, use **Identidade visual**.',
           'Com o **programa de pontos** ligado, o totem mostra os prêmios, quantos pontos custa cada produto e quanto o pedido rende. O saldo não aparece, porque a tela é pública. A troca é no caixa, com o atendente, ou no cardápio online.',

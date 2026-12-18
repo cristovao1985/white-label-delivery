@@ -7,6 +7,7 @@ import { categoryImage, ItemCard, popularItems, promoItems, topSellers, type Men
 import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { PointsBanner } from '@/components/catalog/points';
+import { slideItems, WelcomeSlides } from '@/components/kiosk/welcome-slides';
 import { formatBRL } from '@/lib/api';
 import { pts, rewardPointsByProduct } from '@/lib/points';
 import { lineTotal, type CartLine } from '@/lib/cart';
@@ -239,6 +240,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
     [menu],
   );
   const top = useMemo(() => topSellers(menu?.popular), [menu]);
+  const slides = useMemo(() => (menu ? slideItems(menu) : []), [menu]);
   // Promoções e Mais pedidos primeiro (só com produto e se a loja mostra no cardápio); as demais de A a Z
   const sections = useMemo(() => {
     if (!menu) return [];
@@ -347,7 +349,10 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   return (
     <div style={brandStyle(branding)} className="min-h-screen select-none bg-zinc-50 text-zinc-900" onContextMenu={(e) => e.preventDefault()}>
       {/* início */}
-      {phase === 'welcome' && (
+      {/* início com os produtos passando (loja aberta e com fotos) */}
+      {phase === 'welcome' && open_ && slides.length > 0 && <WelcomeSlides menu={menu} items={slides} onStart={start} />}
+
+      {phase === 'welcome' && !(open_ && slides.length > 0) && (
         <button
           type="button"
           onClick={open_ ? start : undefined}

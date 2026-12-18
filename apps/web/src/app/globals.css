@@ -35,3 +35,20 @@ body {
     font-size: 16px;
   }
 }
+
+/* totem: slide de produtos da tela inicial */
+@keyframes kiosk-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+@keyframes kiosk-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes kiosk-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [style*='kiosk-zoom'], [class*='kiosk-pulse'] { animation: none !important; }
+}

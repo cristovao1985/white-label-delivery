@@ -31,7 +31,7 @@ export function popularItems(categories: Category[], popular: string[] | undefin
 }
 
 /** Preço do cartão: atual, antigo riscado e % de desconto (sabor: o menor preço entre os tamanhos). */
-function priceOf({ p, c }: MenuItem) {
+export function priceOf({ p, c }: MenuItem) {
   if (c.kind === 'pizza') {
     const sizes = Object.keys(p.sizePrices ?? {});
     const now = Math.min(...sizes.map((s) => p.sizePrices![s]));
