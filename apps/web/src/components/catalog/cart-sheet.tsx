@@ -7,6 +7,7 @@ import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
 import { lineTotal, savedCustomer, type useCart } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, weightLabel } from '@/lib/weight';
 import { PUBLIC_API_URL, type LoyaltyStatus, type PublicMenu, type PublicProduct } from '@/lib/catalog';
+import { PAYMENT_LABELS, storePayments, type StorePayment } from '@/lib/payments';
 import { myOrders, summarize } from '@/lib/my-orders';
 import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
 import { CouponField } from './coupon-field';
@@ -34,7 +35,6 @@ const STEPS = [
   ['entrega', 'Entrega'],
   ['pagamento', 'Pagamento'],
 ] as const;
-type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card';
 
 const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand';
 
@@ -94,7 +94,11 @@ export function CartSheet({
     tableLabel: '',
     notes: '',
   });
-  const [payment, setPayment] = useState<Payment>('pix');
+  const payments = storePayments(store);
+  const [payment, setPayment] = useState<StorePayment>(payments[0] ?? 'pix');
+  /** vale-refeição: qual bandeira (o entregador leva a maquininha certa) */
+  const brands = store.voucherBrands ?? [];
+  const [brand, setBrand] = useState(brands.length === 1 ? brands[0] : '');
   const [needsChange, setNeedsChange] = useState(false);
   const [changeFor, setChangeFor] = useState('');
   const [error, setError] = useState('');
@@ -216,6 +220,7 @@ export function CartSheet({
     if (busy.current || sentUrl || !cart.lines.length) return;
     setError('');
     if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
+    if (payment === 'voucher' && brands.length > 0 && !brand) return setError('Escolha a bandeira do seu vale');
     const changeForCents = payment === 'cash' && needsChange ? parseBRL(changeFor) : undefined;
     if (changeForCents !== undefined && changeForCents <= total) return setError('O troco precisa ser para um valor maior que o total');
     if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
@@ -241,6 +246,7 @@ export function CartSheet({
           : {}),
         ...(type === 'dine_in' && form.tableLabel.trim() ? { tableLabel: form.tableLabel.trim() } : {}),
         paymentMethod: payment,
+        ...(payment === 'voucher' && brand ? { paymentBrand: brand } : {}),
         ...(changeForCents !== undefined ? { changeForCents } : {}),
         ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
         items: cart.lines.map((l) => ({
@@ -613,19 +619,24 @@ export function CartSheet({
 
             <Section title={type === 'delivery' ? 'Pagamento na entrega' : 'Pagamento na loja'}>
               <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    ['pix', 'Pix'],
-                    ['cash', 'Dinheiro'],
-                    ['credit_card', 'Cartão de crédito'],
-                    ['debit_card', 'Cartão de débito'],
-                  ] as const
-                ).map(([id, label]) => (
+                {payments.map((id) => (
                   <Choice key={id} checked={payment === id} onSelect={() => setPayment(id)} name="payment">
-                    {label}
+                    {PAYMENT_LABELS[id]}
                   </Choice>
                 ))}
               </div>
+              {payment === 'voucher' && brands.length > 0 && (
+                <fieldset className="mt-3">
+                  <legend className="mb-2 text-sm font-medium">Qual é o seu vale?</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {brands.map((b) => (
+                      <Choice key={b} checked={brand === b} onSelect={() => setBrand(b)} name="voucher-brand">
+                        {b}
+                      </Choice>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               {payment === 'cash' && (
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                   <label className="flex items-center gap-2">

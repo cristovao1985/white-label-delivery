@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { OrderTypeIcon, TriangleAlert } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
-import { CHANNEL, COLUMNS, NEXT, PAYMENT_LABEL, STATUS_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder, type OrderStatus } from '@/lib/orders';
+import { CHANNEL, COLUMNS, NEXT, paymentName, STATUS_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder, type OrderStatus } from '@/lib/orders';
 import { ChannelIcon } from './channel-icon';
 
 /** Cor fixa de cada status (não segue a marca da loja, para nunca ficarem parecidas). */
@@ -101,7 +101,7 @@ export function OrderList({
                     {TYPE_LABEL[o.type]}
                     {o.tableLabel && ` ${o.tableLabel}`}
                     {o.deliveryAddress && ` · ${o.deliveryAddress.neighborhood}`}
-                    {o.courierName && ` · ${o.courierName}`} · {o.paymentMethod ? PAYMENT_LABEL[o.paymentMethod] : 'a receber'}
+                    {o.courierName && ` · ${o.courierName}`} · {paymentName(o) || 'a receber'}
                     {o.isPaid && ' · pago'}
                   </span>
                   <strong className="text-sm text-zinc-900">{formatBRL(o.totalCents)}</strong>

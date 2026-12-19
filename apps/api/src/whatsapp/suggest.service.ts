@@ -7,6 +7,7 @@ import { normalizePhone, phoneKey } from '../common/phone';
 import { limiter } from '../common/rate-limit';
 import { DatabaseService, type Trx } from '../db/database.service';
 import { phoneVariants } from '../orders/orders.service';
+import { paymentsText } from '../common/voucher';
 import { answersText, bestSellers, cleanAnswers, type Answers } from './robot-profile';
 import { AiError, aiReady, askAi, transcribe } from './ai.client';
 import { DRAFT_SCHEMA, HANDOFF, ORDER_SCHEMA, OrderProblem, PLACED, PendingOrders, menuCodes, placedText, problemOf, sameItems, sameSummary, shownSummary, summariesInARow, summary, toOrder, toDraft, toldNumbers, type AiDraft, type AiOrder, type MenuCodes, type StoreMenu } from './robot-order';
@@ -168,7 +169,7 @@ function storeText({ store: s, categories, optionGroups, neighborhoods, coupons,
     `Atende: ${types}. Pedido mínimo: ${brl(s.minOrderCents ?? 0)}`,
     `Tempo de entrega: ${s.deliveryTimeMin} a ${s.deliveryTimeMax} min. Tempo para retirar: ${s.pickupTimeMin} a ${s.pickupTimeMax} min.`,
     `Horários: ${s.openingHours.map((h) => `${WEEK[h.weekday]} ${h.opensAt} às ${h.closesAt}`).join('; ') || 'não informados'}`,
-    'Pagamento: Pix, dinheiro, cartão de crédito ou débito.',
+    `Pagamento: só aceita ${paymentsText(s)}.${s.paymentMethods.includes('voucher') ? (s.voucherBrands.length ? ' No vale, pergunte qual é a bandeira.' : '') : ' Não aceita vale-refeição.'}`,
     ...(categories.some((c) => c.kind === 'pizza') ? [`Pizza com mais de um sabor: cobra ${s.pizzaPricing === 'highest' ? 'o sabor mais caro' : 'a média dos sabores'}.`] : []),
     neighborhoods.length ? `Bairros de entrega: ${neighborhoods.map((n) => `${n.name}${tag(n.id)} ${brl(n.feeCents)}${n.minOrderCents ? ` (mínimo ${brl(n.minOrderCents)})` : ''}`).join('; ')}` : 'Bairros de entrega: nenhum cadastrado.',
     ...(s.acceptsScheduled ? ['Aceita pedido agendado para outro horário.'] : []),
@@ -390,7 +391,7 @@ export class SuggestService {
     ai: AiReply,
     { chat, own, phone, mode, answers }: { chat: string; own: string[]; phone: string | null; mode: AskMode; answers: Answers },
   ): Promise<{ reply: string; needsPerson: boolean; keepGoing?: boolean; confirmed?: boolean; order?: { id: string; number: number } }> {
-    if (answers.maquininha?.v === 'nao' && ai.pedido?.tipo === 'entrega' && ['credito', 'debito'].includes(ai.pedido.pagamento)) throw new OrderProblem('Na entrega a loja não aceita cartão, só Pix ou dinheiro');
+    if (answers.maquininha?.v === 'nao' && ai.pedido?.tipo === 'entrega' && ['credito', 'debito', 'vale'].includes(ai.pedido.pagamento)) throw new OrderProblem('Na entrega a loja não aceita cartão nem vale, só Pix ou dinheiro');
     const seen = ai.etapa === 'confirmado' ? (this.pending.find(chat, own) ?? (await this.fromChat(store, menu, codes, ai, { chat, own, phone }))) : null;
     // confirmou mudando alguma coisa: vale um resumo novo, não o antigo
     if (seen && (seen.placing || !ai.pedido || sameItems(seen.order, toOrder(ai.pedido, codes, phone)))) {

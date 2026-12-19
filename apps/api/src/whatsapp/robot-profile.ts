@@ -1,4 +1,5 @@
 import { brl } from '../common/money';
+import { paymentsText } from '../common/voucher';
 import type { StoreMenu } from './robot-order';
 
 /**
@@ -28,24 +29,18 @@ interface Question {
 
 const no = (say: string, label = 'Não'): Option => ({ value: 'nao', label, say: () => say });
 
+/** formas que precisam da maquininha */
+const MACHINE = ['credit_card', 'debit_card', 'voucher'];
+
 const QUESTIONS: Question[] = [
-  {
-    key: 'vale',
-    about: 'store',
-    label: 'Aceita vale-refeição ou vale-alimentação?',
-    options: [
-      { value: 'sim', label: 'Sim', detail: 'Quais?', placeholder: 'Ex.: Alelo e Sodexo', say: (d) => `Vale-refeição ou alimentação: aceita${d ? ` (${d})` : ', mas a bandeira quem confirma é a equipe'}. Pedido pago com vale quem fecha é a equipe: junte os dados e marque equipe "assumir".` },
-      no('Vale-refeição ou alimentação: não aceita.'),
-    ],
-  },
   {
     key: 'maquininha',
     about: 'store',
     label: 'O entregador leva a maquininha de cartão?',
-    when: (m) => m.store.acceptsDelivery,
+    when: (m) => m.store.acceptsDelivery && m.store.paymentMethods.some((p) => MACHINE.includes(p)),
     options: [
       { value: 'sim', label: 'Sim', say: () => 'Cartão na entrega: o entregador leva a maquininha.' },
-      no('Cartão na entrega: NÃO aceita, o entregador não leva maquininha. Para entrega, só Pix ou dinheiro; nunca monte pedido de entrega no cartão.'),
+      no('Cartão na entrega: NÃO aceita, o entregador não leva maquininha. Para entrega, só Pix ou dinheiro; nunca monte pedido de entrega no cartão nem no vale.'),
     ],
   },
   {
@@ -205,7 +200,7 @@ export function robotProfile(menu: StoreMenu, raw: unknown) {
     ...(types ? [{ label: 'Atende', text: `${types}${times ? ` (${times})` : ''}` }] : []),
     ...(s.acceptsDelivery && neighborhoods.length ? [{ label: 'Bairros', text: `${count(neighborhoods.length, 'bairro', 'bairros')}, ${fee}` }] : []),
     ...(s.minOrderCents ? [{ label: 'Pedido mínimo', text: brl(s.minOrderCents) }] : []),
-    { label: 'Pagamento', text: 'Pix, dinheiro e cartão' },
+    { label: 'Pagamento', text: paymentsText(s) },
     ...(coupons.length ? [{ label: 'Cupons', text: coupons.map((c) => c.code).join(', ') }] : []),
     ...(points ? [{ label: 'Pontos', text: `a cada R$ 1, ${count(points.pointsPerReal, 'ponto', 'pontos')}${points.rewards.length ? `; troca a partir de ${points.rewards[0].points} pontos` : ''}` }] : []),
     ...(loyalty ? [{ label: 'Fidelidade', text: `a cada ${loyalty.ordersRequired} pedidos, ${brl(loyalty.rewardCents)} de desconto` }] : []),

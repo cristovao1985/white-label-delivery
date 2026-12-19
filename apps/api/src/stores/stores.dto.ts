@@ -2,6 +2,9 @@ import { PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -18,6 +21,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { STORE_PAYMENTS, VOUCHER_BRANDS, type StorePayment } from '../common/voucher';
 import { SLUG_REGEX } from '../auth/auth.dto';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -68,6 +72,10 @@ export class CreateStoreDto {
   @IsOptional() @IsBoolean() autoFinishOrders?: boolean;
   /** vende fiado (pagar depois) */
   @IsOptional() @IsBoolean() acceptsTab?: boolean;
+  /** formas de pagamento aceitas no cardápio online e no robô */
+  @IsOptional() @IsArray() @ArrayMinSize(1, { message: 'Marque pelo menos uma forma de pagamento' }) @ArrayUnique() @IsIn(STORE_PAYMENTS, { each: true }) paymentMethods?: StorePayment[];
+  /** bandeiras de vale-refeição aceitas */
+  @IsOptional() @IsArray() @ArrayUnique() @IsIn(VOUCHER_BRANDS, { each: true }) voucherBrands?: string[];
   /** taxa de serviço nos pedidos de mesa/comanda; null = não cobra */
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.5) @Max(30) serviceFeePercent?: number | null;
   /** garçom recebe a taxa de serviço cobrada ou uma comissão paga pela loja */

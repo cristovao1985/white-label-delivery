@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
-import { PAYMENT_LABELS, PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
+import { PAYMENT_LABELS } from '@/lib/payments';
+import { PUBLIC_API_URL, type PublicBranding, type PublicOrder } from '@/lib/catalog';
 import { myOrders, summarize } from '@/lib/my-orders';
 import { ChevronLeft, Gamepad2 } from 'lucide-react';
 import { AppBackLink } from './app-back-link';
@@ -274,6 +275,7 @@ export function OrderTracker({
             <dt>Pagamento</dt>
             <dd>
               {PAYMENT_LABELS[order.paymentMethod]}
+              {order.paymentBrand ? ` ${order.paymentBrand}` : ''}
               {order.changeForCents ? ` · troco para ${formatBRL(order.changeForCents)}` : ''}
             </dd>
           </div>

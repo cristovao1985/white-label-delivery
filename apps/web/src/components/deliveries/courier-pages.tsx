@@ -5,7 +5,7 @@ import { Check, MapPin, MessageCircle, Navigation, Phone, Route as RouteIcon, St
 import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
 import { contrastColor } from '@/lib/brand';
-import { PAYMENT_LABEL, RECEIVE_METHODS, formatPhone, type ReceiveMethod } from '@/lib/orders';
+import { PAYMENT_LABEL, RECEIVE_METHODS, formatPhone, paymentName, type ReceiveMethod } from '@/lib/orders';
 import { addressLine, googleMapsUrl, googleRouteUrl, stopPoint, wazeUrl, type PublicStop, type PublicStore } from '@/lib/routes';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -150,7 +150,7 @@ export function StopCard({
           <>
             <div className="font-semibold">
               Cobrar {formatBRL(toCollect)}
-              {s.paymentMethod ? ` no ${(PAYMENT_LABEL[s.paymentMethod as keyof typeof PAYMENT_LABEL] ?? s.paymentMethod).toLowerCase()}` : ''}
+              {s.paymentMethod ? ` no ${paymentName(s).toLowerCase()}` : ''}
             </div>
             {change > 0 && <div>Levar troco de {formatBRL(change)} (cliente paga com {formatBRL(s.changeForCents!)})</div>}
           </>

@@ -19,6 +19,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { STORE_PAYMENTS, VOUCHER_BRANDS, type StorePayment } from '../common/voucher';
 
 export class CartOptionDto {
   @IsUUID() optionId: string;
@@ -69,7 +70,9 @@ export class PlaceOrderDto {
   @ValidateNested() @Type(() => CustomerDto) customer: CustomerDto;
   @IsOptional() @ValidateNested() @Type(() => AddressDto) address?: AddressDto;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(20) tableLabel?: string;
-  @IsIn(['cash', 'credit_card', 'debit_card', 'pix']) paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix';
+  @IsIn(STORE_PAYMENTS) paymentMethod: StorePayment;
+  /** bandeira do vale-refeição (só quando a forma é voucher) */
+  @IsOptional() @IsIn(VOUCHER_BRANDS) paymentBrand?: string;
   @IsOptional() @IsInt() @Min(0) changeForCents?: number;
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];

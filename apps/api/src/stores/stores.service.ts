@@ -50,6 +50,8 @@ const STORE_COLUMNS = [
   'serviceFeePercent',
   'waiterPayMode',
   'acceptsTab',
+  'paymentMethods',
+  'voucherBrands',
   'autoFinishOrders',
   'alertSound',
   'alertRepeat',

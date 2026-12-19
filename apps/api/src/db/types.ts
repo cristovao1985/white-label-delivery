@@ -572,6 +572,7 @@ export interface Orders {
   number: number;
   paperTabNumber: number | null;
   paperTabPhoto: string | null;
+  paymentBrand: string | null;
   paymentMethod: PaymentMethod | null;
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
@@ -843,6 +844,8 @@ export interface Stores {
   acceptsPickup: Generated<boolean>;
   acceptsScheduled: Generated<boolean>;
   acceptsTab: Generated<boolean>;
+  paymentMethods: Generated<string[]>;
+  voucherBrands: Generated<string[]>;
   alertRepeat: Generated<boolean>;
   alertSound: Generated<string>;
   autoFinishOrders: Generated<boolean>;

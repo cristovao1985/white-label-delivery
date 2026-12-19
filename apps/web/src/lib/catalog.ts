@@ -1,5 +1,6 @@
 import type { PublicCoupon } from './coupons';
 import type { PointsRules } from './points';
+import type { StorePayment } from './payments';
 import type { Branding, OpeningHour } from './api';
 
 // Tipos e acesso às rotas públicas do catálogo (sem login)
@@ -31,6 +32,9 @@ export interface PublicStoreSummary {
   isOpenNow: boolean;
   /** aceita pedido agendado (dá para agendar mesmo fechada) */
   acceptsScheduled?: boolean;
+  /** formas de pagamento aceitas e bandeiras de vale-refeição */
+  paymentMethods?: StorePayment[];
+  voucherBrands?: string[];
 }
 
 export interface PublicTenant {
@@ -141,7 +145,9 @@ export interface PublicOrder {
   discountCents: number;
   couponCode?: string | null;
   totalCents: number;
-  paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix';
+  paymentMethod: StorePayment;
+  /** bandeira do vale-refeição */
+  paymentBrand?: string | null;
   changeForCents: number | null;
   notes: string | null;
   cancelReason: string | null;
@@ -178,13 +184,6 @@ export async function fetchPublic<T>(path: string): Promise<T | null> {
   if (!res.ok) throw new Error(`Falha ao carregar o catálogo (${res.status})`);
   return res.json();
 }
-
-export const PAYMENT_LABELS: Record<PublicOrder['paymentMethod'], string> = {
-  cash: 'Dinheiro',
-  pix: 'Pix',
-  credit_card: 'Cartão de crédito',
-  debit_card: 'Cartão de débito',
-};
 
 /** Variáveis CSS da marca para aplicar no servidor, sem "piscar" a cor padrão. */
 export function brandStyle(b: Pick<PublicBranding, 'primaryColor' | 'secondaryColor'>) {

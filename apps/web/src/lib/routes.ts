@@ -47,6 +47,8 @@ export interface PublicStop {
   totalCents: number;
   deliveryFeeCents: number;
   paymentMethod: string | null;
+  /** bandeira do vale-refeição */
+  paymentBrand?: string | null;
   changeForCents: number | null;
   isPaid: boolean;
   locationSource: LocationSource;

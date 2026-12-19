@@ -1,4 +1,4 @@
-import { PAYMENT_LABEL, type OrderDetail } from './orders';
+import { paymentName, type OrderDetail } from './orders';
 
 const brl = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
 
@@ -24,7 +24,7 @@ export function orderNotice(o: OrderDetail) {
     ...(extra ? [`Taxa: ${brl(extra)}`] : []),
     ...(o.discountCents ? [`Desconto: -${brl(o.discountCents)}`] : []),
     `Total: ${brl(o.totalCents)}`,
-    ...(o.paymentMethod ? [`Pagamento: ${PAYMENT_LABEL[o.paymentMethod]}${change}${o.isPaid ? ' (pago)' : ''}`] : []),
+    ...(o.paymentMethod ? [`Pagamento: ${paymentName(o)}${change}${o.isPaid ? ' (pago)' : ''}`] : []),
     ...(a ? [`Entregar em: ${[`${a.street}, ${a.number}`, a.complement, a.neighborhood, a.reference].filter(Boolean).join(', ')}`] : o.type === 'pickup' ? ['Retirada na loja'] : []),
     ...(minutes > 0 && o.type !== 'dine_in' ? [`Previsão: cerca de ${minutes} min para ${a ? 'chegar' : 'retirar'}.`] : []),
   ].join('\n');

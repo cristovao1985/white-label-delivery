@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { formatBRL } from '@/lib/api';
-import { PAYMENT_LABEL, formatPhone } from '@/lib/orders';
+import { paymentName, formatPhone } from '@/lib/orders';
 import { getRouteLink, type PublicStop, type PublicStore } from '@/lib/routes';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -50,7 +50,7 @@ function routeHtml({ store, route, stops }: RouteData, qr: string) {
       const change = !s.isPaid && s.changeForCents && s.changeForCents > s.totalCents ? s.changeForCents - s.totalCents : 0;
       const pay = s.isPaid
         ? 'JÁ PAGO - não cobrar'
-        : `COBRAR ${formatBRL(s.totalCents)}${s.paymentMethod ? ` (${PAYMENT_LABEL[s.paymentMethod as keyof typeof PAYMENT_LABEL] ?? s.paymentMethod})` : ''}`;
+        : `COBRAR ${formatBRL(s.totalCents)}${s.paymentMethod ? ` (${esc(paymentName(s))})` : ''}`;
       return `<div class="stop${s.deliveredAt ? ' done' : ''}">
         <div class="head"><span class="n">${i + 1}</span><b>#${s.number} ${esc(s.customerName)}</b><span class="box">${s.deliveredAt ? '✓' : ''}</span></div>
         ${a ? `<div>${esc(a.street)}, ${esc(a.number)}${a.complement ? ` - ${esc(a.complement)}` : ''}</div><div>${esc(a.neighborhood)}</div>` : ''}

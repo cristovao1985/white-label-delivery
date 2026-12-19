@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, LayoutGrid, Search, TicketPercent } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent } from 'lucide-react';
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
@@ -11,6 +11,7 @@ import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
 import { qtyLabel } from '@/lib/weight';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
+import { PAYMENT_LABELS, paymentsSummary, storePayments } from '@/lib/payments';
 import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
@@ -350,6 +351,11 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             </span>
             <span className="shrink-0 font-medium text-brand">Informações ›</span>
           </button>
+          {/* antes de montar o pedido: dá para pagar aqui com o que eu tenho? */}
+          <button type="button" onClick={() => setInfoOpen(true)} className="mt-1.5 flex w-full items-start gap-1.5 px-1 text-left text-xs text-zinc-500 hover:text-zinc-800">
+            <CreditCard aria-hidden strokeWidth={1.75} className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0">Aceita {paymentsSummary(store)}</span>
+          </button>
           {!store.isOpenNow && (
             <div className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {store.isPaused ? 'A loja pausou os pedidos por alguns instantes.' : 'A loja está fechada agora.'}{' '}
@@ -522,6 +528,20 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               )}
               {store.minOrderCents > 0 && <span>Pedido mínimo {formatBRL(store.minOrderCents)}</span>}
               {modes.length > 0 && <span className="text-zinc-500">{modes.join(' · ')}</span>}
+            </div>
+            <div className="border-t border-zinc-100 pt-3">
+              <h3 className="mb-1.5 flex items-center gap-2 font-medium text-zinc-900">
+                <CreditCard aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                Formas de pagamento
+              </h3>
+              <ul className="flex flex-col gap-1">
+                {storePayments(store).map((p) => (
+                  <li key={p}>
+                    {PAYMENT_LABELS[p]}
+                    {p === 'voucher' && !!store.voucherBrands?.length && <span className="text-zinc-500">: {store.voucherBrands.join(', ')}</span>}
+                  </li>
+                ))}
+              </ul>
             </div>
             {store.openingHours.length > 0 && (
               <div className="border-t border-zinc-100 pt-3">

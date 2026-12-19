@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
-import { PAYMENT_LABELS, type PublicOrder } from '@/lib/catalog';
+import { PAYMENT_LABELS } from '@/lib/payments';
+import type { PublicOrder } from '@/lib/catalog';
 import { whatsappNumber } from '@/lib/whatsapp';
 
 export { whatsappNumber };
@@ -28,7 +29,7 @@ export function orderMessage(o: PublicOrder, storeLabel: string) {
   if (o.type === 'delivery') lines.push(`🛵 Entrega: ${o.deliveryFeeCents ? formatBRL(o.deliveryFeeCents) : 'grátis'}`);
   if (o.discountCents > 0) lines.push(`🏷️ Desconto${o.couponCode ? ` (${o.couponCode})` : ''}: − ${formatBRL(o.discountCents)}`);
   lines.push(`💰 *Total: ${formatBRL(o.totalCents)}*`);
-  lines.push(`💳 Pagamento: ${PAYMENT_LABELS[o.paymentMethod]}${o.changeForCents ? ` (troco para ${formatBRL(o.changeForCents)})` : ''}`);
+  lines.push(`💳 Pagamento: ${PAYMENT_LABELS[o.paymentMethod]}${o.paymentBrand ? ` ${o.paymentBrand}` : ''}${o.changeForCents ? ` (troco para ${formatBRL(o.changeForCents)})` : ''}`);
   lines.push('');
   if (o.type === 'delivery' && o.deliveryAddress) {
     const a = o.deliveryAddress;

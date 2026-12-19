@@ -426,6 +426,7 @@ export class DeliveriesService {
           'o.deliveryAddress',
           'o.totalCents',
           'o.paymentMethod',
+          'o.paymentBrand',
           'o.changeForCents',
           'o.isPaid',
           'dor.deliveredAt',

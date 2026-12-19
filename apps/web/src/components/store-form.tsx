@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Button, Card, Checkbox, Field, Input } from '@/components/ui';
 import { centsToInput, parseBRL, type Store } from '@/lib/api';
+import { DEFAULT_PAYMENTS, PAYMENT_LABELS, STORE_PAYMENTS, VOUCHER_BRANDS } from '@/lib/payments';
 import { ALERT_SOUNDS, playOrderSound, unlockSound, type AlertSound } from '@/lib/order-sound';
 
 export type StorePayload = Omit<Store, 'id' | 'isOpenNow' | 'openingHours' | 'specialHours' | 'isPaused' | 'isActive'>;
@@ -74,6 +75,8 @@ const EMPTY: StorePayload = {
   autoPrepareManual: true,
   useWaiters: false,
   acceptsTab: false,
+  paymentMethods: DEFAULT_PAYMENTS,
+  voucherBrands: [],
   autoFinishOrders: false,
   alertSound: 'chime',
   alertRepeat: false,
@@ -181,6 +184,10 @@ export function StoreForm({
     const fee = Number(feePct.replace(',', '.'));
     if (feeOn && !(fee >= 0.5 && fee <= 30)) {
       setError('Taxa de serviço: informe um percentual entre 0,5 e 30');
+      return;
+    }
+    if (!form.paymentMethods?.length) {
+      setError('Formas de pagamento: marque pelo menos uma');
       return;
     }
     setSaving(true);
@@ -440,6 +447,28 @@ export function StoreForm({
         </div>
       </Card>
 
+      <Card title="Formas de pagamento">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <span className="text-sm text-zinc-600">O que a loja aceita. O cliente vê no cardápio antes de montar o pedido e, ao finalizar, só aparecem as marcadas. O robô do WhatsApp responde por aqui também.</span>
+            <Chips
+              options={STORE_PAYMENTS.map((p) => [p, PAYMENT_LABELS[p]] as const)}
+              value={form.paymentMethods ?? []}
+              onChange={(v) => set('paymentMethods', v)}
+            />
+          </div>
+          {form.paymentMethods?.includes('voucher') && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-zinc-800">Quais vales a sua maquininha aceita?</span>
+              <Chips options={VOUCHER_BRANDS.map((b) => [b, b] as const)} value={form.voucherBrands ?? []} onChange={(v) => set('voucherBrands', v)} />
+              <span className="text-xs text-zinc-500">
+                O cliente escolhe uma delas no pedido, e o entregador já sabe qual maquininha levar. Sem nenhuma marcada, ele só escolhe Vale-refeição.
+              </span>
+            </div>
+          )}
+        </div>
+      </Card>
+
       {after}
       <Alert>{error}</Alert>
       <Alert kind="success">{saved}</Alert>
@@ -447,5 +476,27 @@ export function StoreForm({
         <Button disabled={saving}>{saving ? 'Salvando…' : submitLabel}</Button>
       </div>
     </form>
+  );
+}
+
+/** Botões de marcar: pode escolher vários. */
+function Chips<T extends string>({ options, value, onChange }: { options: (readonly [T, string])[]; value: T[]; onChange: (v: T[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map(([id, label]) => {
+        const on = value.includes(id);
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((x) => x !== id) : [...value, id])}
+            className={`rounded-full border px-3 py-1.5 text-sm ${on ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 text-zinc-600 hover:bg-zinc-100'}`}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

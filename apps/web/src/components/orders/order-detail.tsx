@@ -11,7 +11,7 @@ import { qtyLabel } from '@/lib/weight';
 import {
   ALLOWED,
   NEXT,
-  PAYMENT_LABEL,
+  paymentName,
   STATUS_LABEL,
   TYPE_LABEL,
   channelLabel,
@@ -406,7 +406,7 @@ export function OrderDetailModal({
           <Line label={<strong>Total</strong>} value={<strong>{formatBRL(order.totalCents)}</strong>} />
           <div className="mt-1 flex items-center justify-between border-t border-zinc-200 pt-2">
             <span>
-              {order.paymentMethod ? PAYMENT_LABEL[order.paymentMethod] : 'Pagamento não informado'}
+              {paymentName(order) || 'Pagamento não informado'}
               {order.changeForCents ? (
                 <span className="text-zinc-600">
                   {' '}
@@ -608,7 +608,7 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   ${o.serviceFeeCents ? `<div class="row"><span>Taxa de serviço</span><span>${money(o.serviceFeeCents)}</span></div>` : ''}
   ${o.extraFeeCents ? `<div class="row"><span>Taxa extra</span><span>${money(o.extraFeeCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
-  <div>${o.paymentMethod ? esc(PAYMENT_LABEL[o.paymentMethod]) : ''}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
+  <div>${esc(paymentName(o))}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}
   ${qr ? `<hr><div class="qr"><img src="${qr}" alt=""><b>ENTREGADOR</b>: aponte a câmera<br>endereço, cobrança e rota no mapa</div>` : ''}
   </body></html>`;

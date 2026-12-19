@@ -5,7 +5,7 @@ import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
 import { CalendarClock, Gift } from 'lucide-react';
 import { ChannelIcon } from './channel-icon';
-import { NEXT, channelLabel, PAYMENT_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
+import { NEXT, channelLabel, paymentName, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -149,7 +149,7 @@ export function OrderCard({
           </div>}
         <footer className="flex items-center justify-between text-xs">
           <span className="text-zinc-500">
-            {itemCount} item(ns) · {order.paymentMethod ? PAYMENT_LABEL[order.paymentMethod] : '—'}
+            {itemCount} item(ns) · {paymentName(order) || '—'}
             {order.isPaid && <span className="ml-1 font-medium text-emerald-700">· pago</span>}
             {!!order.pointsUsed && order.discountCents > 0 && (
               <span className="ml-1 inline-flex items-center gap-0.5 font-medium text-zinc-700" title={`Trocou ${order.pointsUsed} pontos por ${order.pointsReward}`}>

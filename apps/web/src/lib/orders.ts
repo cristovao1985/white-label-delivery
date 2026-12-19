@@ -46,6 +46,8 @@ export interface BoardOrder {
   couponCode?: string | null;
   totalCents: number;
   paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'voucher' | 'online' | 'marketplace' | 'tab' | null;
+  /** bandeira do vale-refeição que o cliente escolheu */
+  paymentBrand?: string | null;
   changeForCents: number | null;
   isPaid: boolean;
   notes: string | null;
@@ -277,6 +279,10 @@ export const PAYMENT_LABEL: Record<NonNullable<BoardOrder['paymentMethod']>, str
   tab: 'Fiado',
 };
 
+/** "Crédito", "Vale-refeição Alelo": a bandeira só vale enquanto a forma for o vale. */
+export const paymentName = (o: { paymentMethod: string | null; paymentBrand?: string | null }) =>
+  o.paymentMethod ? `${PAYMENT_LABEL[o.paymentMethod as keyof typeof PAYMENT_LABEL] ?? o.paymentMethod}${o.paymentMethod === 'voucher' && o.paymentBrand ? ` ${o.paymentBrand}` : ''}` : '';
+
 /** Formas para escolher na hora de receber (fiado tem baixa própria). */
 export const RECEIVE_METHODS = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online'] as const;
 export type ReceiveMethod = (typeof RECEIVE_METHODS)[number];
@@ -416,7 +422,7 @@ function searchText(o: BoardOrder) {
       CHANNEL[o.channel]?.label ?? o.channel,
       o.source ? sourceLabel(o.source) : '',
       o.externalDisplayId ?? '',
-      o.paymentMethod ? PAYMENT_LABEL[o.paymentMethod] : '',
+      paymentName(o),
       o.isPaid ? 'pago' : 'a receber',
       TYPE_LABEL[o.type],
       o.tableLabel ? `mesa ${o.tableLabel} comanda ${o.tableLabel}` : '',

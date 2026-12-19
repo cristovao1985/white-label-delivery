@@ -96,6 +96,7 @@ const CARD_COLUMNS = [
   'o.couponCode',
   'o.totalCents',
   'o.paymentMethod',
+  'o.paymentBrand',
   'o.changeForCents',
   'o.isPaid',
   'o.notes',

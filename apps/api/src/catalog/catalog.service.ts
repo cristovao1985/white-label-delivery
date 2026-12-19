@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql } from 'kysely';
+import { paymentsText } from '../common/voucher';
 import { customerByPhone, saveCustomer } from '../common/customers';
 import { DatabaseService, Trx } from '../db/database.service';
 import { isOpenAt, localParts } from '../stores/opening-hours';
@@ -35,6 +36,8 @@ const PUBLIC_STORE_COLUMNS = [
   'isPaused',
   'pizzaPricing',
   'acceptsScheduled',
+  'paymentMethods',
+  'voucherBrands',
 ] as const;
 
 const onlyDigits = (s: string) => s.replace(/\D/g, '');
@@ -536,6 +539,13 @@ export class CatalogService {
     if (dto.expectedTotalCents !== undefined && dto.expectedTotalCents !== totalCents) {
       throw new ConflictException({ code: 'TOTAL_MUDOU', message: 'Os preços mudaram. Revise o carrinho.', totalCents });
     }
+    // o totem manda sem forma: quem recebe é o caixa
+    if (dto.paymentMethod && !store.paymentMethods.includes(dto.paymentMethod)) {
+      throw refuse('PAGAMENTO_NAO_ACEITO', `A loja não aceita esta forma de pagamento. Aceita ${paymentsText(store)}.`);
+    }
+    if (dto.paymentMethod === 'voucher' && store.voucherBrands.length && !store.voucherBrands.includes(dto.paymentBrand ?? '')) {
+      throw refuse('BANDEIRA_DO_VALE', `${dto.paymentBrand ? 'A loja não aceita esta bandeira de vale' : 'Falta a bandeira do vale'}. Aceita ${store.voucherBrands.join(', ')}.`);
+    }
     if (dto.paymentMethod === 'cash' && dto.changeForCents !== undefined && dto.changeForCents < totalCents) {
       throw new BadRequestException('O troco deve ser para um valor maior que o total');
     }
@@ -599,6 +609,7 @@ export class CatalogService {
         couponCode: coupon?.code ?? null,
         totalCents,
         paymentMethod: dto.paymentMethod ?? null,
+        paymentBrand: dto.paymentMethod === 'voucher' ? (dto.paymentBrand ?? null) : null,
         changeForCents: dto.paymentMethod === 'cash' ? (dto.changeForCents ?? null) : null,
         notes: dto.notes?.trim() || null,
         estimatedReadyAt: minutes(readyIn),
@@ -650,6 +661,7 @@ export class CatalogService {
           'o.couponCode',
           'o.totalCents',
           'o.paymentMethod',
+          'o.paymentBrand',
           'o.changeForCents',
           'o.notes',
           'o.cancelReason',

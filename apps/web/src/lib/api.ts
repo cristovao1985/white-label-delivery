@@ -1,3 +1,4 @@
+import type { StorePayment } from './payments';
 import { notify } from './notify';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'dwl.token';
@@ -165,6 +166,10 @@ export interface StoreSummary {
   autoFinishOrders?: boolean;
   /** vende fiado (pagar depois) */
   acceptsTab?: boolean;
+  /** formas de pagamento aceitas no cardápio online */
+  paymentMethods?: StorePayment[];
+  /** bandeiras de vale-refeição aceitas */
+  voucherBrands?: string[];
   /** som de pedido novo e se repete até o pedido ser aceito */
   alertSound?: 'chime' | 'bell' | 'phone' | 'alarm' | 'horn' | 'hotel';
   alertRepeat?: boolean;

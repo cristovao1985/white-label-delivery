@@ -311,6 +311,7 @@ export class RoutingService {
         'o.totalCents',
         'o.deliveryFeeCents',
         'o.paymentMethod',
+        'o.paymentBrand',
         'o.changeForCents',
         'o.isPaid',
         'o.deliveryLocationSource as locationSource',

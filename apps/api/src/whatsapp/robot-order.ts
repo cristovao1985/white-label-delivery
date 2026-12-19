@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import type { CatalogService, PlacedOrder } from '../catalog/catalog.service';
+import { voucherBrand } from '../common/voucher';
 import { normalizePhone, phoneVariants } from '../common/phone';
 
 /**
@@ -19,7 +20,8 @@ export interface AiOrder {
   complemento: string | null;
   referencia: string | null;
   bairro: string | null;
-  pagamento: 'pix' | 'dinheiro' | 'credito' | 'debito';
+  pagamento: 'pix' | 'dinheiro' | 'credito' | 'debito' | 'vale';
+  bandeira_vale: string | null;
   troco_para: number | null;
   cupom: string | null;
   observacao: string | null;
@@ -47,7 +49,8 @@ export const ORDER_SCHEMA = {
       complemento: text('apartamento, bloco'),
       referencia: text('ponto de referência'),
       bairro: text('nome e código do bairro, ex.: Nome [b99]'),
-      pagamento: { type: 'string', enum: ['pix', 'dinheiro', 'credito', 'debito'] },
+      pagamento: { type: 'string', enum: ['pix', 'dinheiro', 'credito', 'debito', 'vale'], description: 'vale = vale-refeição ou vale-alimentação' },
+      bandeira_vale: text('só no vale: a bandeira que o cliente disse, ex.: Alelo'),
       troco_para: { type: ['number', 'null'], description: 'em reais; null sem troco' },
       cupom: text('código do cupom que o cliente pediu para usar'),
       observacao: text('recado para o pedido inteiro'),
@@ -73,7 +76,7 @@ export const DRAFT_SCHEMA = object({
   tipo: { type: ['string', 'null'], enum: ['entrega', 'retirada', null] },
   nome: text('como o cliente se chama, só se ele disse'),
   telefone: text('com DDD, só se ele escreveu'),
-  pagamento: { type: ['string', 'null'], enum: ['pix', 'dinheiro', 'credito', 'debito', null] },
+  pagamento: { type: ['string', 'null'], enum: ['pix', 'dinheiro', 'credito', 'debito', 'vale', null] },
   duvidas: { type: 'array', items: { type: 'string' }, description: 'o que o cliente pediu e não ficou claro ou não existe no cardápio, em frases curtas' },
 });
 export type AiDraft = Omit<AiOrder, 'tipo' | 'nome' | 'pagamento'> & { tipo: AiOrder['tipo'] | null; nome: string | null; pagamento: AiOrder['pagamento'] | null; duvidas: string[] };
@@ -169,13 +172,14 @@ export function toDraft(d: AiDraft, codes: MenuCodes, chatPhone: string | null) 
         : null,
     paymentMethod: d.pagamento ? PAY[d.pagamento] : null,
     changeForCents: d.pagamento === 'dinheiro' && d.troco_para && d.troco_para > 0 ? Math.round(d.troco_para * 100) : null,
-    notes: cut(d.observacao, 300) ?? null,
+    // a tela de pedido novo não tem campo de bandeira: vai na observação, que sai na comanda
+    notes: cut([d.pagamento === 'vale' && d.bandeira_vale ? `Vale: ${d.bandeira_vale.trim()}` : '', d.observacao?.trim()].filter(Boolean).join('. '), 300) ?? null,
     items,
     warnings: [...new Set(warnings)].slice(0, 8),
   };
 }
 
-const PAY = { pix: 'pix', dinheiro: 'cash', credito: 'credit_card', debito: 'debit_card' } as const;
+const PAY = { pix: 'pix', dinheiro: 'cash', credito: 'credit_card', debito: 'debit_card', vale: 'voucher' } as const;
 const cut = (s: string | null, max: number) => s?.trim().slice(0, max) || undefined;
 
 export function toOrder(o: AiOrder, codes: MenuCodes, chatPhone: string | null): OrderInput {
@@ -200,6 +204,7 @@ export function toOrder(o: AiOrder, codes: MenuCodes, chatPhone: string | null):
     customer: { name, phone: phoneVariants(phone).sort((a, b) => b.length - a.length)[0].slice(2) },
     address,
     paymentMethod: PAY[o.pagamento],
+    paymentBrand: o.pagamento === 'vale' ? voucherBrand(o.bandeira_vale) : undefined,
     changeForCents: o.pagamento === 'dinheiro' && o.troco_para ? Math.round(o.troco_para * 100) : undefined,
     couponCode: cut(o.cupom, 40),
     notes: cut(o.observacao, 300),
@@ -220,13 +225,13 @@ export function toOrder(o: AiOrder, codes: MenuCodes, chatPhone: string | null):
 }
 
 const brl = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
-const PAY_LABEL = { pix: 'Pix', cash: 'dinheiro', credit_card: 'cartão de crédito', debit_card: 'cartão de débito' };
+const PAY_LABEL = { pix: 'Pix', cash: 'dinheiro', credit_card: 'cartão de crédito', debit_card: 'cartão de débito', voucher: 'vale-refeição' };
 
 /** O resumo que o cliente confirma. Quem escreve é o sistema, com os valores que serão gravados. */
 export function summary(order: OrderInput, sim: Simulation, menu: StoreMenu, showPhone: boolean) {
   const a = order.address;
   const district = a && menu.neighborhoods.find((n) => n.id === a.neighborhoodId)?.name;
-  const pay = PAY_LABEL[order.paymentMethod!] + (order.changeForCents ? `, troco para ${brl(order.changeForCents)}` : order.paymentMethod === 'cash' ? ', sem troco' : '');
+  const pay = PAY_LABEL[order.paymentMethod!] + (order.paymentBrand ? ` (${order.paymentBrand})` : '') + (order.changeForCents ? `, troco para ${brl(order.changeForCents)}` : order.paymentMethod === 'cash' ? ', sem troco' : '');
   return [
     'Confira seu pedido:',
     '',
@@ -273,6 +278,7 @@ export const sameItems = (a: OrderInput, b: OrderInput) => {
     JSON.stringify([
       o.type,
       o.paymentMethod,
+      o.paymentBrand,
       o.items
         .map((i) => JSON.stringify([i.productId, i.pizza?.sizeId, [...(i.pizza?.flavorIds ?? [])].sort(), i.quantity, i.options.map((x) => `${x.optionId}x${x.quantity}`).sort()]))
         .sort(),

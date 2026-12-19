@@ -25,6 +25,8 @@ export interface RouteStop {
   deliveryAddress: { street: string; number: string; neighborhood: string } | null;
   totalCents: number;
   paymentMethod: string | null;
+  /** bandeira do vale-refeição */
+  paymentBrand?: string | null;
   changeForCents: number | null;
   isPaid: boolean;
   deliveredAt: string | null;

@@ -45,7 +45,7 @@ export interface OrderFill {
   name: string | null;
   phone: string | null;
   address: { street: string; number: string; complement: string; reference: string; neighborhoodId: string | null } | null;
-  paymentMethod: 'pix' | 'cash' | 'credit_card' | 'debit_card' | null;
+  paymentMethod: 'pix' | 'cash' | 'credit_card' | 'debit_card' | 'voucher' | null;
   changeForCents: number | null;
   notes: string | null;
   items: { productId?: string; pizza?: { categoryId: string; sizeId: string; flavorIds: string[] }; quantity: number; notes: string; options: { optionId: string; quantity: number }[] }[];

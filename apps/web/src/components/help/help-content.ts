@@ -103,6 +103,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Nome, identificador do link (ex.: centro), telefone/WhatsApp e endereço. O CEP preenche a rua, o bairro e a cidade.',
           '**Localização**: use **Buscar pelo endereço**, cole o link do Google Maps da loja ou toque em **Usar minha localização** estando na loja. É o ponto de partida das rotas de entrega.',
           '**Operação**: entrega, retirada e consumo no local, tempos de preparo e entrega, pedido mínimo e a regra do meio a meio (pelo sabor mais caro ou pela média).',
+          '**Formas de pagamento**: marque o que a loja aceita (Pix, dinheiro, crédito, débito, vale-refeição). O cliente vê no topo do cardápio e, ao finalizar, só aparecem as marcadas. No **vale-refeição**, marque as bandeiras da sua maquininha (Alelo, Pluxee, Ticket, VR…): o cliente escolhe a dele, e ela sai no pedido, na comanda e na tela do entregador. No pedido que você lança no painel, todas as formas continuam disponíveis.',
           '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo.',
           '**Ao receber o pedido**: marque **Pedido do cardápio (app) vai direto para preparo** para o pedido entrar em Em preparo sem o atendente aceitar (o agendado sempre espera). Para o que o atendente lança no painel, **Pedido lançado pelo atendente vai direto para preparo** define o padrão do Novo pedido.',
           '**Som de pedido novo**: escolha o som que toca nesta loja (do suave Plim-plim à Campainha de hotel, ao Alarme e à Buzina, mais fortes) e toque em **Ouvir** para testar. Marque **Repetir o som até o pedido ser aceito** para o som tocar de novo a cada poucos segundos enquanto houver pedido em Novos.',
@@ -344,7 +345,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'O robô',
         items: [
           'Ligue e desligue na chave **Robô**, na coluna dos pedidos. Comece em **Só conversas de teste**; só depois passe para todos os clientes.',
-          'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros e taxas). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp.',
+          'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros, taxas e formas de pagamento, que você marca em **Lojas**). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp.',
           'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja.',
           '**Sugerir resposta** só escreve a mensagem para você enviar. Quem lança o pedido sozinho é o robô ligado.',
           'Se falta só uma informação, a conversa mostra **Dúvida para a equipe** e o robô continua atendendo. Responda ao cliente e ele segue sozinho.',
@@ -753,11 +754,11 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Como o cliente pede',
         steps: [
-          'Abre o seu link. No topo vê a capa, se a loja está aberta, o tempo de entrega e o horário de hoje. Busca o produto ou toca na categoria.',
+          'Abre o seu link. No topo vê a capa, se a loja está aberta, o tempo de entrega, o horário de hoje e as formas de pagamento aceitas (as bandeiras de vale ficam em **Informações**). Busca o produto ou toca na categoria.',
           'Escolhe os produtos e os complementos (o botão **Continuar** leva até a escolha obrigatória que falta) e vai para a sacola. Lá aparecem o **Peça também**, com os mais vendidos da loja, e o cupom.',
           'Finaliza em **3 passos**: **Seus dados** (o telefone vem primeiro e já puxa o nome e o último bairro de quem já pediu), **Entrega** e **Pagamento**.',
           'Na entrega, pode tocar em **Estou no endereço de entrega**: o celular manda a localização exata, e o pedido aparece com **Localização enviada pelo cliente**. A rota e o QR do entregador vão direto ao ponto.',
-          'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga com Pix, dinheiro (com troco) ou cartão na entrega.',
+          'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga na entrega com uma das formas que a loja aceita: Pix, dinheiro (com troco), cartão ou vale-refeição, dizendo a bandeira.',
           'Se a loja aceita, escolhe **O quanto antes** ou agenda um dia e horário.',
           'Acompanha o pedido numa página que atualiza sozinha. Tocando em **Ligar avisos**, recebe um aviso no celular a cada etapa. Enquanto espera, tem um jogo da memória com o seu cardápio.',
           'Com o pedido concluído, a mesma página pede a **avaliação** (estrelas e comentário).',

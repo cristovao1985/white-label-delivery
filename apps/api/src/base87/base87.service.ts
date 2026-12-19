@@ -32,6 +32,7 @@ const PAYMENTS = [
   { id: 'cash', label: 'Dinheiro' },
   { id: 'credit_card', label: 'Cartão de crédito' },
   { id: 'debit_card', label: 'Cartão de débito' },
+  { id: 'voucher', label: 'Vale-refeição' },
 ];
 
 const statusText = (s: OrderStatus, type: string) =>
@@ -260,7 +261,7 @@ export class Base87Service {
       pickupMinutes: { min: t.pickupTimeMin, max: t.pickupTimeMax },
       minOrderCents: t.minOrderCents,
       neighborhoods: m.neighborhoods,
-      paymentMethods: PAYMENTS,
+      paymentMethods: PAYMENTS.filter((p) => t.paymentMethods.includes(p.id)).map((p) => (p.id === 'voucher' ? { ...p, brands: t.voucherBrands } : p)),
       coupons: m.coupons,
     };
   }

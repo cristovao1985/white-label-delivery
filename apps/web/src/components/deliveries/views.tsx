@@ -5,7 +5,7 @@ import { Bike, Check, MessageCircle, Printer } from '@/components/icons';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { POSITION_STALE_MIN, VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
-import { PAYMENT_LABEL, formatPhone, minutesSince, subscribeOrders } from '@/lib/orders';
+import { formatPhone, minutesSince, paymentName, subscribeOrders } from '@/lib/orders';
 import { getRouteLink } from '@/lib/routes';
 import { whatsappLink } from '@/lib/whatsapp';
 import { CourierModal } from './courier-modal';
@@ -228,7 +228,7 @@ function RouteStops({ route }: { route: Route }) {
               {s.deliveryAddress ? `${s.deliveryAddress.neighborhood} · ${s.deliveryAddress.street}, ${s.deliveryAddress.number}` : ''}
             </div>
             <div className="text-xs text-zinc-600">
-              {s.isPaid ? 'Já pago' : `Cobrar no ${s.paymentMethod ? PAYMENT_LABEL[s.paymentMethod as keyof typeof PAYMENT_LABEL].toLowerCase() : 'local'}`}
+              {s.isPaid ? 'Já pago' : `Cobrar no ${paymentName(s).toLowerCase() || 'local'}`}
               {!s.isPaid && s.changeForCents ? ` · levar troco de ${formatBRL(s.changeForCents - s.totalCents)}` : ''}
             </div>
           </div>
