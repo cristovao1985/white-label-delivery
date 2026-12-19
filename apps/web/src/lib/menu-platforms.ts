@@ -57,7 +57,9 @@ export function readPlatformJson(raw: string): PlatformImport {
     throw new Error('O arquivo não é um JSON válido.');
   }
   if (json?.menu?.products && json?.company) return fromSisfood(json);
-  if (json?.data?.menu?.menu && json?.data?.establishment) return fromAnotaAi(json.data);
+  // Anota AI: com a camada "data" em volta ou direto { establishment, menu }
+  const anota = json?.data ?? json;
+  if (Array.isArray(anota?.menu?.menu) && anota?.establishment) return fromAnotaAi(anota);
   // lista de categorias com os produtos dentro (Cardápio Web e parecidos)
   const cats = Array.isArray(json) ? json : Array.isArray(json?.categories) ? json.categories : null;
   if (cats?.length && cats.every((c: any) => c && typeof c.name === 'string' && Array.isArray(c.items))) return withNeighborhoods(fromCategoryList(cats), json);

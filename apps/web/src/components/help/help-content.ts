@@ -237,6 +237,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Em Cardápio, toque em **Importar / exportar planilha**.',
           'Envie a planilha no nosso modelo (CSV do Excel) ou o arquivo .json do cardápio de outra plataforma: Cardápio Web, Anota AI, Sisfood ou outro cardápio digital com nome e preço dos produtos.',
+          'Do **Anota AI**, envie o arquivo do jeito que ele veio, sem editar. Depois confira os bairros em Lojas: algumas lojas usam só números (zonas 1, 2, 3), e aí é preciso trocar pelo nome do bairro.',
           'Confira o resumo: quantos produtos, categorias e complementos entram, e os avisos (ex.: produto repetido no arquivo).',
           'Toque em **Importar**. Produto com o mesmo nome na mesma categoria é atualizado. Nada é apagado.',
           'As fotos que vieram como link de outro site são copiadas para o sistema logo depois (aparece o andamento). Assim continuam no cardápio mesmo se o outro site sair do ar.',
