@@ -31,4 +31,12 @@ fs.rmSync(zip, { force: true });
 const files = fs.readdirSync(folder);
 if (process.platform === 'win32') execFileSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, ...files], { cwd: folder });
 else execFileSync('zip', ['-q', zip, ...files], { cwd: folder });
+
+// cópia que a loja baixa na Oxe Loja. Vai para o git: o site publica o que estiver aqui.
+if (url.origin === PRODUCTION) {
+  const web = path.join(__dirname, '..', 'web');
+  fs.mkdirSync(path.join(web, 'public', 'plugin'), { recursive: true });
+  fs.copyFileSync(zip, path.join(web, 'public', 'plugin', 'oxe-whatsapp.zip'));
+  fs.writeFileSync(path.join(web, 'src', 'lib', 'whats-plugin.ts'), `// Gerado por apps/whatsapp-extension/empacotar.cjs: não edite.\nexport const PLUGIN_VERSION = '${version}';\nexport const PLUGIN_ZIP = '/plugin/oxe-whatsapp.zip';\n`);
+}
 console.log(`${zip}\n${files.length} arquivos, ${Math.round(fs.statSync(zip).size / 1024)} KB, painel em ${url.origin}`);

@@ -149,7 +149,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Antes de começar: pedir o acesso a cada plataforma',
         steps: [
-          '**Contrate com o nosso suporte**: cada integração (iFood, 99Food, Quero) é liberada à parte, em cada loja. Enquanto não estiver liberada, o quadro dela em **Integrações** mostra um cadeado.',
+          '**Contrate com o nosso suporte**: cada integração (iFood, 99Food, Quero) é liberada à parte, em cada loja. Em **Menu → Oxe Loja** você vê o que já está liberado. Enquanto não estiver liberada, o quadro dela em **Integrações** mostra um cadeado.',
           '**Quero Delivery**: fale com o seu contato na Quero (gerente da conta ou suporte) e peça a **integração com o seu sistema de pedidos**. A equipe de integração da Quero envia o **placeId** e o **token** da sua loja. Peça os dados de **produção**: os de teste (homologação) não recebem pedidos de verdade.',
           '**iFood**: não é preciso pedir senha nem chave. Entre no **Portal do Parceiro do iFood** com a conta da loja, **autorize o nosso aplicativo** e copie o **ID da loja** (o código longo, com traços, do perfil da loja).',
           '**99Food**: em **Integrações**, copie o **código da loja para a 99Food** e passe para o seu contato na 99 (ou use o link de autorização que o nosso suporte enviar). A 99 liga a sua loja de lá ao nosso aplicativo com esse código.',
@@ -321,11 +321,12 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Instalar no computador',
         steps: [
           'Precisa de um computador com **Chrome** ou **Edge**. No celular não funciona.',
-          'Com o plugin publicado, abra **Menu → WhatsApp** e toque em **Instalar**. Se esse menu ainda não aparece, peça a instalação à equipe da Oxe.',
+          'Abra **Menu → Oxe Loja → Plugin do WhatsApp** e toque em **Baixar o plugin**. Extraia o arquivo e guarde a pasta: o plugin funciona a partir dela. Se o botão for **Instalar no navegador**, toque nele e pule o próximo passo.',
+          'Digite **chrome://extensions** na barra de endereço, ligue o **Modo do desenvolvedor**, toque em **Carregar sem compactação** e escolha a pasta extraída.',
           'Abra o WhatsApp Web e conecte o celular da loja pelo QR Code. Se ele já estava aberto, recarregue a página.',
           'Toque no botão **Oxe**, na borda direita, e entre com o login da loja.',
         ],
-        tip: 'Use o número da loja, não o seu pessoal. O plugin não é oficial do WhatsApp, e responder clientes de forma automática pode levar ao bloqueio do número: comece com **Só conversas de teste**.',
+        tip: 'O plugin baixado não se atualiza sozinho: em **Menu → Oxe Loja → Plugin do WhatsApp** está a versão atual e como atualizar. Use o número da loja, não o seu pessoal. O plugin não é oficial do WhatsApp, e responder clientes de forma automática pode levar ao bloqueio do número: comece com **Só conversas de teste**.',
       },
       {
         title: 'Usar a janela',

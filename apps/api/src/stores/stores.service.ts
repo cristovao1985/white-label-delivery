@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { storeModules } from '../common/integration-access';
+import { storeModules, storePlatforms } from '../common/integration-access';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
@@ -72,8 +72,10 @@ export class StoresService {
         .execute(),
     );
     // recursos liberados pela plataforma (monitor da cozinha, totem, comanda de papel)
-    const modulesOf = await storeModules(this.database.db, stores.map((s) => s.id));
-    return stores.map((s) => ({ ...s, modules: modulesOf(s.id) }));
+    const ids = stores.map((s) => s.id);
+    const modulesOf = await storeModules(this.database.db, ids);
+    const platformsOf = await storePlatforms(this.database.db, ids);
+    return stores.map((s) => ({ ...s, modules: modulesOf(s.id), platforms: platformsOf(s.id) }));
   }
 
   get(user: AuthUser, id: string) {

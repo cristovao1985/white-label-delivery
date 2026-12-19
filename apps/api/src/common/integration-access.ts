@@ -36,6 +36,16 @@ export async function assertModuleEnabled(db: Kysely<DB>, storeId: string, mod: 
     throw new ForbiddenException(`${MODULE_NAMES[mod]} não está liberad${mod === 'kds' || mod === 'totem' ? 'o' : 'a'} para esta loja. Fale com o suporte para contratar.`);
 }
 
+/** Plataformas de pedidos liberadas em cada loja, para a Oxe Loja mostrar. */
+export async function storePlatforms(db: Kysely<DB>, storeIds: string[]) {
+  const rows = storeIds.length ? await db.selectFrom('storeIntegrationAccess').select(['storeId', 'ifood', 'quero', 'ninetyNine']).where('storeId', 'in', storeIds).execute() : [];
+  const byId = new Map(rows.map((r) => [r.storeId, r]));
+  return (storeId: string) => {
+    const r = byId.get(storeId);
+    return { ifood: r?.ifood ?? false, quero: r?.quero ?? false, ninetyNine: r?.ninetyNine ?? false };
+  };
+}
+
 /** Módulos liberados em cada loja (lojas sem linha: nada liberado). */
 export async function storeModules(db: Kysely<DB>, storeIds: string[]) {
   const rows = storeIds.length ? await db.selectFrom('storeIntegrationAccess').select(['storeId', ...STORE_MODULES]).where('storeId', 'in', storeIds).execute() : [];

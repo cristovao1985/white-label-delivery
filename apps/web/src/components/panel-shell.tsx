@@ -11,7 +11,7 @@ import { ChangePasswordModal } from './change-password-modal';
 import { InstallAppButton, PwaSetup } from './install-app';
 import { LOGIN_PATH } from '@/lib/pwa';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
-import { PLUGIN_URL } from '@/lib/whats-embed';
+import { OXE_STORE, OXE_STORE_PATH } from '@/lib/oxe-store';
 import { tellWhatsAlive, useWhatsEmbed } from '@/lib/whats-embed';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 import { WhatsAttendance } from './whatsapp/whats-attendance';
@@ -31,8 +31,6 @@ const NAV: { title: string; items: NavItem[] }[] = [
     title: 'Atendimento',
     items: [
       { href: '/painel/historico', label: 'Histórico de pedidos', perm: 'orders.manage' },
-      // só depois que o plugin estiver publicado
-      ...(PLUGIN_URL ? [{ href: '/painel/plugin-whatsapp', label: 'WhatsApp', perm: 'orders.view' as const }] : []),
       { href: '/painel/cozinha', label: 'Monitor da cozinha', perm: 'orders.view', modules: ['kds'] },
       { href: '/painel/comanda-papel', label: 'Comanda de papel', perm: 'orders.manage', modules: ['paperTab'] },
     ],
@@ -64,6 +62,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
   {
     title: 'Configurações',
     items: [
+      { href: OXE_STORE_PATH, label: OXE_STORE, perm: 'orders.view' },
       { href: '/painel', label: 'Lojas', perm: 'stores' },
       { href: '/painel/marca', label: 'Identidade visual', perm: 'branding' },
       { href: '/painel/telas', label: 'Telas (TV e totem)', perm: 'menu', modules: ['kds', 'totem'] },

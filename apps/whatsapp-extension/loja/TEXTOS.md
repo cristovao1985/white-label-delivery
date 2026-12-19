@@ -48,4 +48,4 @@ Crie uma loja só para isso, sem dados reais, e informe o acesso no formulário 
 
 ## Depois de aprovado
 
-Ponha o link em `NEXT_PUBLIC_WHATSAPP_PLUGIN_URL` (site) e faça novo deploy: o menu **WhatsApp** com **Instalar** aparece para as lojas.
+Ponha o link em `NEXT_PUBLIC_WHATSAPP_PLUGIN_URL` (site) e faça novo deploy: o botão da **Oxe Loja** passa de **Baixar** para **Instalar**.

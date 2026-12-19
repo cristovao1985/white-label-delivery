@@ -41,12 +41,16 @@ O que ele sabe além do cardápio se escreve em **Configurar**, na coluna de ped
 2. Abra (ou recarregue) o WhatsApp Web e toque no botão **Oxe** na borda direita, ou no ícone da extensão.
 3. Na primeira vez, informe o endereço do painel e entre com o login da loja.
 
+## Download pelo painel (Oxe Loja)
+
+`empacotar.cjs` também copia o .zip para `apps/web/public/plugin` e grava a versão em `apps/web/src/lib/whats-plugin.ts`. Mudou a extensão: suba a `version`, rode o script e faça commit dos dois. Toda loja baixa em **Menu → Oxe Loja → Plugin do WhatsApp**. Com `NEXT_PUBLIC_WHATSAPP_PLUGIN_URL`, o botão passa a abrir a Chrome Web Store.
+
 ## Publicar na Chrome Web Store
 
 1. Suba a `version` do `manifest.json` (a loja recusa número repetido).
 2. `node apps/whatsapp-extension/empacotar.cjs` monta `dist/oxe-whatsapp-<versão>.zip` com o endereço de produção.
 3. Envie o .zip. Textos, respostas do formulário e imagens estão em `loja/`.
-4. Publicado, ponha o link em `NEXT_PUBLIC_WHATSAPP_PLUGIN_URL` (site) e faça novo deploy: o menu **WhatsApp** com o botão **Instalar** aparece para as lojas.
+4. Publicado, ponha o link em `NEXT_PUBLIC_WHATSAPP_PLUGIN_URL` (site) e faça novo deploy: o botão da **Oxe Loja** passa de **Baixar** para **Instalar**.
 
 ## Testes
 

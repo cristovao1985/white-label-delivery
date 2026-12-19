@@ -157,6 +157,8 @@ export interface StoreSummary {
   isActive: boolean;
   /** recursos liberados pela plataforma nesta loja */
   modules?: StoreModules;
+  /** plataformas de pedidos liberadas nesta loja */
+  platforms?: { ifood: boolean; quero: boolean; ninetyNine: boolean };
   /** loja usa garçons (menu Garçons, campo nos pedidos de mesa) */
   useWaiters?: boolean;
   /** finaliza sozinho o pedido em aberto há mais de 24 horas */
