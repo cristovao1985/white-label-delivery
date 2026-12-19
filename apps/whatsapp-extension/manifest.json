@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Oxe Delivery para WhatsApp",
   "short_name": "Oxe",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Atenda no WhatsApp Web e lance os pedidos da sua loja na Oxe Delivery, na mesma janela.",
   "homepage_url": "https://oxedelivery.com",
   "minimum_chrome_version": "116",
@@ -11,5 +11,8 @@
   "host_permissions": ["https://web.whatsapp.com/*"],
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "Abrir a Oxe" },
-  "content_scripts": [{ "matches": ["https://web.whatsapp.com/*"], "js": ["chat-reader.js", "chat-sender.js", "content.js"], "run_at": "document_idle" }]
+  "content_scripts": [
+    { "matches": ["https://web.whatsapp.com/*"], "js": ["page-audio.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://web.whatsapp.com/*"], "js": ["chat-reader.js", "chat-sender.js", "content.js"], "run_at": "document_idle" }
+  ]
 }

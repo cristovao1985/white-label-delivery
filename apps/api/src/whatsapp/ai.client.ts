@@ -94,6 +94,37 @@ function failure(status: number, error: { code?: string; type?: string; message?
   return 'A I.A. está com problema agora. Tente de novo mais tarde.';
 }
 
+/** Áudio do cliente vira texto só com a chave da OpenAI (a Anthropic não transcreve). US$ por minuto: preço oficial em 19/12/2026. */
+const TRANSCRIBE_MODEL = 'gpt-transcribe';
+const audioKey = () => process.env.OPENAI_API_KEY?.trim();
+export const audioReady = () => !!audioKey();
+
+/** O que o cliente falou. words: nomes do cardápio, para a I.A. acertar a escrita. O áudio não é guardado aqui. */
+export async function transcribe(audio: Buffer, ext: string, mime: string, words: string[]): Promise<string> {
+  const key = audioKey();
+  if (!key) throw new AiError('Para entender áudio, falta a chave da OpenAI no servidor.');
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(audio)], { type: mime }), `audio.${ext}`);
+  form.append('model', process.env.WHATSAPP_AUDIO_MODEL || TRANSCRIBE_MODEL);
+  form.append('languages[]', 'pt');
+  for (const w of words) form.append('keywords[]', w);
+  let res: Response;
+  try {
+    res = await fetch(process.env.WHATSAPP_AUDIO_URL || 'https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}` },
+      body: form,
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new AiError('Não consegui transcrever o áudio agora.');
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new AiError(res.status === 400 ? 'A I.A. não conseguiu ler este áudio.' : failure(res.status, json?.error));
+  return String(json?.text ?? '').trim();
+}
+
 /** Uma pergunta, uma resposta no formato pedido (JSON Schema). */
 export async function askAi<T>(q: Question): Promise<{ data: T; costUsd: number | null }> {
   const p = provider();

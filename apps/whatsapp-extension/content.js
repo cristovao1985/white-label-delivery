@@ -7,7 +7,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       ? OxeChatSender.openChat(msg.name)
       : msg?.type === 'SEND' && typeof msg.text === 'string' && msg.text.trim() && msg.expect
         ? OxeChatSender.send(msg.text.trim(), msg.expect)
-        : null;
+        : msg?.type === 'AUDIO' && typeof msg.id === 'string'
+          ? OxeChatSender.readAudio(msg.id)
+          : null;
   if (!job) return;
   job.then(reply, () => reply({ ok: false, error: 'O WhatsApp mudou a tela. Confira por lá.' }));
   return true; // a resposta vem depois

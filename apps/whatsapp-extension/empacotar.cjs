@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const PRODUCTION = 'https://oxedelivery.com';
 const FILES = [
-  'manifest.json', 'background.js', 'chat-reader.js', 'chat-sender.js', 'content.js', 'attendance.js', 'orders.js', 'window.js', 'robot.js', 'clock.js',
+  'manifest.json', 'background.js', 'chat-reader.js', 'chat-sender.js', 'content.js', 'page-audio.js', 'attendance.js', 'orders.js', 'window.js', 'robot.js', 'clock.js',
   'window.html', 'window.css', 'icon-16.png', 'icon-32.png', 'icon-48.png', 'icon-128.png',
 ];
 
@@ -22,6 +22,8 @@ fs.writeFileSync(path.join(folder, 'config.js'), `globalThis.OXE_PANEL_URL = '${
 
 // arquivo citado e esquecido na lista quebraria a extensão publicada
 const html = fs.readFileSync(path.join(folder, 'window.html'), 'utf8');
+const used = JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')).content_scripts.flatMap((c) => c.js);
+for (const f of used) if (!fs.existsSync(path.join(folder, f))) throw new Error(`manifest.json usa ${f}, que não está no pacote.`);
 for (const [, f] of html.matchAll(/(?:src|href)="([^"]+)"/g)) if (!fs.existsSync(path.join(folder, f))) throw new Error(`window.html usa ${f}, que não está no pacote.`);
 
 const zip = path.join(out, `oxe-whatsapp-${version}.zip`);

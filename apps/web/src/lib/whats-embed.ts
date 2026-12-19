@@ -51,6 +51,8 @@ export interface WhatsAttendanceState {
   taught: boolean;
   /** a I.A. está configurada no servidor */
   aiReady: boolean;
+  /** dá para transcrever mensagem de voz */
+  audioReady?: boolean;
   /** test: o robô só atende as conversas marcadas */
   audience: 'test' | 'all';
   /** computador que está respondendo agora */
@@ -83,6 +85,10 @@ export interface WhatsSuggestion {
   id: number;
   reply?: string;
   needsPerson?: boolean;
+  /** a equipe só tira uma dúvida; o robô continua */
+  keepGoing?: boolean;
+  /** sugestão: o cliente já confirmou o resumo, falta lançar */
+  confirmed?: boolean;
   costUsd?: number | null;
   error?: string;
   /** pedido que o robô acabou de lançar */
@@ -95,6 +101,50 @@ export interface WhatsSuggestion {
 export function sendWhatsSuggestion(s: WhatsSuggestion) {
   const to = extensionOrigin();
   if (to) window.parent.postMessage({ type: 'oxe:sugestao', ...s }, to);
+}
+
+const fromExtension = (e: MessageEvent) => e.source === window.parent && e.origin.startsWith('chrome-extension://');
+type WhatsLine = WhatsAsk['messages'][number];
+const cleanLines = (list: unknown, max: number): WhatsLine[] =>
+  (Array.isArray(list) ? (list as Record<string, unknown>[]) : [])
+    .slice(-max)
+    .map((m) => ({ own: m.own === true, text: String(m.text ?? '').slice(0, 1500), kind: typeof m.kind === 'string' ? m.kind : null, at: typeof m.at === 'string' ? m.at : null }));
+
+let reads = 0;
+/** Mensagens recentes da conversa aberta, para preencher o pedido novo. Vazio se não deu para ler. */
+export function readWhatsChat(name: string): Promise<WhatsLine[]> {
+  const to = extensionOrigin();
+  if (!to) return Promise.resolve([]);
+  const id = ++reads;
+  return new Promise((done) => {
+    const end = (list: WhatsLine[]) => {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      done(list);
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (fromExtension(e) && e.data?.type === 'oxe:lida' && e.data.id === id) end(cleanLines(e.data.messages, 60));
+    };
+    // com áudio para transcrever demora mais
+    const timer = setTimeout(() => end([]), 60_000);
+    window.addEventListener('message', onMessage);
+    window.parent.postMessage({ type: 'oxe:ler', id, name }, to);
+  });
+}
+
+/** Mensagem de voz que a extensão quer em texto. */
+export function listenWhatsAudio(cb: (a: { id: number; data: string; type: string }) => void) {
+  const onMessage = (e: MessageEvent) => {
+    const d = e.data;
+    if (!fromExtension(e) || d?.type !== 'oxe:audio' || typeof d.id !== 'number' || typeof d.data !== 'string') return;
+    cb({ id: d.id, data: d.data, type: String(d.mime ?? 'audio/ogg').slice(0, 80) });
+  };
+  window.addEventListener('message', onMessage);
+  return () => window.removeEventListener('message', onMessage);
+}
+export function sendWhatsTranscript(t: { id: number; text?: string; error?: string }) {
+  const to = extensionOrigin();
+  if (to) window.parent.postMessage({ type: 'oxe:texto', ...t }, to);
 }
 
 export interface WhatsAsk {
@@ -120,7 +170,7 @@ export function listenWhatsAsks(cb: (a: WhatsAsk) => void) {
       waited: typeof d.waited === 'number' ? Math.min(600, Math.max(0, Math.floor(d.waited))) : undefined,
       mode: d.mode === 'auto' ? 'auto' : 'suggest',
       ...(typeof d.client === 'string' ? { client: d.client.slice(0, 60) } : {}),
-      messages: (d.messages as Record<string, unknown>[]).slice(-40).map((m) => ({ own: m.own === true, text: String(m.text ?? '').slice(0, 1500), kind: typeof m.kind === 'string' ? m.kind : null, at: typeof m.at === 'string' ? m.at : null })),
+      messages: cleanLines(d.messages, 40),
     });
   };
   window.addEventListener('message', onMessage);

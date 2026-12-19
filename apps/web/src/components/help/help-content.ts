@@ -332,7 +332,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Abra o WhatsApp Web e toque no botão **Oxe**, na borda direita.',
           'O WhatsApp Web precisa ficar aberto e conectado, em outra janela ou aba.',
-          'Escolha a conversa, responda e lance o pedido em **+ Novo pedido**. Com **Avisar o cliente do pedido** ligado, ele recebe o resumo e cada etapa na conversa.',
+          'Escolha a conversa, responda e lance o pedido em **+ Novo pedido**. Os itens, o endereço e o pagamento já vêm preenchidos com o que o cliente escreveu: confira antes de lançar. Com **Avisar o cliente do pedido** ligado, ele recebe o resumo e cada etapa na conversa.',
         ],
       },
       {
@@ -341,8 +341,11 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Ligue e desligue na chave **Robô**, na coluna dos pedidos. Comece em **Só conversas de teste**; só depois passe para todos os clientes.',
           'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros e taxas). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp.',
           'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja.',
+          '**Sugerir resposta** só escreve a mensagem para você enviar. Quem lança o pedido sozinho é o robô ligado.',
+          'Se falta só uma informação, a conversa mostra **Dúvida para a equipe** e o robô continua atendendo. Responda ao cliente e ele segue sozinho.',
+          'Áudio do cliente vira texto: o robô faz sozinho e, com ele desligado, toque em **Transcrever**. O WhatsApp pode marcar o áudio como ouvido.',
           'Reclamação, chave Pix ou cliente que pede uma pessoa: ele chama a equipe e a janela toca até alguém assumir. Se ninguém assumir em 5 minutos, ele avisa o cliente e ajuda no que souber.',
-          'Alguém da equipe respondeu? A conversa fica com a equipe por 2 horas.',
+          'Alguém da equipe respondeu por conta própria? A conversa fica com a equipe por 2 horas. Enviar a sugestão sem mudar nada, ou só tirar a dúvida dele, não tira o robô.',
           'O computador, o WhatsApp Web e a janela da Oxe precisam ficar abertos para o robô funcionar.',
         ],
       },

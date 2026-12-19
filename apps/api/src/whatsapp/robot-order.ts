@@ -66,6 +66,18 @@ export const ORDER_SCHEMA = {
   ],
 };
 
+/** O que deu para entender da conversa, para a equipe conferir: tudo pode faltar. */
+const orderObject = ORDER_SCHEMA.anyOf[1] as { properties: Record<string, unknown> };
+export const DRAFT_SCHEMA = object({
+  ...orderObject.properties,
+  tipo: { type: ['string', 'null'], enum: ['entrega', 'retirada', null] },
+  nome: text('como o cliente se chama, só se ele disse'),
+  telefone: text('com DDD, só se ele escreveu'),
+  pagamento: { type: ['string', 'null'], enum: ['pix', 'dinheiro', 'credito', 'debito', null] },
+  duvidas: { type: 'array', items: { type: 'string' }, description: 'o que o cliente pediu e não ficou claro ou não existe no cardápio, em frases curtas' },
+});
+export type AiDraft = Omit<AiOrder, 'tipo' | 'nome' | 'pagamento'> & { tipo: AiOrder['tipo'] | null; nome: string | null; pagamento: AiOrder['pagamento'] | null; duvidas: string[] };
+
 /** Códigos curtos no lugar dos ids: a I.A. não erra e o texto fica barato. Mesma ordem do cardápio, para o cache valer. */
 export function menuCodes(menu: StoreMenu) {
   const byId = new Map<string, string>();
@@ -103,18 +115,71 @@ export function problemOf(e: unknown): string {
   throw e;
 }
 
+/** vem "Inteiro [o2]": o nome confere o código, para a I.A. não trocar uma escolha por outra */
+function idOf(codes: MenuCodes, code: string | null, letter: string, what: string) {
+  const m = /^(.*)\[\s*([ptob]\d+)\s*\]\s*$/i.exec(code ?? '');
+  const hit = m && m[2].toLowerCase().startsWith(letter) ? codes.get(m[2].toLowerCase()) : undefined;
+  if (!hit) throw new OrderProblem(`${what} não encontrado no cardápio: ${code ?? 'vazio'}`);
+  if (plain(m![1]) !== plain(hit.name)) throw new OrderProblem(`O código ${m![2]} é de "${hit.name}", não de "${m![1].trim()}"`);
+  return hit.id;
+}
+
+/** Rascunho para a tela de pedido novo: o que não deu para casar com o cardápio vira aviso, não erro. */
+export function toDraft(d: AiDraft, codes: MenuCodes, chatPhone: string | null) {
+  const warnings = d.duvidas.map((x) => x.trim().slice(0, 160)).filter(Boolean);
+  const noCode = (s: string | null) => (s ?? '').replace(/\s*\[[^\]]*\]/g, '').trim();
+  const find = (code: string | null, letter: string, what: string) => {
+    try {
+      return idOf(codes, code, letter, what);
+    } catch {
+      warnings.push(`${what} não encontrado no cardápio: ${noCode(code) || 'sem nome'}`);
+      return null;
+    }
+  };
+  const count = (n: number, max: number) => (Number.isInteger(n) && n >= 1 && n <= max ? n : 1);
+  type Line = { quantity: number; notes: string; options: { optionId: string; quantity: number }[]; productId?: string; pizza?: { categoryId: string; sizeId: string; flavorIds: string[] } };
+  const items = d.itens.slice(0, 50).flatMap((i): Line[] => {
+    const options = i.adicionais.flatMap((a) => {
+      const optionId = find(a.codigo, 'o', 'Adicional');
+      return optionId ? [{ optionId, quantity: count(a.quantidade, 99) }] : [];
+    });
+    const common = { quantity: count(i.quantidade, 500), notes: cut(i.observacao, 200) ?? '', options };
+    if (!i.tamanho) {
+      const productId = find(i.produto, 'p', 'Produto');
+      return productId ? [{ ...common, productId }] : [];
+    }
+    const sizeId = find(i.tamanho, 't', 'Tamanho');
+    const flavorIds = (i.sabores.length ? i.sabores : i.produto ? [i.produto] : []).slice(0, 4).flatMap((f) => find(f, 'p', 'Sabor') ?? []);
+    return sizeId && flavorIds.length ? [{ ...common, pizza: { categoryId: codes.sizeCategory.get(sizeId)!, sizeId, flavorIds } }] : [];
+  });
+  const phone = normalizePhone(chatPhone) ?? normalizePhone(d.telefone);
+  return {
+    type: d.tipo === 'entrega' ? ('delivery' as const) : d.tipo === 'retirada' ? ('pickup' as const) : null,
+    name: cut(d.nome, 80) ?? null,
+    phone: phone ? phoneVariants(phone).sort((a, b) => b.length - a.length)[0].slice(2) : null,
+    address:
+      d.tipo !== 'retirada' && (d.rua || d.bairro)
+        ? {
+            street: cut(d.rua, 120) ?? '',
+            number: cut(d.numero, 20) ?? '',
+            complement: cut(d.complemento, 80) ?? '',
+            reference: cut(d.referencia, 120) ?? '',
+            neighborhoodId: d.bairro ? find(d.bairro, 'b', 'Bairro') : null,
+          }
+        : null,
+    paymentMethod: d.pagamento ? PAY[d.pagamento] : null,
+    changeForCents: d.pagamento === 'dinheiro' && d.troco_para && d.troco_para > 0 ? Math.round(d.troco_para * 100) : null,
+    notes: cut(d.observacao, 300) ?? null,
+    items,
+    warnings: [...new Set(warnings)].slice(0, 8),
+  };
+}
+
 const PAY = { pix: 'pix', dinheiro: 'cash', credito: 'credit_card', debito: 'debit_card' } as const;
 const cut = (s: string | null, max: number) => s?.trim().slice(0, max) || undefined;
 
 export function toOrder(o: AiOrder, codes: MenuCodes, chatPhone: string | null): OrderInput {
-  const need = (code: string | null, letter: string, what: string) => {
-    // vem "Inteiro [o2]": o nome confere o código, para a I.A. não trocar uma escolha por outra
-    const m = /^(.*)\[\s*([ptob]\d+)\s*\]\s*$/i.exec(code ?? '');
-    const hit = m && m[2].toLowerCase().startsWith(letter) ? codes.get(m[2].toLowerCase()) : undefined;
-    if (!hit) throw new OrderProblem(`${what} não encontrado no cardápio: ${code ?? 'vazio'}`);
-    if (plain(m![1]) !== plain(hit.name)) throw new OrderProblem(`O código ${m![2]} é de "${hit.name}", não de "${m![1].trim()}"`);
-    return hit.id;
-  };
+  const need = (code: string | null, letter: string, what: string) => idOf(codes, code, letter, what);
   const name = cut(o.nome, 80);
   if (!name || name.length < 2) throw new OrderProblem('Falta o nome do cliente');
   const phone = normalizePhone(chatPhone) ?? normalizePhone(o.telefone);

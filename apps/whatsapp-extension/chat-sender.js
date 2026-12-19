@@ -187,5 +187,41 @@ globalThis.OxeChatSender = (() => {
     }
   }
 
-  return { openChat, send };
+  // ---------------------------------------------------------------- mensagem de voz
+  const PLAY = /(^|[-_ ])(play|reproduzir|ouvir)/i;
+  const DOWNLOAD = /(download|baixar)/i;
+  /** botão da mensagem de voz pelo ícone ou pelo nome */
+  function audioButton(el, what) {
+    const hit = Array.from(el.querySelectorAll('[data-icon], button[aria-label], [role="button"][aria-label]')).find((x) => what.test(x.getAttribute('data-icon') ?? '') || what.test(x.getAttribute('aria-label') ?? ''));
+    return hit?.closest('button, [role="button"]') ?? hit ?? null;
+  }
+  /** O áudio da mensagem, sem tocar no alto-falante (page-audio.js pega quando o WhatsApp ia tocar). */
+  async function readAudio(id) {
+    const find = () => Array.from(document.querySelectorAll('#main [data-id]')).find((e) => e.getAttribute('data-id') === id);
+    if (!find()) return fail('A conversa mudou.');
+    if (!audioButton(find(), PLAY)) {
+      const get = audioButton(find(), DOWNLOAD);
+      if (get) press(get);
+    }
+    const button = await until(() => find() && audioButton(find(), PLAY), 8000);
+    if (!button) return fail('Não achei o botão de ouvir este áudio.');
+    let got = null;
+    const onAudio = (e) => {
+      const d = JSON.parse(e.detail);
+      if (d.id === id) got = d;
+    };
+    document.addEventListener('oxe:audio', onAudio);
+    try {
+      document.dispatchEvent(new CustomEvent('oxe:ouvir', { detail: id }));
+      press(button);
+      await until(() => got, 10_000);
+      if (!got) return fail('O WhatsApp não entregou o áudio.');
+      return got.error ? fail(got.error) : { ok: true, type: got.type, data: got.data };
+    } finally {
+      document.removeEventListener('oxe:audio', onAudio);
+      document.dispatchEvent(new CustomEvent('oxe:ouvir', { detail: '' }));
+    }
+  }
+
+  return { openChat, send, readAudio };
 })();

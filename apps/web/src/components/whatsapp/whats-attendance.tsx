@@ -6,11 +6,13 @@ import type { OrderDetail } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 import {
   listenWhatsAsks,
+  listenWhatsAudio,
   listenWhatsClock,
   listenWhatsCommands,
   sendWhatsAttendance,
   sendWhatsFail,
   sendWhatsSuggestion,
+  sendWhatsTranscript,
   useWhatsStore,
   type WhatsAttendanceState,
   type WhatsSuggestion,
@@ -97,11 +99,18 @@ export function WhatsAttendance() {
         (e) => sendWhatsSuggestion({ id, error: e instanceof Error ? e.message : 'Não consegui falar com a I.A.', taken: e instanceof ApiError && e.status === 409 }),
       ),
     );
+    const stopAudio = listenWhatsAudio(({ id, ...json }) =>
+      void api<{ text: string }>(`${base}/audio`, { method: 'POST', json, notify: false, ownError: true }).then(
+        ({ text }) => sendWhatsTranscript({ id, text }),
+        (e) => sendWhatsTranscript({ id, error: e instanceof Error ? e.message : 'Não consegui transcrever o áudio.' }),
+      ),
+    );
     return () => {
       alive = false;
       clearInterval(timer);
       stop();
       stopAsks();
+      stopAudio();
       stopClock();
       save = null;
       publish(null);

@@ -9,7 +9,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { CatalogService } from '../catalog/catalog.service';
 import { phoneKey } from '../common/phone';
 import type { DB } from '../db/types';
-import { aiReady } from './ai.client';
+import { aiReady, audioReady } from './ai.client';
 import { cleanAnswers, robotProfile } from './robot-profile';
 import { LEASE_MINUTES, SuggestService, type AskMode } from './suggest.service';
 
@@ -59,6 +59,17 @@ class SuggestDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => LineDto) messages: LineDto[];
 }
 
+
+class DraftDto {
+  @IsOptional() @IsString() @MaxLength(30) phone?: string | null;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(60) @ValidateNested({ each: true }) @Type(() => LineDto) messages: LineDto[];
+}
+
+class AudioDto {
+  /** base64; uns 6 MB de áudio */
+  @IsString() @MinLength(20) @MaxLength(8_000_000) data: string;
+  @IsString() @MaxLength(80) type: string;
+}
 
 interface TestChat {
   phone: string | null;
@@ -185,7 +196,7 @@ export class WhatsappService {
         .orderBy('createdAt')
         .execute(),
     ]);
-    return { robotEnabled: settings?.robotEnabled ?? false, taught: settings?.taught ?? false, audience: (settings?.robotAudience ?? 'test') as 'test' | 'all', testChats: (settings?.testChats ?? []) as unknown as TestChat[], robotClient: settings?.robotActive ? settings.robotClient : null, aiReady: aiReady(), chats };
+    return { robotEnabled: settings?.robotEnabled ?? false, taught: settings?.taught ?? false, audience: (settings?.robotAudience ?? 'test') as 'test' | 'all', testChats: (settings?.testChats ?? []) as unknown as TestChat[], robotClient: settings?.robotActive ? settings.robotClient : null, aiReady: aiReady(), audioReady: audioReady(), chats };
   }
 
   private async assertStore(trx: Trx, storeId: string) {
@@ -236,6 +247,18 @@ export class WhatsappController {
   @Post('suggest')
   suggest(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: SuggestDto) {
     return this.ai.suggest(user, storeId, dto);
+  }
+
+  /** pedido combinado na conversa, para preencher a tela de pedido novo */
+  @Post('draft')
+  draft(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: DraftDto) {
+    return this.ai.draft(user, storeId, dto);
+  }
+
+  /** mensagem de voz do cliente em texto */
+  @Post('audio')
+  audio(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: AudioDto) {
+    return this.ai.audio(user, storeId, dto);
   }
 }
 

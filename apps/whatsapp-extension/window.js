@@ -51,7 +51,7 @@ function drawList() {
   const waiting = (c) => (state.get(c.name)?.state === 'waiting' ? 0 : 1);
   const chats = all.sort((a, b) => waiting(a) - waiting(b)).filter((c) => !term || c.name.toLowerCase().includes(term) || (digits && c.name.replace(/\D/g, '').includes(digits)));
   const current = opening ?? open?.name;
-  const key = JSON.stringify([chats, chats.map((c) => [state.get(c.name)?.state, waitedMin(state.get(c.name)), missed.get(c.name)]), current, term]);
+  const key = JSON.stringify([chats, chats.map((c) => [lookOf(c.name, state.get(c.name))?.text, waitedMin(state.get(c.name)), missed.get(c.name)]), current, term]);
   if (key === drawnList) return;
   drawnList = key;
   $('chats').replaceChildren(
@@ -61,7 +61,7 @@ function drawList() {
           const unread = c.unread || missed.get(c.name);
           if (unread) side.append(el('span', { className: 'badge', ariaLabel: `${unread} não lidas` }, String(unread)));
           const mid = el('span', { className: 'mid' }, el('strong', {}, c.name), el('small', {}, c.preview));
-          const look = LOOK[state.get(c.name)?.state];
+          const look = lookOf(c.name, state.get(c.name));
           const mins = waitedMin(state.get(c.name));
           if (look?.short) mid.append(el('span', { className: `tag ${look.color}` }, look.short + (mins ? ` há ${mins} min` : '')));
           const pic = avatar(c.name, c.photo);
@@ -75,6 +75,9 @@ function drawList() {
 
 // ---------------------------------------------------------------- robô e equipe
 
+const DOUBT = { color: 'orange', text: 'Dúvida para a equipe', short: 'Dúvida para a equipe' };
+/** o robô só precisa de uma informação e continua atendendo */
+const lookOf = (name, c) => (c?.state === 'waiting' && globalThis.OxeRobot?.isSoft(name) ? DOUBT : LOOK[c?.state]);
 const LOOK = {
   auto: { color: 'green', text: 'Com o robô' },
   waiting: { color: 'orange', text: 'Pediu atendente', short: 'Pediu atendente' },
@@ -102,7 +105,7 @@ function drawCare() {
     for (const id of ['assume', 'release', 'off']) $(id).hidden = true;
     return;
   }
-  const look = LOOK[mine.state];
+  const look = lookOf(open.name, mine);
   $('careState').className = `tag ${look.color}`;
   $('careState').textContent = look.text + (mine.state === 'paused' && mine.until ? ` até ${new Date(mine.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '');
   $('assume').hidden = !['auto', 'waiting'].includes(mine.state);
@@ -119,7 +122,7 @@ function watchAsks() {
   for (const [key, text, chat] of found) {
     if (asked.has(key) || !OxeAttendance.asksHuman(text)) continue;
     asked.add(key);
-    if (careOf(chat)?.state === 'auto') act('ask', chat);
+    if (careOf(chat)?.state === 'auto') OxeRobot.callTeam(chat);
   }
 }
 
@@ -173,9 +176,9 @@ for (const action of ['assume', 'release', 'off', 'test', 'untest'])
 const KIND = { audio: 'Áudio', video: 'Vídeo', image: 'Imagem', document: 'Documento' };
 
 function drawTalk() {
-  const key = JSON.stringify(open);
+  const key = JSON.stringify([open, care?.audioReady, [...hearing]]);
   if (key === drawnTalk) return;
-  const changed = !drawnTalk || JSON.parse(drawnTalk)?.name !== open?.name;
+  const changed = !drawnTalk || JSON.parse(drawnTalk)[0]?.name !== open?.name;
   drawnTalk = key;
   $('who').hidden = $('compose').hidden = !open;
   const box = $('messages');
@@ -192,7 +195,10 @@ function drawTalk() {
     if (d !== day) nodes.push(el('span', { className: 'day' }, (day = d)));
     const n = el('div', { className: m.own ? 'msg own' : 'msg' });
     if (open.group && m.sender) n.append(el('small', { className: 'from' }, m.sender));
-    if (m.kind) n.append(el('em', {}, `${KIND[m.kind]} (abra no WhatsApp)${m.text ? '\n' : ''}`));
+    const heard = m.kind === 'audio' && transcripts.has(m.id) && m.text;
+    if (m.kind) n.append(el('em', {}, heard ? 'Áudio transcrito\n' : `${KIND[m.kind]} (abra no WhatsApp)${m.text ? '\n' : ''}`));
+    if (m.kind === 'audio' && !m.own && !m.text && care?.audioReady)
+      n.append(el('button', { type: 'button', className: 'hear', disabled: hearing.has(m.id), onclick: () => (transcripts.delete(m.id), hear(m.id, true)) }, hearing.has(m.id) ? 'Ouvindo…' : 'Transcrever'));
     n.append(m.text);
     if (at) n.append(el('small', {}, at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
     nodes.push(n);
@@ -223,16 +229,78 @@ function showHint(text, warn) {
   $('hint').textContent = text ?? '';
 }
 
+// ---------------------------------------------------------------- mensagens de voz
+
+const transcripts = new Map(); // mensagem → o que o cliente falou ('' = não deu)
+const hearing = new Set();
+const texts = new Map(); // áudios esperando a página da Oxe
+OxeOrders.on('oxe:texto', (r) => texts.get(r.id)?.(r));
+
+/** Transcreve um áudio da conversa aberta. O áudio não fica guardado. */
+async function hear(messageId, button) {
+  if (hearing.has(messageId)) return;
+  hearing.add(messageId);
+  drawTalk();
+  let error = '';
+  try {
+    const r = await Promise.race([ask({ type: 'AUDIO', id: messageId }).catch(() => null), sleep(25_000)]);
+    if (!r?.ok) error = r?.error ?? 'O WhatsApp não entregou o áudio.';
+    else {
+      const id = ++wishes;
+      const wait = new Promise((done) => (texts.set(id, done), sleep(40_000).then(() => done({ error: 'A transcrição demorou demais.' }))));
+      OxeOrders.command({ type: 'oxe:audio', id, data: r.data, mime: r.type });
+      const t = await wait;
+      texts.delete(id);
+      error = t.error ?? '';
+      transcripts.set(messageId, error ? '' : String(t.text ?? ''));
+    }
+  } finally {
+    hearing.delete(messageId);
+  }
+  // falhou: não insiste sozinho; a pessoa ainda pode tocar em Transcrever
+  if (!transcripts.has(messageId)) transcripts.set(messageId, '');
+  if (button && error) showFail(`Áudio: ${error}`);
+  else if (button && !transcripts.get(messageId)) showFail('Não entendi o que foi dito no áudio.');
+  if (transcripts.size > 500) transcripts.delete(transcripts.keys().next().value);
+  withTranscripts(open);
+  drawTalk();
+}
+/** põe no texto da mensagem o que já foi transcrito */
+function withTranscripts(chat) {
+  for (const m of chat?.messages ?? []) if (m.kind === 'audio' && !m.text) m.text = transcripts.get(m.id) ?? '';
+}
+/** Transcreve os últimos áudios do cliente que faltam. true = havia algum. */
+async function hearNew(chat, max) {
+  if (!care?.audioReady || !chat || chat.group) return false;
+  const list = chat.messages.slice(-30).filter((m) => m.kind === 'audio' && !m.own && !m.text && !transcripts.has(m.id)).slice(-max);
+  for (const m of list) if (open?.name === chat.name) await hear(m.id);
+  return list.length > 0;
+}
+
+// pedido novo: a página da Oxe pede a conversa aberta para preencher itens, endereço e pagamento
+const RECENT_MS = 12 * 3_600_000;
+OxeOrders.on('oxe:ler', async ({ id, name }) => {
+  const reply = (messages) => OxeOrders.command({ type: 'oxe:lida', id, messages });
+  if (!open || open.group || open.name !== name) return reply([]);
+  await hearNew(open, 5);
+  if (open?.name !== name) return reply([]);
+  // foto e áudio não mostram a hora: valem a partir da primeira mensagem recente
+  const first = open.messages.findIndex((m) => m.at && Date.now() - new Date(m.at) < RECENT_MS);
+  reply(first < 0 ? [] : open.messages.slice(first).slice(-60).map(forAi));
+});
+const forAi = ({ own, text, kind, at }) => ({ own, text, kind: kind ?? null, at: at ?? null });
+
 // ---------------------------------------------------------------- sugestão da I.A. (nunca envia: só preenche a caixa)
 
 let wish = null; // sugestão pedida e ainda sem resposta
 let wishes = 0;
+let offered = null; // sugestão que está na caixa: { name, text, team }
 const replies = new Map(); // pedidos à I.A. esperando a página da Oxe
 
 /** Pede a próxima resposta da conversa. Sempre devolve algo: { reply, needsPerson, costUsd } ou { error, taken }. */
 function askReply(chat, extra) {
   const id = ++wishes;
-  const messages = chat.messages.slice(-40).map(({ own, text, kind, at }) => ({ own, text, kind: kind ?? null, at: at ?? null }));
+  const messages = chat.messages.slice(-40).map(forAi);
   OxeOrders.command({ type: 'oxe:sugerir', id, phone: chat.phone, name: chat.name, messages, ...extra });
   return new Promise((done) => {
     replies.set(id, done);
@@ -255,19 +323,22 @@ $('suggest').addEventListener('click', async () => {
   wish = name;
   showHint('');
   drawSuggest();
-  const { reply, needsPerson, costUsd, error } = await askReply(open, { mode: 'suggest' });
+  await hearNew(open, 3);
+  const { reply, needsPerson, keepGoing, confirmed, costUsd, error } = open?.name === name ? await askReply(open, { mode: 'suggest' }) : { error: 'Você trocou de conversa. Peça de novo.' };
   wish = null;
   drawSuggest();
   const here = open?.name === name;
+  if (confirmed) return void (here && showHint('O cliente já confirmou o pedido. Toque em + Novo pedido: ele vem preenchido com a conversa.'));
   if (error || !reply) return void (here && showHint(String(error ?? 'A I.A. não respondeu.'), true));
   // trocou de conversa no meio: a sugestão espera como rascunho da conversa certa
   if (!here) return void (drafts.get(name)?.trim() || drafts.set(name, String(reply)));
   if ($('text').value.trim()) return showHint('Você começou a escrever, então a sugestão não entrou.', true);
   $('text').value = String(reply);
+  offered = { name, text: String(reply).trim(), team: needsPerson === true && keepGoing !== true };
   $('text').focus();
   const fresh = open.messages.at(-1)?.id === lastId;
   const cost = typeof costUsd === 'number' ? ` Custo: US$ ${costUsd.toFixed(5).replace('.', ',')}.` : '';
-  showHint(`${!fresh ? 'Chegou mensagem depois desta sugestão.' : needsPerson ? 'A I.A. recomenda que uma pessoa cuide desta conversa.' : 'Sugestão da I.A.'} Confira antes de enviar.${cost}`, !fresh || needsPerson === true);
+  showHint(`${!fresh ? 'Chegou mensagem depois desta sugestão.' : needsPerson && !keepGoing ? 'A I.A. recomenda que uma pessoa cuide desta conversa.' : 'Sugestão da I.A.'} Confira antes de enviar.${cost}`, !fresh || (needsPerson === true && !keepGoing));
 });
 
 // ---------------------------------------------------------------- leitura da aba do WhatsApp
@@ -307,6 +378,7 @@ function setOpen(next) {
     showHint('');
   }
   open = next;
+  withTranscripts(open);
   if (open?.group) groups.add(open.name);
   if (!visiting) OxeOrders.setChat(open);
 }
@@ -381,8 +453,15 @@ $('compose').addEventListener('submit', async (e) => {
   if (r?.ok) {
     if (open?.name === to.name) showHint('');
     drafts.delete(to.name);
-    // respondeu: a conversa fica com a equipe por um tempo
-    if (['auto', 'waiting', 'paused'].includes(careOf(to)?.state)) act('assume', to);
+    // mandou a sugestão sem mexer, ou tirou a dúvida do robô: ele continua. Escreveu outra coisa: fica com a equipe por um tempo
+    const state = careOf(to)?.state;
+    const soft = state === 'waiting' && OxeRobot.isSoft(to.name);
+    const asOffered = offered?.name === to.name && offered.text === text && !offered.team;
+    if (soft || (state === 'auto' && asOffered)) {
+      OxeRobot.handBack(to);
+      if (soft) act('release', to);
+    } else if (['auto', 'waiting', 'paused'].includes(state)) act('assume', to);
+    offered = null;
     if (open?.name === to.name && $('text').value.trim() === text) $('text').value = '';
   } else showFail(r?.error ?? 'Perdi a conexão com o WhatsApp Web. Confira por lá se a mensagem foi.');
   refresh();

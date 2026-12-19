@@ -34,7 +34,7 @@ const QUESTIONS: Question[] = [
     about: 'store',
     label: 'Aceita vale-refeição ou vale-alimentação?',
     options: [
-      { value: 'sim', label: 'Sim', detail: 'Quais?', placeholder: 'Ex.: Alelo e Sodexo', say: (d) => `Vale-refeição ou alimentação: aceita${d ? ` (${d})` : ', mas a bandeira quem confirma é a equipe'}. Pedido pago com vale quem fecha é a equipe: junte os dados e marque chamar_pessoa.` },
+      { value: 'sim', label: 'Sim', detail: 'Quais?', placeholder: 'Ex.: Alelo e Sodexo', say: (d) => `Vale-refeição ou alimentação: aceita${d ? ` (${d})` : ', mas a bandeira quem confirma é a equipe'}. Pedido pago com vale quem fecha é a equipe: junte os dados e marque equipe "assumir".` },
       no('Vale-refeição ou alimentação: não aceita.'),
     ],
   },
@@ -82,7 +82,7 @@ const QUESTIONS: Question[] = [
     about: 'store',
     label: 'Aceita encomenda para festa?',
     options: [
-      { value: 'sim', label: 'Sim', detail: 'Com quanto tempo antes?', placeholder: 'Ex.: 2 dias antes', say: (d) => `Encomenda para festa: aceita${d ? `, pedindo ${d}` : ''}. O valor quem passa é a equipe: pergunte a data e a quantidade e marque chamar_pessoa.` },
+      { value: 'sim', label: 'Sim', detail: 'Com quanto tempo antes?', placeholder: 'Ex.: 2 dias antes', say: (d) => `Encomenda para festa: aceita${d ? `, pedindo ${d}` : ''}. O valor quem passa é a equipe: pergunte a data e a quantidade e marque equipe "assumir".` },
       no('Encomenda para festa: não faz.'),
     ],
   },

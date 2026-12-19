@@ -39,6 +39,47 @@ interface FormLine extends CartLine {
   openPrice?: boolean;
 }
 
+/** Pedido lido da conversa do WhatsApp pela I.A. (só o que deu para entender). */
+export interface OrderFill {
+  type: 'delivery' | 'pickup' | null;
+  name: string | null;
+  phone: string | null;
+  address: { street: string; number: string; complement: string; reference: string; neighborhoodId: string | null } | null;
+  paymentMethod: 'pix' | 'cash' | 'credit_card' | 'debit_card' | null;
+  changeForCents: number | null;
+  notes: string | null;
+  items: { productId?: string; pizza?: { categoryId: string; sizeId: string; flavorIds: string[] }; quantity: number; notes: string; options: { optionId: string; quantity: number }[] }[];
+  /** o que não deu para casar com o cardápio */
+  warnings: string[];
+}
+
+/** Itens lidos da conversa com nome e preço do cardápio. O que saiu do cardápio fica de fora. */
+function fillLines(menu: Menu, items: OrderFill['items']): FormLine[] {
+  const products = menu.categories.flatMap((c) => c.products);
+  return items.flatMap((i): FormLine[] => {
+    const options = i.options.flatMap((o) => {
+      const group = menu.optionGroups.find((g) => g.options.some((x) => x.id === o.optionId));
+      const option = group?.options.find((x) => x.id === o.optionId);
+      return group && option ? [{ optionId: option.id, groupName: group.name, name: option.name, priceCents: option.priceCents, quantity: o.quantity }] : [];
+    });
+    const common = { key: crypto.randomUUID(), quantity: i.quantity, notes: i.notes, options };
+    if (i.pizza) {
+      const pizza = i.pizza;
+      const cat = menu.categories.find((c) => c.id === pizza.categoryId);
+      const size = cat?.sizes?.find((s) => s.id === pizza.sizeId);
+      const price = pizzaLinePrice(menu, pizza, options);
+      if (!cat || !size || price == null) return [];
+      const names = pizza.flavorIds.map((id) => cat.products.find((p) => p.id === id)!.name);
+      const part = ['', '', '½ ', '⅓ ', '¼ '][names.length] ?? '';
+      return [{ ...common, productId: '', pizza, flavorNames: names.map((n) => part + n), name: `${sizedLabels(cat).item} ${size.name}`, imageUrl: null, unitPriceCents: price }];
+    }
+    const product = products.find((p) => p.id === i.productId);
+    const price = product && linePrice(menu, product.id, options);
+    if (!product || price == null) return [];
+    return [{ ...common, productId: product.id, name: product.name, imageUrl: product.imageUrl, unitPriceCents: price, soldByWeight: product.soldByWeight || undefined }];
+  });
+}
+
 /** Preço atual de uma pizza montada pelo cardápio (mesma regra da API). */
 function pizzaLinePrice(menu: Menu, pizza: { categoryId: string; sizeId: string; flavorIds: string[] }, options: { optionId: string; quantity: number }[]) {
   const cat = menu.categories.find((c) => c.id === pizza.categoryId);
@@ -70,6 +111,7 @@ export function OrderForm({
   storeId,
   order,
   initial,
+  fill,
   onClose,
   onCreated,
 }: {
@@ -77,6 +119,8 @@ export function OrderForm({
   order?: OrderDetail;
   /** pedido novo já com o cliente e a origem (ex.: conversa do WhatsApp) */
   initial?: { channel: OrderChannel; mode: Mode; name: string; phone: string };
+  /** chega depois de a tela abrir: preenche o que ainda está vazio */
+  fill?: OrderFill;
   /** depois de salvar ou cancelar; sem isto, volta para os pedidos */
   onClose?: () => void;
   /** pedido novo gravado */
@@ -183,6 +227,25 @@ export function OrderForm({
       })
       .catch((e) => setError(e.message));
   }, [storeId, order]);
+
+  // o que a I.A. leu da conversa entra uma vez, sem passar por cima do que a pessoa já fez
+  const filled = useRef<OrderFill | null>(null);
+  useEffect(() => {
+    if (!fill || !menu || filled.current === fill) return;
+    filled.current = fill;
+    queueMicrotask(() => {
+      setLines((ls) => (ls.length ? ls : fillLines(menu, fill.items)));
+      if (fill.type) setMode(fill.type);
+      if (fill.name) setName((n) => n.trim() || fill.name!);
+      if (fill.phone) setPhone((p) => (p.replace(/\D/g, '') ? p : formatPhone(fill.phone!)));
+      const a = fill.address;
+      // o endereço dito agora vale mais que o último do cadastro
+      if (a?.street) setAddr((cur) => ({ ...cur, zipCode: '', street: a.street, number: a.number, complement: a.complement, reference: a.reference, neighborhoodId: a.neighborhoodId ?? '', neighborhoodName: hoods.find((h) => h.id === a.neighborhoodId)?.name ?? '' }));
+      if (fill.paymentMethod) setPayment((p) => p || fill.paymentMethod!);
+      if (fill.changeForCents) setChangeFor((c) => c || centsToInput(fill.changeForCents));
+      if (fill.notes) setNotes((n) => n.trim() || fill.notes!);
+    });
+  }, [fill, menu, hoods]);
 
   // configurações da loja: preparo automático (pedido novo), garçons e taxa de serviço
   useEffect(() => {

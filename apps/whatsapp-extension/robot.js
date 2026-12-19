@@ -20,6 +20,10 @@ globalThis.OxeRobot = (() => {
   let mine = { ids: [], at: [] }; // o que o robô enviou: [id] e [conversa, minuto, sem id]. Sai quando o navegador fecha.
   let since = {}; // conversa → a partir de quando uma resposta de pessoa tira o robô
   let nudged = {}; // conversa → chamado da equipe em que o robô já voltou
+  let soft = {}; // conversa → a equipe só precisa tirar uma dúvida: o robô continua atendendo
+  const called = new Map(); // conversa → quando a equipe foi chamada para assumir
+  const settledWait = new Map(); // conversa → chamado que uma resposta da equipe já encerrou
+  const loadedAt = Date.now();
   const looping = new Map(); // conversa → quando parou por excesso de respostas
   const notices = []; // pedido lançado pela equipe ou etapa nova que o cliente ainda não sabe
   const held = new Map(); // a pessoa assumiu ou bloqueou agora: vale antes mesmo de a Oxe confirmar
@@ -31,9 +35,9 @@ globalThis.OxeRobot = (() => {
   let awake = false;
 
   const loaded = chrome.storage.session.get('robot').then((s) => {
-    if (s.robot) ({ mine, since, nudged = {} } = s.robot);
+    if (s.robot) ({ mine, since, nudged = {}, soft = {} } = s.robot);
   });
-  const save = () => chrome.storage.session.set({ robot: { mine: { ids: mine.ids.slice(-500), at: mine.at.slice(-500) }, since, nudged } });
+  const save = () => chrome.storage.session.set({ robot: { mine: { ids: mine.ids.slice(-500), at: mine.at.slice(-500) }, since, nudged, soft } });
   const minute = (t) => Math.floor(new Date(t).getTime() / 60_000);
   const recentRow = (c) => (OxeAttendance.minutesAgo(c?.time) ?? Infinity) <= FRESH_MIN;
   /** áudio e foto não mostram a hora na tela: vale a da lista */
@@ -49,6 +53,7 @@ globalThis.OxeRobot = (() => {
     since[chat.name] = Date.now();
     done.delete(chat.name);
     looping.delete(chat.name);
+    delete soft[chat.name];
     const last = chat.messages.at(-1);
     if (last && OxeAttendance.asksHuman(last.text)) close(chat.name, last.id); // este pedido a equipe já viu
     save();
@@ -59,14 +64,26 @@ globalThis.OxeRobot = (() => {
     owed.delete(name);
   }
 
-  /** A equipe foi chamada há minutos e ninguém assumiu. */
+  const isSoft = (name) => !!soft[name];
+  /** Chama a equipe. only a dúvida: o robô continua na conversa enquanto ela não responde. */
+  function callTeam(chat, doubt = false) {
+    if (!doubt) {
+      // já esperava para assumir: o prazo não recomeça
+      if (isSoft(chat.name) || careOf(chat)?.state !== 'waiting') called.set(chat.name, Date.now());
+      delete soft[chat.name];
+    } else if (careOf(chat)?.state === 'auto') soft[chat.name] = true;
+    save();
+    act('ask', chat);
+  }
+
   const isHeld = (name) => Date.now() - (held.get(name) ?? 0) < HOLD_MS;
   const isLooping = (name) => Date.now() - (looping.get(name) ?? 0) < LOOP_MS;
-  const back = (chat) => !isHeld(chat.name) && waitedMin(careOf(chat)) >= BACK_MIN && !isLooping(chat.name);
+  /** A equipe foi chamada há minutos e ninguém assumiu. */
+  const back = (chat) => !isHeld(chat.name) && waitedMin(careOf(chat)) >= BACK_MIN && Date.now() - (called.get(chat.name) ?? 0) >= BACK_MIN * 60_000 && !isLooping(chat.name);
   /** …e o cliente ainda não teve notícia depois disso (uma vez por chamado). */
   const owesNews = (chat) => !chat.group && back(chat) && waitedMin(careOf(chat)) < FRESH_MIN && nudged[chat.name] !== careOf(chat).since;
   function newsGiven(chat) {
-    if (back(chat)) nudged[chat.name] = careOf(chat).since;
+    if (back(chat) || (isSoft(chat.name) && careOf(chat)?.state === 'waiting')) nudged[chat.name] = careOf(chat).since;
     save();
   }
 
@@ -74,7 +91,7 @@ globalThis.OxeRobot = (() => {
   function mayTalk(chat, text) {
     if (isHeld(chat.name)) return false;
     const state = careOf(chat)?.state;
-    return state === 'auto' || (state === 'waiting' && (OxeAttendance.asksHuman(text) || back(chat)));
+    return state === 'auto' || (state === 'waiting' && (isSoft(chat.name) || OxeAttendance.asksHuman(text) || back(chat)));
   }
 
   function settled(name, key) {
@@ -95,6 +112,28 @@ globalThis.OxeRobot = (() => {
         !mine.ids.includes(m.id) &&
         !mine.at.some(([name, at, noId]) => noId && name === chat.name && at === minute(m.at)),
     );
+
+  /**
+   * A equipe respondeu pelo celular ou pelo WhatsApp Web, sem tocar em Assumir: a espera acabou.
+   * Era só uma dúvida do robô: ele segue. Era para assumir: a conversa fica com a equipe.
+   */
+  function endWait(chat) {
+    const c = careOf(chat);
+    if (!chat || chat.group || c?.state !== 'waiting' || settledWait.get(chat.name) === c.since) return;
+    const from = minute(c.since);
+    const answered = chat.messages.some(
+      (m) =>
+        m.own && m.at && minute(m.at) >= from && minute(m.at) > minute(loadedAt) && minute(m.at) >= minute(since[chat.name] ?? 0) && !mine.ids.includes(m.id) &&
+        !mine.at.some(([name, at, noId]) => noId && name === chat.name && Math.abs(at - minute(m.at)) <= 1),
+    );
+    if (!answered) return;
+    settledWait.set(chat.name, c.since);
+    if (isSoft(chat.name)) {
+      handBack(chat);
+      act('release', chat);
+      showHint('A equipe respondeu, então o robô continua o atendimento.');
+    } else act('assume', chat);
+  }
 
   async function send(chat, text) {
     const before = new Set(chat.messages.map((m) => m.id));
@@ -129,7 +168,7 @@ globalThis.OxeRobot = (() => {
 
   function giveUp(chat, why) {
     close(chat.name, chat.messages.at(-1).id);
-    act('ask', chat);
+    callTeam(chat);
     showHint('');
     if (why) showFail(`O robô parou nesta conversa: ${why}`);
   }
@@ -150,16 +189,22 @@ globalThis.OxeRobot = (() => {
     if (last && (last.own || done.get(chat.name) === last.id) && owesNews(chat)) return await giveNews(chat), true;
     if (!last || last.own || chat.group || done.get(chat.name) === last.id || !mayTalk(chat, last.text)) return true;
     if (!fresh(last, chat.name)) return close(chat.name, last.id), true;
+    if (isSoft(chat.name)) endWait(chat); // tiraram a dúvida pelo celular: ele segue
     if (byPerson(chat)) return close(chat.name, last.id), act('assume', chat), true;
     const recent = mine.at.filter(([name, at]) => name === chat.name && minute(Date.now()) - at < 10 && at >= minute(since[chat.name] ?? 0)).length;
     if (recent >= MAX_REPLIES) return looping.set(chat.name, Date.now()), giveUp(chat, 'foram muitas respostas em pouco tempo.'), true;
 
+    // mensagem de voz: transcreve e recomeça com o texto
+    if (chat.messages.slice(-12).some((m) => m.kind === 'audio' && !m.own && !m.text)) {
+      showHint('Robô ouvindo o áudio…');
+      if (await hearNew(chat, 3)) return await refresh(), false;
+    }
     showHint('Robô escrevendo…');
-    const called = OxeAttendance.asksHuman(last.text);
-    const r = called ? { reply: CALLED, needsPerson: true } : await askReply(chat, { mode: 'auto', client, waited: waitedMin(careOf(chat)) });
+    const wantsPerson = OxeAttendance.asksHuman(last.text);
+    const r = wantsPerson ? { reply: CALLED, needsPerson: true } : await askReply(chat, { mode: 'auto', client, waited: careOf(chat)?.state === 'waiting' ? Math.max(1, waitedMin(careOf(chat))) : 0 });
     await refresh();
     // enquanto pensava: trocaram de conversa, chegou mensagem ou a equipe assumiu. Começa de novo, se for o caso
-    if (r.order && open?.name !== chat.name) return act('ask', chat), showFail(`Pedido #${r.order.number} de ${chat.name} foi lançado, mas o cliente não foi avisado.`), true;
+    if (r.order && open?.name !== chat.name) return callTeam(chat), showFail(`Pedido #${r.order.number} de ${chat.name} foi lançado, mas o cliente não foi avisado.`), true;
     // pedido já lançado: avisa o cliente mesmo que ele tenha escrito mais alguma coisa
     const same = r.order || (open?.name === chat.name && open.messages.at(-1)?.id === last.id && care?.robotEnabled && mayTalk(open, last.text));
     if (!same) {
@@ -189,9 +234,9 @@ globalThis.OxeRobot = (() => {
     }
     close(chat.name, last.id);
     newsGiven(chat);
-    if (r.needsPerson) act('ask', chat);
+    if (r.needsPerson) callTeam(chat, r.keepGoing === true);
     const cost = typeof r.costUsd === 'number' ? ` Custo: US$ ${r.costUsd.toFixed(5).replace('.', ',')}.` : '';
-    if (open?.name === chat.name) showHint(`${!r.reply ? 'O robô não viu o que responder.' : r.order ? `O robô lançou o pedido #${r.order.number}${r.needsPerson ? ' e chamou a equipe' : ''}.` : r.needsPerson ? 'O robô respondeu e chamou a equipe.' : 'O robô respondeu.'}${cost}`, !!r.needsPerson);
+    if (open?.name === chat.name) showHint(`${!r.reply ? 'O robô não viu o que responder.' : r.order ? `O robô lançou o pedido #${r.order.number}${r.needsPerson ? ' e chamou a equipe' : ''}.` : r.keepGoing ? 'O robô avisou a equipe de uma dúvida e continua atendendo.' : r.needsPerson ? 'O robô respondeu e chamou a equipe.' : 'O robô respondeu.'}${cost}`, !!r.needsPerson);
     return true;
   }
 
@@ -302,6 +347,7 @@ globalThis.OxeRobot = (() => {
       else chrome.power.releaseKeepAwake();
     }
     if (working || opening || $('send').disabled) return;
+    if (on || (care?.robotEnabled && !care.aiReady)) endWait(open);
     if (!notices.length && (!on || Date.now() < restUntil)) return;
     working = true;
     try {
@@ -329,5 +375,5 @@ globalThis.OxeRobot = (() => {
   /** Clique da pessoa: o robô sai (ou volta) na hora. */
   const hold = (name, on) => void (on ? held.set(name, Date.now()) : held.delete(name));
 
-  return { step, touch, handBack, hold };
+  return { step, touch, handBack, hold, isSoft, callTeam };
 })();

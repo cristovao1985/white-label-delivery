@@ -1,6 +1,6 @@
 # Chrome Web Store: o que preencher
 
-Pacote: `apps/whatsapp-extension/dist/oxe-whatsapp-1.0.0.zip` (monte com `node apps/whatsapp-extension/empacotar.cjs`).
+Pacote: `apps/whatsapp-extension/dist/oxe-whatsapp-1.1.0.zip` (monte com `node apps/whatsapp-extension/empacotar.cjs`).
 
 **Antes de enviar:** publique a API e o site. O plugin abre `https://oxedelivery.com/painel/whatsapp` e a política fica em `https://oxedelivery.com/privacidade-whatsapp`.
 
@@ -15,7 +15,8 @@ Pacote: `apps/whatsapp-extension/dist/oxe-whatsapp-1.0.0.zip` (monte com `node a
 >
 > Atenda seus clientes do WhatsApp Web e lance os pedidos sem trocar de tela: as conversas de um lado, os pedidos da loja do outro.
 >
-> • Novo pedido já com o nome e o número de quem está na conversa
+> • Novo pedido preenchido com o que o cliente pediu na conversa, para você conferir
+> • Áudio do cliente transcrito em texto
 > • O cliente recebe o resumo e cada etapa do pedido na própria conversa
 > • Sugestão de resposta por inteligência artificial, para você conferir e enviar
 > • Robô de atendimento opcional, que responde com o cardápio, os horários e as taxas da loja e chama a equipe quando precisa
@@ -29,9 +30,9 @@ Pacote: `apps/whatsapp-extension/dist/oxe-whatsapp-1.0.0.zip` (monte com `node a
 - **Finalidade única:** atender clientes no WhatsApp Web e lançar os pedidos deles na Oxe Delivery, na mesma janela.
 - **storage:** lembrar as preferências e quais mensagens o robô já respondeu, para não responder em dobro.
 - **power:** evitar que o computador durma enquanto a loja deixa o robô atendendo.
-- **Acesso a web.whatsapp.com:** ler na tela a lista de conversas e a conversa aberta e enviar a resposta da loja.
+- **Acesso a web.whatsapp.com:** ler na tela a lista de conversas e a conversa aberta, pegar a mensagem de voz que vai ser transcrita e enviar a resposta da loja.
 - **Código remoto:** não usa. A coluna de pedidos é uma página da Oxe em um iframe, sem acesso às funções da extensão.
-- **Dados coletados, marcar:** informações de identificação pessoal (nome e telefone), comunicações pessoais (mensagens) e conteúdo do site.
+- **Dados coletados, marcar:** informações de identificação pessoal (nome e telefone), comunicações pessoais (mensagens e áudios) e conteúdo do site.
 - **Declarações:** marcar as três (não vende, não usa para outro fim, não usa para crédito).
 - **Política de privacidade:** `https://oxedelivery.com/privacidade-whatsapp`
 

@@ -53,6 +53,7 @@ p { margin: 0; }
 .msg:not(.own) { align-self: flex-start; }
 .msg small { display: block; margin-top: 2px; text-align: right; font-size: 11px; color: #71717a; }
 .msg .from { margin: 0 0 2px; text-align: left; font-weight: 600; }
+.msg .hear { display: block; margin-top: 6px; padding: 4px 10px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; font-size: 12px; }
 .msg em { color: #52525b; }
 #notice { margin: auto; padding: 24px; text-align: center; color: #52525b; }
 #notice button { margin-top: 14px; }
