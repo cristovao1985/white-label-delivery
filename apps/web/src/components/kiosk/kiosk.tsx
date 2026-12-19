@@ -7,6 +7,7 @@ import { categoryImage, ItemCard, popularItems, promoItems, topSellers, type Men
 import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { PointsBanner } from '@/components/catalog/points';
+import { useMoreBelow } from '@/components/kiosk/kiosk-sheet';
 import { slideItems, WelcomeSlides } from '@/components/kiosk/welcome-slides';
 import { formatBRL } from '@/lib/api';
 import { pts, rewardPointsByProduct } from '@/lib/points';
@@ -53,28 +54,17 @@ const rank = (name: string) => (/^(promo|oferta)/.test(plain(name)) ? 0 : /^(os 
 
 /** Lista de categorias: rola sozinha, sem nada por cima, e avisa quando há mais embaixo. */
 function CategoryRail({ sections, currentId, onPick }: { sections: { id: string; name: string }[]; currentId?: string; onPick: (id: string) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 24);
-    // a lista encolhe quando aparece "Ver meu pedido"
-    const size = new ResizeObserver(check);
-    size.observe(el);
-    el.addEventListener('scroll', check, { passive: true });
-    return () => {
-      size.disconnect();
-      el.removeEventListener('scroll', check);
-    };
-  }, [sections]);
+  const { ref, more, down } = useMoreBelow();
+  const nav = useRef<HTMLElement>(null);
   // ao voltar do resumo ou recarregar, a categoria aberta aparece na lista
   useEffect(() => {
-    box.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, []);
   return (
-    <nav className="relative flex w-28 shrink-0 flex-col border-r border-zinc-200 bg-white sm:w-56 lg:w-64 short:w-40!" aria-label="Categorias">
-      <div ref={box} className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3">
+    // a largura acompanha o maior nome, sem tomar o lugar dos produtos
+    <nav ref={nav} className="relative flex w-max min-w-28 max-w-[38vw] shrink-0 flex-col border-r border-zinc-200 bg-white sm:min-w-48 sm:max-w-[min(26rem,36vw)] short:min-w-32! short:max-w-[32vw]!" aria-label="Categorias">
+      <div ref={ref} className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3">
+        <div>
         {sections.map((c, i) => (
           <button
             key={c.id}
@@ -86,12 +76,13 @@ function CategoryRail({ sections, currentId, onPick }: { sections: { id: string;
             {c.name}
           </button>
         ))}
+        </div>
       </div>
       {more && (
         <button
           type="button"
           data-more
-          onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.8, behavior: 'smooth' })}
+          onClick={down}
           className="flex shrink-0 items-center justify-center gap-1 border-t border-zinc-200 bg-zinc-100 px-1 py-3 text-xs font-semibold text-zinc-700 sm:py-4 sm:text-lg short:py-1.5! short:text-xs!"
         >
           <ChevronDown aria-hidden className="h-4 w-4 shrink-0 sm:h-6 sm:w-6" strokeWidth={2.25} />
@@ -434,7 +425,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                   {menu.points && current === sections[0] && <PointsBanner rules={menu.points} kiosk />}
                   <h2 className="mb-1 break-words text-xl font-bold sm:text-3xl short:text-lg!">{current.name}</h2>
                   {currentCategory?.description && <p className="mb-4 text-sm text-zinc-500 sm:text-lg">{currentCategory.description}</p>}
-                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] sm:gap-5 short:mt-2! short:grid-cols-[repeat(auto-fill,minmax(130px,1fr))]! short:gap-2.5!">
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_0.625rem)),1fr))] sm:gap-5 short:mt-2! short:grid-cols-[repeat(auto-fill,minmax(130px,1fr))]! short:gap-2.5!">
                     {current.items.map((i) => (
                       <ItemCard key={`${i.c.id}-${i.p.id}`} item={i} onOpen={open} className="w-full" top={top.has(i.p.id)} large rewardPoints={rewardPoints.get(i.p.id)} />
                     ))}
@@ -586,6 +577,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
           rewardHint="peça ao atendente no caixa"
           groups={selected.optionGroupIds.map((id) => groupsById.get(id)).filter((g): g is NonNullable<typeof g> => !!g)}
           canOrder
+          kiosk
           onClose={() => setSelected(null)}
           onAdd={add}
         />
@@ -602,6 +594,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
               pricing={store.pizzaPricing}
               initialFlavorId={pizza.flavorId}
               canOrder
+              kiosk
               onClose={() => setPizza(null)}
               onAdd={add}
             />

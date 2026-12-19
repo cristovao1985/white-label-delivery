@@ -6,6 +6,7 @@ import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { sizedLabels } from '@/lib/sized';
 import { Stepper } from './product-sheet';
+import { KioskSheet, kioskList, kioskTile } from '@/components/kiosk/kiosk-sheet';
 import { Sheet } from './sheet';
 
 export interface PizzaCategoryData {
@@ -51,6 +52,7 @@ export function PizzaSheet({
   initialFlavorId,
   canOrder,
   allowUnavailable,
+  kiosk,
   onClose,
   onAdd,
 }: {
@@ -62,6 +64,8 @@ export function PizzaSheet({
   canOrder: boolean;
   /** painel do gestor: pode vender sabor esgotado */
   allowUnavailable?: boolean;
+  /** totem: escolhas em área própria, separadas da foto */
+  kiosk?: boolean;
   onClose: () => void;
   onAdd: (line: Omit<CartLine, 'key'>) => void;
 }) {
@@ -148,11 +152,9 @@ export function PizzaSheet({
     });
   }
 
-  return (
-    <Sheet onClose={onClose} label={`${L.build} · ${category.name}`}>
-      {/* foto dos sabores escolhidos (meio a meio: lado a lado) */}
-      {flavors.some((f) => f.imageUrl) && (
-        <div className={`grid aspect-video w-full gap-0.5 bg-zinc-100 ${flavors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+  // foto dos sabores escolhidos (meio a meio: lado a lado)
+  const photo = flavors.some((f) => f.imageUrl) && (
+        <div className={`grid w-full gap-0.5 bg-zinc-100 ${kiosk ? 'h-full' : 'aspect-video'} ${flavors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {flavors.slice(0, 2).map((f) =>
             f.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -164,7 +166,8 @@ export function PizzaSheet({
             ),
           )}
         </div>
-      )}
+  );
+  const info = (
       <div className="flex flex-col gap-1 p-5 pb-3">
         <h2 className="text-xl font-semibold">{L.build}</h2>
         <p className="text-sm text-zinc-500">
@@ -173,6 +176,9 @@ export function PizzaSheet({
           {max > 1 && (pricing === 'average' ? ` · cobra a média dos(as) ${many}` : ` · cobra pelo(a) ${one} mais caro(a)`)}
         </p>
       </div>
+  );
+  const options = (
+    <>
 
       {/* tamanho */}
       <section className="border-t border-zinc-100 px-5 py-3">
@@ -211,7 +217,7 @@ export function PizzaSheet({
             className="w-36 rounded-full border border-zinc-300 bg-white px-3 py-1 text-sm outline-none focus:border-brand"
           />
         </header>
-        <ul className="divide-y divide-zinc-100">
+        <ul className={kiosk ? kioskList : 'divide-y divide-zinc-100'}>
           {list.map((p) => {
             const price = p.sizePrices?.[sizeId];
             const selected = flavorIds.includes(p.id);
@@ -225,7 +231,7 @@ export function PizzaSheet({
                   type="button"
                   disabled={disabled}
                   onClick={() => toggleFlavor(p.id)}
-                  className={`flex w-full items-center gap-3 px-5 py-2.5 text-left ${disabled ? 'opacity-45' : 'hover:bg-zinc-50'}`}
+                  className={`flex w-full items-center gap-3 py-2.5 text-left ${kiosk ? `h-full px-3 ${kioskTile(selected)}` : 'px-5'} ${disabled ? 'opacity-45' : 'hover:bg-zinc-50'}`}
                 >
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${max === 1 ? 'rounded-full' : ''} border ${selected ? 'border-brand bg-brand text-brand-contrast' : 'border-zinc-300'}`}
@@ -279,14 +285,15 @@ export function PizzaSheet({
                 </span>
               )}
             </header>
-            <ul className="divide-y divide-zinc-100">
+            <ul className={kiosk ? kioskList : 'divide-y divide-zinc-100'}>
               {g.options.map((o) => {
                 const qty = picks[o.id] ?? 0;
                 const disabled = !o.isAvailable && !allowUnavailable;
                 const price = optionPrice(o);
                 return (
-                  <li key={o.id} className={`flex items-center gap-3 px-5 py-2.5 ${disabled ? 'opacity-45' : ''}`}>
-                    <span className="flex-1 text-sm">
+                  <li key={o.id} className={disabled ? 'opacity-45' : ''}>
+                    <label className={`flex h-full items-center gap-3 py-2.5 ${kiosk ? `px-3 ${kioskTile(qty > 0)}` : 'px-5'} ${disabled ? '' : 'cursor-pointer'}`}>
+                    <span className="min-w-0 flex-1 text-sm">
                       {o.name}
                       {price > 0 && <span className="block text-xs text-zinc-600">+ {formatBRL(price)}</span>}
                     </span>
@@ -311,6 +318,7 @@ export function PizzaSheet({
                         className="h-5 w-5 accent-[var(--brand-primary)]"
                       />
                     )}
+                    </label>
                   </li>
                 );
               })}
@@ -331,7 +339,10 @@ export function PizzaSheet({
         </label>
       </div>
 
-      <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-zinc-200 bg-white p-4">
+    </>
+  );
+  const actions = (
+    <>
         {showErrors && !flavors.length && <p className="text-sm text-red-600">Escolha pelo menos um(a) {one}.</p>}
         {showErrors && missingGroups.length > 0 && <p className="text-sm text-red-600">Escolha uma opção em {missingGroups.map((g) => g.name).join(', ')}.</p>}
         <div className="flex items-center gap-3">
@@ -347,7 +358,22 @@ export function PizzaSheet({
             <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>
           </button>
         </div>
-      </footer>
+    </>
+  );
+
+  const label = `${L.build} · ${category.name}`;
+  if (kiosk)
+    return (
+      <KioskSheet label={label} photo={photo} info={info} footer={<div className="flex min-w-0 flex-1 flex-col gap-2">{actions}</div>} hasOptions onClose={onClose}>
+        {options}
+      </KioskSheet>
+    );
+  return (
+    <Sheet onClose={onClose} label={label}>
+      {photo}
+      {info}
+      {options}
+      <footer className="sticky bottom-0 flex flex-col gap-2 border-t border-zinc-200 bg-white p-4">{actions}</footer>
     </Sheet>
   );
 }

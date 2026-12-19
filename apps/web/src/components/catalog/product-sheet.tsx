@@ -6,6 +6,7 @@ import type { CartLine, CartLineOption } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, kgPriceCents, weightLabel } from '@/lib/weight';
 import type { PublicOptionGroup, PublicProduct } from '@/lib/catalog';
 import { pts } from '@/lib/points';
+import { KioskSheet, kioskList, kioskTile } from '@/components/kiosk/kiosk-sheet';
 import { Sheet } from './sheet';
 
 /** Quantidade escolhida de cada opção: optionId -> qtd */
@@ -18,6 +19,7 @@ export function ProductSheet({
   allowUnavailable,
   rewardPoints,
   rewardHint = 'escolha o prêmio no pagamento',
+  kiosk,
   onClose,
   onAdd,
 }: {
@@ -30,6 +32,8 @@ export function ProductSheet({
   rewardPoints?: number;
   /** como trocar (no totem, é com o atendente) */
   rewardHint?: string;
+  /** totem: complementos em área própria, separados da foto */
+  kiosk?: boolean;
   onClose: () => void;
   onAdd: (line: Omit<CartLine, 'key'>) => void;
 }) {
@@ -78,12 +82,7 @@ export function ProductSheet({
     onAdd({ productId: product.id, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, quantity, soldByWeight: byWeight || undefined, notes, options: chosen });
   }
 
-  return (
-    <Sheet onClose={onClose} label={product.name}>
-      {product.imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={product.imageUrl} alt="" className="aspect-video w-full object-cover" />
-      )}
+  const info = (
       <div className="flex flex-col gap-1 p-5">
         <h2 className="text-xl font-semibold">{product.name}</h2>
         {product.description && <p className="text-sm text-zinc-600">{product.description}</p>}
@@ -100,7 +99,9 @@ export function ProductSheet({
           </p>
         )}
       </div>
-
+  );
+  const options = (
+    <>
       {groups.map((g) => {
         const total = groupTotal(g);
         return (
@@ -119,14 +120,17 @@ export function ProductSheet({
                 </span>
               )}
             </header>
-            <ul className="divide-y divide-zinc-100">
+            <ul className={kiosk ? kioskList : 'divide-y divide-zinc-100'}>
               {g.options.map((o) => {
                 const qty = picks[o.id] ?? 0;
                 const disabled = !o.isAvailable;
+                const Row = g.maxSelect === 1 || o.maxQuantity === 1 ? 'label' : 'div';
                 const full = g.maxSelect > 1 && total >= g.maxSelect && qty === 0;
                 return (
-                  <li key={o.id} className={`flex items-center gap-3 px-5 py-3 ${disabled ? 'opacity-50' : ''}`}>
-                    <div className="flex-1">
+                  <li key={o.id} className={disabled ? 'opacity-50' : ''}>
+                    {/* a linha inteira marca a opção, não só a bolinha */}
+                    <Row className={`flex h-full items-center gap-3 py-3 ${kiosk ? `px-3 ${kioskTile(qty > 0)}` : 'px-5'} ${Row === 'label' && !disabled && !full ? 'cursor-pointer' : ''}`}>
+                    <div className="min-w-0 flex-1">
                       <div className="text-sm">{o.name}</div>
                       {o.description && <div className="text-xs text-zinc-500">{o.description}</div>}
                       {o.priceCents > 0 && <div className="text-sm text-zinc-700">+ {formatBRL(o.priceCents)}</div>}
@@ -160,6 +164,7 @@ export function ProductSheet({
                         label={o.name}
                       />
                     )}
+                    </Row>
                   </li>
                 );
               })}
@@ -180,7 +185,10 @@ export function ProductSheet({
         </label>
       </div>
 
-      <footer className="sticky bottom-0 flex items-center gap-3 border-t border-zinc-200 bg-white p-4">
+    </>
+  );
+  const actions = (
+    <>
         <Stepper
           value={quantity}
           min={1}
@@ -207,7 +215,23 @@ export function ProductSheet({
           </span>
           <span className="shrink-0 pl-3">{formatBRL(total)}</span>
         </button>
-      </footer>
+    </>
+  );
+
+  // eslint-disable-next-line @next/next/no-img-element
+  const photo = (className: string) => product.imageUrl && <img src={product.imageUrl} alt="" className={className} />;
+  if (kiosk)
+    return (
+      <KioskSheet label={product.name} photo={photo('h-full w-full object-cover')} info={info} footer={actions} hasOptions={groups.length > 0} onClose={onClose}>
+        {options}
+      </KioskSheet>
+    );
+  return (
+    <Sheet onClose={onClose} label={product.name}>
+      {photo('aspect-video w-full object-cover')}
+      {info}
+      {options}
+      <footer className="sticky bottom-0 flex items-center gap-3 border-t border-zinc-200 bg-white p-4">{actions}</footer>
     </Sheet>
   );
 }

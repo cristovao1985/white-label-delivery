@@ -2,8 +2,8 @@
 
 import { useEffect, type ReactNode } from 'react';
 
-/** Painel que sobe de baixo no celular e vira modal centralizado no computador. */
-export function Sheet({ onClose, label, children }: { onClose: () => void; label: string; children: ReactNode }) {
+/** Trava a rolagem da página atrás e fecha com Esc. */
+export function useSheetBehavior(onClose: () => void) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -14,6 +14,11 @@ export function Sheet({ onClose, label, children }: { onClose: () => void; label
       window.removeEventListener('keydown', onKey);
     };
   }, [onClose]);
+}
+
+/** Painel que sobe de baixo no celular e vira modal centralizado no computador. */
+export function Sheet({ onClose, label, children }: { onClose: () => void; label: string; children: ReactNode }) {
+  useSheetBehavior(onClose);
 
   return (
     <div
