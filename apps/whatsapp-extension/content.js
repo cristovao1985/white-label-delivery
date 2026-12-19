@@ -9,7 +9,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         ? OxeChatSender.send(msg.text.trim(), msg.expect)
         : msg?.type === 'AUDIO' && typeof msg.id === 'string'
           ? OxeChatSender.readAudio(msg.id)
-          : null;
+          : msg?.type === 'PHOTOS' && typeof msg.id === 'string'
+            ? OxeChatSender.readPhotos(msg.id, msg.download === true)
+            : msg?.type === 'FILE' && typeof msg.id === 'string'
+              ? OxeChatSender.readFile(msg.id)
+              : msg?.type === 'SHOW' && typeof msg.id === 'string'
+                ? Promise.resolve(OxeChatSender.show(msg.id))
+                : null;
   if (!job) return;
   job.then(reply, () => reply({ ok: false, error: 'O WhatsApp mudou a tela. Confira por lá.' }));
   return true; // a resposta vem depois

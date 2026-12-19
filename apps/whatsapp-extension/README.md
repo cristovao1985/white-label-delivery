@@ -6,11 +6,11 @@ Janela própria com três partes: conversas do WhatsApp Web, mensagens com respo
 - `chat-reader.js` lê da tela do WhatsApp a lista de conversas e as mensagens da conversa aberta.
 - `chat-sender.js` abre a conversa clicada e envia a resposta que a pessoa escreveu. Se a conversa mudou, não envia.
 - `window.*` é a janela; `orders.js` é a coluna dos pedidos.
-- `page-audio.js` roda na página do WhatsApp e entrega o áudio da mensagem de voz, sem som, quando a Oxe pede para transcrever.
+- `page-audio.js` roda na página do WhatsApp e entrega o áudio da mensagem de voz, sem som, quando a Oxe pede para ouvir ou transcrever. Pega no `load()`: com a aba escondida o navegador não carrega a mídia e o `play()` nunca chega.
 - `robot.js` é o robô: escolhe a conversa, pede a resposta à Oxe e envia. `clock.js` mantém o ritmo com a janela escondida.
 - `attendance.js` diz quem está com o robô ou com a equipe e reconhece "quero falar com um atendente".
 
-As mensagens ficam só na memória da janela. Para a Oxe vão o nome e o número da conversa aberta
+As mensagens, fotos e áudios ficam só na memória da janela. O PDF abre na janela: `page-audio.js` pega o arquivo do link de download que o WhatsApp cria, sem salvar no computador. Vídeo e outros documentos abrem no WhatsApp. Para a Oxe vão o nome e o número da conversa aberta
 e das conversas em que o cliente pediu atendente.
 **Sugerir resposta** manda as últimas 20 mensagens da conversa aberta à Oxe, que pergunta à I.A. (OpenAI ou Claude) sem o nome
 e sem o número do cliente e não grava a conversa. A sugestão só preenche a caixa: quem envia é a pessoa. Ela não lança pedido.

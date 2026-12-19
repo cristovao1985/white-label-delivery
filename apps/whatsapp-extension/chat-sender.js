@@ -187,6 +187,89 @@ globalThis.OxeChatSender = (() => {
     }
   }
 
+  const messageOf = (id) => Array.from(document.querySelectorAll('#main [data-id]')).find((e) => e.getAttribute('data-id') === id);
+
+  // ---------------------------------------------------------------- foto
+  const MAX_PHOTO = 12_000_000; // bytes
+  const base64 = (blob) =>
+    new Promise((done, no) => {
+      const r = new FileReader();
+      r.onload = () => done(String(r.result));
+      r.onerror = no;
+      r.readAsDataURL(blob);
+    });
+  /** As fotos da mensagem, já baixadas pelo WhatsApp. download: pode tocar em "baixar". */
+  async function readPhotos(id, download) {
+    const pictures = () => Array.from(messageOf(id)?.querySelectorAll('img[src^="blob:"]') ?? []);
+    if (!messageOf(id)) return fail('A conversa mudou.');
+    if (!pictures().length && download) {
+      const get = audioButton(messageOf(id), DOWNLOAD);
+      if (get) press(get);
+      await until(() => pictures().length, 10_000);
+    }
+    const photos = [];
+    for (const url of [...new Set(pictures().map((i) => i.src))].slice(0, 6)) {
+      const blob = await fetch(url).then((r) => r.blob()).catch(() => null);
+      if (blob?.size && blob.size <= MAX_PHOTO) photos.push(await base64(blob));
+    }
+    return photos.length ? { ok: true, photos } : fail('O WhatsApp ainda não baixou esta foto.');
+  }
+
+  // ---------------------------------------------------------------- documento
+  /** um áudio ou arquivo por vez: o WhatsApp só toca e só abre um */
+  let turnOf = Promise.resolve();
+  const DOCUMENT = '[data-testid="document-thumb"]';
+  /** botões da tela, fora da conversa, com este nome (os do visualizador do WhatsApp) */
+  const outside = (name) => Array.from(document.querySelectorAll('button[aria-label], [role="button"][aria-label]')).filter((b) => name.test(b.getAttribute('aria-label')) && !b.closest('#main, #side, #pane-side'));
+  /** O PDF da mensagem. Conforme a conta, tocar nele baixa o arquivo ou abre o visualizador; page-audio.js pega o download. */
+  const readFile = (id) => (turnOf = turnOf.then(() => readOneFile(id), () => readOneFile(id)));
+  async function readOneFile(id) {
+    const card = () => messageOf(id)?.querySelector(DOCUMENT);
+    if (!messageOf(id)) return fail('A conversa mudou.');
+    if (!card()) return fail('Não achei o arquivo nesta mensagem.');
+    const before = new Set([...outside(/./)]);
+    const opened = (name) => outside(name).find((b) => !before.has(b));
+    let got = null;
+    let saved = false;
+    const onFile = (e) => {
+      const d = JSON.parse(e.detail);
+      if (d.id === id) got = d;
+    };
+    const save = () => {
+      const b = !saved && opened(/^(baixar|salvar|download|save)/i);
+      if (!b || b.disabled) return;
+      saved = true;
+      press(b);
+    };
+    document.addEventListener('oxe:documento', onFile);
+    document.dispatchEvent(new CustomEvent('oxe:abrir', { detail: id }));
+    try {
+      const end = Date.now() + 25_000;
+      // se ainda não estava no computador, o primeiro toque só baixa: depois é preciso tocar de novo
+      while (!got && Date.now() < end && card()) {
+        if (!opened(/^(fechar|close)/i)) press(card());
+        await until(() => (save(), got), 3000);
+      }
+      if (!got) return fail('O WhatsApp não entregou o arquivo.');
+      return got.error ? fail(got.error) : { ok: true, name: got.name, data: got.data };
+    } finally {
+      document.removeEventListener('oxe:documento', onFile);
+      document.dispatchEvent(new CustomEvent('oxe:abrir', { detail: '' }));
+      const close = opened(/^(fechar|close)/i);
+      if (close) press(close);
+    }
+  }
+
+  /** Leva a tela do WhatsApp até a mensagem e abre a foto, o vídeo ou o documento. */
+  function show(id) {
+    const el = messageOf(id);
+    if (!el) return fail('Esta mensagem não está mais na tela do WhatsApp.');
+    el.scrollIntoView({ block: 'center' });
+    const media = el.querySelector('[data-testid="media-play"], [data-icon="media-play"], [data-testid="video-content"], [data-testid="image-thumb"], [aria-label="Abrir imagem"]') ?? el.querySelector(DOCUMENT);
+    if (media) press(media);
+    return { ok: true };
+  }
+
   // ---------------------------------------------------------------- mensagem de voz
   const PLAY = /(^|[-_ ])(play|reproduzir|ouvir)/i;
   const DOWNLOAD = /(download|baixar)/i;
@@ -196,8 +279,9 @@ globalThis.OxeChatSender = (() => {
     return hit?.closest('button, [role="button"]') ?? hit ?? null;
   }
   /** O áudio da mensagem, sem tocar no alto-falante (page-audio.js pega quando o WhatsApp ia tocar). */
-  async function readAudio(id) {
-    const find = () => Array.from(document.querySelectorAll('#main [data-id]')).find((e) => e.getAttribute('data-id') === id);
+  const readAudio = (id) => (turnOf = turnOf.then(() => readOne(id), () => readOne(id)));
+  async function readOne(id) {
+    const find = () => messageOf(id);
     if (!find()) return fail('A conversa mudou.');
     if (!audioButton(find(), PLAY)) {
       const get = audioButton(find(), DOWNLOAD);
@@ -212,9 +296,14 @@ globalThis.OxeChatSender = (() => {
     };
     document.addEventListener('oxe:audio', onAudio);
     try {
-      document.dispatchEvent(new CustomEvent('oxe:ouvir', { detail: id }));
-      press(button);
-      await until(() => got, 10_000);
+      // página pesada pode perder o primeiro toque
+      for (let i = 0; i < 2 && !got; i++) {
+        const b = i ? find() && audioButton(find(), PLAY) : button;
+        if (!b) break;
+        document.dispatchEvent(new CustomEvent('oxe:ouvir', { detail: id }));
+        press(b);
+        await until(() => got, 6000);
+      }
       if (!got) return fail('O WhatsApp não entregou o áudio.');
       return got.error ? fail(got.error) : { ok: true, type: got.type, data: got.data };
     } finally {
@@ -223,5 +312,5 @@ globalThis.OxeChatSender = (() => {
     }
   }
 
-  return { openChat, send, readAudio };
+  return { openChat, send, readAudio, readPhotos, readFile, show };
 })();

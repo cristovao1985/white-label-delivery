@@ -53,7 +53,22 @@ p { margin: 0; }
 .msg:not(.own) { align-self: flex-start; }
 .msg small { display: block; margin-top: 2px; text-align: right; font-size: 11px; color: #71717a; }
 .msg .from { margin: 0 0 2px; text-align: left; font-weight: 600; }
-.msg .hear { display: block; margin-top: 6px; padding: 4px 10px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; font-size: 12px; }
+.msg .hear { display: block; margin-top: 6px; padding: 4px 10px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; color: #27272a; font-size: 12px; }
+.msg .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.msg audio { display: block; width: 280px; max-width: 100%; height: 36px; margin-top: 6px; }
+.msg .photos { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.msg .photos button { padding: 0; background: none; border-radius: 10px; overflow: hidden; }
+.msg .photos img { display: block; max-width: 260px; max-height: 260px; object-fit: cover; }
+#pdf { width: min(900px, 94vw); height: 92vh; margin: auto; padding: 0; border: 0; border-radius: 10px; overflow: hidden; }
+#pdf[open] { display: flex; flex-direction: column; }
+#pdf::backdrop { background: rgba(0, 0, 0, .8); }
+#pdf header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+#pdf strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pdf iframe { flex: 1; border: 0; }
+.msg .file { overflow-wrap: anywhere; }
+#zoom { margin: auto; padding: 0; border: 0; background: none; text-align: center; }
+#zoom::backdrop { background: rgba(0, 0, 0, .8); }
+#zoom img { display: block; max-width: 92vw; max-height: 84vh; margin-bottom: 10px; border-radius: 8px; }
 .msg em { color: #52525b; }
 #notice { margin: auto; padding: 24px; text-align: center; color: #52525b; }
 #notice button { margin-top: 14px; }

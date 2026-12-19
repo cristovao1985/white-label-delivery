@@ -176,7 +176,7 @@ for (const action of ['assume', 'release', 'off', 'test', 'untest'])
 const KIND = { audio: 'Áudio', video: 'Vídeo', image: 'Imagem', document: 'Documento' };
 
 function drawTalk() {
-  const key = JSON.stringify([open, care?.audioReady, [...hearing]]);
+  const key = JSON.stringify([open, care?.audioReady, [...hearing], mediaVersion]);
   if (key === drawnTalk) return;
   const changed = !drawnTalk || JSON.parse(drawnTalk)[0]?.name !== open?.name;
   drawnTalk = key;
@@ -196,14 +196,15 @@ function drawTalk() {
     const n = el('div', { className: m.own ? 'msg own' : 'msg' });
     if (open.group && m.sender) n.append(el('small', { className: 'from' }, m.sender));
     const heard = m.kind === 'audio' && transcripts.has(m.id) && m.text;
-    if (m.kind) n.append(el('em', {}, heard ? 'Áudio transcrito\n' : `${KIND[m.kind]} (abra no WhatsApp)${m.text ? '\n' : ''}`));
-    if (m.kind === 'audio' && !m.own && !m.text && care?.audioReady)
-      n.append(el('button', { type: 'button', className: 'hear', disabled: hearing.has(m.id), onclick: () => (transcripts.delete(m.id), hear(m.id, true)) }, hearing.has(m.id) ? 'Ouvindo…' : 'Transcrever'));
+    if (m.kind) n.append(el('em', {}, heard ? 'Áudio transcrito' : KIND[m.kind]), ...(m.file ? [el('div', { className: 'file' }, m.file)] : []), mediaOf(m));
     n.append(m.text);
     if (at) n.append(el('small', {}, at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
     nodes.push(n);
   }
+  // redesenhar tira o tocador da tela por um instante: o que estava tocando continua
+  const playing = [...box.querySelectorAll('audio')].filter((a) => !a.paused);
   box.replaceChildren(...nodes);
+  for (const a of playing) if (a.isConnected) a.play().catch(() => {});
   if (atEnd) box.scrollTop = box.scrollHeight;
 }
 
@@ -229,6 +230,141 @@ function showHint(text, warn) {
   $('hint').textContent = text ?? '';
 }
 
+// ---------------------------------------------------------------- foto, vídeo e tocador de áudio (só na memória da janela)
+
+const media = new Map(); // mensagem → { node, data, type } ou { error }
+const fetching = new Set();
+let mediaVersion = 0;
+function keep(id, value) {
+  media.delete(id);
+  media.set(id, value);
+  if (media.size > 80) media.delete(media.keys().next().value);
+  mediaVersion++;
+  drawTalk();
+}
+const small = (text, onclick, disabled = false) => el('button', { type: 'button', className: 'hear', disabled, onclick }, text);
+const seeThere = (id) =>
+  small('Abrir no WhatsApp', async () => {
+    const r = await ask({ type: 'SHOW', id }).catch(() => null);
+    if (!r?.ok) return showFail(r?.error ?? 'Sem conexão com o WhatsApp Web.');
+    focusTab();
+  });
+
+function mediaOf(m) {
+  const got = media.get(m.id);
+  const busy = fetching.has(m.id) || hearing.has(m.id);
+  const row = el('span', { className: 'row' });
+  if (got?.node) row.append(got.node);
+  if (m.kind === 'image') {
+    if (!got) loadPhotos(m.id, false);
+    if (!got?.node) row.append(small(busy ? 'Abrindo…' : 'Ver foto', () => loadPhotos(m.id, true), busy));
+    if (got?.error) row.append(seeThere(m.id));
+  } else if (m.kind === 'audio') {
+    if (!got?.node) row.append(small(busy ? 'Ouvindo…' : 'Ouvir', () => listen(m.id), busy));
+    if (!m.own && !m.text && care?.audioReady) row.append(small('Transcrever', () => (transcripts.delete(m.id), hear(m.id, true)), busy));
+    if (got?.error) row.append(seeThere(m.id));
+  } else if (m.kind === 'document') {
+    if (got?.node) return row;
+    const type = /\.(pdf|jpe?g|png|webp)$/i.exec(m.file ?? '')?.[1].toLowerCase();
+    if (type) row.append(small(busy ? 'Abrindo…' : type === 'pdf' ? 'Ver PDF' : 'Ver foto', () => openFile(m.id), busy));
+    if (!type || got?.error) row.append(seeThere(m.id));
+  } else row.append(seeThere(m.id));
+  return row;
+}
+
+function zoom(src) {
+  $('zoom').querySelector('img').src = src;
+  $('zoom').showModal();
+}
+$('zoom').addEventListener('click', () => $('zoom').close());
+
+async function loadPhotos(id, byHand) {
+  if (fetching.has(id)) return;
+  fetching.add(id);
+  if (byHand) keep(id, {});
+  const r = await Promise.race([ask({ type: 'PHOTOS', id, download: byHand }).catch(() => null), sleep(20_000)]);
+  fetching.delete(id);
+  if (!r?.ok) {
+    if (byHand) showFail(r?.error ?? 'Sem conexão com o WhatsApp Web.');
+    return keep(id, { error: true });
+  }
+  const pics = r.photos.filter((p) => /^data:image\//.test(p)).map((src) => el('button', { type: 'button', title: 'Ampliar', onclick: () => zoom(src) }, el('img', { src, alt: 'Foto da conversa' })));
+  keep(id, pics.length ? { node: el('span', { className: 'photos' }, ...pics) } : { error: true });
+}
+
+/** PDF do cliente em um leitor do próprio navegador. O endereço vale só enquanto está aberto. */
+let pdfUrl = null;
+function closePdf() {
+  $('pdf').close();
+  $('pdf').querySelector('iframe')?.remove();
+  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = null;
+}
+function showPdf(name, bytes) {
+  if ($('pdf').open) return; // fica guardado: abre no próximo toque
+  closePdf();
+  pdfUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  $('pdf').querySelector('strong').textContent = name;
+  $('pdf').append(el('iframe', { src: `${pdfUrl}#navpanes=0`, title: name }));
+  $('pdf').showModal();
+}
+$('pdf').querySelector('button').addEventListener('click', closePdf);
+$('pdf').addEventListener('cancel', closePdf); // tecla Esc
+
+async function openFile(id) {
+  if (fetching.has(id) || $('pdf').open) return;
+  const had = media.get(id);
+  if (had?.bytes) return showPdf(had.name, had.bytes);
+  fetching.add(id);
+  keep(id, {});
+  const r = await Promise.race([ask({ type: 'FILE', id }).catch(() => null), sleep(40_000)]);
+  fetching.delete(id);
+  if (!r?.ok) {
+    showFail(r?.error ?? 'Sem conexão com o WhatsApp Web.');
+    return keep(id, { error: true });
+  }
+  const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+  // o conteúdo é que diz o tipo, não o nome
+  const starts = (...b) => b.every((x, i) => bytes[i] === x);
+  if (starts(0x25, 0x50, 0x44, 0x46)) {
+    keep(id, { bytes, name: r.name });
+    return showPdf(r.name, bytes);
+  }
+  const type = starts(0xff, 0xd8) ? 'jpeg' : starts(0x89, 0x50, 0x4e, 0x47) ? 'png' : starts(0x52, 0x49, 0x46, 0x46) ? 'webp' : null;
+  if (!type) {
+    showFail('Este arquivo não abre aqui. Abra no WhatsApp.');
+    return keep(id, { error: true });
+  }
+  const src = `data:image/${type};base64,${r.data}`;
+  keep(id, { node: el('span', { className: 'photos' }, el('button', { type: 'button', title: 'Ampliar', onclick: () => zoom(src) }, el('img', { src, alt: 'Foto da conversa' }))) });
+}
+
+/** O áudio da mensagem, pedido ao WhatsApp uma vez só. */
+async function audioOf(id) {
+  const had = media.get(id);
+  if (had?.data) return { ok: true, ...had };
+  const r = await Promise.race([ask({ type: 'AUDIO', id }).catch(() => null), sleep(25_000)]);
+  if (!r?.ok) {
+    keep(id, { error: true });
+    return { ok: false, error: r?.error ?? 'O WhatsApp não entregou o áudio.' };
+  }
+  const node = el('audio', { controls: true, src: `data:${r.type.replace(/\s/g, '')};base64,${r.data}` });
+  keep(id, { node, data: r.data, type: r.type });
+  return r;
+}
+async function listen(id) {
+  if (fetching.has(id) || hearing.has(id)) return;
+  fetching.add(id);
+  mediaVersion++;
+  drawTalk();
+  const r = await audioOf(id);
+  fetching.delete(id);
+  mediaVersion++;
+  drawTalk();
+  if (!r.ok) return showFail(`Áudio: ${r.error}`);
+  media.get(id)?.node.play().catch(() => {});
+}
+
 // ---------------------------------------------------------------- mensagens de voz
 
 const transcripts = new Map(); // mensagem → o que o cliente falou ('' = não deu)
@@ -243,8 +379,8 @@ async function hear(messageId, button) {
   drawTalk();
   let error = '';
   try {
-    const r = await Promise.race([ask({ type: 'AUDIO', id: messageId }).catch(() => null), sleep(25_000)]);
-    if (!r?.ok) error = r?.error ?? 'O WhatsApp não entregou o áudio.';
+    const r = await audioOf(messageId);
+    if (!r.ok) error = r.error;
     else {
       const id = ++wishes;
       const wait = new Promise((done) => (texts.set(id, done), sleep(40_000).then(() => done({ error: 'A transcrição demorou demais.' }))));

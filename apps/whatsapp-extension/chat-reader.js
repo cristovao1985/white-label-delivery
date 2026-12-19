@@ -11,6 +11,9 @@
   const LOGGED = 'button[aria-label="Conversas"], #pane-side';
   const QR = 'canvas[aria-label="Escaneie o QR code para conectar um dispositivo"]';
   const TEXT = '[data-testid="selectable-text"]';
+  // o WhatsApp troca de tempos em tempos onde põe o nome do ícone: valem os dois lugares
+  const AUDIO = 'audio, [data-icon^="audio"], [data-icon="ptt-status"], [data-testid="ptt-status"], [data-testid="audio-status"], [aria-label*="mensagem de voz"], [aria-label$="uzir áudio"]';
+  const VIDEO = 'video, [data-icon^="video"], [data-icon="media-play"], [data-testid="media-play"], [data-testid="video-content"], [aria-label="Reproduzir GIF"]';
   const MAX_MESSAGES = 80;
 
   /** tira marcas invisíveis de direção de texto que o WhatsApp põe em nomes e números */
@@ -66,6 +69,14 @@
     return { name, phone: group ? null : phone, group };
   }
 
+  /** nome do arquivo: está no título do cartão ("Baixar "x.pdf"") ou escrito nele */
+  function fileName(el) {
+    const card = el.querySelector('[data-testid="document-thumb"]') ?? el;
+    const titles = [card, ...card.querySelectorAll('[title], [aria-label]')].flatMap((x) => [x.getAttribute('title'), x.getAttribute('aria-label')]);
+    const quoted = titles.map((t) => /["“](.+\.\w{2,5})["”]/.exec(t ?? '')?.[1]).find(Boolean);
+    return (quoted ?? /[^\n•]+\.(pdf|jpe?g|png|webp|docx?|xlsx?|txt|zip)\b/i.exec(card.innerText ?? card.textContent)?.[0] ?? '').trim().slice(0, 200) || null;
+  }
+
   function readMessage(el) {
     const id = el.getAttribute('data-id');
     if (!id) return null;
@@ -82,17 +93,17 @@
       .join('\n')
       .slice(0, 5000);
     const has = (s) => !!el.querySelector(s);
-    const kind = has('audio, [data-icon^="audio"], [data-icon="ptt-status"], [aria-label*="mensagem de voz"]')
+    const kind = has(AUDIO)
       ? 'audio'
-      : has('video, [data-icon^="video"], [data-icon="media-play"]')
+      : has(VIDEO)
         ? 'video'
-        : has('[data-testid="document-icon"], [data-testid="document-download"], [data-icon^="document"]')
+        : has('[data-testid^="document-"], [data-icon^="document"]')
           ? 'document'
-          : has('img[src^="blob:"]')
+          : has('img[src^="blob:"], [data-testid="image-thumb"], [aria-label="Abrir imagem"]')
             ? 'image'
             : null;
     if (!text && !kind) return null;
-    return { id, own, text, kind, at: meta?.at ?? null, sender: own ? null : (meta?.sender ?? null) };
+    return { id, own, text, kind, file: kind === 'document' ? fileName(el) : null, at: meta?.at ?? null, sender: own ? null : (meta?.sender ?? null) };
   }
 
   const readMessages = (document) =>

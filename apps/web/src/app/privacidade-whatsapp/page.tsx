@@ -62,6 +62,9 @@ export default function WhatsPrivacyPage() {
               <strong>Mensagens de voz do cliente</strong>, só quando a loja toca em Transcrever ou faz uma das ações acima. O áudio vira texto e não é gravado pela Oxe.
             </li>
             <li>
+              <strong>Fotos, PDFs e áudios que a loja só ouve</strong>, aparecem na janela do plugin e ficam no computador da loja. Não são enviados à Oxe.
+            </li>
+            <li>
               <strong>Dados do pedido</strong> combinado na conversa (nome, telefone, endereço, itens e pagamento), quando o pedido é lançado.
             </li>
           </ul>
@@ -100,7 +103,7 @@ export default function WhatsPrivacyPage() {
         <Part title="Permissões do navegador">
           <ul className={list}>
             <li>
-              <strong>web.whatsapp.com:</strong> ler a conversa na tela, pegar o áudio a transcrever e enviar a resposta.
+              <strong>web.whatsapp.com:</strong> ler a conversa na tela, mostrar as fotos e os PDFs, pegar o áudio a ouvir ou transcrever e enviar a resposta.
             </li>
             <li>
               <strong>Armazenamento:</strong> lembrar as preferências e o que o robô já respondeu.

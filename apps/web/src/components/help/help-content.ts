@@ -334,6 +334,9 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Abra o WhatsApp Web e toque no botão **Oxe**, na borda direita.',
           'O WhatsApp Web precisa ficar aberto e conectado, em outra janela ou aba.',
           'Escolha a conversa, responda e lance o pedido em **+ Novo pedido**. Os itens, o endereço e o pagamento já vêm preenchidos com o que o cliente escreveu: confira antes de lançar. Com **Avisar o cliente do pedido** ligado, ele recebe o resumo e cada etapa na conversa.',
+          '**Fotos** aparecem na conversa; toque para ampliar. Se o WhatsApp ainda não baixou, toque em **Ver foto**. **Vídeos e outros documentos** têm o botão **Abrir no WhatsApp**, que leva até a mensagem.',
+          'Comprovante em PDF: toque em **Ver PDF** e ele abre na janela da Oxe. Comprovante não garante o pagamento: confira se o Pix caiu na conta antes de aceitar o pedido.',
+          '**Atualizar o plugin**: baixe de novo em **Oxe Loja**, troque a pasta antiga pela nova, toque em recarregar no cartão do plugin, em **chrome://extensions**, e recarregue o WhatsApp Web.',
         ],
       },
       {
@@ -344,7 +347,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja.',
           '**Sugerir resposta** só escreve a mensagem para você enviar. Quem lança o pedido sozinho é o robô ligado.',
           'Se falta só uma informação, a conversa mostra **Dúvida para a equipe** e o robô continua atendendo. Responda ao cliente e ele segue sozinho.',
-          'Áudio do cliente vira texto: o robô faz sozinho e, com ele desligado, toque em **Transcrever**. O WhatsApp pode marcar o áudio como ouvido.',
+          'Áudio do cliente vira texto: o robô faz sozinho e, com ele desligado, toque em **Transcrever**. Para escutar sem sair da janela, toque em **Ouvir**. O WhatsApp pode marcar o áudio como ouvido.',
           'Reclamação, chave Pix ou cliente que pede uma pessoa: ele chama a equipe e a janela toca até alguém assumir. Se ninguém assumir em 5 minutos, ele avisa o cliente e ajuda no que souber.',
           'Alguém da equipe respondeu por conta própria? A conversa fica com a equipe por 2 horas. Enviar a sugestão sem mudar nada, ou só tirar a dúvida dele, não tira o robô.',
           'O computador, o WhatsApp Web e a janela da Oxe precisam ficar abertos para o robô funcionar.',
