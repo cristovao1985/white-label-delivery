@@ -53,6 +53,11 @@ body {
   [style*='kiosk-zoom'], [class*='kiosk-pulse'] { animation: none !important; }
 }
 
+/* navegador antigo alinha à esquerda/em cima o conteúdo de <button> flex; esticar é o padrão dos atuais */
+@layer base {
+  button { align-items: stretch; }
+}
+
 /*
  * Navegador antigo (Chrome/WebView 99 a 110, comum em TV box): o Tailwind usa recursos mais novos que ele.
  * Cada bloco só vale onde o recurso falta; nos navegadores atuais nada muda.
