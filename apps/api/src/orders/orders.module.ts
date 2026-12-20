@@ -3,6 +3,7 @@ import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-
 import { from, interval, map, merge, Observable, switchMap } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
+import { isCounter } from './counter-role';
 import type { OrderStatus } from '../db/types';
 import { CorrectOrderDto, ManualOrderDto, ReopenOrderDto } from './manual-order.dto';
 import { PaperTabsController, PaperTabsService } from './paper-tabs';
@@ -89,28 +90,30 @@ export class OrdersController {
 
   /** Novo pedido lançado pelo gestor/atendente */
   @Post('stores/:storeId/orders')
-  @Roles('owner', 'manager', 'attendant')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   create(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: ManualOrderDto) {
     return this.orders.createManual(user, storeId, dto);
   }
 
   /** Novo pedido: busca o cliente pelo WhatsApp (nome, pedidos feitos, últimos endereços) */
   @Get('stores/:storeId/customers/lookup')
-  @Roles('owner', 'manager', 'attendant')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   customerLookup(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('phone') phone = '') {
     return this.orders.customerLookup(user, storeId, String(phone).slice(0, 30));
   }
 
   /** Novo pedido: busca clientes que já pediram na loja pelo nome */
   @Get('stores/:storeId/customers/search')
-  @Roles('owner', 'manager', 'attendant')
-  customerSearch(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('name') name = '') {
-    return this.orders.customerSearch(user, storeId, String(name).slice(0, 60));
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  async customerSearch(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('name') name = '') {
+    const people = await this.orders.customerSearch(user, storeId, String(name).slice(0, 60));
+    // quanto a pessoa deve é assunto do caixa
+    return isCounter(user) ? people.map((p) => ({ ...p, openCents: 0 })) : people;
   }
 
   /** Alterar itens, entrega, pagamento (pedido em andamento) */
   @Put('orders/:id')
-  @Roles('owner', 'manager', 'attendant')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   update(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ManualOrderDto) {
     return this.orders.updateOrder(user, id, dto);
   }
@@ -136,6 +139,7 @@ export class OrdersController {
   }
 
   @Put('orders/:id/status')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   setStatus(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetStatusDto) {
     return this.orders.setStatus(user, id, dto.status, dto.reason);
   }

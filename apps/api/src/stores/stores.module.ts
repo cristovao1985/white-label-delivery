@@ -46,6 +46,7 @@ export class StoresController {
   }
 
   @Get(':id')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   get(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
     return this.stores.get(user, id);
   }
@@ -82,6 +83,7 @@ export class StoresController {
   }
 
   @Get(':id/neighborhoods')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   listNeighborhoods(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
     return this.stores.listNeighborhoods(user, id);
   }

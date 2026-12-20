@@ -4,9 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, PasswordInput, Select } from '@/components/ui';
 import { api, type StoreSummary } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
+import { ROLE_LABEL, type Role } from '@/lib/permissions';
 import { formatPhone, loginLines, whatsappLink } from '@/lib/whatsapp';
-
-type Role = 'owner' | 'manager' | 'attendant' | 'kitchen';
 
 interface Member {
   id: string;
@@ -23,10 +22,10 @@ interface Member {
 
 const ROLES: { id: Exclude<Role, 'owner'>; label: string; text: string }[] = [
   { id: 'manager', label: 'Gerente', text: 'Tudo das lojas dele (cardápio, cupons, relatórios, entregadores), menos a equipe' },
-  { id: 'attendant', label: 'Atendente', text: 'Pedidos (lançar, editar, avançar, cancelar) e chamar entregador' },
+  { id: 'attendant', label: 'Atendente', text: 'Pedidos (lançar, editar, receber, cancelar) e chamar entregador' },
+  { id: 'counter', label: 'Balcão', text: 'Lança pedidos e soma itens; não recebe, não dá desconto nem cancela' },
   { id: 'kitchen', label: 'Cozinha', text: 'Só vê os pedidos e imprime a comanda de preparo' },
 ];
-const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', kitchen: 'Cozinha' };
 
 /** Senha legível para ditar: sem 0/O/1/l. */
 function readablePassword() {

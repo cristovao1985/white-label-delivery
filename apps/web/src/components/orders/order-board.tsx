@@ -7,7 +7,7 @@ import { Alert, Modal } from '@/components/ui';
 import { ChevronsLeftRight, ChevronsRightLeft, Columns3, Printer, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/notify';
-import { useCan } from '@/lib/permissions';
+import { useCan, useMayMove } from '@/lib/permissions';
 import {
   ALLOWED,
   COLUMNS,
@@ -89,7 +89,9 @@ export function OrderBoard({
   action?: ReactNode;
 }) {
   // cozinha: só vê os pedidos e imprime (sem mover, editar ou cancelar)
-  const readOnly = !useCan()('orders.manage');
+  const can = useCan();
+  const readOnly = !can('orders.create');
+  const mayMove = useMayMove();
   const [orders, setOrders] = useState<BoardOrder[] | null>(null);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
@@ -270,6 +272,10 @@ export function OrderBoard({
       setError(`Não é possível mover de ${STATUS_LABEL[order.status]} para ${STATUS_LABEL[to]}`);
       return;
     }
+    if (!mayMove(order, to)) {
+      setError('Receber, despachar, concluir e cancelar é com o caixa.');
+      return;
+    }
     if (to === 'cancelled') {
       setDetail({ id: order.id, cancel: true });
       return;
@@ -444,7 +450,7 @@ export function OrderBoard({
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {asList ? (
         <div className="divide-y divide-zinc-100 rounded-2xl bg-white py-1 ring-1 ring-zinc-200">
-          {!readOnly && <PauseOrders storeId={storeId} row />}
+          {can('orders.manage') && <PauseOrders storeId={storeId} row />}
           {options}
           <SwitchRow
             icon={soundOn ? <Bell aria-hidden strokeWidth={1.75} className="h-4 w-4" /> : <BellOff aria-hidden strokeWidth={1.75} className="h-4 w-4" />}

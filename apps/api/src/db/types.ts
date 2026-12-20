@@ -55,7 +55,7 @@ export type SignupRequestStatus = "approved" | "contacted" | "new" | "rejected";
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
-export type UserRole = "attendant" | "kitchen" | "manager" | "owner";
+export type UserRole = "attendant" | "counter" | "kitchen" | "manager" | "owner";
 
 export type VehicleType = "bicycle" | "car" | "motorcycle" | "on_foot";
 

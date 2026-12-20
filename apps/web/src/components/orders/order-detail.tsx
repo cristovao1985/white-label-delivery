@@ -25,7 +25,7 @@ import {
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
-import { useCan } from '@/lib/permissions';
+import { useCan, useMayMove } from '@/lib/permissions';
 import { ChannelIcon } from './channel-icon';
 import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
 import { ReceivePaymentModal } from './receive-payment';
@@ -82,12 +82,16 @@ export function OrderDetailModal({
   onDispatch?: (o: BoardOrder, mode?: 'dispatch' | 'complete' | 'assign') => void;
 }) {
   const router = useRouter();
-  const manager = useCan()('cash.manage') && !readOnly;
+  const can = useCan();
+  const manager = can('cash.manage') && !readOnly;
+  /** recebe, despacha e cancela; o balcão só lança e soma itens */
+  const cashier = can('orders.manage') && !readOnly;
+  const mayMove = useMayMove();
   const [fixing, setFixing] = useState<'correct' | 'reopen' | null>(null);
   const [order, setOrder] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [cancelling, setCancelling] = useState(!!startWithCancel && !readOnly);
+  const [cancelling, setCancelling] = useState(!!startWithCancel && cashier);
   const [reason, setReason] = useState('');
   /** janela "Receber pagamento"; then = o que fazer depois (concluir) */
   const [receiving, setReceiving] = useState<{ then: (() => void) | null } | null>(null);
@@ -152,12 +156,16 @@ export function OrderDetailModal({
     );
   }
 
-  const next = readOnly ? undefined : NEXT[order.status];
+  const step = readOnly ? undefined : NEXT[order.status];
+  const next = step && mayMove(order, step.to) ? step : undefined;
   // etapa anterior (para corrigir clique errado)
   const PREV: Partial<Record<OrderStatus, OrderStatus>> = { preparing: 'placed', dispatch: 'preparing', completed: 'dispatch' };
-  const back = readOnly || (fromHistory && order.status === 'completed') ? undefined : PREV[order.status];
+  const prev = readOnly || (fromHistory && order.status === 'completed') ? undefined : PREV[order.status];
+  const back = prev && mayMove(order, prev) ? prev : undefined;
+  // balcão: só soma itens em conta aberta da loja (entrega, pedido pago e fiado são do caixa)
+  const canEdit = cashier || (!readOnly && order.type !== 'delivery' && !order.isPaid && order.paymentMethod !== 'tab' && !order.fromPlatform);
   const canReopen = manager && (order.status === 'cancelled' ? !order.fromPlatform : order.status === 'completed' && fromHistory);
-  const canCancel = !readOnly && ALLOWED[order.status].includes('cancelled');
+  const canCancel = cashier && ALLOWED[order.status].includes('cancelled');
   const phone = order.customerPhone?.replace(/\D/g, '');
 
   return (
@@ -173,16 +181,16 @@ export function OrderDetailModal({
                 Cancelar pedido
               </Button>
             )}
-            <Button variant={readOnly ? 'primary' : 'ghost'} onClick={() => printOrder(order, storeName, { courierQr: !readOnly })}>
+            <Button variant={readOnly ? 'primary' : 'ghost'} onClick={() => printOrder(order, storeName, { courierQr: cashier })}>
               Imprimir
             </Button>
-            {!readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
+            {canEdit && order.status !== 'completed' && order.status !== 'cancelled' && (
               <Button variant="ghost" onClick={() => {
                 // a tela de trás fica guardada: sem fechar, o detalhe reaparece ao voltar da edição
                 onClose();
                 router.push(`/painel/pedidos/${order.id}/editar`);
               }}>
-                Editar
+                {cashier ? 'Editar' : 'Somar itens'}
               </Button>
             )}
             {manager && order.status === 'completed' && (
@@ -201,14 +209,14 @@ export function OrderDetailModal({
               </Button>
             )}
             {/* mesa/comanda: o caixa recebe e encerra direto, mesmo com a cozinha ainda em "Fazendo" */}
-            {next && order.type === 'dine_in' && next.to !== 'completed' && (
+            {cashier && next && order.type === 'dine_in' && next.to !== 'completed' && (
               <Button disabled={busy} onClick={() => complete(() => move('completed'))}>
                 Fechar conta
               </Button>
             )}
             {next && (
               <Button
-                variant={order.type === 'dine_in' && next.to !== 'completed' ? 'ghost' : 'primary'}
+                variant={cashier && order.type === 'dine_in' && next.to !== 'completed' ? 'ghost' : 'primary'}
                 disabled={busy}
                 onClick={() => {
                   // entrega: mesma regra do quadro, sempre pergunta o entregador
@@ -360,7 +368,7 @@ export function OrderDetailModal({
               <p className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="text-zinc-500">{order.status === 'completed' ? 'Entregue por:' : 'Entregador:'}</span>
                 <span className="font-medium">{order.courierName ?? (order.status === 'completed' ? 'não informado' : 'ainda não saiu')}</span>
-                {onDispatch && !readOnly && order.status !== 'placed' && order.status !== 'cancelled' && (
+                {onDispatch && cashier && order.status !== 'placed' && order.status !== 'cancelled' && (
                   <button onClick={() => onDispatch(order)} className="text-xs font-medium text-brand hover:underline">
                     {order.status === 'completed' ? (order.courierName ? 'Corrigir' : 'Informar') : order.courierName ? 'Trocar' : 'Definir'}
                   </button>
@@ -423,7 +431,7 @@ export function OrderDetailModal({
             </span>
             {order.paymentMethod === 'tab' ? (
               <TabStatus order={order} />
-            ) : readOnly ? (
+            ) : !cashier ? (
               order.isPaid && <span className="text-xs font-medium text-emerald-700">Pago</span>
             ) : (
               <label className="flex items-center gap-2 text-xs">
@@ -440,7 +448,7 @@ export function OrderDetailModal({
             orderId={order.id}
             request={order.cancelRequest}
             open={order.status !== 'cancelled' && order.status !== 'completed'}
-            readOnly={readOnly}
+            readOnly={!cashier}
             onAnswered={(o) => {
               setOrder(o);
               onChanged(o);

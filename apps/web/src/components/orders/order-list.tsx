@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { OrderTypeIcon, TriangleAlert } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
+import { useMayMove } from '@/lib/permissions';
 import { CHANNEL, COLUMNS, NEXT, paymentName, STATUS_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder, type OrderStatus } from '@/lib/orders';
 import { ChannelIcon } from './channel-icon';
 
@@ -56,6 +57,7 @@ export function OrderList({
   onOpen: (o: BoardOrder) => void;
   onAdvance: (o: BoardOrder) => void;
 }) {
+  const mayMove = useMayMove();
   const statuses = COLUMNS.map((c) => c.status);
   // o que precisa de atenção primeiro: novos, em preparo, saindo; depois os finalizados
   const list = (filter ? [filter] : statuses).flatMap((s) => groups[s]);
@@ -79,7 +81,8 @@ export function OrderList({
           const active = o.status === 'placed' || o.status === 'preparing' || o.status === 'dispatch';
           const late = active && !!o.estimatedDeliveryAt && now > new Date(o.estimatedDeliveryAt).getTime();
           const ahead = !!o.scheduledFor && (o.status === 'placed' || o.status === 'preparing');
-          const next = readOnly ? undefined : NEXT[o.status];
+          const step = readOnly ? undefined : NEXT[o.status];
+          const next = step && mayMove(o, step.to) ? step : undefined;
           return (
             <li
               key={o.id}

@@ -28,6 +28,7 @@ export class MenuController {
   ) {}
 
   @Get('stores/:storeId/menu')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   getMenu(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string) {
     return this.menu.getMenu(user, storeId);
   }

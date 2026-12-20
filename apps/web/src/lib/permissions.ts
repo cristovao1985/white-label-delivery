@@ -4,11 +4,12 @@ import { api, auth } from './api';
 /**
  * O que cada perfil faz no painel. A API confere as mesmas regras (o painel só esconde o que não pode).
  *   Dono: tudo · Gerente: tudo das lojas dele, menos a equipe
- *   Atendente: pedidos e entregas · Cozinha: vê os pedidos e imprime
+ *   Atendente: pedidos e entregas · Balcão: lança pedidos e soma itens, sem receber nem cancelar · Cozinha: vê os pedidos e imprime
  */
-export type Role = 'owner' | 'manager' | 'attendant' | 'kitchen';
+export type Role = 'owner' | 'manager' | 'attendant' | 'counter' | 'kitchen';
 export type Permission =
   | 'orders.view'
+  | 'orders.create'
   | 'orders.manage'
   | 'deliveries'
   | 'couriers.manage'
@@ -24,12 +25,14 @@ export type Permission =
   | 'branding'
   | 'team';
 
-const ALL: Role[] = ['owner', 'manager', 'attendant', 'kitchen'];
+const ALL: Role[] = ['owner', 'manager', 'attendant', 'counter', 'kitchen'];
 const STAFF: Role[] = ['owner', 'manager', 'attendant'];
 const MANAGERS: Role[] = ['owner', 'manager'];
 
 const RULES: Record<Permission, Role[]> = {
   'orders.view': ALL,
+  // lançar e somar itens; receber, dar desconto, despachar e cancelar é orders.manage
+  'orders.create': [...STAFF, 'counter'],
   'orders.manage': STAFF,
   deliveries: STAFF,
   'couriers.manage': MANAGERS,
@@ -95,8 +98,8 @@ export function useStoreScope() {
 
 /** Telas do painel e a permissão de cada uma (a mais específica primeiro). */
 export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
-  ['/painel/pedidos/novo', 'orders.manage'],
-  ['/painel/pedidos/', 'orders.manage'], // editar
+  ['/painel/pedidos/novo', 'orders.create'],
+  ['/painel/pedidos/', 'orders.create'], // editar
   ['/painel/pedidos', 'orders.view'],
   ['/painel/historico', 'orders.manage'],
   ['/painel/cozinha', 'orders.view'],
@@ -133,4 +136,16 @@ export function useCan() {
   return (p: Permission) => can(role, p, restricted);
 }
 
-export const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', kitchen: 'Cozinha' };
+/** Etapas que o perfil move: o balcão só entre Pedido, Fazendo e Pronto, e não despacha entrega (a API confere igual). */
+export function useMayMove() {
+  const can = useCan();
+  const all = can('orders.manage');
+  const some = can('orders.create');
+  return (o: { status: string; type: string }, to: string) => {
+    if (all || !some) return all;
+    const open = ['placed', 'preparing', 'dispatch'];
+    return open.includes(o.status) && open.includes(to) && !(o.type === 'delivery' && (to === 'dispatch' || o.status === 'dispatch'));
+  };
+}
+
+export const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', counter: 'Balcão', kitchen: 'Cozinha' };

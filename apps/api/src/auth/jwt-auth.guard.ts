@@ -46,14 +46,15 @@ export class JwtAuthGuard implements CanActivate {
 
     const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (roles?.length && !roles.includes(req.user.role)) throw new ForbiddenException('Seu perfil não tem acesso a esta função');
-    // cozinha: só o que for liberado de propósito (ver e imprimir pedidos, trocar a própria senha)
+    // cozinha e balcão: só o que for liberado de propósito (o que for criado depois nasce fechado para eles)
+    const role: UserRole = req.user.role;
     if (
-      req.user.role === 'kitchen' &&
-      !roles?.includes('kitchen') &&
+      (role === 'kitchen' || role === 'counter') &&
+      !roles?.includes(role) &&
       !this.reflector.getAllAndOverride<boolean>(KITCHEN_OK, [ctx.getHandler(), ctx.getClass()]) &&
       !this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_PASSWORD, [ctx.getHandler(), ctx.getClass()])
     ) {
-      throw new ForbiddenException('A cozinha só vê e imprime os pedidos');
+      throw new ForbiddenException(role === 'kitchen' ? 'A cozinha só vê e imprime os pedidos' : 'O balcão só lança pedidos e soma itens');
     }
     return true;
   }

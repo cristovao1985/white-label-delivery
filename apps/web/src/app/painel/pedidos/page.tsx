@@ -68,7 +68,7 @@ export default function OrdersPage() {
               <span className="hidden sm:inline">Entregadores</span>
             </Button>
           )}
-          {canManage && (
+          {can('orders.create') && (
             <Link href={`/painel/pedidos/novo?loja=${storeId}`}>
               <Button>+ Novo pedido</Button>
             </Link>

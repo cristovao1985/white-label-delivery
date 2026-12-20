@@ -7,7 +7,7 @@ import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import { normalizePhone } from '../common/phone';
 import { DatabaseService, Trx } from '../db/database.service';
 
-const TEAM_ROLES = ['manager', 'attendant', 'kitchen'] as const;
+const TEAM_ROLES = ['manager', 'attendant', 'counter', 'kitchen'] as const;
 type TeamRole = (typeof TEAM_ROLES)[number];
 const trimOrUndefined = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value);
 
@@ -38,7 +38,7 @@ export class ResetMemberPasswordDto {
 }
 
 /**
- * Equipe do negócio: o dono cria os usuários (gerente, atendente, cozinha) e escolhe
+ * Equipe do negócio: o dono cria os usuários (gerente, atendente, balcão, cozinha) e escolhe
  * quais lojas cada um acessa. A restrição vale no banco (política store_scope), em todas as telas.
  */
 @Injectable()

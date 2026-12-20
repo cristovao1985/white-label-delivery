@@ -10,6 +10,7 @@ import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
 import { notify } from '@/lib/notify';
+import { useCan } from '@/lib/permissions';
 import { lineTotal, type CartLine } from '@/lib/cart';
 import { byName, hasWords } from '@/lib/text';
 import { qtyLabel } from '@/lib/weight';
@@ -39,6 +40,8 @@ interface FormLine extends CartLine {
   missing?: boolean;
   /** valor na hora: o preço é o digitado (o servidor usa o valor do item) */
   openPrice?: boolean;
+  /** quanto já estava no pedido: o balcão não diminui nem tira */
+  launched?: number;
 }
 
 /** Pedido lido da conversa do WhatsApp pela I.A. (só o que deu para entender). */
@@ -142,6 +145,8 @@ export function OrderForm({
 }) {
   const router = useRouter();
   const embedded = useWhatsEmbed();
+  /** perfil Balcão: lança e soma itens; pagamento, desconto e taxas são do caixa (a API também confere) */
+  const counter = !useCan()('orders.manage');
   const leave = () => (onClose ? onClose() : router.push(ordersHome()));
   const editing = !!order;
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -205,6 +210,7 @@ export function OrderForm({
       imageUrl: null,
       unitPriceCents: i.unitPriceCents,
       quantity: i.quantity,
+      launched: i.quantity,
       soldByWeight: i.soldByWeight || undefined,
       notes: i.notes ?? '',
       missing: !i.productId && !i.pizza,
@@ -294,11 +300,11 @@ export function OrderForm({
         if (s.useWaiters) api<{ id: string; name: string }[]>(`/stores/${storeId}/waiters`).then(setWaiters).catch(() => {});
       })
       .catch(() => {});
-    if (!editing)
+    if (!editing && !counter)
       api<{ register: unknown; usesCash?: boolean }>(`/stores/${storeId}/cash/current`)
         .then((c) => setCashClosed(!c.register && !!c.usesCash))
         .catch(() => {});
-  }, [storeId, editing]);
+  }, [storeId, editing, counter]);
 
   // cliente pelo WhatsApp: com DDD + número, busca o cadastro e os pedidos anteriores
   const [lookup, setLookup] = useState<LookupState>({ status: 'idle' });
@@ -384,7 +390,7 @@ export function OrderForm({
   const subtotal = lines.reduce((n, l) => n + lineTotal(l), 0);
   // pontos do cliente: o prêmio entra no lugar do desconto digitado
   const usedPoints = !!order?.pointsUsed && order.discountCents > 0;
-  const points = lookup.status === 'done' && !isMarketplace && !usedPoints && !order?.couponCode ? lookup.customer.points : null;
+  const points = !counter && lookup.status === 'done' && !isMarketplace && !usedPoints && !order?.couponCode ? lookup.customer.points : null;
   const productOf = (r: PointsReward) => menu?.categories.flatMap((c) => c.products).find((p) => p.id === r.productId);
   const valueOf = (r: PointsReward) => {
     const p = r.productId ? productOf(r) : undefined;
@@ -438,7 +444,7 @@ export function OrderForm({
       notify.warning('Falta informação no pedido', msg);
     };
     if (!lines.length) return fail('Adicione pelo menos um produto');
-    if (lines.some((l) => l.missing)) return fail('Remova os itens que não estão mais no cardápio');
+    if (lines.some((l) => l.missing)) return fail(counter && editing ? 'Um item deste pedido saiu do cardápio: peça ao caixa para alterar' : 'Remova os itens que não estão mais no cardápio');
     if (payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab') return fail('Esta loja não habilitou o fiado. Veja como habilitar em Origem e pagamento.');
     if (payment === 'tab' && !tabOwner) {
       nameInput.current?.querySelector('input')?.focus();
@@ -577,6 +583,7 @@ export function OrderForm({
                       Valor R$
                       <input
                         inputMode="decimal"
+                        disabled={counter && !!l.launched}
                         defaultValue={centsToInput(l.unitPriceCents)}
                         onBlur={(e) => {
                           const v = parseBRL(e.target.value);
@@ -607,7 +614,9 @@ export function OrderForm({
                   />
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  {l.soldByWeight ? (
+                  {counter && l.launched && l.soldByWeight ? (
+                    <span className="font-medium">{qtyLabel(l.quantity, true)}</span>
+                  ) : l.soldByWeight ? (
                     <span className="flex items-center gap-1">
                       <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={`Tirar ${l.name}`} title="Tirar" className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800">
                         <X aria-hidden className="h-4 w-4" />
@@ -617,6 +626,7 @@ export function OrderForm({
                   ) : (
                   <Stepper
                     value={l.quantity}
+                    min={counter ? l.launched : 0}
                     onChange={(v) => setLines((ls) => (v <= 0 ? ls.filter((x) => x.key !== l.key) : ls.map((x) => (x.key === l.key ? { ...x, quantity: v } : x))))}
                     label={`Quantidade de ${l.name}`}
                     disableAdd={l.quantity >= 99}
@@ -644,7 +654,7 @@ export function OrderForm({
         <div className="flex flex-col gap-4 2xl:col-span-2 2xl:grid 2xl:grid-cols-2 2xl:items-start">
         <Card title="Atendimento">
           <div className="flex flex-col gap-4">
-            <ModeSelector value={mode} onChange={setMode} />
+            {!(counter && editing) && <ModeSelector value={mode} onChange={setMode} />}
             {mode === 'table' && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Mesa ou comanda (opcional)">
@@ -811,6 +821,7 @@ export function OrderForm({
                 <Field label="Taxa (R$)" className="col-span-2" hint={feeOverride === null ? 'do bairro' : 'manual'}>
                   <Input
                     inputMode="decimal"
+                    disabled={counter}
                     value={feeOverride ?? centsToInput(hood?.feeCents ?? 0)}
                     onChange={(e) => setFeeOverride(e.target.value)}
                   />
@@ -820,8 +831,10 @@ export function OrderForm({
           </div>
         </Card>
 
-        <Card title="Origem e pagamento">
+        <Card title={counter ? 'Preparo e observações' : 'Origem e pagamento'}>
           <div className="flex flex-col gap-4">
+            {counter && <p className="text-sm text-zinc-600">O pagamento é feito no caixa.{editing ? ' Você pode somar itens; para tirar ou trocar um item já lançado, peça ao caixa.' : ''}</p>}
+            {!counter && (
             <div className="grid grid-cols-2 gap-3">
               <Field label="Origem do pedido">
                 {channel === 'catalog' || channel === 'totem' ? (
@@ -881,8 +894,9 @@ export function OrderForm({
                 <Input inputMode="decimal" value={extraFee} onChange={(e) => setExtraFee(e.target.value)} placeholder="0,00" />
               </Field>
             </div>
+            )}
             <div className="flex flex-wrap gap-5">
-              {payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab' ? (
+              {counter ? null : payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab' ? (
                 <TabOff storeId={storeId} onTurnedOn={() => setStoreCfg((c) => ({ ...c, acceptsTab: true }))} />
               ) : payment === 'tab' ? (
                 <span className="text-sm text-amber-800">Fiado: entra na conta de {name.trim() || 'quem vai pagar'} até receber em Clientes e fiado.</span>
@@ -891,7 +905,7 @@ export function OrderForm({
               ) : (
                 <Checkbox label="Já está pago" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} />
               )}
-              {mode === 'table' && storeCfg.serviceFeePercent != null && (
+              {!counter && mode === 'table' && storeCfg.serviceFeePercent != null && (
                 <Checkbox
                   label={`Cobrar taxa de serviço (${String(storeCfg.serviceFeePercent).replace('.', ',')}%)`}
                   checked={serviceFee}

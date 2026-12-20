@@ -12,6 +12,7 @@ import { loadPricingData } from '../catalog/pricing-data';
 import { CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
 import { preparedBefore, requeueAdded } from './kitchen-added';
+import { assertCounterMove, assertOnlyAdded, counterEdit, counterNewOrder, isCounter, launchedItems } from './counter-role';
 import { routeStarted } from '../deliveries/route-state';
 import { refreshPendingCourierFees, removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 
@@ -50,7 +51,7 @@ export function assertReadyToComplete(o: { number?: number; paymentMethod: Payme
 
 /** Pedido concluído de um caixa já fechado: mudar recalcula o caixa, então é com o gerente. */
 async function assertMayTouchClosedCash(trx: Trx, user: AuthUser, order: { storeId: string; placedAt: Date }) {
-  if (user.role !== 'attendant' && user.role !== 'kitchen') return;
+  if (user.role === 'owner' || user.role === 'manager') return;
   const closed = await trx.selectFrom('cashRegisters').select('id').where('storeId', '=', order.storeId).where('closedAt', '>', order.placedAt).limit(1).executeTakeFirst();
   if (closed) throw new ForbiddenException('O caixa deste pedido já foi fechado. Peça a um gerente para alterar.');
 }
@@ -297,12 +298,13 @@ export class OrdersService {
       // trava a linha para dois atendentes não moverem o mesmo pedido ao mesmo tempo
       const order = await trx
         .selectFrom('orders')
-        .select(['status', 'preparingAt', 'dispatchedAt', 'paymentMethod', 'isPaid', 'storeId', 'placedAt'])
+        .select(['status', 'type', 'preparingAt', 'dispatchedAt', 'paymentMethod', 'isPaid', 'storeId', 'placedAt'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
       if (order.status === status) return;
+      if (isCounter(user)) assertCounterMove(order, status);
       // "Entreguei" do entregador: recebeu na entrega (com a forma que ele informou, se faltava)
       let paid: { paymentMethod?: PaymentMethod; isPaid?: boolean } = {};
       if (receive && status === 'completed' && order.paymentMethod !== 'tab' && !order.isPaid) {
@@ -406,6 +408,7 @@ export class OrdersService {
 
   /** Gestor lança um pedido (balcão, mesa, telefone, WhatsApp ou digitado de outra plataforma). */
   async createManual(user: AuthUser, storeId: string, dto: ManualOrderDto) {
+    if (isCounter(user)) dto = counterNewOrder(dto);
     if (dto.paperTab) await assertModuleEnabled(this.database.db, storeId, 'paperTab');
     const id = await this.database.withTenant(user, async (trx) => {
       const store = await trx
@@ -453,7 +456,7 @@ export class OrdersService {
       const current = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
+        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.type', 'o.isPaid', 'o.externalId', 'o.externalDisplayId', 'o.extraFeeCents', 'o.serviceFeeCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
         .where('o.id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -461,6 +464,8 @@ export class OrdersService {
       if (current.status === 'completed' || current.status === 'cancelled') {
         throw new BadRequestException('Pedidos concluídos ou cancelados não podem ser alterados');
       }
+      const counter = isCounter(user);
+      if (counter) dto = counterEdit(current, dto);
       // mesma pessoa no pedido: a conta continua com o mesmo cadastro
       if (current.customerId && !dto.customer.id && !dto.customer.courierId && dto.customer.name?.trim() === current.customerName && (dto.customer.phone?.replace(/\D/g, '') || null) === current.customerPhone) {
         dto.customer.id = current.customerId;
@@ -480,7 +485,7 @@ export class OrdersService {
           ...(dto.paymentMethod === 'tab' && current.tabSettledAt ? { isPaid: true } : {}),
           ...(dto.paymentMethod !== 'tab' && current.paymentMethod === 'tab' ? { tabSettledAt: null, tabSettledBy: null, tabSettledWith: null } : {}),
           // pedido do catálogo continua sendo do catálogo; os demais podem trocar de canal
-          channel: current.channel === 'catalog' || current.channel === 'totem' ? current.channel : dto.channel,
+          channel: counter || current.channel === 'catalog' || current.channel === 'totem' ? current.channel : dto.channel,
         })
         .where('id', '=', id)
         .execute();
@@ -488,8 +493,10 @@ export class OrdersService {
       // a taxa de entrega pode ter mudado: atualiza o valor do entregador (se ainda não foi pago)
       else await refreshPendingCourierFees(trx, { orderId: id });
       const prepared = await preparedBefore(trx, id, current);
+      const launched = counter ? await launchedItems(trx, id) : null;
       await trx.deleteFrom('orderItems').where('orderId', '=', id).execute(); // opções caem junto (cascade)
       await insertOrderItems(trx, user.tenantId, id, fields.items);
+      if (launched) await assertOnlyAdded(trx, id, launched);
       await requeueAdded(trx, id, { ...current, type: dto.type }, prepared);
     });
     return this.get(user, id);

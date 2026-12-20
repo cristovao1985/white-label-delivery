@@ -524,13 +524,15 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Cadastrar alguém da equipe',
         steps: [
           'Toque em **+ Adicionar pessoa** e informe nome, WhatsApp (serve de login) e, se quiser, e-mail.',
-          'Escolha a função: **Gerente**, **Atendente** ou **Cozinha**.',
+          'Escolha a função: **Gerente**, **Atendente**, **Balcão** ou **Cozinha**.',
           'Marque **Todas as lojas** ou só as lojas em que a pessoa trabalha.',
           'Passe a **senha de primeiro acesso**: no primeiro login, a pessoa cria a própria senha.',
         ],
         items: [
           '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, garçons, relatórios, fechamento e consulta do caixa), menos cadastrar a equipe, que é só do dono.',
           '**Atendente**: lança e movimenta pedidos, despacha as entregas, abre o caixa e lança sangrias e reforços, sem ver faturamento, fechar o caixa nem mudar configurações.',
+          '**Balcão**: para quem atende e não mexe com dinheiro. Lança pedidos, soma itens na comanda, imprime e move entre Pedido, Fazendo e Entrega/Pronto. **Não** recebe, não fecha conta, não dá desconto, não despacha entrega, não cancela e não tira nem diminui item já lançado (isso é com o caixa).',
+          'Exemplo de padaria: quem serve entra como **Balcão**; quem fica no caixa, como **Atendente** (ou **Gerente**, se for fechar o caixa no fim do dia).',
           '**Cozinha**: vê os pedidos e imprime a comanda.',
           'Quem acessa só algumas lojas não altera o que vale para a marca inteira (identidade visual e cartão fidelidade).',
           'Saiu da empresa? **Desative** o acesso: o histórico de pedidos continua.',

@@ -17,7 +17,7 @@ export class WaitersController {
   constructor(private readonly waiters: WaitersService) {}
 
   @Get()
-  @Roles('owner', 'manager', 'attendant')
+  @Roles('owner', 'manager', 'attendant', 'counter')
   list(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query('all') all?: string) {
     return this.waiters.list(user, storeId, all === '1');
   }

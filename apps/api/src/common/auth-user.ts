@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
 
-export type UserRole = 'owner' | 'manager' | 'attendant' | 'kitchen';
+export type UserRole = 'owner' | 'manager' | 'attendant' | 'counter' | 'kitchen';
 
 export interface AuthUser {
   userId: string;
@@ -23,12 +23,13 @@ export const CurrentUser = createParamDecorator(
 export const ROLES_KEY = 'roles';
 /**
  * Restringe a rota a determinados papéis.
- * Sem @Roles: dono, gerente e atendente acessam; a cozinha só entra nas rotas com @ForKitchen (ver e imprimir pedidos).
+ * Sem @Roles: dono, gerente e atendente acessam; a cozinha e o balcão só entram nas rotas com @ForKitchen
+ * (ver e imprimir pedidos) ou que citam o perfil em @Roles.
  */
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
 
 export const KITCHEN_OK = 'kitchenOk';
-/** Rota liberada também para a cozinha (que só vê os pedidos e imprime). */
+/** Rota liberada também para a cozinha e o balcão (ver os pedidos e imprimir). */
 export const ForKitchen = () => SetMetadata(KITCHEN_OK, true);
 
 export const ALLOW_PENDING_PASSWORD = 'allowPendingPassword';

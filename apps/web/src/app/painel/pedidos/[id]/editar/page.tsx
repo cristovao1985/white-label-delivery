@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { OrderForm } from '@/components/orders/order-form';
 import { Alert } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useCan } from '@/lib/permissions';
 import type { OrderDetail } from '@/lib/orders';
 
 type DetailWithStore = OrderDetail & { storeId: string };
@@ -13,6 +14,7 @@ type DetailWithStore = OrderDetail & { storeId: string };
 export default function EditOrderPage() {
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<DetailWithStore | null>(null);
+  const cashier = useCan()('orders.manage');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -26,13 +28,17 @@ export default function EditOrderPage() {
   if (order.status === 'completed' || order.status === 'cancelled') {
     return <Alert>Pedidos concluídos ou cancelados não podem ser alterados.</Alert>;
   }
+  // balcão: só soma itens em conta aberta da loja
+  if (!cashier && (order.type === 'delivery' || order.isPaid || order.paymentMethod === 'tab' || order.fromPlatform)) {
+    return <Alert>Entrega, pedido pago, fiado e pedido de outra plataforma: peça ao caixa para alterar.</Alert>;
+  }
   return (
     <div className="flex flex-col gap-4">
       <div>
         <Link href="/painel/pedidos" className="text-sm text-zinc-500 hover:underline">
           ← Pedidos
         </Link>
-        <h1 className="text-xl font-semibold md:text-2xl">Editar pedido #{order.number}</h1>
+        <h1 className="text-xl font-semibold md:text-2xl">{cashier ? 'Editar pedido' : 'Somar itens no pedido'} #{order.number}</h1>
       </div>
       <OrderForm storeId={order.storeId} order={order} />
     </div>
