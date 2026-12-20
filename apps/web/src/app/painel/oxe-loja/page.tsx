@@ -1,6 +1,6 @@
 'use client';
 
-import { ChefHat, CircleCheck, ClipboardList, Lock, MonitorSmartphone, type LucideIcon } from 'lucide-react';
+import { ChefHat, CircleCheck, ClipboardList, Lock, MonitorSmartphone, Tv, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChannelIcon } from '@/components/orders/channel-icon';
@@ -33,6 +33,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       { id: 'whatsapp', icon: <ChannelIcon channel="whatsapp" size="lg" />, title: 'Plugin do WhatsApp', text: 'Conversas do WhatsApp Web e pedidos na mesma janela, com um robô que responde e monta o pedido.', href: () => PLUGIN_PATH, action: 'Baixar e instalar', perm: 'orders.view' },
       { id: 'totem', icon: box(MonitorSmartphone), title: 'Totem de autoatendimento', text: 'O cliente faz o pedido sozinho em um tablet ou tela no balcão.', on: (s) => s.modules?.totem, href: () => '/painel/telas', action: 'Conectar telas', perm: 'menu' },
+      { id: 'tv', icon: box(Tv), title: 'Oxe TV', text: 'A TV do salão passa produtos do cardápio, as suas artes e os pedidos prontos.', on: (s) => s.modules?.tv, href: () => '/painel/tv', action: 'Montar programação', perm: 'menu' },
       { id: 'kds', icon: box(ChefHat), title: 'Monitor da cozinha', text: 'Os pedidos aparecem em uma TV ou tablet na cozinha, sem papel.', on: (s) => s.modules?.kds, href: () => '/painel/cozinha', action: 'Abrir', perm: 'orders.view' },
       { id: 'paperTab', icon: box(ClipboardList), title: 'Comanda de papel', text: 'Imprima comandas para marcar à caneta e lance o pedido lendo com a câmera.', on: (s) => s.modules?.paperTab, href: () => '/painel/comanda-papel', action: 'Abrir', perm: 'orders.manage' },
     ],

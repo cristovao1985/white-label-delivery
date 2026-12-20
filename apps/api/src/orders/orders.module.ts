@@ -13,6 +13,7 @@ import { KITCHEN_STATIONS, KitchenService, type KitchenStation } from './kitchen
 import { AutoFinishService } from './auto-finish.service';
 import { CatalogModule } from '../catalog/catalog.module';
 import { DeviceGuard, KdsDeviceController, KioskController, KitchenDevicesController, KitchenDevicesService } from './kitchen-devices';
+import { KioskReadyController, TvController, TvDeviceController, TvService } from './tv';
 
 class SetStatusDto {
   @IsIn(['placed', 'preparing', 'dispatch', 'completed', 'cancelled']) status: OrderStatus;
@@ -168,6 +169,6 @@ export class OrdersController {
 
 @Module({
   imports: [CatalogModule],
-  controllers: [OrdersController, KdsDeviceController, KioskController, KitchenDevicesController, PaperTabsController],
-  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService, AutoFinishService], exports: [OrdersService, OrderEventsService] })
+  controllers: [OrdersController, KdsDeviceController, KioskController, KioskReadyController, KitchenDevicesController, PaperTabsController, TvController, TvDeviceController],
+  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService, AutoFinishService, TvService], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}

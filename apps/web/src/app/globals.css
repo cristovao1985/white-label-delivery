@@ -45,6 +45,10 @@ body {
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes tv-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes kiosk-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.05); }

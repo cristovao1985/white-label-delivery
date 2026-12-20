@@ -469,15 +469,16 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
 
 /** Apps de delivery liberados em cada loja do cliente (contratados à parte, loja por loja). */
 function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
-  type Flags = { ifood: boolean; quero: boolean; ninetyNine: boolean; base87: boolean; kds: boolean; totem: boolean; paperTab: boolean };
+  type Flags = { ifood: boolean; quero: boolean; ninetyNine: boolean; base87: boolean; kds: boolean; totem: boolean; paperTab: boolean; tv: boolean };
   type Row = { id: string; name: string; slug: string; isActive: boolean } & Flags;
   type App = keyof Flags;
-  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food', base87: 'Base87', kds: 'Monitor da cozinha', totem: 'Totem', paperTab: 'Comanda de papel' };
+  const APP_LABEL: Record<App, string> = { ifood: 'iFood', quero: 'Quero Delivery', ninetyNine: '99Food', base87: 'Base87', kds: 'Monitor da cozinha', totem: 'Totem', paperTab: 'Comanda de papel', tv: 'Oxe TV' };
   const MODULE_OFF: Partial<Record<App, string>> = {
     base87: 'O atendente de IA deixa de ver o cardápio e de lançar pedidos nesta loja.',
     kds: 'As TVs da cozinha conectadas param de abrir e o menu Monitor da cozinha some do painel.',
     totem: 'Os totens conectados param de abrir e não dá para conectar outros.',
     paperTab: 'O menu Comanda de papel some e a leitura pela câmera deixa de lançar pedidos.',
+    tv: 'As TVs do salão conectadas saem do ar e o menu Oxe TV some do painel.',
   };
   const [stores, setStores] = useState<Row[] | null>(null);
   const [error, setError] = useState('');
@@ -495,7 +496,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
 
   async function set(s: Row, app: App, on: boolean) {
     const label = APP_LABEL[app];
-    const art = app === 'ninetyNine' || app === 'base87' || app === 'paperTab' ? 'a' : 'o';
+    const art = app === 'ninetyNine' || app === 'base87' || app === 'paperTab' || app === 'tv' ? 'a' : 'o';
     const effect = MODULE_OFF[app] ?? `Os pedidos novos d${art} ${label} deixam de entrar nesta loja.`;
     if (!on && !confirm(`Bloquear ${art} ${label} em ${s.name}? ${effect}`)) return;
     setError('');
@@ -503,7 +504,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
     try {
       const r = await platformApi<Flags>(`/platform/tenants/${tenant.id}/stores/${s.id}/integrations`, {
         method: 'PUT',
-        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, base87: s.base87, kds: s.kds, totem: s.totem, paperTab: s.paperTab, [app]: on },
+        json: { ifood: s.ifood, quero: s.quero, ninetyNine: s.ninetyNine, base87: s.base87, kds: s.kds, totem: s.totem, paperTab: s.paperTab, tv: s.tv, [app]: on },
       });
       setStores((list) => list?.map((x) => (x.id === s.id ? { ...x, ...r } : x)) ?? null);
     } catch (e) {
@@ -577,6 +578,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
                   <th className="py-1 text-center font-medium">Monitor da cozinha</th>
                   <th className="py-1 text-center font-medium">Totem</th>
                   <th className="py-1 text-center font-medium">Comanda de papel</th>
+                  <th className="py-1 text-center font-medium">Oxe TV</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
@@ -586,7 +588,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
                       {s.name}
                       {!s.isActive && <span className="ml-1 text-xs">(desativada)</span>}
                     </td>
-                    {(['kds', 'totem', 'paperTab'] as const).map((m) => (
+                    {(['kds', 'totem', 'paperTab', 'tv'] as const).map((m) => (
                       <td key={m} className="py-2 text-center">
                         <span className={saving === s.id ? 'pointer-events-none opacity-50' : ''}>
                           <Switch label={`${APP_LABEL[m]} em ${s.name}`} checked={s[m]} onChange={(v) => set(s, m, v)} />

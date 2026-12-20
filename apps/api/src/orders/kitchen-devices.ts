@@ -45,8 +45,11 @@ import { OrderEventsService } from './order-events.service';
  */
 
 export const DEVICE_STATIONS = ['all', ...KITCHEN_STATIONS] as const;
-export const DEVICE_KINDS = ['kitchen', 'totem'] as const;
+export const DEVICE_KINDS = ['kitchen', 'totem', 'tv'] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
+/** recurso da plataforma que libera cada tipo de tela */
+const KIND_MODULE: Record<DeviceKind, 'kds' | 'totem' | 'tv'> = { kitchen: 'kds', totem: 'totem', tv: 'tv' };
+const ROTATIONS = [0, 90, 270];
 export type DeviceStation = (typeof DEVICE_STATIONS)[number];
 
 const CODE_MINUTES = 10;
@@ -60,10 +63,12 @@ export interface KitchenDevice {
   name: string;
   station: DeviceStation;
   kind: DeviceKind;
+  rotation: number;
+  showReady: boolean;
 }
 
 /** Contexto do aparelho nas consultas: cliente e loja dele, sem usuário (o histórico fica "sistema"). */
-const asUser = (d: KitchenDevice): AuthUser => ({ userId: '', tenantId: d.tenantId, role: 'kitchen', storeIds: [d.storeId] });
+export const asUser = (d: KitchenDevice): AuthUser => ({ userId: '', tenantId: d.tenantId, role: 'kitchen', storeIds: [d.storeId] });
 
 // ---------------------------------------------------------------- limite de pedidos de código por IP
 const hits = new Map<string, number[]>();
@@ -134,7 +139,7 @@ export class KitchenDevicesService {
     if (type !== 'Device' || !id || !secret || !/^[0-9a-f-]{36}$/.test(id)) throw new UnauthorizedException('Aparelho não conectado');
     const d = await this.db
       .selectFrom('kitchenDevices')
-      .select(['id', 'tenantId', 'storeId', 'name', 'station', 'kind', 'secretHash', 'lastSeenAt'])
+      .select(['id', 'tenantId', 'storeId', 'name', 'station', 'kind', 'rotation', 'showReady', 'secretHash', 'lastSeenAt'])
       .where('id', '=', id)
       .where('revokedAt', 'is', null)
       .executeTakeFirst();
@@ -142,7 +147,7 @@ export class KitchenDevicesService {
     if (!d.lastSeenAt || Date.now() - new Date(d.lastSeenAt).getTime() > 60_000) {
       await this.db.updateTable('kitchenDevices').set({ lastSeenAt: new Date() }).where('id', '=', id).execute();
     }
-    return { id: d.id, tenantId: d.tenantId, storeId: d.storeId, name: d.name, station: d.station as DeviceStation, kind: d.kind as DeviceKind };
+    return { id: d.id, tenantId: d.tenantId, storeId: d.storeId, name: d.name, station: d.station as DeviceStation, kind: d.kind as DeviceKind, rotation: d.rotation, showReady: d.showReady };
   }
 
   async describe(d: KitchenDevice) {
@@ -162,7 +167,7 @@ export class KitchenDevicesService {
     await this.assertStore(user, storeId);
     return this.db
       .selectFrom('kitchenDevices')
-      .select(['id', 'name', 'station', 'kind', 'createdAt', 'lastSeenAt'])
+      .select(['id', 'name', 'station', 'kind', 'rotation', 'showReady', 'createdAt', 'lastSeenAt'])
       .where('tenantId', '=', user.tenantId)
       .where('storeId', '=', storeId)
       .where('revokedAt', 'is', null)
@@ -170,9 +175,9 @@ export class KitchenDevicesService {
       .execute();
   }
 
-  async approve(user: AuthUser, storeId: string, dto: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind }) {
+  async approve(user: AuthUser, storeId: string, dto: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind; rotation?: number }) {
     await this.assertStore(user, storeId);
-    await assertModuleEnabled(this.db, storeId, dto.kind === 'totem' ? 'totem' : 'kds');
+    await assertModuleEnabled(this.db, storeId, KIND_MODULE[dto.kind ?? 'kitchen']);
     const pairing = await this.db
       .selectFrom('kitchenPairings')
       .select(['id'])
@@ -190,11 +195,12 @@ export class KitchenDevicesService {
           storeId,
           name: dto.name.trim(),
           kind: dto.kind ?? 'kitchen',
-          station: dto.kind === 'totem' ? 'all' : (dto.station ?? 'kitchen'),
+          rotation: dto.kind === 'tv' ? (dto.rotation ?? 0) : 0,
+          station: dto.kind === 'totem' || dto.kind === 'tv' ? 'all' : (dto.station ?? 'kitchen'),
           secretHash: sha(secret),
           createdBy: user.userId || null,
         })
-        .returning(['id', 'name', 'station', 'kind', 'createdAt', 'lastSeenAt'])
+        .returning(['id', 'name', 'station', 'kind', 'rotation', 'showReady', 'createdAt', 'lastSeenAt'])
         .executeTakeFirstOrThrow();
       const used = await trx
         .updateTable('kitchenPairings')
@@ -219,13 +225,13 @@ export class KitchenDevicesService {
     await this.assertStore(user, d.storeId);
   }
 
-  async update(user: AuthUser, id: string, dto: { name?: string; station?: DeviceStation }) {
+  async update(user: AuthUser, id: string, dto: { name?: string; station?: DeviceStation; rotation?: number; showReady?: boolean }) {
     await this.own(user, id);
     return this.db
       .updateTable('kitchenDevices')
-      .set({ ...(dto.name?.trim() ? { name: dto.name.trim() } : {}), ...(dto.station ? { station: dto.station } : {}) })
+      .set({ ...(dto.name?.trim() ? { name: dto.name.trim() } : {}), ...(dto.station ? { station: dto.station } : {}), ...(dto.rotation !== undefined ? { rotation: dto.rotation } : {}), ...(dto.showReady !== undefined ? { showReady: dto.showReady } : {}) })
       .where('id', '=', id)
-      .returning(['id', 'name', 'station', 'kind', 'createdAt', 'lastSeenAt'])
+      .returning(['id', 'name', 'station', 'kind', 'rotation', 'showReady', 'createdAt', 'lastSeenAt'])
       .executeTakeFirstOrThrow();
   }
 
@@ -243,16 +249,17 @@ export class DeviceGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest();
     const device = await this.devices.authenticate(req.headers.authorization);
-    // tela da cozinha só abre o monitor; totem só abre o cardápio
-    const want: DeviceKind = String(req.path ?? req.url ?? '').includes('/kds/kiosk') ? 'totem' : 'kitchen';
+    // tela da cozinha só abre o monitor; totem só abre o cardápio; TV só abre a programação
+    const path = String(req.path ?? req.url ?? '');
+    const want: DeviceKind = path.includes('/kds/kiosk') ? 'totem' : path.includes('/kds/tv') ? 'tv' : 'kitchen';
     if (device.kind !== want) throw new UnauthorizedException('Esta tela é de outro tipo');
     // recurso liberado pela plataforma para a loja (bloqueado: a tela continua conectada, mas não abre)
-    await assertModuleEnabled(this.devices.db, device.storeId, device.kind === 'totem' ? 'totem' : 'kds');
+    await assertModuleEnabled(this.devices.db, device.storeId, KIND_MODULE[device.kind]);
     req.device = device;
     return true;
   }
 }
-const CurrentDevice = createParamDecorator((_: unknown, ctx: ExecutionContext): KitchenDevice => ctx.switchToHttp().getRequest().device);
+export const CurrentDevice = createParamDecorator((_: unknown, ctx: ExecutionContext): KitchenDevice => ctx.switchToHttp().getRequest().device);
 
 class DeviceMarkDto {
   @IsBoolean() done: boolean;
@@ -263,6 +270,8 @@ class ApproveDto {
   @IsString() @MinLength(1) @MaxLength(40) name: string;
   @IsOptional() @IsIn(DEVICE_STATIONS) station?: DeviceStation;
   @IsOptional() @IsIn(DEVICE_KINDS) kind?: DeviceKind;
+  /** TV em pé: graus para girar a imagem */
+  @IsOptional() @IsIn(ROTATIONS) rotation?: number;
 }
 
 class KioskCustomerDto {
@@ -282,6 +291,8 @@ class KioskOrderDto {
 class UpdateDeviceDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(40) name?: string;
   @IsOptional() @IsIn(DEVICE_STATIONS) station?: DeviceStation;
+  @IsOptional() @IsIn(ROTATIONS) rotation?: number;
+  @IsOptional() @IsBoolean() showReady?: boolean;
 }
 
 const Uuid = new ParseUUIDPipe();

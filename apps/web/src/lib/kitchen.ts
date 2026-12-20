@@ -72,8 +72,11 @@ export const DEVICE_KEY = 'dwl.kds.device';
 /** acesso do totem, guardado só nele */
 export const KIOSK_KEY = 'dwl.totem.device';
 
-export type DeviceKind = 'kitchen' | 'totem';
-export const DEVICE_KIND_LABEL: Record<DeviceKind, string> = { kitchen: 'Monitor da cozinha', totem: 'Totem de autoatendimento' };
+/** acesso da Oxe TV, guardado só nela */
+export const TV_KEY = 'dwl.tv.device';
+
+export type DeviceKind = 'kitchen' | 'totem' | 'tv';
+export const DEVICE_KIND_LABEL: Record<DeviceKind, string> = { kitchen: 'Monitor da cozinha', totem: 'Totem de autoatendimento', tv: 'Oxe TV (salão)' };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 
@@ -81,7 +84,7 @@ export class DeviceUnauthorized extends Error {}
 /** recurso bloqueado pela plataforma: a tela continua conectada, mas não abre até liberar de novo */
 export class DeviceBlocked extends Error {}
 
-async function deviceCall<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+export async function deviceCall<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: { Authorization: `Device ${token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
@@ -128,14 +131,18 @@ export interface KitchenDeviceRow {
   name: string;
   station: DeviceStation;
   kind: DeviceKind;
+  /** TV em pé: graus para girar a imagem */
+  rotation: number;
+  /** TV e totem: mostra os pedidos prontos */
+  showReady: boolean;
   createdAt: string;
   lastSeenAt: string | null;
 }
 
 export const listDevices = (storeId: string) => api<KitchenDeviceRow[]>(`/stores/${storeId}/kitchen-devices`);
-export const approveDevice = (storeId: string, body: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind }) =>
+export const approveDevice = (storeId: string, body: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind; rotation?: number }) =>
   api<KitchenDeviceRow>(`/stores/${storeId}/kitchen-devices`, { method: 'POST', json: body });
-export const updateDevice = (id: string, body: { name?: string; station?: DeviceStation }) =>
+export const updateDevice = (id: string, body: { name?: string; station?: DeviceStation; rotation?: number; showReady?: boolean }) =>
   api<KitchenDeviceRow>(`/kitchen-devices/${id}`, { method: 'PATCH', json: body });
 export const revokeDevice = (id: string) => api<{ ok: true }>(`/kitchen-devices/${id}`, { method: 'DELETE' });
 

@@ -75,6 +75,8 @@ export class StoreIntegrationsDto {
   @IsOptional() @IsBoolean() kds?: boolean;
   @IsOptional() @IsBoolean() totem?: boolean;
   @IsOptional() @IsBoolean() paperTab?: boolean;
+  /** Oxe TV (mídia indoor) */
+  @IsOptional() @IsBoolean() tv?: boolean;
 }
 
 export class UpdateTenantDto {

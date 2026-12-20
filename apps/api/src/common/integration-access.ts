@@ -22,9 +22,9 @@ export async function assertIntegrationEnabled(db: Kysely<DB>, storeId: string, 
 // ----------------------------------------------------------------- módulos
 
 /** Recursos liberados pelo administrador da plataforma, loja por loja (na mesma tabela). */
-export type StoreModule = 'kds' | 'totem' | 'paperTab';
-export const STORE_MODULES: StoreModule[] = ['kds', 'totem', 'paperTab'];
-const MODULE_NAMES: Record<StoreModule, string> = { kds: 'O monitor da cozinha', totem: 'O totem de autoatendimento', paperTab: 'A comanda de papel' };
+export type StoreModule = 'kds' | 'totem' | 'paperTab' | 'tv';
+export const STORE_MODULES: StoreModule[] = ['kds', 'totem', 'paperTab', 'tv'];
+const MODULE_NAMES: Record<StoreModule, string> = { kds: 'O monitor da cozinha', totem: 'O totem de autoatendimento', paperTab: 'A comanda de papel', tv: 'A Oxe TV' };
 
 export async function moduleEnabled(db: Kysely<DB>, storeId: string, mod: StoreModule) {
   const row = await db.selectFrom('storeIntegrationAccess').select(mod).where('storeId', '=', storeId).executeTakeFirst();
@@ -52,6 +52,6 @@ export async function storeModules(db: Kysely<DB>, storeIds: string[]) {
   const byId = new Map(rows.map((r) => [r.storeId, r]));
   return (storeId: string) => {
     const r = byId.get(storeId);
-    return { kds: r?.kds ?? false, totem: r?.totem ?? false, paperTab: r?.paperTab ?? false };
+    return { kds: r?.kds ?? false, totem: r?.totem ?? false, paperTab: r?.paperTab ?? false, tv: r?.tv ?? false };
   };
 }

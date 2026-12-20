@@ -143,6 +143,7 @@ export interface StoreModules {
   kds: boolean;
   totem: boolean;
   paperTab: boolean;
+  tv: boolean;
 }
 export type StoreModule = keyof StoreModules;
 

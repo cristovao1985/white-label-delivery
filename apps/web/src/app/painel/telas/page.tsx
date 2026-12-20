@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, Select, Switch } from '@/components/ui';
 import { api, type StoreSummary } from '@/lib/api';
 import {
   approveDevice,
@@ -14,6 +14,7 @@ import {
   type DeviceStation,
   type KitchenDeviceRow,
 } from '@/lib/kitchen';
+import { ROTATION_LABEL } from '@/lib/tv';
 
 const OPTIONS: DeviceStation[] = ['kitchen', 'kitchen2', 'bar', 'all'];
 
@@ -26,8 +27,8 @@ function seen(d: KitchenDeviceRow): { text: string; on: boolean } {
 }
 
 /**
- * Telas da loja: monitores da cozinha (TV, tablet) e totens de autoatendimento. A tela abre /monitor
- * ou /totem e mostra um código; aqui a loja digita o código, dá um nome e escolhe o tipo e o local.
+ * Telas da loja: monitores da cozinha (TV, tablet), totens e a Oxe TV do salão. A tela abre /monitor,
+ * /totem ou /tv e mostra um código; aqui a loja digita o código, dá um nome e escolhe o tipo e o local.
  */
 export default function ScreensPage() {
   const [stores, setStores] = useState<StoreSummary[]>([]);
@@ -39,7 +40,8 @@ export default function ScreensPage() {
   const [name, setName] = useState('');
   const [station, setStation] = useState<DeviceStation>('kitchen');
   const [kind, setKind] = useState<DeviceKind>('kitchen');
-  /** nenhuma loja com o monitor ou o totem liberado pela plataforma */
+  const [rotation, setRotation] = useState(0);
+  /** nenhuma loja com alguma tela liberada pela plataforma */
   const [blocked, setBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [origin, setOrigin] = useState('');
@@ -49,8 +51,8 @@ export default function ScreensPage() {
     setOrigin(window.location.origin);
     api<StoreSummary[]>('/stores')
       .then((l) => {
-        // só lojas com o monitor da cozinha ou o totem liberado pela plataforma
-        const active = l.filter((s) => s.isActive && (s.modules?.kds || s.modules?.totem));
+        // só lojas com algum tipo de tela liberado pela plataforma
+        const active = l.filter((s) => s.isActive && (s.modules?.kds || s.modules?.totem || s.modules?.tv));
         setBlocked(!active.length);
         setStores(active);
         setStoreId(active[0]?.id ?? '');
@@ -72,7 +74,8 @@ export default function ScreensPage() {
 
   // tipos liberados na loja escolhida (a escolha cai no tipo liberado)
   const mods = stores.find((s) => s.id === storeId)?.modules;
-  const kindNow: DeviceKind = kind === 'totem' ? (mods?.totem || !mods?.kds ? 'totem' : 'kitchen') : mods?.kds || !mods?.totem ? 'kitchen' : 'totem';
+  const kinds = ([['kitchen', mods?.kds], ['totem', mods?.totem], ['tv', mods?.tv]] as const).filter(([, on]) => on).map(([k]) => k as DeviceKind);
+  const kindNow: DeviceKind = kinds.includes(kind) ? kind : (kinds[0] ?? 'kitchen');
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -80,8 +83,8 @@ export default function ScreensPage() {
     setError('');
     setOk('');
     try {
-      const fallback = kindNow === 'totem' ? 'Totem' : DEVICE_STATION_LABEL[station];
-      const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || fallback, kind: kindNow, ...(kindNow === 'kitchen' ? { station } : {}) });
+      const fallback = kindNow === 'totem' ? 'Totem' : kindNow === 'tv' ? 'TV do salão' : DEVICE_STATION_LABEL[station];
+      const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || fallback, kind: kindNow, ...(kindNow === 'kitchen' ? { station } : {}), ...(kindNow === 'tv' ? { rotation } : {}) });
       setOk(`"${d.name}" conectado. A tela abre sozinha em alguns segundos.`);
       setCode('');
       setName('');
@@ -93,7 +96,7 @@ export default function ScreensPage() {
     }
   }
 
-  async function change(d: KitchenDeviceRow, body: { name?: string; station?: DeviceStation }) {
+  async function change(d: KitchenDeviceRow, body: { name?: string; station?: DeviceStation; rotation?: number; showReady?: boolean }) {
     try {
       const n = await updateDevice(d.id, body);
       setList((l) => l?.map((x) => (x.id === d.id ? n : x)) ?? null);
@@ -117,7 +120,7 @@ export default function ScreensPage() {
     return (
       <div className="mx-auto flex max-w-xl flex-col gap-4">
         <h1 className="text-xl font-semibold md:text-2xl">Telas</h1>
-        <Alert kind="info">O monitor da cozinha e o totem não estão liberados para a sua loja. Fale com o suporte para contratar.</Alert>
+        <Alert kind="info">O monitor da cozinha, o totem e a Oxe TV não estão liberados para a sua loja. Fale com o suporte para contratar.</Alert>
       </div>
     );
 
@@ -126,7 +129,7 @@ export default function ScreensPage() {
       <header className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
           <h1 className="text-xl font-semibold md:text-2xl">Telas</h1>
-          <p className="text-sm text-zinc-500">TVs da cozinha e do bar e totens de autoatendimento. Não precisam de login nem senha.</p>
+          <p className="text-sm text-zinc-500">TVs da cozinha e do bar, totens e a TV do salão. Não precisam de login nem senha.</p>
         </div>
         {stores.length > 1 && (
           <Select value={storeId} onChange={(e) => setStoreId(e.target.value)} className="w-auto" aria-label="Loja">
@@ -141,11 +144,14 @@ export default function ScreensPage() {
 
       <Card title="Conectar tela">
         <p className="mb-4 text-sm text-zinc-600">
-          Monitor da cozinha: na TV ou no tablet, abra <strong className="select-all">{origin}/monitor</strong>. Totem: abra <strong className="select-all">{origin}/totem</strong>. Vai aparecer um código: digite aqui, dê um nome e escolha o tipo.
+          {mods?.kds && <>Monitor da cozinha: na TV ou no tablet, abra <strong className="select-all">{origin}/monitor</strong>. </>}
+          {mods?.totem && <>Totem: abra <strong className="select-all">{origin}/totem</strong>. </>}
+          {mods?.tv && <>Oxe TV: abra <strong className="select-all">{origin}/tv</strong>. </>}
+          Vai aparecer um código: digite aqui, dê um nome e escolha o tipo.
         </p>
-        {mods?.totem && (
+        {(mods?.totem || mods?.tv) && (
           <p className="mb-4 rounded-xl bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
-            Totem em tablet ou TV box Android: instale o aplicativo. No aparelho, abra <strong className="select-all">{origin}/totem.apk</strong> no navegador ou no Downloader, ou{' '}
+            Totem ou Oxe TV em tablet ou TV box Android: instale o aplicativo. No aparelho, abra <strong className="select-all">{origin}/totem.apk</strong> no navegador ou no Downloader, ou{' '}
             <a href="/totem.apk" download className="font-medium text-brand underline">
               baixe aqui
             </a>
@@ -168,8 +174,11 @@ export default function ScreensPage() {
           </Field>
           <Field label="Tipo">
             <Select value={kindNow} onChange={(e) => setKind(e.target.value as DeviceKind)}>
-              {mods?.kds && <option value="kitchen">{DEVICE_KIND_LABEL.kitchen}</option>}
-              {mods?.totem && <option value="totem">{DEVICE_KIND_LABEL.totem}</option>}
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {DEVICE_KIND_LABEL[k]}
+                </option>
+              ))}
             </Select>
           </Field>
           {kindNow === 'kitchen' ? (
@@ -182,6 +191,16 @@ export default function ScreensPage() {
               ))}
             </Select>
           </Field>
+          ) : kindNow === 'tv' ? (
+            <Field label="Posição da TV">
+              <Select value={rotation} onChange={(e) => setRotation(Number(e.target.value))}>
+                {[0, 90, 270].map((r) => (
+                  <option key={r} value={r}>
+                    {ROTATION_LABEL[r]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           ) : (
             <p className="self-end pb-2.5 text-sm text-zinc-600">O totem mostra o cardápio inteiro: o cliente escolhe <strong>Comer aqui</strong> ou <strong>Para levar</strong>.</p>
           )}
@@ -191,7 +210,7 @@ export default function ScreensPage() {
         </form>
         <p className="mt-3 text-xs text-zinc-500">
           Monitor: o local define o que aparece na TV (cada categoria do cardápio vai para Cozinha, Cozinha 2 ou Bar / Balcão, em Cardápio). Totem: o cliente faz o pedido
-          sozinho e paga no caixa.
+          sozinho e paga no caixa. Oxe TV: monte o que passa no menu Oxe TV.
         </p>
       </Card>
 
@@ -217,9 +236,23 @@ export default function ScreensPage() {
                       aria-label="Nome da tela"
                     />
                   </div>
-                  <Badge tone={d.kind === 'totem' ? 'brand' : 'zinc'}>{d.kind === 'totem' ? 'Totem' : 'Monitor'}</Badge>
+                  <Badge tone={d.kind === 'kitchen' ? 'zinc' : 'brand'}>{d.kind === 'totem' ? 'Totem' : d.kind === 'tv' ? 'Oxe TV' : 'Monitor'}</Badge>
                   <Badge tone={s.on ? 'emerald' : 'zinc'}>{s.text}</Badge>
-                  {d.kind !== 'totem' && (
+                  {d.kind !== 'kitchen' && (
+                    <span className="flex items-center gap-2 text-sm text-zinc-700">
+                      <Switch label={`Mostrar pedidos prontos em ${d.name}`} checked={d.showReady} onChange={(v) => change(d, { showReady: v })} /> Pedidos prontos
+                    </span>
+                  )}
+                  {d.kind === 'tv' && (
+                    <Select value={d.rotation} onChange={(e) => change(d, { rotation: Number(e.target.value) })} className="w-auto" aria-label="Posição da TV">
+                      {[0, 90, 270].map((r) => (
+                        <option key={r} value={r}>
+                          {ROTATION_LABEL[r]}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                  {d.kind === 'kitchen' && (
                   <Select value={d.station} onChange={(e) => change(d, { station: e.target.value as DeviceStation })} className="w-auto" aria-label="Local do monitor">
                     {OPTIONS.map((o) => (
                       <option key={o} value={o}>

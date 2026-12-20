@@ -8,6 +8,7 @@ import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { PointsBanner } from '@/components/catalog/points';
 import { useMoreBelow } from '@/components/kiosk/kiosk-sheet';
+import { KioskReady } from '@/components/kiosk/kiosk-ready';
 import { TouchField } from '@/components/kiosk/touch-keyboard';
 import { slideItems, WelcomeSlides } from '@/components/kiosk/welcome-slides';
 import { formatBRL } from '@/lib/api';
@@ -16,6 +17,7 @@ import { lineTotal, type CartLine } from '@/lib/cart';
 import { clearDraft, loadDraft, saveDraft, touchDraft } from '@/lib/kiosk-draft';
 import { brandStyle, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { DeviceBlocked, DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
+import { useWakeLock } from '@/lib/wake-lock';
 import { qtyLabel } from '@/lib/weight';
 
 type Phase = 'welcome' | 'type' | 'menu' | 'cart' | 'done';
@@ -96,25 +98,6 @@ function CategoryRail({ sections, currentId, onPick }: { sections: { id: string;
 }
 
 const signature = (l: Omit<CartLine, 'key'>) => JSON.stringify([l.productId, l.pizza ?? null, l.options.map((o) => [o.optionId, o.quantity]), l.notes.trim()]);
-
-/** Mantém a tela ligada (tablet do totem). */
-function useWakeLock() {
-  useEffect(() => {
-    type Sentinel = { release: () => Promise<void> };
-    const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<Sentinel> } }).wakeLock;
-    if (!wl) return;
-    let s: Sentinel | null = null;
-    const ask = () => {
-      if (document.visibilityState === 'visible') wl.request('screen').then((x) => (s = x)).catch(() => {});
-    };
-    ask();
-    document.addEventListener('visibilitychange', ask);
-    return () => {
-      document.removeEventListener('visibilitychange', ask);
-      s?.release().catch(() => {});
-    };
-  }, []);
-}
 
 /**
  * Totem de autoatendimento: o cliente escolhe comer aqui ou levar, monta o pedido no cardápio da
@@ -341,6 +324,8 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   return (
     <div data-kiosk style={brandStyle(branding)} className="min-h-screen select-none bg-zinc-50 text-zinc-900" onContextMenu={(e) => e.preventDefault()}>
       {/* início */}
+      {/* prontos para retirar: só com o totem parado */}
+      {phase === 'welcome' && <KioskReady token={token} />}
       {/* início com os produtos passando (loja aberta e com fotos) */}
       {phase === 'welcome' && open_ && slides.length > 0 && <WelcomeSlides menu={menu} items={slides} onStart={start} />}
 

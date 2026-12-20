@@ -49,6 +49,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: '/painel/cardapio', label: 'Cardápio', perm: 'menu' },
       { href: '/painel/cupons', label: 'Cupons e fidelidade', perm: 'coupons' },
       { href: '/painel/divulgar', label: 'Divulgar', perm: 'marketing' },
+      { href: '/painel/tv', label: 'Oxe TV', perm: 'menu', modules: ['tv'] },
     ],
   },
   {
@@ -65,7 +66,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: OXE_STORE_PATH, label: OXE_STORE, perm: 'orders.view' },
       { href: '/painel', label: 'Lojas', perm: 'stores' },
       { href: '/painel/marca', label: 'Identidade visual', perm: 'branding' },
-      { href: '/painel/telas', label: 'Telas (TV e totem)', perm: 'menu', modules: ['kds', 'totem'] },
+      { href: '/painel/telas', label: 'Telas (TV e totem)', perm: 'menu', modules: ['kds', 'totem', 'tv'] },
     ],
   },
 ];
@@ -132,7 +133,7 @@ function SupportBanner() {
  * totem, comanda de papel). Atualiza ao salvar uma loja.
  */
 function useStoreFlags() {
-  const [flags, setFlags] = useState({ waiters: false, kds: false, totem: false, paperTab: false });
+  const [flags, setFlags] = useState({ waiters: false, kds: false, totem: false, paperTab: false, tv: false });
   useEffect(() => {
     let alive = true;
     const check = () =>
@@ -145,6 +146,7 @@ function useStoreFlags() {
               kds: active.some((s) => s.modules?.kds),
               totem: active.some((s) => s.modules?.totem),
               paperTab: active.some((s) => s.modules?.paperTab),
+              tv: active.some((s) => s.modules?.tv),
             });
         })
         .catch(() => {});

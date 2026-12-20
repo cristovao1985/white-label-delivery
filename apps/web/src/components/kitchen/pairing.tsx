@@ -68,7 +68,7 @@ export function Pairing({ title, onApproved, installable }: { title: string; onA
         <li>
           1. No painel da loja, abra <strong className="text-white">Telas</strong>.
         </li>
-        <li>2. Digite este código, dê um nome e escolha o tipo (Cozinha, Bar, Totem…).</li>
+        <li>2. Digite este código, dê um nome e escolha o tipo (Cozinha, Totem, Oxe TV…).</li>
         <li>3. Pronto: esta tela atualiza sozinha.</li>
       </ol>
       <p className="text-sm text-zinc-500">{error || 'O código vale 10 minutos. Depois aparece outro.'}</p>

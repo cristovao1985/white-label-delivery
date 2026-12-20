@@ -381,8 +381,8 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'cozinha',
     icon: Tv,
-    title: 'Telas: monitor da cozinha e totem',
-    where: 'Menu → Monitor da cozinha e Menu → Telas',
+    title: 'Telas: monitor da cozinha, totem e Oxe TV',
+    where: 'Menu → Monitor da cozinha, Menu → Telas e Menu → Oxe TV',
     href: '/painel/telas',
     intro: 'Os pedidos em preparo aparecem numa tela na cozinha e no bar, com o tempo de cada um. Substitui a comanda de papel: o cozinheiro vê o que fazer e toca em Pronto.',
     topics: [
@@ -400,6 +400,28 @@ export const HELP_SECTIONS: HelpSection[] = [
           'O código vale 10 minutos e só pode ser usado uma vez. Depois a TV mostra outro.',
         ],
         tip: 'Só o dono e o gerente veem o menu Telas.',
+      },
+      {
+        title: 'Oxe TV: a TV do salão',
+        steps: [
+          'Na TV, abra o endereço do painel seguido de **/tv** (aparece em **Telas**). Em TV box Android, instale o mesmo aplicativo do totem (**/totem.apk**). Aparece um código.',
+          'Em **Telas**, digite o código, escolha o tipo **Oxe TV (salão)** e a **posição da TV**. Se a TV está pendurada em pé e a imagem saiu deitada, escolha **Em pé, gira à direita** ou **gira à esquerda**. Se a imagem já sai certa, deixe **Deitada**.',
+          'No menu **Oxe TV**, escolha o que passa: **Produtos automáticos**, **Eu escolho os produtos** ou **Só as minhas artes**.',
+          'Toque em **Enviar artes** para subir as suas imagens. Use **1920 x 1080** para a TV deitada e **1080 x 1920** para a TV em pé. A arte aparece inteira, sem cortar.',
+        ],
+        items: [
+          'A **Prévia** mostra o que está passando, deitada ou em pé. As TVs ligadas mudam sozinhas em poucos segundos.',
+          'No **lápis** de cada item você define os segundos na tela, os **dias** e o **horário** (ex.: prato do dia das 11:00 às 15:00). Vale o relógio da loja.',
+          'Preço, promoção e produto em falta seguem o **Cardápio**: mudou lá, a TV acompanha em até 5 minutos. Produto em falta não passa.',
+          'No automático passam só os produtos **com foto**, e uma arte entra a cada dois produtos.',
+          '**Pedidos prontos**: quando um pedido de retirada ou do totem fica pronto, a TV avisa com som e o número grande, e ele continua numa faixa embaixo até ser concluído (no máximo 30 minutos). Entrega, mesa e comanda não aparecem. Só sai o primeiro nome do cliente.',
+          'No **totem**, os pedidos prontos aparecem só na tela inicial. Quando alguém começa a pedir, eles somem e o aviso não toca.',
+          'Para não mostrar os prontos, desligue **Pedidos prontos** na tela, em **Telas**.',
+          'Se a internet cair, a TV continua passando o que já carregou, enquanto não for desligada.',
+          'No navegador da TV, toque uma vez na tela para liberar o som. No aplicativo ele já vem liberado.',
+          'Por enquanto a TV aceita **imagens** (PNG, JPG, WebP). Vídeo ainda não.',
+        ],
+        tip: 'A Oxe TV é liberada pelo nosso suporte, loja por loja. Veja em **Oxe Loja**.',
       },
       {
         title: 'Totem de autoatendimento',

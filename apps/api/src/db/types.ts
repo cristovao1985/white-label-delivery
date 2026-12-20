@@ -809,6 +809,7 @@ export interface StoreIntegrationAccess {
   paperTab: Generated<boolean>;
   quero: Generated<boolean>;
   totem: Generated<boolean>;
+  tv: Generated<boolean>;
   storeId: string;
   tenantId: string;
   updatedAt: Generated<Timestamp>;
@@ -1059,10 +1060,38 @@ export interface KitchenDevices {
   lastSeenAt: Timestamp | null;
   name: string;
   revokedAt: Timestamp | null;
+  rotation: Generated<number>;
   secretHash: string;
+  showReady: Generated<boolean>;
   station: Generated<string>;
   storeId: string;
   tenantId: string;
+}
+
+export interface TvSettings {
+  products: Generated<string>;
+  seconds: Generated<number>;
+  showPrice: Generated<boolean>;
+  showQr: Generated<boolean>;
+  storeId: string;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface TvSlides {
+  createdAt: Generated<Timestamp>;
+  days: Generated<number[]>;
+  fromTime: string | null;
+  id: Generated<string>;
+  image: string | null;
+  isActive: Generated<boolean>;
+  productId: string | null;
+  seconds: number | null;
+  sortOrder: Generated<number>;
+  storeId: string;
+  tenantId: string;
+  title: Generated<string>;
+  toTime: string | null;
 }
 
 export interface KitchenMarks {
@@ -1111,6 +1140,8 @@ export interface DB {
   ifoodIntegrations: IfoodIntegrations;
   ifoodOrders: IfoodOrders;
   kitchenDevices: KitchenDevices;
+  tvSettings: TvSettings;
+  tvSlides: TvSlides;
   kitchenMarks: KitchenMarks;
   kitchenPairings: KitchenPairings;
   integrationEvents: IntegrationEvents;

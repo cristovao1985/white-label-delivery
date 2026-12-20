@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KitchenDisplay } from '@/components/kitchen/kitchen-display';
 import { Pairing } from '@/components/kitchen/pairing';
-import { DEVICE_KEY, KIOSK_KEY, type DeviceKind } from '@/lib/kitchen';
+import { DEVICE_KEY, KIOSK_KEY, TV_KEY, type DeviceKind } from '@/lib/kitchen';
 
 /**
  * Monitor da cozinha para TV e tablet. Sem login: a tela mostra um código, a loja aprova no
@@ -23,6 +23,11 @@ export default function MonitorPage() {
   }, []);
 
   const approved = useCallback((t: string, kind: DeviceKind) => {
+    if (kind === 'tv') {
+      localStorage.setItem(TV_KEY, t);
+      window.location.replace('/totem/tv');
+      return;
+    }
     // a loja escolheu Totem para esta tela: abre o totem
     if (kind === 'totem') {
       localStorage.setItem(KIOSK_KEY, t);

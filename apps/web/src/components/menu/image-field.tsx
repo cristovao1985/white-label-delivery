@@ -6,18 +6,20 @@ import { Button, Input } from '@/components/ui';
 /** Ainda cabe no limite da API (~1 MB de imagem). */
 const MAX_DATA_URL = 1_300_000;
 
-export type ImageKind = 'photo' | 'logo' | 'cover';
+export type ImageKind = 'photo' | 'logo' | 'cover' | 'tv';
 
 /**
  * Como cada tipo de imagem é salvo:
  * - photo: produto, até 800 px, JPEG (foto de 5 MB vira ~80 KB);
  * - logo: até 512 px, PNG (mantém o fundo transparente);
  * - cover: capa do catálogo, até 1600 px de largura, JPEG.
+ * - tv: arte da Oxe TV, até 1920 px, JPEG.
  */
 const KIND: Record<ImageKind, { maxSide: number; type: 'image/jpeg' | 'image/png'; label: string }> = {
   photo: { maxSide: 800, type: 'image/jpeg', label: 'foto' },
   logo: { maxSide: 512, type: 'image/png', label: 'logo' },
   cover: { maxSide: 1600, type: 'image/jpeg', label: 'capa' },
+  tv: { maxSide: 1920, type: 'image/jpeg', label: 'arte' },
 };
 
 function render(bitmap: ImageBitmap, maxSide: number, type: 'image/jpeg' | 'image/png') {
