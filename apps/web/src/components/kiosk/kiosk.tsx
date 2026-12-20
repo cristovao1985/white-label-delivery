@@ -8,6 +8,7 @@ import { PizzaSheet } from '@/components/catalog/pizza-sheet';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { PointsBanner } from '@/components/catalog/points';
 import { useMoreBelow } from '@/components/kiosk/kiosk-sheet';
+import { TouchField } from '@/components/kiosk/touch-keyboard';
 import { slideItems, WelcomeSlides } from '@/components/kiosk/welcome-slides';
 import { formatBRL } from '@/lib/api';
 import { pts, rewardPointsByProduct } from '@/lib/points';
@@ -15,7 +16,6 @@ import { lineTotal, type CartLine } from '@/lib/cart';
 import { clearDraft, loadDraft, saveDraft, touchDraft } from '@/lib/kiosk-draft';
 import { brandStyle, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { DeviceBlocked, DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
-import { formatPhone } from '@/lib/orders';
 import { qtyLabel } from '@/lib/weight';
 
 type Phase = 'welcome' | 'type' | 'menu' | 'cart' | 'done';
@@ -141,6 +141,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   const [askCancel, setAskCancel] = useState(false);
   const [idle, setIdle] = useState<number | null>(null);
   const [doneLeft, setDoneLeft] = useState(DONE_S);
+  const { ref: cartRef, more: cartMore, down: cartDown } = useMoreBelow();
   // hora do último toque (o toque que começa o pedido já atualiza)
   const lastTouch = useRef(draft?.touchedAt ?? 0);
   useWakeLock();
@@ -338,7 +339,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
   const typeLabel = type === 'dine_in' ? 'Comer aqui' : 'Para levar';
 
   return (
-    <div style={brandStyle(branding)} className="min-h-screen select-none bg-zinc-50 text-zinc-900" onContextMenu={(e) => e.preventDefault()}>
+    <div data-kiosk style={brandStyle(branding)} className="min-h-screen select-none bg-zinc-50 text-zinc-900" onContextMenu={(e) => e.preventDefault()}>
       {/* início */}
       {/* início com os produtos passando (loja aberta e com fotos) */}
       {phase === 'welcome' && open_ && slides.length > 0 && <WelcomeSlides menu={menu} items={slides} onStart={start} />}
@@ -371,8 +372,8 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
 
       {/* comer aqui ou levar */}
       {phase === 'type' && (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-5 sm:gap-10 sm:p-8">
-          <h1 className="text-center text-3xl font-bold sm:text-5xl">Onde você vai comer?</h1>
+        <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-5 sm:gap-10 sm:p-8 short:gap-4! short:p-3!">
+          <h1 className="text-center text-3xl font-bold sm:text-5xl short:text-2xl!">Onde você vai comer?</h1>
           <div className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             {(
               [
@@ -387,12 +388,12 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
                   setType(t);
                   setPhase('menu');
                 }}
-                className="flex flex-col items-center gap-4 rounded-3xl bg-white p-6 shadow-lg sm:p-10 ring-2 ring-zinc-200 hover:ring-brand active:scale-[0.98]"
+                className="flex flex-col items-center gap-4 rounded-3xl bg-white p-6 shadow-lg sm:p-10 short:gap-2! short:p-4! ring-2 ring-zinc-200 hover:ring-brand active:scale-[0.98]"
               >
-                <span className="flex h-24 w-24 items-center sm:h-32 sm:w-32 justify-center rounded-full bg-brand text-brand-contrast">
-                  <Icon aria-hidden className="h-12 w-12 sm:h-16 sm:w-16" strokeWidth={1.75} />
+                <span className="flex h-24 w-24 items-center sm:h-32 sm:w-32 short:h-16! short:w-16! justify-center rounded-full bg-brand text-brand-contrast">
+                  <Icon aria-hidden className="h-12 w-12 sm:h-16 sm:w-16 short:h-8! short:w-8!" strokeWidth={1.75} />
                 </span>
-                <span className="text-2xl font-bold sm:text-4xl">{label}</span>
+                <span className="text-2xl font-bold sm:text-4xl short:text-xl!">{label}</span>
               </button>
             ))}
           </div>
@@ -454,14 +455,16 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
 
       {/* revisar e finalizar */}
       {phase === 'cart' && (
-        <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 p-4 sm:gap-6 sm:p-8">
-          <div className="flex flex-wrap items-center gap-4">
+        <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 p-4 sm:gap-6 sm:p-8 landscape:fixed landscape:inset-0 landscape:min-h-0 landscape:max-w-none landscape:flex-row landscape:gap-5 landscape:p-5 short:gap-3! short:p-2.5!">
+          <div className="flex min-h-0 min-w-0 flex-col gap-4 landscape:flex-1 short:gap-2!">
+          <div className="flex shrink-0 flex-wrap items-center gap-4">
             <BackButton onClick={() => setPhase('menu')}>Adicionar mais itens</BackButton>
-            <h1 className="flex-1 whitespace-nowrap text-2xl font-bold sm:text-right sm:text-4xl">Seu pedido</h1>
+            <h1 className="flex-1 whitespace-nowrap text-2xl font-bold sm:text-right sm:text-4xl short:text-xl!">Seu pedido</h1>
           </div>
-          <p className="text-xl text-zinc-500">{typeLabel}</p>
+          <p className="shrink-0 text-xl text-zinc-500 short:hidden">{typeLabel}</p>
 
-          <ul className="divide-y divide-zinc-200 rounded-3xl bg-white ring-1 ring-zinc-200">
+          <div ref={cartRef} data-cart className="landscape:min-h-0 landscape:overflow-y-auto landscape:rounded-3xl landscape:ring-1 landscape:ring-zinc-200">
+          <ul className="divide-y divide-zinc-200 rounded-3xl bg-white ring-1 ring-zinc-200 landscape:ring-0">
             {lines.map((l) => (
               <li key={l.key} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:p-5">
                 {lineImage(l) ? (
@@ -500,38 +503,34 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
             ))}
             {!lines.length && <li className="p-8 text-center text-xl text-zinc-500">Seu pedido está vazio.</li>}
           </ul>
+          </div>
+          {cartMore && (
+            <button type="button" data-more onClick={cartDown} className="hidden shrink-0 items-center justify-center gap-2 rounded-2xl bg-zinc-900 py-3 text-lg font-semibold text-white landscape:flex short:py-1.5! short:text-sm!">
+              <ChevronDown aria-hidden className="h-5 w-5" strokeWidth={2.25} />
+              Ver mais itens
+            </button>
+          )}
+          </div>
 
-          <section className="grid gap-4 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 sm:grid-cols-2 sm:p-6">
-            <label className="flex flex-col gap-2 text-lg font-medium">
+          <div className="flex flex-1 flex-col gap-4 sm:gap-6 landscape:w-[42%] landscape:max-w-xl landscape:flex-none landscape:overflow-y-auto landscape:gap-4 short:gap-2!">
+          <section className="grid gap-4 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 sm:grid-cols-2 sm:p-6 landscape:grid-cols-1 landscape:p-5 short:gap-1.5! short:p-3!">
+            <div className="flex flex-col gap-2 text-lg font-medium short:gap-1! short:text-sm!">
               Seu nome (para chamar no balcão)
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value.slice(0, 80))}
-                autoComplete="off"
-                className="w-full min-w-0 rounded-2xl border-2 border-zinc-300 px-4 py-3 text-xl sm:px-5 sm:py-4 sm:text-2xl outline-none focus:border-brand"
-                placeholder="Ex.: Maria"
-              />
-            </label>
-            <label className="flex flex-col gap-2 text-lg font-medium">
+              <TouchField kind="name" label="Seu nome (para chamar no balcão)" value={name} onChange={setName} max={80} placeholder="Ex.: Maria" className="rounded-2xl border-2 border-zinc-300 px-4 py-3 text-xl sm:px-5 sm:py-4 sm:text-2xl short:py-1.5! short:text-base!" />
+            </div>
+            <div className="flex flex-col gap-2 text-lg font-medium short:gap-1! short:text-sm!">
               <span>
                 WhatsApp <span className="font-normal text-zinc-500">(opcional)</span>
               </span>
-              <input
-                value={formatPhone(phone) || phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                inputMode="tel"
-                autoComplete="off"
-                className="w-full min-w-0 rounded-2xl border-2 border-zinc-300 px-4 py-3 text-xl sm:px-5 sm:py-4 sm:text-2xl outline-none focus:border-brand"
-                placeholder="(00) 00000-0000"
-              />
-              <span className="text-sm font-normal text-zinc-500">{menu.points ? (willEarn > 0 ? `Informe para ganhar ${pts(willEarn)} com este pedido.` : 'Para juntar pontos e trocar por prêmios.') : menu.loyalty ? 'Para juntar selos no cartão fidelidade.' : 'Para a loja falar com você sobre o pedido.'}</span>
-            </label>
+              <TouchField kind="phone" label="Seu WhatsApp com DDD (opcional)" value={phone} onChange={setPhone} max={11} placeholder="(00) 00000-0000" className="rounded-2xl border-2 border-zinc-300 px-4 py-3 text-xl sm:px-5 sm:py-4 sm:text-2xl short:py-1.5! short:text-base!" />
+              <span className="text-sm font-normal text-zinc-500 short:text-xs!">{menu.points ? (willEarn > 0 ? `Informe para ganhar ${pts(willEarn)} com este pedido.` : 'Para juntar pontos e trocar por prêmios.') : menu.loyalty ? 'Para juntar selos no cartão fidelidade.' : 'Para a loja falar com você sobre o pedido.'}</span>
+            </div>
           </section>
 
           {error && <p className="rounded-2xl bg-red-50 px-5 py-4 text-lg text-red-700">{error}</p>}
 
-          <div className="mt-auto flex flex-col gap-3">
-            <div className="flex items-center justify-between text-3xl font-bold">
+          <div className="mt-auto flex flex-col gap-3 short:gap-1.5!">
+            <div className="flex items-center justify-between text-3xl font-bold short:text-xl!">
               <span>Total</span>
               <span>{formatBRL(subtotal)}</span>
             </div>
@@ -539,34 +538,39 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
               type="button"
               disabled={placing || !lines.length || name.trim().length < 2 || (phone.length > 0 && phone.length < 10)}
               onClick={finish}
-              className="rounded-3xl bg-brand px-6 py-5 text-2xl font-bold text-brand-contrast shadow-lg sm:px-8 sm:py-7 sm:text-3xl disabled:opacity-40"
+              className="rounded-3xl bg-brand px-6 py-5 text-2xl font-bold text-brand-contrast shadow-lg sm:px-8 sm:py-7 sm:text-3xl landscape:py-5 short:rounded-2xl! short:py-2.5! short:text-xl! disabled:opacity-40"
             >
               {placing ? 'Enviando…' : 'Finalizar pedido'}
             </button>
-            <p className="text-center text-lg text-zinc-500">Você paga no caixa ao retirar a senha.</p>
+            <p className="text-center text-lg text-zinc-500 short:text-xs!">Você paga no caixa ao retirar a senha.</p>
+          </div>
           </div>
         </main>
       )}
 
       {/* senha */}
       {phase === 'done' && result && (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
-          <p className="text-3xl font-semibold text-emerald-700">Pedido recebido!</p>
-          <p className="text-2xl text-zinc-600">Sua senha</p>
-          <p className="rounded-3xl bg-brand px-8 py-5 text-7xl font-black sm:px-14 sm:py-6 sm:text-9xl text-brand-contrast shadow-xl">#{result.number}</p>
-          <p className="text-3xl font-bold">Pague {formatBRL(result.totalCents)} no caixa</p>
-          {!!result.points && <p className="text-xl text-zinc-600">Você ganha {pts(result.points)} quando o pedido for concluído.</p>}
-          <div className="mt-2 flex flex-col items-center gap-4 rounded-3xl bg-white p-6 text-center ring-1 ring-zinc-200 sm:flex-row sm:gap-6 sm:text-left">
+        <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center sm:gap-6 sm:p-8 landscape:fixed landscape:inset-0 landscape:min-h-0 landscape:flex-row landscape:gap-[4vw] landscape:p-5 short:p-3!">
+          <div className="flex min-w-0 flex-col items-center gap-3 sm:gap-6 landscape:flex-1 landscape:gap-[3vh]">
+          <p className="text-3xl font-semibold text-emerald-700 short:text-xl!">Pedido recebido!</p>
+          <p className="text-2xl text-zinc-600 short:text-base!">Sua senha</p>
+          <p className="rounded-3xl bg-brand px-8 py-5 text-7xl font-black sm:px-14 sm:py-6 sm:text-9xl short:px-8! short:py-3! short:text-6xl! text-brand-contrast shadow-xl">#{result.number}</p>
+          <p className="text-3xl font-bold short:text-xl!">Pague {formatBRL(result.totalCents)} no caixa</p>
+          {!!result.points && <p className="text-xl text-zinc-600 short:text-sm!">Você ganha {pts(result.points)} quando o pedido for concluído.</p>}
+          </div>
+          <div className="flex flex-col items-center gap-4 sm:gap-6 landscape:flex-1 landscape:gap-[3vh]">
+          <div className="flex flex-col items-center gap-3 rounded-3xl bg-white p-4 text-center ring-1 ring-zinc-200 sm:flex-row sm:gap-6 sm:p-6 sm:text-left landscape:flex-col landscape:text-center short:gap-2! short:p-3!">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={result.qr} alt="QR Code para acompanhar o pedido" className="h-48 w-48" />
-            <p className="max-w-xs text-xl text-zinc-700">
-              <strong className="block text-2xl text-zinc-900">Acompanhe no celular</strong>
+            <img src={result.qr} alt="QR Code para acompanhar o pedido" className="h-48 w-48 landscape:h-[min(40vh,18rem)] landscape:w-auto" />
+            <p className="max-w-xs text-xl text-zinc-700 short:text-sm!">
+              <strong className="block text-2xl text-zinc-900 short:text-base!">Acompanhe no celular</strong>
               Aponte a câmera para o QR Code e veja quando o seu pedido estiver pronto.
             </p>
           </div>
-          <button type="button" onClick={reset} className="mt-4 rounded-2xl bg-zinc-900 px-10 py-5 text-2xl font-semibold text-white">
+          <button type="button" onClick={reset} className="rounded-2xl bg-zinc-900 px-10 py-5 text-2xl font-semibold text-white landscape:py-4 short:py-2! short:text-lg!">
             Novo pedido ({doneLeft})
           </button>
+          </div>
         </main>
       )}
 
@@ -601,7 +605,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
           );
         })()}
 
-      {toast && (
+      {toast && phase === 'menu' && (
         <div role="status" className="fixed inset-x-0 top-6 z-[60] mx-auto w-fit rounded-full bg-zinc-900 px-6 py-3 text-xl text-white shadow-lg">
           {toast}
         </div>

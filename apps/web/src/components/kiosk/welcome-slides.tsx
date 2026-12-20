@@ -66,7 +66,7 @@ export function WelcomeSlides({ menu, items, onStart }: { menu: PublicMenu; item
       <span className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/10 to-black/90" />
 
       {/* loja */}
-      <span className="relative flex items-center gap-4 p-6 sm:p-8 short:p-3!">
+      <span className="relative flex items-center gap-4 p-6 sm:p-8 low:p-5 short:p-3!">
         {branding.logoUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={branding.logoUrl} alt="" className="h-16 w-16 shrink-0 rounded-2xl bg-white object-contain p-1 shadow-xl sm:h-20 sm:w-20 short:h-10! short:w-10!" />
@@ -74,8 +74,16 @@ export function WelcomeSlides({ menu, items, onStart }: { menu: PublicMenu; item
         <span className="text-3xl font-black drop-shadow sm:text-4xl short:text-xl!">{branding.displayName}</span>
       </span>
 
+      {/* fazer pedido: no meio da tela, sempre à vista */}
+      <span data-start className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-6 low:gap-4 short:gap-2!">
+        <span className="animate-[kiosk-pulse_2s_ease-in-out_infinite] rounded-full bg-brand px-10 py-5 text-center text-3xl font-bold text-brand-contrast shadow-2xl sm:px-14 sm:py-7 sm:text-5xl low:py-5 low:text-4xl short:px-8! short:py-3! short:text-2xl!">
+          Toque para fazer seu pedido
+        </span>
+        <span className="rounded-full bg-black/60 px-6 py-2 text-xl font-semibold sm:text-2xl short:px-4! short:py-1! short:text-base!">Pagamento no caixa</span>
+      </span>
+
       {/* produto da vez */}
-      <span key={item.p.id} className="relative mt-auto flex flex-col gap-3 px-6 pb-4 sm:px-10 short:gap-1! short:pb-1! animate-[kiosk-in_700ms_ease-out_both]">
+      <span key={item.p.id} className="relative flex shrink-0 flex-col gap-3 px-6 pb-4 sm:px-10 low:gap-1.5 short:gap-1! short:pb-1! animate-[kiosk-in_700ms_ease-out_both]">
         {tags.length > 0 && (
           <span className="flex flex-wrap gap-2">
             {tags.map((t) => (
@@ -85,29 +93,22 @@ export function WelcomeSlides({ menu, items, onStart }: { menu: PublicMenu; item
             ))}
           </span>
         )}
-        <span className="line-clamp-2 text-4xl font-black leading-tight drop-shadow sm:text-6xl short:line-clamp-1! short:text-2xl!">{item.p.name}</span>
-        {item.p.description && <span className="line-clamp-2 max-w-3xl text-xl text-white/85 sm:text-2xl short:hidden">{item.p.description}</span>}
-        <span className="flex items-baseline gap-3 text-3xl sm:text-5xl short:text-2xl!">
+        <span className="line-clamp-2 text-4xl font-black leading-tight drop-shadow sm:text-6xl low:line-clamp-1 low:text-4xl short:line-clamp-1! short:text-2xl!">{item.p.name}</span>
+        {item.p.description && <span className="line-clamp-2 max-w-3xl text-xl text-white/85 sm:text-2xl low:hidden short:hidden">{item.p.description}</span>}
+        <span className="flex items-baseline gap-3 text-3xl sm:text-5xl low:text-3xl short:text-2xl!">
           {from && <span className="text-xl text-white/80 sm:text-2xl">a partir de</span>}
           <span className="font-black">{formatBRL(now)}</span>
           {before && <span className="text-xl text-white/60 line-through sm:text-3xl">{formatBRL(before)}</span>}
         </span>
       </span>
 
-      {/* fazer pedido: sempre à vista */}
-      <span className="relative flex flex-col items-center gap-4 px-6 pt-4 pb-8 sm:pb-10 short:gap-1.5! short:pt-2! short:pb-3!">
-        {items.length > 1 && (
-          <span className="flex gap-1.5" aria-hidden>
-            {items.map((i, n) => (
-              <span key={i.p.id} className={`h-1.5 rounded-full transition-all ${n === at ? 'w-8 bg-white' : 'w-1.5 bg-white/40'}`} />
-            ))}
-          </span>
-        )}
-        <span className="animate-[kiosk-pulse_2s_ease-in-out_infinite] rounded-full bg-brand px-10 py-5 text-center text-3xl font-bold text-brand-contrast shadow-2xl sm:px-14 sm:py-6 sm:text-4xl short:px-8! short:py-3! short:text-2xl!">
-          Toque para fazer seu pedido
+      {items.length > 1 && (
+        <span className="relative flex justify-center gap-1.5 pb-6 short:pb-3!" aria-hidden>
+          {items.map((i, n) => (
+            <span key={i.p.id} className={`h-1.5 rounded-full transition-all ${n === at ? 'w-8 bg-white' : 'w-1.5 bg-white/40'}`} />
+          ))}
         </span>
-        <span className="text-lg text-white/80 sm:text-xl short:hidden">Pagamento no caixa</span>
-      </span>
+      )}
     </button>
   );
 }

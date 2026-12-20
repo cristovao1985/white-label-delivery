@@ -7,6 +7,7 @@ import type { CartLine, CartLineOption } from '@/lib/cart';
 import { sizedLabels } from '@/lib/sized';
 import { Stepper } from './product-sheet';
 import { KioskSheet, kioskList, kioskTile } from '@/components/kiosk/kiosk-sheet';
+import { TouchField } from '@/components/kiosk/touch-keyboard';
 import { Sheet } from './sheet';
 
 export interface PizzaCategoryData {
@@ -328,15 +329,22 @@ export function PizzaSheet({
       })}
 
       <div className="border-t border-zinc-100 p-5">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Alguma observação?</span>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value.slice(0, 200))}
-            placeholder={L.item === 'Pizza' ? 'Ex.: bem passada, sem azeitona na metade calabresa' : 'Ex.: sem açúcar, caprichar na cobertura'}
-            className="min-h-16 rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-brand"
-          />
-        </label>
+        {kiosk ? (
+          <div className="flex flex-col gap-1 text-sm">
+            <span className="font-medium">Alguma observação?</span>
+            <TouchField kind="notes" label="Alguma observação?" value={notes} onChange={setNotes} max={200} placeholder={L.item === 'Pizza' ? 'Ex.: bem passada, sem azeitona na metade calabresa' : 'Ex.: sem açúcar, caprichar na cobertura'} className="min-h-16 rounded-lg border border-zinc-300 px-3 py-2" />
+          </div>
+        ) : (
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-medium">Alguma observação?</span>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value.slice(0, 200))}
+              placeholder={L.item === 'Pizza' ? 'Ex.: bem passada, sem azeitona na metade calabresa' : 'Ex.: sem açúcar, caprichar na cobertura'}
+              className="min-h-16 rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-brand"
+            />
+          </label>
+        )}
       </div>
 
     </>

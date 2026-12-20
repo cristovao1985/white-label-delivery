@@ -407,10 +407,11 @@ export const HELP_SECTIONS: HelpSection[] = [
           'No tablet ou na tela do totem, abra o endereço do painel seguido de **/totem** (aparece em **Telas**). A tela mostra um código.',
           'Em **Telas**, digite o código, dê um nome (ex.: Totem da entrada) e escolha o tipo **Totem de autoatendimento**. O totem abre sozinho com a marca da loja.',
           'O cliente toca na tela, escolhe **Comer aqui** ou **Para levar** (só aparece o que a loja aceita), monta o pedido no cardápio e informa o nome. O WhatsApp é opcional, para juntar pontos ou selos.',
+          'Para escrever o nome, o WhatsApp ou uma observação, abre o **teclado do próprio totem**, com o texto grande em cima. O teclado do Android não aparece.',
           'No fim aparece a **senha** (o número do pedido), o valor a pagar no caixa e um **QR Code** para acompanhar no celular.',
         ],
         items: [
-          'Enquanto ninguém está pedindo, a tela inicial passa os **produtos com foto** (promoções e mais pedidos primeiro, até 15, 6 segundos cada), com nome, descrição e preço. O botão **Toque para fazer seu pedido** fica sempre à vista e um toque em qualquer lugar começa o pedido. Produto sem foto ou em falta não entra. Sem nenhum produto com foto, aparece a tela inicial de antes, com a capa da loja.',
+          'Enquanto ninguém está pedindo, a tela inicial passa os **produtos com foto** (promoções e mais pedidos primeiro, até 15, 6 segundos cada), com nome e preço (e a descrição, nas telas altas). O botão **Toque para fazer seu pedido** e o aviso **Pagamento no caixa** ficam no centro da tela e um toque em qualquer lugar começa o pedido. Produto sem foto ou em falta não entra. Sem nenhum produto com foto, aparece a tela inicial de antes, com a capa da loja.',
           'O pedido entra no quadro com a origem **Totem**, a receber, pelo mesmo fluxo do cardápio online (aceite, monitor da cozinha, impressão). Ao receber, use **Receber pagamento**.',
           'As categorias aparecem com **Promoções** e **Mais pedidos** primeiro e as demais em **ordem alfabética**. Se não couberem na tela, aparece **Ver mais** no fim da lista. Para mostrar ou esconder as duas primeiras, use **Identidade visual**.',
           'A coluna de categorias se ajusta ao **tamanho dos nomes**. Nomes muito longos continuam na linha de baixo.',
