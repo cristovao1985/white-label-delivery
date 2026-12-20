@@ -1,5 +1,6 @@
 'use client';
 
+import { Search } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Alert, Badge, Button, Card, Input, Modal, Switch } from '@/components/ui';
 import { ImageField } from './image-field';
@@ -8,6 +9,7 @@ import { OptionGroupModal } from './option-group-modal';
 import { MoveModal } from './move-modal';
 import { PizzaEditor } from './pizza-editor';
 import { sizedLabels } from '@/lib/sized';
+import { hasWords } from '@/lib/text';
 import { ActionsMenu } from './actions-menu';
 import { STATION_LABEL, type CategoryStation } from '@/lib/kitchen';
 import { ProductModal } from './product-modal';
@@ -32,6 +34,8 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   const [groupModal, setGroupModal] = useState<GroupModalState>(null);
   /** categoria com a janela de foto aberta */
   const [photoOf, setPhotoOf] = useState<Category | null>(null);
+  /** busca de produtos (e sabores) na aba Produtos */
+  const [search, setSearch] = useState('');
   const [newCategory, setNewCategory] = useState('');
   /** "+ Sabor" no cabeçalho: avisa o editor da categoria de pizza para criar uma linha */
   const [addFlavor, setAddFlavor] = useState<Record<string, number>>({});
@@ -170,8 +174,17 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   };
 
   const totalProducts = menu.categories.reduce((n, c) => n + c.products.length, 0);
-  /** fechada: escolha do lojista; senão, no celular as categorias com tamanhos começam fechadas (tabela longa) */
-  const isOpen = (c: Category) => open[c.id] ?? !(c.kind === 'pizza' && narrow);
+  const term = search.trim();
+  /** produtos da categoria que batem com a busca; se só o nome da categoria bate, todos eles */
+  const matches = (c: Category) => {
+    const hits = c.products.filter((p) => hasWords(p.name, term));
+    return hits.length || !hasWords(c.name, term) ? hits : c.products;
+  };
+  const found = new Map(menu.categories.map((c) => [c.id, new Set(matches(c).map((p) => p.id))]));
+  const shown = (c: Category) => !term || found.get(c.id)!.size > 0 || hasWords(c.name, term);
+  const foundCount = menu.categories.reduce((n, c) => n + found.get(c.id)!.size, 0);
+  /** buscando: o que achou fica aberto. Senão: escolha do lojista; no celular as categorias com tamanhos começam fechadas (tabela longa) */
+  const isOpen = (c: Category) => !!term || (open[c.id] ?? !(c.kind === 'pizza' && narrow));
   const goTo = (c: Category) => {
     setOpen((o) => ({ ...o, [c.id]: true }));
     requestAnimationFrame(() => document.getElementById(`cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -232,8 +245,25 @@ export function MenuEditor({ storeId }: { storeId: string }) {
           </form>
 
           {/* atalhos: pular direto para uma categoria */}
-          {menu.categories.length > 1 && (
-            <nav aria-label="Categorias" className="sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto bg-zinc-50/95 px-4 py-2 backdrop-blur md:top-0 md:mx-0 md:px-0">
+          {totalProducts > 0 && (
+            <div className="sticky top-14 z-20 -mx-4 flex flex-col gap-2 bg-zinc-50/95 px-4 py-2 backdrop-blur md:top-0 md:mx-0 md:px-0">
+              <div className="flex items-center gap-3">
+                <div className="relative min-w-0 flex-1 sm:max-w-md">
+                  <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <Input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Escape' && setSearch('')}
+                    placeholder="Buscar produto ou categoria…"
+                    aria-label="Buscar produto ou categoria"
+                    className="w-full pl-9!"
+                  />
+                </div>
+                {term && <span className="shrink-0 text-sm text-zinc-600">{foundCount === 0 ? 'Nada encontrado' : `${foundCount} ${foundCount === 1 ? 'produto' : 'produtos'}`}</span>}
+              </div>
+            {menu.categories.length > 1 && !term && (
+            <nav aria-label="Categorias" className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
               {menu.categories.map((c) => (
                 <button
                   key={c.id}
@@ -244,13 +274,17 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                 </button>
               ))}
             </nav>
+            )}
+            </div>
           )}
 
           {menu.categories.map((c, ci) => {
             const opened = isOpen(c);
             return (
-              <Card key={c.id}>
-                <div id={`cat-${c.id}`} className="scroll-mt-28" />
+              // fora da busca só esconde: o editor de sabores não perde preço ainda não salvo
+              <div key={c.id} className={shown(c) ? '' : 'hidden'}>
+              <Card>
+                <div id={`cat-${c.id}`} className="scroll-mt-40" />
                 <header className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${opened ? 'mb-3' : ''}`}>
                   <button onClick={() => setOpen((o) => ({ ...o, [c.id]: !opened }))} aria-expanded={opened} className="flex min-w-0 items-center gap-2 text-left">
                     <span className={`text-zinc-400 transition ${opened ? 'rotate-90' : ''}`} aria-hidden>
@@ -298,8 +332,8 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                     <ActionsMenu
                       label={`Ações da categoria ${c.name}`}
                       actions={[
-                        ci > 0 && { label: 'Subir', onClick: () => moveCategory(ci, -1) },
-                        ci < menu.categories.length - 1 && { label: 'Descer', onClick: () => moveCategory(ci, 1) },
+                        !term && ci > 0 && { label: 'Subir', onClick: () => moveCategory(ci, -1) },
+                        !term && ci < menu.categories.length - 1 && { label: 'Descer', onClick: () => moveCategory(ci, 1) },
                         { label: 'Renomear', onClick: () => renameCategory(c) },
                         { label: c.imageUrl ? 'Trocar foto da categoria' : 'Foto da categoria', onClick: () => setPhotoOf(c) },
                         { label: 'Excluir', onClick: () => deleteCategory(c), danger: true },
@@ -322,7 +356,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                     <>
                       <ul className="divide-y divide-zinc-100">
                         {c.products.map((p, pi) => (
-                          <li key={p.id} className="flex items-center gap-3 py-3">
+                          <li key={p.id} className={`items-center gap-3 py-3 ${term && !found.get(c.id)!.has(p.id) ? 'hidden' : 'flex'}`}>
                             <div className="hidden h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 sm:block">
                               {p.imageUrl && (
                                 // eslint-disable-next-line @next/next/no-img-element
@@ -363,8 +397,8 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                               actions={[
                                 { label: 'Editar', onClick: () => setProductModal({ product: p, categoryId: c.id }) },
                                 { label: 'Mover para outra categoria', onClick: () => setMoving({ id: p.id, name: p.name, categoryId: c.id }) },
-                                pi > 0 && { label: 'Subir', onClick: () => moveProduct(c, pi, -1) },
-                                pi < c.products.length - 1 && { label: 'Descer', onClick: () => moveProduct(c, pi, 1) },
+                                !term && pi > 0 && { label: 'Subir', onClick: () => moveProduct(c, pi, -1) },
+                                !term && pi < c.products.length - 1 && { label: 'Descer', onClick: () => moveProduct(c, pi, 1) },
                               ]}
                             />
                           </li>
@@ -382,6 +416,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                   )}
                 </div>
               </Card>
+              </div>
             );
           })}
         </>

@@ -105,6 +105,8 @@ export interface PricingRules {
   enforceSellable: boolean;
   /** Aceitar produto "valor na hora" com o preço do item (só a loja, no painel) */
   allowOpenPrice?: boolean;
+  /** peso exato em gramas (fração da porção de 100 g): só no pedido lançado pela loja */
+  allowExactWeight?: boolean;
 }
 
 const CATALOG_RULES: PricingRules = { enforceAvailability: true, enforceSellable: true };
@@ -219,6 +221,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
         quantity: 1,
       }));
       if (item.quantity > MAX_UNITS) throw new CartError(`Quantidade máxima: ${MAX_UNITS}`, index);
+      if (!Number.isInteger(item.quantity)) throw new CartError('Quantidade inválida', index);
       const unitPriceCents = base + extras.reduce((n, o) => n + o.unitPriceCents * o.quantity, 0);
       return {
         productId: null,
@@ -249,6 +252,8 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
     const byWeight = !!product.soldByWeight && !product.openPrice;
     if (item.quantity > (byWeight ? MAX_WEIGHT_UNITS : MAX_UNITS))
       throw new CartError(byWeight ? `"${product.name}": no máximo ${MAX_WEIGHT_UNITS / 10} kg` : `Quantidade máxima: ${MAX_UNITS}`, index);
+    // gramas exatas (347 g): só a loja lança; o cliente escolhe de 100 em 100 g
+    if (!Number.isInteger(item.quantity) && !(byWeight && rules.allowExactWeight)) throw new CartError(byWeight ? `"${product.name}": escolha de 100 em 100 g` : 'Quantidade inválida', index);
     // por peso: preço de 100 g x porções, e os complementos uma vez só (ex.: "fatiado")
     const unitPriceCents = byWeight ? base : base + extras;
     return {
@@ -258,7 +263,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
       quantity: item.quantity,
       notes: item.notes?.trim() || null,
       unitPriceCents,
-      totalCents: byWeight ? base * item.quantity + extras : unitPriceCents * item.quantity,
+      totalCents: byWeight ? Math.round(base * item.quantity) + extras : unitPriceCents * item.quantity,
       soldByWeight: byWeight,
       options,
     };

@@ -15,7 +15,7 @@ export function orderNotice(o: OrderDetail) {
     `Pedido #${o.number} enviado para a loja!`,
     '',
     ...o.items.flatMap((i) => [
-      `${i.soldByWeight ? `${i.quantity * 100} g de` : `${i.quantity}x`} ${i.name}: ${brl(i.totalCents)}`,
+      `${i.soldByWeight ? `${Math.round(i.quantity * 100)} g de` : `${i.quantity}x`} ${i.name}: ${brl(i.totalCents)}`,
       ...i.options.map((x) => `   ${x.quantity > 1 ? `${x.quantity}x ` : ''}${x.name}`),
       ...(i.notes ? [`   Obs.: ${i.notes}`] : []),
     ]),

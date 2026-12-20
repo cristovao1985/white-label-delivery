@@ -181,7 +181,7 @@ export default function ScreensPage() {
           </div>
         </form>
         <p className="mt-3 text-xs text-zinc-500">
-          Monitor: o local define o que aparece na TV (cada categoria do cardápio vai para Cozinha, Cozinha 2 ou Bar, em Cardápio). Totem: o cliente faz o pedido
+          Monitor: o local define o que aparece na TV (cada categoria do cardápio vai para Cozinha, Cozinha 2 ou Bar / Balcão, em Cardápio). Totem: o cliente faz o pedido
           sozinho e paga no caixa.
         </p>
       </Card>

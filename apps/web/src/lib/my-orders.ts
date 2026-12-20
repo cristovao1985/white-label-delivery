@@ -184,6 +184,8 @@ function priceProduct(line: CartLine, menu: PublicMenu, groups: Groups): Omit<Ca
   // fracionado: a linha guarda só o preço de 100 g (complementos entram uma vez, em lineTotal)
   const unit = product.soldByWeight ? base : base + options.reduce((n, o) => n + o.priceCents * o.quantity, 0);
   const rest = stripKey(line);
+  // repetir um pedido do balcão (347 g): no aplicativo o peso é de 100 em 100 g
+  if (product.soldByWeight) rest.quantity = Math.max(1, Math.round(rest.quantity));
   return { ...rest, name: product.name, imageUrl: product.imageUrl, unitPriceCents: unit, soldByWeight: product.soldByWeight || undefined, options };
 }
 

@@ -8,11 +8,11 @@ export const WEIGHT_STEP_G = 100;
 /** maior quantidade de um item fracionado: 500 x 100 g = 50 kg (o servidor confere) */
 export const MAX_WEIGHT_UNITS = 500;
 
-/** 3 → "300 g"; 10 → "1 kg"; 12 → "1,2 kg" */
+/** 3 → "300 g"; 10 → "1 kg"; 12 → "1,2 kg"; 3,47 → "347 g" (peso exato, lançado no balcão) */
 export function weightLabel(units: number) {
-  const grams = units * WEIGHT_STEP_G;
+  const grams = Math.round(units * WEIGHT_STEP_G);
   if (grams < 1000) return `${grams} g`;
-  return `${(grams / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`;
+  return `${(grams / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg`;
 }
 
 /** Quantidade de um item: "2x" ou, no fracionado, "300 g". */

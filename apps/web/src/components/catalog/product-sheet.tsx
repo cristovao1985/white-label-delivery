@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, kgPriceCents, weightLabel } from '@/lib/weight';
@@ -19,6 +19,7 @@ export function ProductSheet({
   allowUnavailable,
   rewardPoints,
   rewardHint = 'escolha o prêmio no pagamento',
+  weightInput,
   kiosk,
   onClose,
   onAdd,
@@ -32,13 +33,16 @@ export function ProductSheet({
   rewardPoints?: number;
   /** como trocar (no totem, é com o atendente) */
   rewardHint?: string;
+  /** balcão: campo para digitar as gramas do produto por peso, no lugar de 100 em 100 g */
+  weightInput?: (p: { value: number; onChange: (v: number) => void; onEnter: () => void }) => ReactNode;
   /** totem: complementos em área própria, separados da foto */
   kiosk?: boolean;
   onClose: () => void;
   onAdd: (line: Omit<CartLine, 'key'>) => void;
 }) {
   const [picks, setPicks] = useState<Picks>({});
-  const [quantity, setQuantity] = useState(1);
+  const typedWeight = !!product.soldByWeight && !!weightInput;
+  const [quantity, setQuantity] = useState(typedWeight ? 0 : 1);
   const [notes, setNotes] = useState('');
 
   const groupTotal = (g: PublicOptionGroup) => g.options.reduce((n, o) => n + (picks[o.id] ?? 0), 0);
@@ -71,9 +75,10 @@ export function ProductSheet({
   const extras = chosen.reduce((n, o) => n + o.priceCents * o.quantity, 0);
   // fracionado: preço de 100 g x porções, complementos uma vez só
   const unit = byWeight ? base : base + extras;
-  const total = byWeight ? base * quantity + extras : unit * quantity;
+  const total = byWeight ? (quantity ? Math.round(base * quantity) + extras : 0) : unit * quantity;
 
   function add() {
+    if (!quantity) return; // peso ainda não digitado
     // falta escolha obrigatória: o botão ("Continuar") leva até ela
     if (missing.length) {
       document.getElementById(`grp-${missing[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -95,7 +100,7 @@ export function ProductSheet({
         {!!rewardPoints && <p className="text-sm text-zinc-600">Ou leve grátis por {pts(rewardPoints)}: {rewardHint}.</p>}
         {byWeight && (
           <p className="text-xs text-zinc-500">
-            {formatBRL(kgPriceCents(product.promoPriceCents ?? product.priceCents))} o quilo · escolha de 100 em 100 g
+            {formatBRL(kgPriceCents(product.promoPriceCents ?? product.priceCents))} o quilo · {typedWeight ? 'digite o peso em gramas' : 'escolha de 100 em 100 g'}
           </p>
         )}
       </div>
@@ -189,17 +194,17 @@ export function ProductSheet({
   );
   const actions = (
     <>
-        <Stepper
+        {typedWeight ? weightInput?.({ value: quantity, onChange: setQuantity, onEnter: add }) : <Stepper
           value={quantity}
           min={1}
           onChange={setQuantity}
           label={byWeight ? 'Peso' : 'Quantidade'}
           disableAdd={quantity >= (byWeight ? MAX_WEIGHT_UNITS : 99)}
           display={byWeight ? weightLabel : undefined}
-        />
+        />}
         <button
           onClick={add}
-          disabled={!canOrder || (!product.isAvailable && !allowUnavailable)}
+          disabled={!quantity || !canOrder || (!product.isAvailable && !allowUnavailable)}
           className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
         >
           <span className="min-w-0 truncate text-left">

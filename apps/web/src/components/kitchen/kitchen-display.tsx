@@ -21,6 +21,7 @@ import {
   type KitchenStation,
 } from '@/lib/kitchen';
 import { useRole } from '@/lib/permissions';
+import { qtyLabel } from '@/lib/weight';
 
 type View = KitchenStation | 'all';
 
@@ -41,7 +42,7 @@ function loadTimes() {
   return { warn: 10, late: 20 };
 }
 
-const since = (o: KitchenOrder) => new Date(o.preparingAt ?? o.placedAt).getTime();
+const since = (o: KitchenOrder) => new Date(o.kitchenSince ?? o.preparingAt ?? o.placedAt).getTime();
 
 function elapsed(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -97,7 +98,7 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ id: string; number: number } | null>(null);
-  const seen = useRef<Set<string> | null>(null);
+  const seen = useRef<Map<string, number> | null>(null);
   useWakeLock();
 
   // escolhas deste aparelho (lidas depois de montar, para a página do servidor bater com a do navegador)
@@ -205,11 +206,12 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
   // pedido novo nesta tela: toca o som da loja (não na primeira carga)
   useEffect(() => {
     if (!loaded) return;
-    const ids = new Set(queue.map((o) => o.id));
+    // quantos itens faltam em cada pedido: entrou pedido ou somaram itens, toca
+    const ids = new Map(queue.map((o) => [o.id, itemsFor(o, view).reduce((n, i) => n + i.quantity, 0)]));
     // som sempre ligado no monitor (não segue o "som desligado" do quadro)
-    if (seen.current && [...ids].some((id) => !seen.current!.has(id)) && isSoundReady()) playOrderSound((info?.alertSound as AlertSound) ?? storeSound(storeId).sound);
+    if (seen.current && [...ids].some(([id, n]) => n > (seen.current!.get(id) ?? 0)) && isSoundReady()) playOrderSound((info?.alertSound as AlertSound) ?? storeSound(storeId).sound);
     seen.current = ids;
-  }, [queue, loaded, storeId, info]);
+  }, [queue, loaded, storeId, info, view]);
 
   const counts = useMemo(() => {
     const c: Record<View, number> = { all: 0, kitchen: 0, kitchen2: 0, bar: 0 };
@@ -414,6 +416,7 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
                     <span className="tabular-nums text-2xl font-bold">{elapsed(now - since(o))}</span>
                   </div>
                   <div className="px-4 pt-2 text-sm text-zinc-400">
+                    {o.hasAdded && <span className="mr-2 rounded bg-amber-400 px-1.5 py-0.5 font-semibold text-amber-950">Itens somados</span>}
                     {o.customerName}
                     {o.waiterName ? ` · garçom ${o.waiterName}` : ''}
                     {o.scheduledFor && (
@@ -439,7 +442,7 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
                             className={`w-full rounded-lg px-2 py-2 text-left hover:bg-white/5 ${off ? 'opacity-40' : ''}`}
                           >
                             <span className={`flex gap-2 text-lg font-semibold ${off ? 'line-through' : ''}`}>
-                              <span className="text-amber-300">{i.soldByWeight ? `${i.quantity * 100} g` : `${i.quantity}x`}</span>
+                              <span className="text-amber-300">{qtyLabel(i.quantity, i.soldByWeight)}</span>
                               <span className="flex-1">{i.name}</span>
                               {view === 'all' && parts.length > 1 && <span className="self-center rounded bg-white/10 px-1.5 text-xs font-medium text-zinc-300">{STATION_LABEL[i.station]}</span>}
                             </span>

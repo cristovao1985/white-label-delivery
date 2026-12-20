@@ -11,7 +11,7 @@ export type CategoryStation = KitchenStation | 'none';
 export const STATION_LABEL: Record<CategoryStation, string> = {
   kitchen: 'Cozinha',
   kitchen2: 'Cozinha 2',
-  bar: 'Bar',
+  bar: 'Bar / Balcão',
   none: 'Não passa pela cozinha',
 };
 export const STATIONS: KitchenStation[] = ['kitchen', 'kitchen2', 'bar'];
@@ -42,6 +42,10 @@ export interface KitchenOrder {
   kitchenDone: Partial<Record<KitchenStation, string>>;
   kitchenReadyAt: string | null;
   waiterName: string | null;
+  /** itens somados depois de a primeira parte ficar pronta: o relógio conta daqui */
+  kitchenSince?: string | null;
+  /** a comanda já teve itens preparados; a lista traz só o que falta */
+  hasAdded?: boolean;
   items: KitchenItem[];
 }
 
@@ -61,7 +65,7 @@ export const doneFor = (o: KitchenOrder, station: KitchenStation | 'all') => (st
 
 /** O que o aparelho mostra: as telas e "Tudo". */
 export type DeviceStation = KitchenStation | 'all';
-export const DEVICE_STATION_LABEL: Record<DeviceStation, string> = { all: 'Tudo (todas as telas)', kitchen: 'Cozinha', kitchen2: 'Cozinha 2', bar: 'Bar' };
+export const DEVICE_STATION_LABEL: Record<DeviceStation, string> = { all: 'Tudo (todas as telas)', kitchen: 'Cozinha', kitchen2: 'Cozinha 2', bar: 'Bar / Balcão' };
 
 /** acesso do aparelho, guardado só nele */
 export const DEVICE_KEY = 'dwl.kds.device';

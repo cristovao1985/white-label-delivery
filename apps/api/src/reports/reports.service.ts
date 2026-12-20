@@ -128,7 +128,7 @@ export class ReportsService {
           // por peso: quantidade em porções de 100 g (a tela mostra em kg); a ordem conta quantas vezes foi pedido
           .select([
             'oi.name',
-            sql<number>`sum(oi.quantity)::int`.as('quantity'),
+            sql<number>`round(sum(oi.quantity)::numeric, 2)::float8`.as('quantity'),
             sql<boolean>`bool_or(oi.sold_by_weight)`.as('soldByWeight'),
             sql<number>`sum(CASE WHEN oi.sold_by_weight THEN 1 ELSE oi.quantity END)::int`.as('rank'),
             sql<number>`sum(oi.total_cents)::int`.as('revenueCents'),
@@ -236,7 +236,7 @@ export class ReportsService {
             'o.id', 'o.number', 'o.placedAt', 'o.status', 'o.channel', 'o.source', 'o.externalDisplayId', 'o.type', 'o.tableLabel', 'o.customerName', 'o.customerPhone',
             'o.paymentMethod', 'o.isPaid', 'o.subtotalCents', 'o.deliveryFeeCents', 'o.serviceFeeCents', 'o.extraFeeCents', 'o.discountCents', 'o.totalCents', 'o.cancelReason',
             day.as('day'),
-            sql<string>`(SELECT string_agg(CASE WHEN i.sold_by_weight THEN (i.quantity * 100) || ' g ' ELSE i.quantity || 'x ' END || i.name, ', ' ORDER BY i.name) FROM order_items i WHERE i.order_id = o.id)`.as('itemsText'),
+            sql<string>`(SELECT string_agg(CASE WHEN i.sold_by_weight THEN round(i.quantity * 100) || ' g ' ELSE i.quantity || 'x ' END || i.name, ', ' ORDER BY i.name) FROM order_items i WHERE i.order_id = o.id)`.as('itemsText'),
             sql<boolean>`EXISTS (SELECT 1 FROM order_changes c WHERE c.order_id = o.id)`.as('changed'),
           ])
           .orderBy('o.placedAt', 'desc')

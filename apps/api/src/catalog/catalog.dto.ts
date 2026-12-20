@@ -7,6 +7,7 @@ import {
   IsIn,
   IsISO8601,
   IsInt,
+  IsNumber,
   IsLatitude,
   IsLongitude,
   IsOptional,
@@ -37,8 +38,9 @@ export class CartItemDto {
   @IsOptional() @IsUUID() productId?: string;
   /** …ou pizza montada (tamanho + sabores) */
   @IsOptional() @ValidateNested() @Type(() => PizzaPickDto) pizza?: PizzaPickDto;
-  /** unidades; no produto vendido por peso, porções de 100 g (até 50 kg; o limite de 99 vale para os outros) */
-  @IsInt() @Min(1) @Max(500) quantity: number;
+  /** unidades; no produto vendido por peso, porções de 100 g (até 50 kg; o limite de 99 vale para os outros).
+   *  Fração (3,47 = 347 g) só em produto por peso lançado pela loja: quem confere é o priceCart. */
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(500) quantity: number;
   @IsOptional() @IsString() @MaxLength(200) notes?: string;
   /** só no produto "valor na hora" (lançado pela loja): o valor de uma unidade */
   @IsOptional() @IsInt() @Min(1) @Max(1_000_000) priceCents?: number;

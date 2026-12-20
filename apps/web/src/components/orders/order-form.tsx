@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
@@ -11,13 +11,15 @@ import { Alert, Button, Card, Checkbox, Field, Input, Modal, Select, Textarea } 
 import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { lineTotal, type CartLine } from '@/lib/cart';
-import { MAX_WEIGHT_UNITS, qtyLabel, weightLabel } from '@/lib/weight';
+import { byName, hasWords } from '@/lib/text';
+import { qtyLabel } from '@/lib/weight';
+import { GramsInput } from './grams-input';
 import { ordersHome, useWhatsEmbed } from '@/lib/whats-embed';
 import { KIND_LABEL, type CustomerMatch } from '@/lib/customers';
 import { rewardValue, type PointsReward } from '@/lib/points';
 import { PointsOption } from './points-option';
 import { NewPersonRow, TabOff } from './tab-option';
-import { CHANNEL, PAYMENT_LABEL, formatPhone, type OrderChannel, type OrderDetail } from '@/lib/orders';
+import { CHANNEL, PAYMENT_LABEL, cleanTab, formatPhone, openTabs, type BoardOrder, type OrderChannel, type OrderDetail } from '@/lib/orders';
 
 type Mode = 'delivery' | 'pickup' | 'counter' | 'table';
 type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card' | 'voucher' | 'online' | 'marketplace' | 'tab';
@@ -107,6 +109,18 @@ function linePrice(menu: Menu, productId: string, options: { optionId: string; q
   return (product.promoPriceCents ?? product.priceCents) + (product.soldByWeight ? 0 : extra);
 }
 
+/** itens escolhidos antes de ver que a comanda já estava aberta: vão junto para a edição dela */
+const CARRY_KEY = 'dwl.comanda.itens';
+function carried(orderId: string | undefined): FormLine[] | null {
+  if (!orderId || typeof window === 'undefined') return null;
+  try {
+    const v = JSON.parse(sessionStorage.getItem(CARRY_KEY) ?? 'null');
+    return v?.orderId === orderId && Array.isArray(v.lines) ? v.lines : null;
+  } catch {
+    return null;
+  }
+}
+
 export function OrderForm({
   storeId,
   order,
@@ -178,11 +192,12 @@ export function OrderForm({
   const [cashClosed, setCashClosed] = useState(false);
   const [serviceFee, setServiceFee] = useState(order ? (order.serviceFeeCents ?? 0) > 0 : true);
   /** janela de escolha dos produtos */
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  // veio da comanda aberta sem nenhum item escolhido: já abre os produtos
+  const [catalogOpen, setCatalogOpen] = useState(() => carried(order?.id)?.length === 0);
   /** produto "valor na hora" esperando o valor */
   const [askPrice, setAskPrice] = useState<{ product: Product; value: string } | null>(null);
-  const [lines, setLines] = useState<FormLine[]>(() =>
-    (order?.items ?? []).map((i) => ({
+  const [lines, setLines] = useState<FormLine[]>(() => [
+    ...(order?.items ?? []).map((i) => ({
       key: i.id,
       productId: i.productId ?? '',
       ...(i.pizza ? { pizza: i.pizza, flavorNames: i.options.filter((o) => !o.optionId).map((o) => o.name) } : {}),
@@ -195,14 +210,37 @@ export function OrderForm({
       missing: !i.productId && !i.pizza,
       options: i.options.filter((o) => o.optionId).map((o) => ({ optionId: o.optionId ?? '', groupName: o.groupName, name: o.name, priceCents: o.unitPriceCents, quantity: o.quantity })),
     })),
-  );
+    ...(carried(order?.id) ?? []),
+  ]);
+  useEffect(() => sessionStorage.removeItem(CARRY_KEY), []);
+
+  // comanda com conta aberta: avisa para somar nela, em vez de abrir outra
+  const [tabOrder, setTabOrder] = useState<BoardOrder | null>(null);
+  const tabCode = !editing && !onClose && mode === 'table' ? cleanTab(table) : '';
+  useEffect(() => {
+    if (!tabCode) return;
+    let stale = false;
+    const t = setTimeout(
+      () =>
+        api<BoardOrder[]>(`/stores/${storeId}/orders/board`)
+          .then((list) => !stale && setTabOrder(openTabs(list, tabCode)[0] ?? null))
+          .catch(() => {}),
+      300,
+    );
+    return () => {
+      stale = true;
+      clearTimeout(t);
+      setTabOrder(null);
+    };
+  }, [tabCode, storeId]);
 
   // cardápio e bairros da loja
   useEffect(() => {
     Promise.all([api<Menu>(`/stores/${storeId}/menu`), api<Neighborhood[]>(`/stores/${storeId}/neighborhoods`)])
       .then(([m, n]) => {
         setMenu(m);
-        setCategoryId((id) => id || m.categories.find((c) => c.products.length)?.id || m.categories[0]?.id || '');
+        const first = [...m.categories].sort(byName);
+        setCategoryId((id) => id || first.find((c) => c.products.length)?.id || first[0]?.id || '');
         setHoods(n);
         // reprecifica pelo cardápio atual e marca produtos removidos
         setLines((ls) =>
@@ -366,13 +404,15 @@ export function OrderForm({
     .map((l) => (l.soldByWeight ? `${qtyLabel(l.quantity, true)} ${l.name}` : `${l.quantity > 1 ? `${l.quantity}× ` : ''}${l.name}`))
     .join(', ');
 
-  const term = search.trim().toLowerCase();
+  const term = search.trim();
+  /** no balcão, as categorias ficam em ordem alfabética (a ordem do cardápio do cliente não muda) */
+  const categories = useMemo(() => [...(menu?.categories ?? [])].sort(byName), [menu]);
   const products = useMemo(() => {
-    return (menu?.categories ?? [])
+    return categories
       .filter((c) => term || c.id === categoryId) // só a categoria escolhida; a busca procura em todas
-      .map((c) => ({ ...c, products: c.products.filter((p) => !term || p.name.toLowerCase().includes(term)) }))
+      .map((c) => ({ ...c, products: c.products.filter((p) => !term || hasWords(p.name, term)) }))
       .filter((c) => c.products.length);
-  }, [menu, term, categoryId]);
+  }, [categories, term, categoryId]);
 
   /** quantas unidades do produto já estão no pedido (selo no cartão da janela de produtos) */
   const qtyOf = (id: string) => lines.reduce((n, l) => n + (l.productId === id || l.pizza?.flavorIds.includes(id) ? (l.soldByWeight ? 1 : l.quantity) : 0), 0);
@@ -413,7 +453,7 @@ export function OrderForm({
       channel: channel === 'catalog' || channel === 'totem' ? 'counter' : channel, // pedido do catálogo ou do totem continua com a origem dele (a API mantém)
       ...(isMarketplace && externalId.trim() ? { externalDisplayId: externalId.trim() } : {}),
       type: mode === 'delivery' ? 'delivery' : mode === 'pickup' ? 'pickup' : 'dine_in',
-      ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: table.trim() } : {}), serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
+      ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: cleanTab(table) } : {}), serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
       customer: { ...(name.trim() ? { name: name.trim() } : {}), ...(phone.replace(/\D/g, '') ? { phone } : {}), ...(picked?.id ? { id: picked.id } : picked?.courierId ? { courierId: picked.courierId } : {}) },
       ...(mode === 'delivery'
         ? {
@@ -567,13 +607,21 @@ export function OrderForm({
                   />
                 </div>
                 <div className="flex flex-col items-end gap-1">
+                  {l.soldByWeight ? (
+                    <span className="flex items-center gap-1">
+                      <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={`Tirar ${l.name}`} title="Tirar" className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800">
+                        <X aria-hidden className="h-4 w-4" />
+                      </button>
+                      <GramsInput value={l.quantity} label={`Peso de ${l.name} em gramas`} onChange={(v) => v && setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: v } : x)))} />
+                    </span>
+                  ) : (
                   <Stepper
                     value={l.quantity}
                     onChange={(v) => setLines((ls) => (v <= 0 ? ls.filter((x) => x.key !== l.key) : ls.map((x) => (x.key === l.key ? { ...x, quantity: v } : x))))}
-                    label={`${l.soldByWeight ? 'Peso' : 'Quantidade'} de ${l.name}`}
-                    disableAdd={l.quantity >= (l.soldByWeight ? MAX_WEIGHT_UNITS : 99)}
-                    display={l.soldByWeight ? weightLabel : undefined}
+                    label={`Quantidade de ${l.name}`}
+                    disableAdd={l.quantity >= 99}
                   />
+                  )}
                   <span className="text-xs">{formatBRL(lineTotal(l))}</span>
                 </div>
               </li>
@@ -600,8 +648,24 @@ export function OrderForm({
             {mode === 'table' && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Mesa ou comanda (opcional)">
-                  <Input autoFocus value={table} onChange={(e) => setTable(e.target.value)} placeholder="ex.: 12" inputMode="numeric" />
+                  <Input autoFocus value={table} onChange={(e) => setTable(e.target.value)} onBlur={() => setTable(cleanTab)} onKeyDown={(e) => e.key === 'Enter' && setTable(cleanTab)} placeholder="Digite ou leia o código" inputMode="numeric" />
                 </Field>
+                {tabOrder && (
+                  <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:order-last sm:col-span-2">
+                    <span>
+                      A comanda <strong>{tabCode}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.
+                    </span>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        sessionStorage.setItem(CARRY_KEY, JSON.stringify({ orderId: tabOrder.id, lines }));
+                        router.push(`/painel/pedidos/${tabOrder.id}/editar`);
+                      }}
+                    >
+                      Adicionar nesta comanda
+                    </Button>
+                  </div>
+                )}
                 {storeCfg.useWaiters && (
                   <Field label="Garçom">
                     <Select value={waiterId} onChange={(e) => setWaiterId(e.target.value)}>
@@ -868,7 +932,7 @@ export function OrderForm({
           <div className="flex min-h-0 flex-col gap-3 sm:grid sm:h-[68dvh] sm:grid-cols-[210px_1fr] sm:gap-4">
             {/* categorias: coluna à esquerda (no celular, faixa rolável) */}
             <nav aria-label="Categorias" className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:thin] sm:mx-0 sm:flex-col sm:overflow-y-auto sm:overflow-x-visible sm:px-0 sm:py-0">
-              {menu.categories.map((c) => {
+              {categories.map((c) => {
                 const active = !term && categoryId === c.id;
                 const img = c.imageUrl || c.products.find((p) => p.imageUrl)?.imageUrl;
                 return (
@@ -946,6 +1010,7 @@ export function OrderForm({
                               <span className="mt-auto pt-1 text-zinc-700">
                                 {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
                                 {p.openPrice ? <span className="font-semibold">Valor na hora</span> : <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>}
+                                {p.soldByWeight && !p.openPrice && <span className="text-zinc-500"> / 100 g</span>}
                               </span>
                               {!p.showInCatalog && <span className="text-xs text-zinc-400">fora do catálogo</span>}
                             </span>
@@ -1002,6 +1067,7 @@ export function OrderForm({
           groups={picking.optionGroupIds.map((id) => menu.optionGroups.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g)}
           canOrder
           allowUnavailable
+          weightInput={(w) => <GramsInput {...w} label="Peso em gramas" autoFocus />}
           onClose={() => setPicking(null)}
           onAdd={(line) => {
             setLines((ls) => [...ls, { ...line, key: crypto.randomUUID() }]);

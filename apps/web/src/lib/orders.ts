@@ -1,6 +1,7 @@
 'use client';
 
 import { auth } from './api';
+import { fold } from './text';
 
 export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
 import { sourceLabel } from './order-source';
@@ -407,8 +408,18 @@ export const setBoardStore = (id: string | null) => {
 };
 export const getBoardStore = () => boardStoreId;
 
-/** minúsculas e sem acento: "São José" e "sao jose" batem */
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Número da comanda sem os zeros à esquerda: o código de barras "000012" é a comanda "12". */
+export const cleanTab = (s: string) => {
+  const t = s.trim();
+  return /^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, '') : t;
+};
+
+/** Pedidos de mesa ainda abertos com esta mesa/comanda. A comanda já paga fica livre para o próximo cliente. */
+export function openTabs(orders: BoardOrder[], code: string) {
+  const tab = cleanTab(code).toLowerCase();
+  if (!tab) return [];
+  return orders.filter((o) => o.type === 'dine_in' && o.status !== 'completed' && o.status !== 'cancelled' && !!o.tableLabel && cleanTab(o.tableLabel).toLowerCase() === tab);
+}
 
 /** Texto pesquisável do pedido: número, cliente, telefone, endereço, plataforma, pagamento, mesa/comanda, entregador e itens. */
 function searchText(o: BoardOrder) {

@@ -6,6 +6,7 @@ import { Bell, BellOff } from '@/components/icons';
 import { Alert, Modal } from '@/components/ui';
 import { ChevronsLeftRight, ChevronsRightLeft, Columns3, Printer, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { notify } from '@/lib/notify';
 import { useCan } from '@/lib/permissions';
 import {
   ALLOWED,
@@ -13,8 +14,10 @@ import {
   NEXT,
   STATUS_LABEL,
   SOUND_KEY,
+  cleanTab,
   matchesSearch,
   needsPayment,
+  openTabs,
   setBoardStore,
   subscribeOrders,
   type BoardOrder,
@@ -310,6 +313,50 @@ export function OrderBoard({
     }
   }
 
+  /** comanda lida (ou digitada + Enter): abre a conta; devolve false se não há conta aberta com esse número */
+  function openTab(code: string) {
+    const tabs = openTabs(orders ?? [], code);
+    if (!tabs.length) return false;
+    setHiddenOpen(null);
+    if (tabs.length === 1) {
+      setQuery('');
+      setDetail({ id: tabs[0].id });
+    } else {
+      setQuery(`comanda ${cleanTab(code)}`);
+      notify.warning(`Comanda ${cleanTab(code)} está em ${tabs.length} pedidos`, 'Receba um de cada vez.');
+    }
+    return true;
+  }
+
+  // leitor de código de barras: digita muito rápido e termina com Enter. Funciona sem clicar na busca.
+  const openTabRef = useRef(openTab);
+  useEffect(() => {
+    openTabRef.current = openTab;
+  });
+  const blocked = !!receiving || !!dispatching;
+  useEffect(() => {
+    if (blocked) return;
+    let code = '';
+    let last = 0;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.ctrlKey || e.altKey || e.metaKey || el.closest?.('input, textarea, select, [contenteditable=true]')) return;
+      const at = e.timeStamp;
+      if (at - last > 100) code = '';
+      last = at;
+      if (/^\d$/.test(e.key)) code += e.key;
+      else if (e.key === 'Enter' && code.length >= 2) {
+        // sem isto, o Enter do leitor apertaria o botão que estiver em foco
+        e.preventDefault();
+        e.stopPropagation();
+        if (!openTabRef.current(code)) notify.warning(`Comanda ${cleanTab(code)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+        code = '';
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [blocked]);
+
   if (!orders) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando pedidos…</p>;
 
   const found = query.trim() ? orders.filter((o) => matchesSearch(o, query)) : orders;
@@ -426,8 +473,15 @@ export function OrderBoard({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-            placeholder="Buscar: cliente, endereço, iFood, Pix, mesa 12, #123…"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('');
+              // número + Enter: comanda digitada ou lida pelo leitor com a busca em foco
+              if (e.key === 'Enter' && /^\d+$/.test(query.trim()) && !openTab(query) && !found.length) {
+                notify.warning(`Comanda ${cleanTab(query)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+                setQuery('');
+              }
+            }}
+            placeholder="Buscar: cliente, endereço, iFood, Pix, comanda 12, #123…"
             aria-label="Buscar pedidos"
             className="h-10 w-full rounded-xl bg-white pl-9 pr-9 text-sm shadow-sm ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-brand [&::-webkit-search-cancel-button]:hidden"
           />

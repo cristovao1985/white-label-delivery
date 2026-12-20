@@ -200,8 +200,15 @@ export function OrderDetailModal({
                 ← Voltar para {STATUS_LABEL[back]}
               </Button>
             )}
+            {/* mesa/comanda: o caixa recebe e encerra direto, mesmo com a cozinha ainda em "Fazendo" */}
+            {next && order.type === 'dine_in' && next.to !== 'completed' && (
+              <Button disabled={busy} onClick={() => complete(() => move('completed'))}>
+                Fechar conta
+              </Button>
+            )}
             {next && (
               <Button
+                variant={order.type === 'dine_in' && next.to !== 'completed' ? 'ghost' : 'primary'}
                 disabled={busy}
                 onClick={() => {
                   // entrega: mesma regra do quadro, sempre pergunta o entregador

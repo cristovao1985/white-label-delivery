@@ -513,6 +513,7 @@ export interface OrderItemOptions {
 export interface OrderItems {
   externalCode: string | null;
   id: Generated<string>;
+  kitchenDoneQty: Generated<number>;
   name: string;
   notes: string | null;
   orderId: string;
@@ -535,6 +536,7 @@ export interface OrderReviews {
 }
 
 export interface Orders {
+  kitchenSince: Timestamp | null;
   cancelledAt: Timestamp | null;
   cancelReason: string | null;
   changeForCents: number | null;

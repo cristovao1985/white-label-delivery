@@ -142,7 +142,7 @@ export function ProductModal({
           />
           {form.soldByWeight && (
             <p className="text-xs text-zinc-500">
-              O cliente escolhe de 100 em 100 g (100 g, 200 g… 1 kg) e paga o preço de 100 g vezes a quantidade. Complementos (ex.: fatiado) são cobrados uma vez por item.
+              O cliente escolhe de 100 em 100 g (100 g, 200 g… 1 kg) e paga o preço de 100 g vezes a quantidade. No balcão, você digita as gramas exatas. Complementos (ex.: fatiado) são cobrados uma vez por item.
             </p>
           )}
           <Checkbox

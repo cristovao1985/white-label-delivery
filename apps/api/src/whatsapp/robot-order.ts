@@ -236,7 +236,7 @@ export function summary(order: OrderInput, sim: Simulation, menu: StoreMenu, sho
     'Confira seu pedido:',
     '',
     ...sim.items.flatMap((i, n) => [
-      `${i.soldByWeight ? `${i.quantity * 100} g de` : `${i.quantity}x`} ${i.name}: ${brl(i.totalCents)}`,
+      `${i.soldByWeight ? `${Math.round(i.quantity * 100)} g de` : `${i.quantity}x`} ${i.name}: ${brl(i.totalCents)}`,
       ...i.options.map((o) => `   ${o.quantity > 1 ? `${o.quantity}x ` : ''}${o.name}`),
       ...(order.items[n]?.notes ? [`   Obs.: ${order.items[n].notes}`] : []),
     ]),

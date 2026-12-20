@@ -11,6 +11,7 @@ import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
 import { CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
+import { preparedBefore, requeueAdded } from './kitchen-added';
 import { routeStarted } from '../deliveries/route-state';
 import { refreshPendingCourierFees, removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 
@@ -452,7 +453,7 @@ export class OrdersService {
       const current = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
+        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
         .where('o.id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -486,8 +487,10 @@ export class OrdersService {
       if (dto.type !== 'delivery') await removeFromRoute(trx, id);
       // a taxa de entrega pode ter mudado: atualiza o valor do entregador (se ainda não foi pago)
       else await refreshPendingCourierFees(trx, { orderId: id });
+      const prepared = await preparedBefore(trx, id, current);
       await trx.deleteFrom('orderItems').where('orderId', '=', id).execute(); // opções caem junto (cascade)
       await insertOrderItems(trx, user.tenantId, id, fields.items);
+      await requeueAdded(trx, id, { ...current, type: dto.type }, prepared);
     });
     return this.get(user, id);
   }
@@ -609,7 +612,7 @@ export class OrdersService {
     const pricingData = await loadPricingData(trx, storeId, dto.items);
     let cart: ReturnType<typeof priceCart>;
     try {
-      cart = priceCart(dto.items, pricingData, { enforceAvailability: false, enforceSellable: false, allowOpenPrice: true });
+      cart = priceCart(dto.items, pricingData, { enforceAvailability: false, enforceSellable: false, allowOpenPrice: true, allowExactWeight: true });
     } catch (e) {
       if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
       throw e;

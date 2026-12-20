@@ -40,7 +40,7 @@ export interface CartLine {
 /** Total da linha: no fracionado, 100 g x porções + complementos uma vez só. */
 export function lineTotal(l: Pick<CartLine, 'unitPriceCents' | 'quantity' | 'soldByWeight' | 'options'>) {
   if (!l.soldByWeight) return l.unitPriceCents * l.quantity;
-  return l.unitPriceCents * l.quantity + l.options.reduce((n, o) => n + o.priceCents * o.quantity, 0);
+  return Math.round(l.unitPriceCents * l.quantity) + l.options.reduce((n, o) => n + o.priceCents * o.quantity, 0);
 }
 
 // Um carrinho por loja, guardado no navegador

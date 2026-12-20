@@ -49,6 +49,7 @@ export class KitchenService {
           'o.scheduledFor',
           'o.kitchenDone',
           'o.kitchenReadyAt',
+          'o.kitchenSince',
           'w.name as waiterName',
         ])
         .where('o.storeId', '=', storeId)
@@ -62,7 +63,15 @@ export class KitchenService {
         .orderBy('o.placedAt')
         .execute();
       const items = await this.items(trx, orders.map((o) => o.id));
-      return orders.map((o) => ({ ...o, items: items.filter((i) => i.orderId === o.id).map(({ orderId: _o, ...i }) => i) }));
+      return orders.map((o) => {
+        const own = items.filter((i) => i.orderId === o.id);
+        return {
+          ...o,
+          // comanda que recebeu mais itens: só aparece o que ainda falta preparar
+          hasAdded: own.some((i) => i.kitchenDoneQty > 0),
+          items: own.filter((i) => i.quantity > i.kitchenDoneQty).map(({ orderId: _o, kitchenDoneQty, ...i }) => ({ ...i, quantity: Math.round((i.quantity - kitchenDoneQty) * 100) / 100 })),
+        };
+      });
     });
   }
 
@@ -120,6 +129,7 @@ export class KitchenService {
         'i.orderId',
         'i.name',
         'i.quantity',
+        'i.kitchenDoneQty',
         'i.soldByWeight',
         'i.notes',
         'i.pizza',
