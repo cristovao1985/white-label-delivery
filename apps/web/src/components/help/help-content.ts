@@ -411,7 +411,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'No fim aparece a **senha** (o número do pedido), o valor a pagar no caixa e um **QR Code** para acompanhar no celular.',
         ],
         items: [
-          'Enquanto ninguém está pedindo, a tela inicial passa os **produtos com foto** (promoções e mais pedidos primeiro, até 15, 6 segundos cada), com nome e preço (e a descrição, nas telas altas). O botão **Toque para fazer seu pedido** e o aviso **Pagamento no caixa** ficam no centro da tela e um toque em qualquer lugar começa o pedido. Produto sem foto ou em falta não entra. Sem nenhum produto com foto, aparece a tela inicial de antes, com a capa da loja.',
+          'Enquanto ninguém está pedindo, a tela inicial passa os **produtos com foto** (promoções e mais pedidos primeiro, até 15, 6 segundos cada), com nome e preço (e a descrição, nas telas altas). O botão **Toque para fazer seu pedido** e o aviso **Pagamento no caixa** ficam no rodapé, sem cobrir a foto, e um toque em qualquer lugar começa o pedido. Produto sem foto ou em falta não entra. Sem nenhum produto com foto, aparece a tela inicial de antes, com a capa da loja.',
           'O pedido entra no quadro com a origem **Totem**, a receber, pelo mesmo fluxo do cardápio online (aceite, monitor da cozinha, impressão). Ao receber, use **Receber pagamento**.',
           'As categorias aparecem com **Promoções** e **Mais pedidos** primeiro e as demais em **ordem alfabética**. Se não couberem na tela, aparece **Ver mais** no fim da lista. Para mostrar ou esconder as duas primeiras, use **Identidade visual**.',
           'A coluna de categorias se ajusta ao **tamanho dos nomes**. Nomes muito longos continuam na linha de baixo.',
