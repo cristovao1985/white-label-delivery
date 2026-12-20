@@ -37,8 +37,8 @@ import java.util.regex.Pattern;
  */
 public class TotemActivity extends Activity {
     private static final int TENTAR_MS = 8000;
-    /** o site usa recursos que só existem deste motor em diante */
-    private static final int WEBVIEW_MINIMO = 111;
+    /** abaixo disto o visual do site não carrega (camadas de CSS). De 99 a 110, o globals.css do site tem alternativas */
+    private static final int WEBVIEW_MINIMO = 99;
 
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private final Runnable abrir = new Runnable() {

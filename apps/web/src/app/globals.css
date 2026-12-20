@@ -52,3 +52,33 @@ body {
 @media (prefers-reduced-motion: reduce) {
   [style*='kiosk-zoom'], [class*='kiosk-pulse'] { animation: none !important; }
 }
+
+/*
+ * Navegador antigo (Chrome/WebView 99 a 110, comum em TV box): o Tailwind usa recursos mais novos que ele.
+ * Cada bloco só vale onde o recurso falta; nos navegadores atuais nada muda.
+ */
+@supports not (translate: 0) {
+  .-translate-x-1\/2, .-translate-y-1\/2 { transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)); }
+  .peer:checked ~ .peer-checked\:after\:translate-x-4::after { transform: translateX(1rem); }
+  .scale-125 { transform: scale(1.25); }
+  .scale-\[0\.95\] { transform: scale(0.95); }
+  .active\:scale-90:active { transform: scale(0.9); }
+  .active\:scale-95:active { transform: scale(0.95); }
+  .active\:scale-\[0\.98\]:active { transform: scale(0.98); }
+  .rotate-90 { transform: rotate(90deg); }
+  .-rotate-90 { transform: rotate(-90deg); }
+}
+@supports not (height: 100dvh) {
+  .h-dvh { height: 100vh; }
+  .min-h-dvh { min-height: 100vh; }
+  .max-h-\[45dvh\] { max-height: 45vh; }
+  .max-h-\[85dvh\] { max-height: 85vh; }
+  .max-h-\[92dvh\] { max-height: 92vh; }
+}
+@supports not (color: color-mix(in lab, red, red)) {
+  .bg-gradient-to-b { --tw-gradient-position: to bottom; }
+  .bg-gradient-to-tr { --tw-gradient-position: to top right; }
+  /* sem mistura de cores, o tom claro da marca viraria a cor cheia */
+  ::placeholder { color: #a1a1aa; }
+  .bg-brand\/5, .bg-brand\/10, .bg-brand\/15 { background-color: #f4f4f5; }
+}

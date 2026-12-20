@@ -6,7 +6,7 @@
  * A chave fica FORA do git (TOTEM_CHAVE ou Projetos/oxe-totem-chave). Sem ela não dá para atualizar quem já instalou.
  */
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFileSync } = require('child_process');
-const VERSAO = 1;
+const VERSAO = 2;
 const aqui = __dirname, url = process.argv[2] || 'https://oxedelivery.com/totem', saida = path.resolve(process.argv[3] || path.join(aqui, '../web/public/totem.apk'));
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT, bt = path.join(sdk, 'build-tools/36.0.0'), jar = path.join(sdk, 'platforms/android-35/android.jar');
 // JAVA_HOME pode apontar para um JDK já removido: aí vale o java do PATH
