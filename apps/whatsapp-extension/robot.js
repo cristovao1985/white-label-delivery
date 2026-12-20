@@ -288,6 +288,7 @@ globalThis.OxeRobot = (() => {
       }
       const chat = open;
       if (chat?.name !== n.name || chat.group) failed = 'não consegui abrir a conversa.';
+      else if (n.phone && chat.phone && OxeAttendance.phoneKey(chat.phone) !== OxeAttendance.phoneKey(n.phone)) failed = 'a conversa é de outro número.';
       else {
         failed = await send(chat, n.text);
         // a tela mudou antes de escrever: nada foi enviado, dá para repetir
@@ -312,12 +313,17 @@ globalThis.OxeRobot = (() => {
     const i = notices.findIndex((n) => n.created || n.name === open?.name || idle());
     return i < 0 ? null : notices.splice(i, 1)[0];
   }
-  OxeOrders.on('oxe:avisar', ({ name, number, text, created }) => {
+  /** Conversas que sabemos de quem são: as da lista que aparecem pelo número, as já abertas nesta janela e as do atendimento. */
+  const contacts = () => [...[...known.values()].filter((c) => !c.group && !groups.has(c.name)).map((c) => ({ name: c.name, phone: phones.get(c.name) })), ...(care?.chats ?? []).filter((c) => known.has(c.name))];
+  OxeOrders.on('oxe:avisar', ({ name, number, text, created, phone }) => {
     if (typeof name !== 'string' || typeof text !== 'string') return;
+    // pedido feito fora do WhatsApp: só avisa quem já tem conversa com a loja
+    if (!name && typeof phone === 'string') name = OxeAttendance.nameOf(phone, contacts()) ?? '';
+    if (!name) return void (typeof phone === 'string' && showHint(`Pedido #${number}: não achei a conversa do cliente para pedir a avaliação. No pedido, toque em “Pedir avaliação”.`));
     // etapa antiga que ainda não saiu perde a vez para a nova
     const old = notices.findIndex((n) => !n.created && n.name === name && n.number === number);
     if (old >= 0) notices.splice(old, 1);
-    notices.push({ name, number, text: text.slice(0, 3000), created: created === true });
+    notices.push({ name, number, text: text.slice(0, 3000), created: created === true, phone: typeof phone === 'string' ? phone : null });
   });
 
   const waitingRow = () =>

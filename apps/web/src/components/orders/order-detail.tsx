@@ -31,6 +31,8 @@ import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order
 import { ChangeTableModal } from './change-table';
 import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
+import { useBrand } from '@/lib/brand';
+import { ASKS_ELSEWHERE, reviewInvite } from '@/lib/review-link';
 import { ArrowLeftRight, CalendarClock } from 'lucide-react';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
@@ -97,6 +99,9 @@ export function OrderDetailModal({
   const [changingTable, setChangingTable] = useState(false);
   /** janela "Receber pagamento"; then = o que fazer depois (concluir) */
   const [receiving, setReceiving] = useState<{ then: (() => void) | null } | null>(null);
+
+  const { branding } = useBrand();
+  const [openedAt] = useState(() => Date.now());
 
   useEffect(() => {
     api<Detail>(`/orders/${orderId}`)
@@ -169,6 +174,11 @@ export function OrderDetailModal({
   const canReopen = manager && (order.status === 'cancelled' ? !order.fromPlatform : order.status === 'completed' && fromHistory);
   const canCancel = cashier && ALLOWED[order.status].includes('cancelled');
   const phone = order.customerPhone?.replace(/\D/g, '');
+  // avaliação vale por 7 dias depois de concluído
+  const askReview =
+    order.status === 'completed' && !!order.completedAt && openedAt - new Date(order.completedAt).getTime() < 7 * 86_400_000 && !ASKS_ELSEWHERE.has(order.channel) && branding?.slug
+      ? whatsappLink(phone, `Olá, ${order.customerName.split(' ')[0]}! Obrigado pelo pedido #${order.number}.\n\n${reviewInvite(branding, order.id)}`)
+      : null;
 
   return (
     <>
@@ -292,13 +302,18 @@ export function OrderDetailModal({
             <h3 className="mb-1 font-medium">Cliente</h3>
             <p>{order.customerName}</p>
             {phone && !readOnly && (
-              <p className="flex gap-3">
+              <p className="flex flex-wrap gap-x-3">
                 <a href={`tel:${phone}`} className="text-zinc-600 hover:underline">
                   {formatPhone(order.customerPhone)}
                 </a>
                 <a href={whatsappLink(phone) ?? undefined} target="_blank" rel="noreferrer" className="font-medium text-emerald-700 hover:underline">
                   WhatsApp
                 </a>
+                {askReview && (
+                  <a href={askReview} target="_blank" rel="noreferrer" className="font-medium text-emerald-700 hover:underline">
+                    Pedir avaliação
+                  </a>
+                )}
               </p>
             )}
           </div>

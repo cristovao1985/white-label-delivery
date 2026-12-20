@@ -78,6 +78,7 @@ const EMPTY: StorePayload = {
   paymentMethods: DEFAULT_PAYMENTS,
   voucherBrands: [],
   autoFinishOrders: false,
+  askReview: true,
   alertSound: 'chime',
   alertRepeat: false,
   serviceFeePercent: null,
@@ -443,6 +444,12 @@ export function StoreForm({
               <Checkbox label="Finalizar pedidos automaticamente após 24 horas" checked={form.autoFinishOrders ?? false} onChange={(e) => set('autoFinishOrders', e.target.checked)} />
               <span className="pl-6 text-xs text-zinc-500">
                 Pedido em aberto há mais de 24 horas é concluído sozinho e sai da tela. Nada é apagado: ele fica no Histórico. Se não foi pago, continua como “a receber”.
+              </span>
+            </div>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <Checkbox label="Pedir avaliação pelo WhatsApp quando o pedido for concluído" checked={form.askReview ?? true} onChange={(e) => set('askReview', e.target.checked)} />
+              <span className="pl-6 text-xs text-zinc-500">
+                O plugin do WhatsApp manda o link da avaliação na conversa do cliente. A janela da Oxe precisa estar aberta. Pedidos do iFood, da 99Food e da Quero ficam de fora.
               </span>
             </div>
             <div className="flex flex-col gap-1 sm:col-span-5">

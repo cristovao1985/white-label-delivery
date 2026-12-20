@@ -1,6 +1,7 @@
 import { api } from './api';
 import type { OrderDetail } from './orders';
-import { sendWhatsNotice, whatsNoticeOn } from './whats-embed';
+import { ASKS_ELSEWHERE, reviewInvite } from './review-link';
+import { sendWhatsNotice, whatsNoticeOn, whatsStore } from './whats-embed';
 
 /**
  * Pedido lançado na janela do WhatsApp (pela equipe ou pelo robô): o cliente recebe cada etapa na mesma conversa.
@@ -79,5 +80,34 @@ async function check(orderId: string) {
   else followed.step = step;
   write(book);
   const late = order.status === 'completed' && Date.now() - followed.at > LATE_MS;
-  if (whatsNoticeOn() && !late) sendWhatsNotice({ name: followed.chat, number: order.number, text });
+  if (!whatsNoticeOn() || late) return;
+  const invite = order.status === 'completed' ? await askReview(orderId) : '';
+  sendWhatsNotice({ name: followed.chat, number: order.number, text: text + invite });
+}
+
+/** Convite para avaliar, ou vazio quando não é para pedir. A Oxe garante um por pedido. */
+async function askReview(orderId: string) {
+  const r = await api<{ brand: { slug: string; customDomain: string | null } | null }>(`/orders/${orderId}/review-ask`, { method: 'POST', notify: false, ownError: true }).catch(() => null);
+  return r?.brand ? `\n\n${reviewInvite(r.brand, orderId)}` : '';
+}
+
+/** espera mais que o aviso de etapa: se outro computador acompanha este pedido, é ele quem pede */
+const REVIEW_MS = 20_000;
+/** Pedido feito fora do WhatsApp (cardápio, telefone, balcão…) e concluído agora: pede a avaliação na conversa do cliente. */
+export function whatsReviewSoon(orderId: string, storeId: string, channel: string) {
+  // o WhatsApp aberto é o da loja escolhida na coluna de pedidos
+  if (ASKS_ELSEWHERE.has(channel) || storeId !== whatsStore() || read()[orderId]) return;
+  const key = `avaliar:${orderId}`;
+  clearTimeout(timers.get(key));
+  timers.set(
+    key,
+    setTimeout(async () => {
+      timers.delete(key);
+      if (!whatsNoticeOn()) return;
+      const order = await api<OrderDetail>(`/orders/${orderId}`, { notify: false }).catch(() => null);
+      if (!order?.customerPhone || order.status !== 'completed') return;
+      const invite = await askReview(orderId);
+      if (invite) sendWhatsNotice({ name: '', phone: order.customerPhone, number: order.number, text: stage(order).text + invite });
+    }, REVIEW_MS),
+  );
 }

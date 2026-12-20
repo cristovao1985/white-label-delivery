@@ -344,6 +344,34 @@ export class OrdersService {
     return this.get(user, id);
   }
 
+  /** Reserva o pedido de avaliação deste pedido. null = não pedir (desligado, já pedido, já avaliado ou concluído tarde). */
+  async askReview(user: AuthUser, id: string) {
+    return this.database.withTenant(user, async (trx) => {
+      const brand = await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .innerJoin('tenants as t', 't.id', 'o.tenantId')
+        .leftJoin('orderReviews as r', 'r.orderId', 'o.id')
+        .select(['t.slug', 't.customDomain'])
+        .where('o.id', '=', id)
+        .where('s.askReview', '=', true)
+        .where('o.status', '=', 'completed')
+        .where('o.channel', 'not in', ['ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome'])
+        .where('r.orderId', 'is', null)
+        // concluído agora há pouco, e não horas depois de o cliente ter recebido
+        .where(sql<boolean>`o.completed_at > now() - interval '2 hours' AND greatest(o.placed_at, o.scheduled_for) > o.completed_at - interval '6 hours'`)
+        .executeTakeFirst();
+      if (!brand) return { brand: null };
+      const mine = await trx
+        .insertInto('orderReviewAsks')
+        .values({ orderId: id, tenantId: user.tenantId })
+        .onConflict((oc) => oc.column('orderId').doNothing())
+        .returning('orderId')
+        .executeTakeFirst();
+      return { brand: mine ? brand : null };
+    });
+  }
+
   /** Troca a mesa/comanda de uma conta aberta. Número com outra conta aberta é recusado (ficariam duas iguais). */
   async changeTable(user: AuthUser, id: string, rawLabel: string) {
     const label = rawLabel.trim().replace(/^0+(?=\d+$)/, ''); // "000012" do código de barras é a comanda 12

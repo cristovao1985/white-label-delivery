@@ -527,6 +527,12 @@ export interface OrderItems {
   unitPriceCents: number;
 }
 
+export interface OrderReviewAsks {
+  askedAt: Generated<Timestamp>;
+  orderId: string;
+  tenantId: string;
+}
+
 export interface OrderReviews {
   comment: string | null;
   createdAt: Generated<Timestamp>;
@@ -852,6 +858,7 @@ export interface Stores {
   voucherBrands: Generated<string[]>;
   alertRepeat: Generated<boolean>;
   alertSound: Generated<string>;
+  askReview: Generated<boolean>;
   autoFinishOrders: Generated<boolean>;
   autoPrepareCatalog: Generated<boolean>;
   autoPrepareManual: Generated<boolean>;
@@ -1168,6 +1175,7 @@ export interface DB {
   orderChanges: OrderChanges;
   orderItemOptions: OrderItemOptions;
   orderItems: OrderItems;
+  orderReviewAsks: OrderReviewAsks;
   orderReviews: OrderReviews;
   orders: Orders;
   orderStatusHistory: OrderStatusHistory;

@@ -11,6 +11,7 @@ let previous = ''; // leitura anterior da conversa aberta
 let halfSince = 0; // desde quando o nome novo está com as mensagens da conversa anterior
 let drawnList = '';
 let drawnTalk = '';
+const phones = new Map(); // número de quem está salvo com nome, visto ao abrir a conversa
 const groups = new Set(); // grupos já abertos: a lista do WhatsApp não diz quem é grupo
 let care = null; // robô e equipe, vindo da Oxe; null = sem conexão com ela
 const asked = new Set(); // pedidos de atendente já avisados, para não repetir
@@ -516,6 +517,7 @@ function setOpen(next) {
   open = next;
   withTranscripts(open);
   if (open?.group) groups.add(open.name);
+  else if (open?.phone) phones.set(open.name, open.phone);
   if (!visiting) OxeOrders.setChat(open);
 }
 

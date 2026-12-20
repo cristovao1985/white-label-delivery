@@ -8,7 +8,7 @@ import { api, type StoreSummary } from '@/lib/api';
 import { CHANNEL, getBoardStore, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
 import { onAutoPrintChange, printDue } from '@/lib/auto-print';
 import { WHATS_PATH, WHATS_SHOW_STORE, isWhatsEmbed } from '@/lib/whats-embed';
-import { checkWhatsOrders, whatsOrderChanged } from '@/lib/whats-follow';
+import { checkWhatsOrders, whatsOrderChanged, whatsReviewSoon } from '@/lib/whats-follow';
 import { markWaiting, playStoreSound, setStoreSounds, setWaitingOrders, unlockSound } from '@/lib/order-sound';
 
 interface Toast {
@@ -98,7 +98,10 @@ export function GlobalOrderAlerts() {
           // impressão automática: pedido entrou em preparo
           if (e.status === 'preparing') printDue(store.id, store.name);
           // janela do WhatsApp: o cliente recebe a etapa nova na conversa
-          if (isWhatsEmbed()) whatsOrderChanged(e.orderId);
+          if (isWhatsEmbed()) {
+            whatsOrderChanged(e.orderId);
+            if (e.status === 'completed') whatsReviewSoon(e.orderId, store.id, e.channel);
+          }
           if (e.op !== 'INSERT') return;
           // o quadro aberto já avisa da própria loja
           if (getBoardStore() === store.id && ['/painel/pedidos', WHATS_PATH].some((p) => window.location.pathname.startsWith(p))) return;

@@ -71,8 +71,11 @@ export function sendWhatsFail(error: string) {
   if (to) window.parent.postMessage({ type: 'oxe:falha', error }, to);
 }
 
-/** Avisa o cliente do pedido na conversa em que ele foi feito. created: a equipe acabou de lançar. */
-export function sendWhatsNotice(notice: { name: string; number: number; text: string; created?: boolean }) {
+/**
+ * Avisa o cliente do pedido na conversa em que ele foi feito. created: a equipe acabou de lançar.
+ * phone, com name vazio: pedido feito fora do WhatsApp; a extensão procura a conversa pelo número (versão 1.4.0 ou mais nova).
+ */
+export function sendWhatsNotice(notice: { name: string; number: number; text: string; created?: boolean; phone?: string }) {
   const to = extensionOrigin();
   if (to) window.parent.postMessage({ type: 'oxe:avisar', ...notice }, to);
 }

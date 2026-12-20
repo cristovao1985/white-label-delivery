@@ -1,7 +1,7 @@
 // node --test apps/whatsapp-extension/*.test.cjs
 const test = require('node:test');
 const assert = require('node:assert');
-const { halfSwitched, phoneKey, numberIn, find, asksHuman, served, minutesAgo } = require('./attendance.js');
+const { halfSwitched, phoneKey, numberIn, nameOf, find, asksHuman, served, minutesAgo } = require('./attendance.js');
 
 test('mesmo número com e sem 55 e 9', () => {
   for (const n of ['5587999990001', '558799990001', '87999990001', '(87) 9999-0001']) assert.equal(phoneKey(n), '8799990001');
@@ -44,6 +44,14 @@ test('situação da conversa', () => {
   assert.equal(find(rows, { name: 'joão', phone: '5587888880000' }).state, 'waiting');
   assert.equal(find(rows, { name: 'Ana', phone: null }).state, 'off');
   assert.equal(find(rows, { name: 'Zé', phone: null }).state, 'auto');
+});
+test('conversa pelo número do pedido', () => {
+  const list = [{ name: '+55 87 9999-0001' }, { name: 'Maria', phone: '5587999990002' }, { name: 'João' }, { name: 'Ana', phone: '87999990003' }, { name: 'Ana Trabalho', phone: '558799990003' }];
+  assert.equal(nameOf('(87) 99999-0001', list), '+55 87 9999-0001');
+  assert.equal(nameOf('87999990002', list), 'Maria');
+  assert.equal(nameOf('87999990003', list), null); // dois nomes: não arrisca
+  assert.equal(nameOf('87999990009', list), null);
+  assert.equal(nameOf('', list), null);
 });
 test('cliente pede uma pessoa', () => {
   for (const s of ['Quero falar com um atendente', 'ATENDENTE', 'atendente, por favor', 'Chama alguém aí', 'não quero falar com robô', 'tem alguém aí?', 'Preciso falar com o responsável', 'atendimento humano'])

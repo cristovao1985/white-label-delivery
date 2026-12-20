@@ -165,6 +165,8 @@ export interface StoreSummary {
   useWaiters?: boolean;
   /** finaliza sozinho o pedido em aberto há mais de 24 horas */
   autoFinishOrders?: boolean;
+  /** pede a avaliação pelo WhatsApp quando o pedido é concluído */
+  askReview?: boolean;
   /** vende fiado (pagar depois) */
   acceptsTab?: boolean;
   /** formas de pagamento aceitas no cardápio online */

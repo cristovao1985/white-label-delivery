@@ -59,6 +59,12 @@ export class CatalogController {
     return this.catalog.getOrder(tenant, id);
   }
 
+  /** Página de avaliação (link enviado pelo WhatsApp) */
+  @Get('orders/:id/review')
+  getReviewable(@Param('tenant') tenant: string, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.catalog.getReviewable(tenant, id);
+  }
+
   @Post('orders/:id/review')
   reviewOrder(@Param('tenant') tenant: string, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ReviewDto, @Ip() ip: string) {
     reviewLimit(ip);

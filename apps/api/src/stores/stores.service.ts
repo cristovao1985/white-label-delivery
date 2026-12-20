@@ -54,6 +54,7 @@ const STORE_COLUMNS = [
   'paymentMethods',
   'voucherBrands',
   'autoFinishOrders',
+  'askReview',
   'alertSound',
   'alertRepeat',
 ] as const;

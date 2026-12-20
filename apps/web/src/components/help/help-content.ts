@@ -699,6 +699,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Avaliações dos clientes',
         items: [
           'Depois que o pedido é concluído, o cliente pode dar de 1 a 5 estrelas e deixar um comentário (até 7 dias depois).',
+          '**Pedido automático no WhatsApp**: com o plugin aberto e **Avisar o cliente do pedido** ligado, ao concluir o pedido o cliente recebe o link da avaliação na conversa dele, uma vez por pedido. Desligue em **Lojas → Dados → Pedir avaliação pelo WhatsApp**.',
+          'Vale também para pedido do cardápio, do telefone e do balcão, se o número do cliente já tiver conversa com a loja no WhatsApp (plugin 1.4.0 ou mais novo). Quem nunca conversou com a loja não recebe sozinho: abra o pedido concluído e toque em **Pedir avaliação**, ao lado do telefone.',
+          'Pedidos do iFood, da 99Food e da Quero ficam de fora: o cliente avalia no aplicativo deles.',
           'Em **Relatórios → Avaliações dos clientes**: a nota média, quantas avaliações de cada nota e os comentários mais recentes.',
           'As avaliações são **anônimas**: aparecem sem nome, número do pedido e horário, só com o dia. Não existe página pública de avaliações, só a loja vê.',
         ],

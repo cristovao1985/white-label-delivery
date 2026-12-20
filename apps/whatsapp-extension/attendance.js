@@ -25,6 +25,13 @@
     return ['waiting', 'off', 'paused'].map((s) => same.find((r) => r.state === s)).find(Boolean) ?? { state: 'auto', until: null };
   }
 
+  /** Nome da conversa deste número. contacts: [{ name, phone }] já vistos. Com nomes diferentes para o mesmo número, não arrisca. */
+  function nameOf(phone, contacts) {
+    const key = phoneKey(phone);
+    const names = new Set(contacts.filter((c) => key && c.name && phoneKey(c.phone ?? numberIn(c.name)) === key).map((c) => c.name));
+    return names.size === 1 ? [...names][0] : null;
+  }
+
   /** O robô atende esta conversa? Em teste, só as marcadas pela loja. */
   const served = (care, chat) => care.audience === 'all' || find((care.testChats ?? []).map((c) => ({ ...c, state: 'waiting' })), chat).state === 'waiting';
 
@@ -56,5 +63,5 @@
     return t.length <= 300 && ASKS.some((r) => r.test(t));
   }
 
-  return { served, minutesAgo, halfSwitched, phoneKey, numberIn, find, asksHuman };
+  return { served, minutesAgo, halfSwitched, phoneKey, numberIn, nameOf, find, asksHuman };
 })());

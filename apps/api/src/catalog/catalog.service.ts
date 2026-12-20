@@ -7,6 +7,7 @@ import { isOpenAt, localParts } from '../stores/opening-hours';
 import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
 import { activePoints, applyReward, pointsBalance, publicPoints } from '../points/points';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
+import type { OrderChannel } from '../db/types';
 import { PlaceOrderDto, ReviewDto } from './catalog.dto';
 import { CartError, priceCart, startingCents } from './pricing';
 import { loadPricingData } from './pricing-data';
@@ -73,6 +74,9 @@ export interface PlaceOrderOptions {
 type OrderInput = Omit<PlaceOrderDto, 'paymentMethod' | 'customer'> & { paymentMethod?: PlaceOrderDto['paymentMethod']; customer: { name: string; phone?: string } };
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Pedido de app que já tem avaliação própria. */
+const REVIEWED_ELSEWHERE: OrderChannel[] = ['ifood', 'ninety_nine_food', 'quero', 'rappi', 'aiqfome'];
 
 @Injectable()
 export class CatalogService {
@@ -775,6 +779,27 @@ export class CatalogService {
     return o.status === 'completed' && !!o.completedAt && Date.now() - new Date(o.completedAt).getTime() < 7 * DAY_MS;
   }
 
+  /** O pedido na página de avaliação: vale para qualquer origem, então sai só o mínimo (sem nome, endereço nem valores). */
+  async getReviewable(key: string, orderId: string) {
+    const tenant = await this.resolveTenant(key);
+    return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
+      const order = await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .select(['o.id', 'o.number', 'o.status', 'o.placedAt', 'o.completedAt', 's.name as storeName', 's.slug as storeSlug'])
+        .where('o.id', '=', orderId)
+        .where('o.channel', 'not in', REVIEWED_ELSEWHERE)
+        .executeTakeFirst();
+      if (!order) throw new NotFoundException('Pedido não encontrado');
+      const [items, review] = await Promise.all([
+        trx.selectFrom('orderItems').select(['name', 'quantity', 'soldByWeight']).where('orderId', '=', orderId).execute(),
+        trx.selectFrom('orderReviews').select(['rating', 'comment']).where('orderId', '=', orderId).executeTakeFirst(),
+      ]);
+      const { completedAt: _c, ...rest } = order;
+      return { ...rest, items, review: review ?? null, canReview: !review && this.canReview(order) };
+    });
+  }
+
   /** Estrelas e comentário do cliente (uma vez por pedido; só a loja vê). */
   async reviewOrder(key: string, orderId: string, dto: ReviewDto) {
     const tenant = await this.resolveTenant(key);
@@ -783,7 +808,7 @@ export class CatalogService {
         .selectFrom('orders')
         .select(['storeId', 'status', 'completedAt'])
         .where('id', '=', orderId)
-        .where('channel', 'in', ['catalog', 'totem'])
+        .where('channel', 'not in', REVIEWED_ELSEWHERE)
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
       if (!this.canReview(order)) throw new UnprocessableEntityException('Este pedido não pode mais ser avaliado');

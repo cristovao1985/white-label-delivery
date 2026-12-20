@@ -70,6 +70,7 @@ export class CreateStoreDto {
   @IsOptional() @IsBoolean() alertRepeat?: boolean;
   /** finaliza sozinho o pedido em aberto há mais de 24 horas */
   @IsOptional() @IsBoolean() autoFinishOrders?: boolean;
+  @IsOptional() @IsBoolean() askReview?: boolean;
   /** vende fiado (pagar depois) */
   @IsOptional() @IsBoolean() acceptsTab?: boolean;
   /** formas de pagamento aceitas no cardápio online e no robô */

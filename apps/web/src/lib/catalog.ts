@@ -179,6 +179,19 @@ export interface PublicOrder {
   items: { name: string; quantity: number; soldByWeight?: boolean; unitPriceCents: number; totalCents: number; notes: string | null; options: { groupName: string; name: string; quantity: number }[] }[];
 }
 
+/** Pedido na página de avaliação */
+export interface ReviewableOrder {
+  id: string;
+  number: number;
+  status: OrderStatus;
+  placedAt: string;
+  storeName: string;
+  storeSlug: string;
+  items: { name: string; quantity: number; soldByWeight?: boolean }[];
+  review: { rating: number; comment: string | null } | null;
+  canReview: boolean;
+}
+
 /** Busca no servidor (Server Components). Retorna null em 404. */
 export async function fetchPublic<T>(path: string): Promise<T | null> {
   const res = await fetch(`${SERVER_API_URL}/public/catalog${path}`);

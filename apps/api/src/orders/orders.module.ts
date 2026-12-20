@@ -150,6 +150,13 @@ export class OrdersController {
     return this.orders.setStatus(user, id, dto.status, dto.reason);
   }
 
+  /** O plugin do WhatsApp vai avisar que o pedido foi concluído: já pede a avaliação junto? Uma vez por pedido. */
+  @Post('orders/:id/review-ask')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  askReview(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
+    return this.orders.askReview(user, id);
+  }
+
   @Put('orders/:id/paid')
   setPaid(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPaidDto) {
     return this.orders.setPaid(user, id, dto.isPaid, dto.paymentMethod);
