@@ -22,6 +22,12 @@
     </main>
     <script>
       window.addEventListener('online', () => location.reload());
+      // Wi-Fi ligado sem internet não dispara "online": confere de tempos em tempos (totem e monitor voltam sozinhos)
+      setInterval(() => {
+        fetch('/sw.js', { method: 'HEAD', cache: 'no-store' })
+          .then((r) => r.ok && location.reload())
+          .catch(() => {});
+      }, 10000);
     </script>
   </body>
 </html>

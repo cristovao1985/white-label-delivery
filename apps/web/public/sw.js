@@ -5,7 +5,7 @@
  * e recebe os avisos do pedido no celular do cliente.
  */
 const OFFLINE = '/offline.html';
-const CACHE = 'painel-offline-v1';
+const CACHE = 'painel-offline-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, '/app-icons/icon-192.png'])));

@@ -143,6 +143,15 @@ export default function ScreensPage() {
         <p className="mb-4 text-sm text-zinc-600">
           Monitor da cozinha: na TV ou no tablet, abra <strong className="select-all">{origin}/monitor</strong>. Totem: abra <strong className="select-all">{origin}/totem</strong>. Vai aparecer um código: digite aqui, dê um nome e escolha o tipo.
         </p>
+        {mods?.totem && (
+          <p className="mb-4 rounded-xl bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
+            Totem em tablet ou TV box Android: instale o aplicativo. No aparelho, abra <strong className="select-all">{origin}/totem.apk</strong> no navegador ou no Downloader, ou{' '}
+            <a href="/totem.apk" download className="font-medium text-brand underline">
+              baixe aqui
+            </a>
+            . Ele abre em tela cheia e mostra o código.
+          </p>
+        )}
         <form onSubmit={connect} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-end [&_label]:min-w-0">
           <Field label="Código da tela">
             <Input
