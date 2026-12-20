@@ -302,6 +302,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Sem leitor, digite o número na busca e aperte **Enter**.',
           'Zeros à esquerda não fazem diferença: o código 000012 é a comanda 12.',
+          '**O cliente mudou de lugar?** Abra o pedido, toque em **Trocar mesa ou comanda** e digite (ou leia) o número novo. A conta inteira vai junto. Se o número já estiver em uso, o painel avisa e não troca.',
           'Depois de paga, a comanda fica livre para o próximo cliente.',
           'Se aparecer que a comanda está **sem conta aberta**, confira o número: ela pode já ter sido paga ou nada foi lançado nela.',
           'O pedido lançado no painel entra direto em **Fazendo**, sem passar por **Pedido** (Lojas → Dados → Operação). O caixa pode fechar a conta de lá mesmo, sem tocar em Pronto.',

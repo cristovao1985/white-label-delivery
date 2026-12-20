@@ -28,9 +28,10 @@ import { getDeliveryLink } from '@/lib/routes';
 import { useCan, useMayMove } from '@/lib/permissions';
 import { ChannelIcon } from './channel-icon';
 import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
+import { ChangeTableModal } from './change-table';
 import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
-import { CalendarClock } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock } from 'lucide-react';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
 
@@ -93,6 +94,7 @@ export function OrderDetailModal({
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(!!startWithCancel && cashier);
   const [reason, setReason] = useState('');
+  const [changingTable, setChangingTable] = useState(false);
   /** janela "Receber pagamento"; then = o que fazer depois (concluir) */
   const [receiving, setReceiving] = useState<{ then: (() => void) | null } | null>(null);
 
@@ -356,6 +358,12 @@ export function OrderDetailModal({
             ) : (
               <p className="text-zinc-600">Cliente retira no balcão</p>
             )}
+            {order.type === 'dine_in' && !readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
+              <Button variant="ghost" className="mt-2 px-3 py-1.5 text-sm" onClick={() => setChangingTable(true)}>
+                <ArrowLeftRight aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+                {order.tableLabel ? 'Trocar mesa ou comanda' : 'Informar mesa ou comanda'}
+              </Button>
+            )}
             {order.scheduledFor ? (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1 text-sm font-semibold text-sky-900 ring-1 ring-sky-200">
                 <CalendarClock aria-hidden strokeWidth={1.75} className="h-4 w-4" />
@@ -500,6 +508,17 @@ export function OrderDetailModal({
     {/* depois do detalhe: abrem por cima dele */}
     {fixing === 'correct' && <CorrectOrderModal order={order} onClose={() => setFixing(null)} onSaved={fixed} />}
     {fixing === 'reopen' && <ReopenOrderModal order={order} onClose={() => setFixing(null)} onSaved={fixed} />}
+    {changingTable && (
+      <ChangeTableModal
+        order={order}
+        onClose={() => setChangingTable(false)}
+        onSaved={(o) => {
+          setOrder(o);
+          onChanged(o);
+          setChangingTable(false);
+        }}
+      />
+    )}
     {receiving && (
       <ReceivePaymentModal
         order={order}

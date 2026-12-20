@@ -1,4 +1,4 @@
-﻿import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+﻿import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql, type ExpressionBuilder } from 'kysely';
 import { activePoints, applyReward, pointsBalance, storeRewards } from '../points/points';
 import type { AuthUser } from '../common/auth-user';
@@ -340,6 +340,34 @@ export class OrdersService {
         .where('id', '=', id)
         .execute();
       await syncDeliveryOnStatus(trx, id, order.status, status);
+    });
+    return this.get(user, id);
+  }
+
+  /** Troca a mesa/comanda de uma conta aberta. Número com outra conta aberta é recusado (ficariam duas iguais). */
+  async changeTable(user: AuthUser, id: string, rawLabel: string) {
+    const label = rawLabel.trim().replace(/^0+(?=\d+$)/, ''); // "000012" do código de barras é a comanda 12
+    if (!label) throw new BadRequestException('Informe a nova mesa ou comanda');
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['storeId', 'type', 'status', 'tableLabel', 'customerName']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.type !== 'dine_in') throw new BadRequestException('Só pedido consumido no local tem mesa ou comanda');
+      if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Este pedido já foi encerrado');
+      // duas trocas para o mesmo número ao mesmo tempo: uma espera a outra
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'mesa:' + o.storeId}, 0))`.execute(trx);
+      const busy = await trx
+        .selectFrom('orders')
+        .select('number')
+        .where('storeId', '=', o.storeId)
+        .where('id', '<>', id)
+        .where('type', '=', 'dine_in')
+        .where('status', 'in', ['placed', 'preparing', 'dispatch'])
+        .where(sql<boolean>`lower(regexp_replace(trim(table_label), '^0+(?=[0-9]+$)', '')) = ${label.toLowerCase()}`)
+        .executeTakeFirst();
+      if (busy) throw new ConflictException(`A mesa/comanda ${label} já está em uso no pedido #${busy.number}. Escolha outra.`);
+      // sem nome de cliente, o pedido se chama pela mesa
+      const named = o.customerName !== (o.tableLabel ? `Mesa ${o.tableLabel}` : 'Consumo no balcão');
+      await trx.updateTable('orders').set({ tableLabel: label, ...(named ? {} : { customerName: `Mesa ${label}` }) }).where('id', '=', id).execute();
     });
     return this.get(user, id);
   }

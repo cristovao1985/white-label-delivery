@@ -227,7 +227,8 @@ export function OrderForm({
 
   // comanda com conta aberta: avisa para somar nela, em vez de abrir outra
   const [tabOrder, setTabOrder] = useState<BoardOrder | null>(null);
-  const tabCode = !editing && !onClose && mode === 'table' ? cleanTab(table) : '';
+  // na edição, só quando o número mudou (ficariam duas contas iguais)
+  const tabCode = !onClose && mode === 'table' && cleanTab(table) !== cleanTab(order?.tableLabel ?? '') ? cleanTab(table) : '';
   useEffect(() => {
     if (!tabCode) return;
     let stale = false;
@@ -515,9 +516,9 @@ export function OrderForm({
   const tabNotice = tabOrder && (
     <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:order-last sm:col-span-2">
       <span>
-        A comanda <strong>{tabCode}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.
+        A comanda <strong>{tabCode}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.{editing && ' Use outro número.'}
       </span>
-      <Button
+      {!editing && <Button
         type="button"
         onClick={() => {
           sessionStorage.setItem(CARRY_KEY, JSON.stringify({ orderId: tabOrder.id, lines }));
@@ -525,7 +526,7 @@ export function OrderForm({
         }}
       >
         Adicionar nesta comanda
-      </Button>
+      </Button>}
     </div>
   );
 

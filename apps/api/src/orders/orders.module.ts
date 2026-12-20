@@ -25,6 +25,10 @@ class SetPaidDto {
   @IsOptional() @IsIn(RECEIVE_METHODS) paymentMethod?: (typeof RECEIVE_METHODS)[number];
 }
 
+class ChangeTableDto {
+  @IsString() @MaxLength(20) tableLabel: string;
+}
+
 class PutOnTabDto {
   /** quem vai pagar: cadastro ou entregador escolhido na lista; senão, pelo nome */
   @IsOptional() @IsUUID() customerId?: string;
@@ -147,6 +151,13 @@ export class OrdersController {
   @Put('orders/:id/paid')
   setPaid(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPaidDto) {
     return this.orders.setPaid(user, id, dto.isPaid, dto.paymentMethod);
+  }
+
+  /** O cliente mudou de lugar: a conta inteira vai para outra mesa/comanda */
+  @Put('orders/:id/table')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  changeTable(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ChangeTableDto) {
+    return this.orders.changeTable(user, id, dto.tableLabel);
   }
 
   @Put('orders/:id/tab')
