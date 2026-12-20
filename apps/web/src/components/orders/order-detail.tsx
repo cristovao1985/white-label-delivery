@@ -399,6 +399,11 @@ export function OrderDetailModal({
                       {i.notes}
                     </div>
                   )}
+                  {!!i.launchedBy?.length && (
+                    <div className="mt-0.5 text-xs text-zinc-500">
+                      {i.launchedBy.map((l) => `${i.launchedBy!.length > 1 ? `${qtyLabel(l.quantity, i.soldByWeight)} ` : ''}${l.name}, ${clock(l.at)}`).join(' · ')}
+                    </div>
+                  )}
                 </div>
                 <span className="shrink-0">{formatBRL(i.totalCents)}</span>
               </li>

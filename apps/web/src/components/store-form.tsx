@@ -82,6 +82,7 @@ const EMPTY: StorePayload = {
   alertRepeat: false,
   serviceFeePercent: null,
   waiterPayMode: 'service_fee',
+  staffCommissionPercent: null,
 };
 
 export function StoreForm({
@@ -109,6 +110,8 @@ export function StoreForm({
   const [minOrder, setMinOrder] = useState(centsToInput(initial?.minOrderCents ?? 0));
   const [feeOn, setFeeOn] = useState(initial?.serviceFeePercent != null);
   const [feePct, setFeePct] = useState(String(initial?.serviceFeePercent ?? 10).replace('.', ','));
+  const [staffOn, setStaffOn] = useState(initial?.staffCommissionPercent != null);
+  const [staffPct, setStaffPct] = useState(String(initial?.staffCommissionPercent ?? 5).replace('.', ','));
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
@@ -186,6 +189,11 @@ export function StoreForm({
       setError('Taxa de serviço: informe um percentual entre 0,5 e 30');
       return;
     }
+    const commission = Number(staffPct.replace(',', '.'));
+    if (staffOn && !(commission >= 0.1 && commission <= 50)) {
+      setError('Comissão da equipe: informe um percentual entre 0,1 e 50');
+      return;
+    }
     if (!form.paymentMethods?.length) {
       setError('Formas de pagamento: marque pelo menos uma');
       return;
@@ -195,6 +203,7 @@ export function StoreForm({
       const payload = {
         ...form,
         serviceFeePercent: feeOn ? Math.round(fee * 100) / 100 : null,
+        staffCommissionPercent: staffOn ? Math.round(commission * 100) / 100 : null,
         phone: form.phone || undefined,
         complement: form.complement || undefined,
         minOrderCents: parseBRL(minOrder),
@@ -410,6 +419,19 @@ export function StoreForm({
                   </select>
                 </Field>
               )}
+            </div>
+            <div className="flex flex-col gap-1 sm:col-span-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Checkbox label="Pagar comissão para quem lança os pedidos" checked={staffOn} onChange={(e) => setStaffOn(e.target.checked)} />
+                {staffOn && (
+                  <span className="flex items-center gap-1 text-sm">
+                    <Input inputMode="decimal" value={staffPct} onChange={(e) => setStaffPct(e.target.value)} className="w-20" aria-label="Percentual da comissão da equipe" />%
+                  </span>
+                )}
+              </div>
+              <span className="pl-6 text-xs text-zinc-500">
+                Para atendente de balcão e caixa: cada pessoa ganha sobre os itens que ela mesma lançou com o próprio login. O valor aparece em Relatórios. Desmarcado, o relatório mostra só as vendas.
+              </span>
             </div>
             <div className="flex flex-col gap-1 sm:col-span-5">
               <Checkbox label="Vender fiado (pagar depois)" checked={form.acceptsTab ?? false} onChange={(e) => set('acceptsTab', e.target.checked)} />

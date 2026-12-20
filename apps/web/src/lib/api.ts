@@ -208,6 +208,8 @@ export interface Store extends StoreSummary {
   serviceFeePercent?: number | null;
   /** service_fee: garçom recebe a taxa; commission: % dele sobre as vendas */
   waiterPayMode?: 'service_fee' | 'commission';
+  /** % de comissão sobre os itens que cada pessoa lança; null = não paga */
+  staffCommissionPercent?: number | null;
   isOpenNow: boolean;
   openingHours: OpeningHour[];
   specialHours: SpecialHour[];

@@ -8,6 +8,7 @@ import { TYPE_LABEL, channelLabel } from '@/lib/orders';
 import { addDays, change, shortDay, type SalesMetrics, type SalesReport } from '@/lib/reports';
 import { SalesChart, type ChartMetric } from './sales-chart';
 import { PeakSection } from './peak-charts';
+import { StaffSection } from './staff-section';
 import { ReviewsSection } from './reviews-section';
 
 const PERIODS = [
@@ -203,6 +204,7 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
             <Breakdown title="Por tipo" rows={report.byType} label={(r) => TYPE_LABEL[r.type]} total={t.revenueCents} />
           </div>
           <PeakSection report={report} />
+          <StaffSection storeId={storeId} from={report.from} to={report.to} />
           <ReviewsSection storeId={storeId} from={report.from} to={report.to} />
 
           <p className="text-xs text-zinc-500">

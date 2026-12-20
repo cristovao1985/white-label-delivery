@@ -42,6 +42,12 @@ export class ReportsController {
     return this.reports.sales(user, storeId, q.from?.slice(0, 10), q.to?.slice(0, 10));
   }
 
+  /** Vendas e comissão de cada pessoa da equipe */
+  @Get('staff')
+  staff(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query() q: SalesQueryDto) {
+    return this.reports.staff(user, storeId, q.from?.slice(0, 10), q.to?.slice(0, 10));
+  }
+
   @Get('reviews')
   reviews(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Query() q: SalesQueryDto) {
     return this.reports.reviews(user, storeId, q.from?.slice(0, 10), q.to?.slice(0, 10));

@@ -81,6 +81,44 @@ export class ReportsService {
     });
   }
 
+  /**
+   * Quanto cada pessoa vendeu: só os itens que ela lançou, em pedidos concluídos, com o desconto do pedido
+   * dividido entre os itens e sem taxas. Pedido de um garçom não gera comissão aqui (ela é do garçom).
+   */
+  staff(user: AuthUser, storeId: string, from?: string, to?: string) {
+    return this.database.withTenant(user, async (trx) => {
+      const clock = await this.storeClock(trx, storeId);
+      const end = to ?? clock.today;
+      const start = from ?? addDays(end, -6);
+      if (start > end) throw new BadRequestException('A data inicial é depois da final');
+      if (daysBetween(start, end) > MAX_DAYS) throw new BadRequestException('Escolha um período de até 1 ano');
+      const store = await trx.selectFrom('stores').select('staffCommissionPercent').where('id', '=', storeId).executeTakeFirstOrThrow();
+      const percent = store.staffCommissionPercent == null ? null : Number(store.staffCommissionPercent);
+      const { rows } = await sql<{ userId: string; name: string; orders: number; salesCents: number; baseCents: number }>`
+        WITH parts AS (
+          SELECT o.id AS order_id, o.waiter_id, l->>'userId' AS user_id, l->>'name' AS name,
+            i.total_cents * (l->>'quantity')::numeric / nullif(i.quantity, 0)::numeric
+              * greatest(o.subtotal_cents - o.discount_cents, 0) / nullif(o.subtotal_cents, 0) AS cents
+          FROM orders o
+          JOIN order_items i ON i.order_id = o.id
+          CROSS JOIN LATERAL jsonb_array_elements(i.launched_by) l
+          WHERE o.store_id = ${storeId} AND o.status = 'completed' AND l->>'userId' IS NOT NULL
+            AND ${clock.dayOf(sql.ref('o.placed_at'))} BETWEEN ${start} AND ${end}
+        )
+        SELECT p.user_id, coalesce(max(u.name), max(p.name)) AS name, count(DISTINCT p.order_id)::int AS orders,
+          coalesce(round(sum(p.cents)), 0)::int AS sales_cents,
+          coalesce(round(sum(p.cents) FILTER (WHERE p.waiter_id IS NULL)), 0)::int AS base_cents
+        FROM parts p LEFT JOIN users u ON u.id::text = p.user_id
+        GROUP BY p.user_id ORDER BY sales_cents DESC, name`.execute(trx);
+      return {
+        from: start,
+        to: end,
+        commissionPercent: percent,
+        staff: rows.map(({ baseCents, ...r }) => ({ ...r, commissionCents: percent == null ? null : Math.round((baseCents * percent) / 100) })),
+      };
+    });
+  }
+
   /** Evolução por dia no período, comparação com o período anterior e divisão por origem e por tipo. */
   sales(user: AuthUser, storeId: string, from?: string, to?: string) {
     return this.database.withTenant(user, async (trx) => {

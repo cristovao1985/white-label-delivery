@@ -651,6 +651,18 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Vendas por atendente e comissão',
+        items: [
+          'Cada item lançado no painel guarda **quem lançou e a que horas**. Aparece no detalhe do pedido, embaixo do item. Se duas pessoas somarem o mesmo produto, sai separado (ex.: 1x Maria, 14:02 · 2x José, 14:30).',
+          'Em **Relatórios → Vendas por atendente**: quanto cada pessoa vendeu no período, só dos itens que ela lançou. Conta pedido **concluído**, já com o desconto dividido entre os itens e sem taxas.',
+          'A loja paga comissão? Em **Lojas → Dados**, marque **Pagar comissão para quem lança os pedidos** e informe o percentual (um só para todos). O relatório passa a mostrar o valor de cada um. Mudar o percentual muda também o cálculo dos períodos passados.',
+          'O relatório só calcula: o pagamento é feito por fora (se sair da gaveta, lance uma **sangria** no Caixa).',
+          'Pedido com **garçom** escolhido não gera comissão aqui, para não pagar duas vezes: a dele fica em **Garçons → Acerto**.',
+          'Pedidos feitos pelo cliente (app, totem) e os lançados antes desta novidade não têm nome.',
+        ],
+        tip: 'Cada pessoa precisa entrar com o **próprio login** (Equipe). Se todos usarem o mesmo, tudo sai em um nome só.',
+      },
+      {
         title: 'Avaliações dos clientes',
         items: [
           'Depois que o pedido é concluído, o cliente pode dar de 1 a 5 estrelas e deixar um comentário (até 7 dias depois).',

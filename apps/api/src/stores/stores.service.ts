@@ -49,6 +49,7 @@ const STORE_COLUMNS = [
   'useWaiters',
   'serviceFeePercent',
   'waiterPayMode',
+  'staffCommissionPercent',
   'acceptsTab',
   'paymentMethods',
   'voucherBrands',
@@ -98,7 +99,8 @@ export class StoresService {
       const isOpenNow = !store.isPaused && store.isActive && isOpenAt(new Date(), store.timezone, openingHours, specialHours);
       // numeric vem do banco como texto ("10.00")
       const serviceFeePercent = store.serviceFeePercent == null ? null : Number(store.serviceFeePercent);
-      return { ...store, serviceFeePercent, isOpenNow, openingHours, specialHours };
+      const staffCommissionPercent = store.staffCommissionPercent == null ? null : Number(store.staffCommissionPercent);
+      return { ...store, serviceFeePercent, staffCommissionPercent, isOpenNow, openingHours, specialHours };
     });
   }
 

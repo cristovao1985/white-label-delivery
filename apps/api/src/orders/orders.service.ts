@@ -11,6 +11,7 @@ import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
 import { CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
+import { creditLaunches, launchesBefore } from './item-launches';
 import { preparedBefore, requeueAdded } from './kitchen-added';
 import { assertCounterMove, assertOnlyAdded, counterEdit, counterNewOrder, isCounter, launchedItems } from './counter-role';
 import { routeStarted } from '../deliveries/route-state';
@@ -445,6 +446,7 @@ export class OrdersService {
         .returning('id')
         .executeTakeFirstOrThrow();
       await insertOrderItems(trx, user.tenantId, order.id, fields.items);
+      await creditLaunches(trx, order.id, user);
       return order.id;
     });
     return this.get(user, id);
@@ -493,10 +495,12 @@ export class OrdersService {
       // a taxa de entrega pode ter mudado: atualiza o valor do entregador (se ainda não foi pago)
       else await refreshPendingCourierFees(trx, { orderId: id });
       const prepared = await preparedBefore(trx, id, current);
+      const launches = await launchesBefore(trx, id);
       const launched = counter ? await launchedItems(trx, id) : null;
       await trx.deleteFrom('orderItems').where('orderId', '=', id).execute(); // opções caem junto (cascade)
       await insertOrderItems(trx, user.tenantId, id, fields.items);
       if (launched) await assertOnlyAdded(trx, id, launched);
+      await creditLaunches(trx, id, user, launches);
       await requeueAdded(trx, id, { ...current, type: dto.type }, prepared);
     });
     return this.get(user, id);
@@ -890,7 +894,7 @@ export class OrdersService {
     const ids = orders.map((o) => o.id);
     const items = await trx
       .selectFrom('orderItems')
-      .select(['id', 'orderId', 'productId', 'pizza', 'name', 'quantity', 'soldByWeight', 'unitPriceCents', 'totalCents', 'notes'])
+      .select(['id', 'orderId', 'productId', 'pizza', 'name', 'quantity', 'soldByWeight', 'unitPriceCents', 'totalCents', 'notes', 'launchedBy'])
       .where('orderId', 'in', ids)
       .orderBy('id')
       .execute();

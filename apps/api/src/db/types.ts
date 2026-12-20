@@ -514,6 +514,7 @@ export interface OrderItems {
   externalCode: string | null;
   id: Generated<string>;
   kitchenDoneQty: Generated<number>;
+  launchedBy: Generated<Json>;
   name: string;
   notes: string | null;
   orderId: string;
@@ -876,6 +877,7 @@ export interface Stores {
   serviceFeePercent: Numeric | null;
   showInMarketplace: Generated<boolean>;
   slug: string;
+  staffCommissionPercent: Numeric | null;
   state: string;
   street: string;
   tenantId: string;

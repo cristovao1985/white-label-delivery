@@ -95,6 +95,8 @@ export interface BoardOrder {
     unitPriceCents: number;
     totalCents: number;
     notes: string | null;
+    /** quem lançou cada parte do item no painel (vazio: pedido do cliente ou anterior a este registro) */
+    launchedBy?: { userId: string | null; name: string; quantity: number; at: string }[];
     options: { optionId: string | null; groupName: string; name: string; quantity: number; unitPriceCents: number }[];
   }[];
 }

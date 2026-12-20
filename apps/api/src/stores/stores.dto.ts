@@ -80,6 +80,8 @@ export class CreateStoreDto {
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.5) @Max(30) serviceFeePercent?: number | null;
   /** garçom recebe a taxa de serviço cobrada ou uma comissão paga pela loja */
   @IsOptional() @IsIn(['service_fee', 'commission']) waiterPayMode?: 'service_fee' | 'commission';
+  /** comissão de quem lança os itens no painel, sobre o que cada pessoa vendeu; null = não paga */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.1) @Max(50) staffCommissionPercent?: number | null;
 }
 
 /** Pausar (por um tempo ou até alguém retomar) e retomar os pedidos. */
