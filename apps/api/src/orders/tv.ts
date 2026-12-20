@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import type { Readable } from 'node:stream';
+import { BadRequestException, Body, Controller, Delete, Get, Injectable, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { sql } from 'kysely';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -8,6 +9,7 @@ import { IsImageRef } from '../common/image-ref';
 import { assertModuleEnabled } from '../common/integration-access';
 import { DatabaseService } from '../db/database.service';
 import { asUser, CurrentDevice, DeviceGuard, type KitchenDevice } from './kitchen-devices';
+import { TvVideoService, videoEnabled, videoUrl } from './tv-video';
 
 /** Oxe TV: programação da TV do salão (produtos do cardápio e artes da loja) e pedidos prontos. */
 
@@ -15,13 +17,15 @@ const MAX_SLIDES = 60;
 /** pedido pronto some da tela depois deste tempo, mesmo que ninguém conclua */
 const READY_MINUTES = 30;
 const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DEFAULTS = { products: 'auto', seconds: 10, showPrice: true, showQr: true };
+const DEFAULTS = { products: 'auto', seconds: 10, showPrice: true, showQr: true, videoSound: true };
 
 class TvSettingsDto {
   @IsIn(['auto', 'chosen', 'off']) products: 'auto' | 'chosen' | 'off';
   @IsInt() @Min(4) @Max(120) seconds: number;
   @IsBoolean() showPrice: boolean;
   @IsBoolean() showQr: boolean;
+  /** painel aberto desde antes desta opção não manda o campo */
+  @IsOptional() @IsBoolean() videoSound?: boolean;
 }
 
 class AddSlidesDto {
@@ -39,6 +43,11 @@ class UpdateSlideDto {
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
+class StartVideoDto {
+  @IsInt() @Min(1) size: number;
+  @IsString() @MaxLength(200) name: string;
+}
+
 class OrderSlidesDto {
   @IsArray() @ArrayMaxSize(MAX_SLIDES) @ArrayUnique() @IsUUID(undefined, { each: true }) ids: string[];
 }
@@ -50,6 +59,7 @@ export class TvService {
   constructor(
     private readonly database: DatabaseService,
     private readonly catalog: CatalogService,
+    private readonly video: TvVideoService,
   ) {}
 
   /** Dono ou gerente da loja, com a Oxe TV liberada. */
@@ -70,10 +80,10 @@ export class TvService {
         .where('s.id', '=', storeId)
         .where('t.id', '=', tenantId)
         .executeTakeFirst(),
-      settings: await trx.selectFrom('tvSettings').select(['products', 'seconds', 'showPrice', 'showQr']).where('storeId', '=', storeId).executeTakeFirst(),
+      settings: await trx.selectFrom('tvSettings').select(['products', 'seconds', 'showPrice', 'showQr', 'videoSound']).where('storeId', '=', storeId).executeTakeFirst(),
       slides: await trx
         .selectFrom('tvSlides')
-        .select(['id', 'productId', 'title', 'seconds', 'days', 'fromTime', 'toTime', 'isActive'])
+        .select(['id', 'productId', 'title', 'seconds', 'days', 'fromTime', 'toTime', 'isActive', 'videoFile', 'videoBytes'])
         .where('storeId', '=', storeId)
         .orderBy('sortOrder')
         .orderBy('createdAt')
@@ -81,7 +91,7 @@ export class TvService {
     }));
     if (!store) throw new NotFoundException('Loja não encontrada');
     const menu = await this.catalog.getStoreMenu(store.tenant, store.store);
-    return { ...store, now: new Date().toISOString(), settings: settings ?? DEFAULTS, slides, menu };
+    return { ...store, now: new Date().toISOString(), settings: settings ?? DEFAULTS, slides: slides.map(({ videoFile, ...s }) => ({ ...s, video: videoFile ? videoUrl(videoFile) : null })), menu, videoEnabled: videoEnabled() };
   }
 
   async image({ user, storeId }: Ctx, id: string) {
@@ -116,13 +126,13 @@ export class TvService {
     return this.database.withTenant(user, async (trx) => {
       const r = await sql<{ v: string }>`
         SELECT md5(coalesce((SELECT updated_at::text FROM tv_settings WHERE store_id = ${storeId}), '') ||
-                   coalesce((SELECT string_agg(concat_ws('|', id, seconds, days::text, from_time, to_time, is_active, sort_order), ',' ORDER BY id) FROM tv_slides WHERE store_id = ${storeId}), '')) AS v`.execute(trx);
+                   coalesce((SELECT string_agg(concat_ws('|', id, video_file, seconds, days::text, from_time, to_time, is_active, sort_order), ',' ORDER BY id) FROM tv_slides WHERE store_id = ${storeId}), '')) AS v`.execute(trx);
       return r.rows[0].v;
     });
   }
 
   async saveSettings({ user, tenantId, storeId }: Ctx, dto: TvSettingsDto) {
-    const set = { products: dto.products, seconds: dto.seconds, showPrice: dto.showPrice, showQr: dto.showQr };
+    const set = { products: dto.products, seconds: dto.seconds, showPrice: dto.showPrice, showQr: dto.showQr, ...(dto.videoSound === undefined ? {} : { videoSound: dto.videoSound }) };
     await this.database.withTenant(user, (trx) =>
       trx
         .insertInto('tvSettings')
@@ -157,6 +167,38 @@ export class TvService {
     return { ok: true };
   }
 
+  startVideo({ storeId }: Ctx, dto: StartVideoDto) {
+    return this.video.start(storeId, dto.size, dto.name);
+  }
+
+  videoChunk({ storeId }: Ctx, id: string, offset: number, body: Readable) {
+    return this.video.chunk(storeId, id, offset, body);
+  }
+
+  /** Um vídeo por loja: o novo entra no lugar do antigo (mesma posição, dias e horário), que é apagado. */
+  async finishVideo({ user, tenantId, storeId }: Ctx, id: string) {
+    const v = await this.video.finish(storeId, id);
+    try {
+      await this.database.withTenant(user, async (trx) => {
+        const set = { videoFile: v.file, videoBytes: v.bytes, title: v.title };
+        const old = await trx.updateTable('tvSlides').set(set).where('storeId', '=', storeId).where('videoFile', 'is not', null).executeTakeFirst();
+        if (old.numUpdatedRows) return;
+        const { n, last } = await trx
+          .selectFrom('tvSlides')
+          .select([sql<number>`count(*)::int`.as('n'), sql<number>`coalesce(max(sort_order), -1)::int`.as('last')])
+          .where('storeId', '=', storeId)
+          .executeTakeFirstOrThrow();
+        if (n >= MAX_SLIDES) throw new BadRequestException(`A programação aceita até ${MAX_SLIDES} itens`);
+        await trx.insertInto('tvSlides').values({ tenantId, storeId, ...set, sortOrder: last + 1 }).execute();
+      });
+    } catch (e) {
+      await this.video.discard(v.file);
+      throw e;
+    }
+    void this.video.sweep();
+    return { ok: true };
+  }
+
   async update(ctx: Ctx, id: string, dto: UpdateSlideDto) {
     if ((dto.fromTime === undefined) !== (dto.toTime === undefined) || !dto.fromTime !== !dto.toTime) throw new BadRequestException('Informe o começo e o fim do horário');
     if (dto.fromTime && dto.fromTime === dto.toTime) throw new BadRequestException('O começo e o fim do horário são iguais');
@@ -177,6 +219,7 @@ export class TvService {
 
   async remove({ user, storeId }: Ctx, id: string) {
     await this.database.withTenant(user, (trx) => trx.deleteFrom('tvSlides').where('id', '=', id).where('storeId', '=', storeId).execute());
+    void this.video.sweep(); // se era o vídeo, apaga o arquivo
     return { ok: true };
   }
 
@@ -253,6 +296,22 @@ export class TvController {
   @Post('slides')
   async add(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: AddSlidesDto) {
     return this.tv.add(await this.tv.ctx(user, storeId), dto);
+  }
+
+  @Post('video')
+  async startVideo(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: StartVideoDto) {
+    return this.tv.startVideo(await this.tv.ctx(user, storeId), dto);
+  }
+
+  /** corpo cru (application/octet-stream), gravado direto no disco */
+  @Put('video/:id')
+  async videoChunk(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Param('id', Uuid) id: string, @Query('offset', ParseIntPipe) offset: number, @Req() req: Readable) {
+    return this.tv.videoChunk(await this.tv.ctx(user, storeId), id, offset, req);
+  }
+
+  @Post('video/:id/finish')
+  async finishVideo(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Param('id', Uuid) id: string) {
+    return this.tv.finishVideo(await this.tv.ctx(user, storeId), id);
   }
 
   @Put('order')

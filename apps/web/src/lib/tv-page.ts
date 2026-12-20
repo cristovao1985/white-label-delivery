@@ -15,12 +15,12 @@ export async function tvPage() {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Oxe TV</title>
-<link rel="stylesheet" href="/oxe-tv.css?v=1">
+<link rel="stylesheet" href="/oxe-tv.css?v=4">
 </head>
 <body>
 <div id="tv"><p class="aviso">Carregando a Oxe TV...</p></div>
 <script>window.OXE_API=${JSON.stringify(PUBLIC_API_URL).replace(/</g, '\\u003c')};</script>
-<script src="/oxe-tv.js?v=1"></script>
+<script src="/oxe-tv.js?v=4"></script>
 </body>
 </html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });

@@ -76,7 +76,7 @@ function facesFrom(menu: PublicMenu | null): Face[] {
       .filter((p) => p.isAvailable)
       .map((p) => {
         const sizes = Object.values(p.sizePrices ?? {});
-        const price = c.kind === 'pizza' ? (sizes.length ? `a partir de ${formatBRL(Math.min(...sizes))}` : null) : formatBRL(p.promoPriceCents ?? p.priceCents);
+        const price = c.kind === 'pizza' ? (sizes.length ? `a partir de ${formatBRL(Math.min(...sizes))}` : null) : p.fromCents !== undefined ? (p.fromCents ? `a partir de ${formatBRL(p.fromCents)}` : null) : formatBRL(p.promoPriceCents ?? p.priceCents);
         return { key: p.id, name: p.name, imageUrl: p.imageUrl, price, pizza: c.kind === 'pizza' };
       }),
   );

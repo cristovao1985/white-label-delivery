@@ -96,7 +96,8 @@ export function ProductSheet({
         {product.serves && <p className="text-xs text-zinc-500">Serve {product.serves} pessoa(s)</p>}
         <p className="mt-1 font-semibold">
           {product.promoPriceCents != null && <span className="mr-2 text-sm font-normal text-zinc-400 line-through">{formatBRL(product.priceCents)}</span>}
-          {formatBRL(product.promoPriceCents ?? product.priceCents)}
+          {!!product.fromCents && <span className="font-normal text-zinc-600">a partir de </span>}
+          {product.fromCents === 0 ? 'Escolha as opções abaixo' : formatBRL(product.fromCents ?? product.promoPriceCents ?? product.priceCents)}
           {byWeight && <span className="font-normal text-zinc-600"> / 100 g</span>}
         </p>
         {!!rewardPoints && <p className="text-sm text-zinc-600">Ou leve grátis por {pts(rewardPoints)}: {rewardHint}.</p>}
@@ -227,7 +228,7 @@ export function ProductSheet({
                     ? 'Adicionar'
                     : 'Adicionar (esgotado)'}
           </span>
-          <span className="shrink-0 pl-3">{formatBRL(total)}</span>
+          <span className="shrink-0 pl-3">{product.fromCents !== undefined && !total ? '' : formatBRL(total)}</span>
         </button>
     </>
   );

@@ -50,6 +50,8 @@ export interface PublicProduct {
   imageUrl: string | null;
   priceCents: number;
   promoPriceCents: number | null;
+  /** só quando o preço vem da escolha obrigatória (tamanho...): o menor valor; 0 = só escolhendo */
+  fromCents?: number;
   /** selo no card ("Promoção", "Mais vendido", "Novo"…) */
   badge?: string | null;
   serves: number | null;
@@ -195,12 +197,4 @@ export function brandStyle(b: Pick<PublicBranding, 'primaryColor' | 'secondaryCo
     '--brand-secondary': b.secondaryColor,
     '--brand-contrast': contrast,
   } as React.CSSProperties;
-}
-
-/** Menor valor das escolhas obrigatórias (produto que só tem preço no tamanho escolhido). */
-export function minRequired(groups: PublicOptionGroup[]) {
-  return groups.reduce((sum, g) => {
-    const prices = g.options.filter((o) => o.isAvailable).flatMap((o) => Array<number>(Math.min(o.maxQuantity || 1, g.minSelect)).fill(o.priceCents));
-    return sum + prices.sort((a, b) => a - b).slice(0, g.minSelect).reduce((n, v) => n + v, 0);
-  }, 0);
 }

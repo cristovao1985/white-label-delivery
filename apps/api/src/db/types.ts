@@ -1073,6 +1073,7 @@ export interface TvSettings {
   seconds: Generated<number>;
   showPrice: Generated<boolean>;
   showQr: Generated<boolean>;
+  videoSound: Generated<boolean>;
   storeId: string;
   tenantId: string;
   updatedAt: Generated<Timestamp>;
@@ -1092,6 +1093,14 @@ export interface TvSlides {
   tenantId: string;
   title: Generated<string>;
   toTime: string | null;
+  videoBytes: number | null;
+  videoFile: string | null;
+}
+
+export interface TvVideoTrash {
+  createdAt: Generated<Timestamp>;
+  file: string;
+  id: Generated<Int8>;
 }
 
 export interface KitchenMarks {
@@ -1142,6 +1151,7 @@ export interface DB {
   kitchenDevices: KitchenDevices;
   tvSettings: TvSettings;
   tvSlides: TvSlides;
+  tvVideoTrash: TvVideoTrash;
   kitchenMarks: KitchenMarks;
   kitchenPairings: KitchenPairings;
   integrationEvents: IntegrationEvents;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { itemTags, popularItems, priceOf, promoItems, topSellers, type MenuItem } from '@/components/catalog/menu-highlights';
+import { itemTags, popularItems, priceLabel, priceOf, promoItems, topSellers, type MenuItem } from '@/components/catalog/menu-highlights';
 import { formatBRL } from '@/lib/api';
 import type { PublicMenu } from '@/lib/catalog';
 
@@ -89,7 +89,7 @@ export function WelcomeSlides({ menu, items, onStart }: { menu: PublicMenu; item
         {item.p.description && <span className="line-clamp-2 max-w-3xl text-xl text-white/85 sm:text-2xl low:hidden short:hidden">{item.p.description}</span>}
         <span className="flex items-baseline gap-3 text-3xl sm:text-5xl low:text-3xl short:text-2xl!">
           {from && <span className="text-xl text-white/80 sm:text-2xl">a partir de</span>}
-          <span className="font-black">{formatBRL(now)}</span>
+          <span className="font-black">{priceLabel(item.p, now)}</span>
           {before && <span className="text-xl text-white/60 line-through sm:text-3xl">{formatBRL(before)}</span>}
         </span>
       </span>

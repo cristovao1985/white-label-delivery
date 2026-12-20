@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Check, Plus, UtensilsCrossed } from 'lucide-react';
-import { formatBRL } from '@/lib/api';
 import type { CartLine } from '@/lib/cart';
-import { minRequired, type PublicMenu, type PublicProduct } from '@/lib/catalog';
+import type { PublicMenu, PublicProduct } from '@/lib/catalog';
+import { priceLabel } from './menu-highlights';
 
 const MAX = 6;
 
@@ -53,14 +53,6 @@ export function Upsell({
   const groups = new Map(menu.optionGroups.map((g) => [g.id, g]));
   const needsChoice = (p: PublicProduct) => p.optionGroupIds.some((id) => (groups.get(id)?.minSelect ?? 0) > 0);
 
-  // preço só no tamanho escolhido: mostra o menor, em vez de R$ 0,00
-  function priceText(p: PublicProduct) {
-    const base = p.promoPriceCents ?? p.priceCents;
-    if (base) return formatBRL(base);
-    const least = minRequired(p.optionGroupIds.flatMap((id) => groups.get(id) ?? []));
-    return least ? `a partir de ${formatBRL(least)}` : 'Escolher opções';
-  }
-
   function add(p: PublicProduct) {
     // escolha obrigatória ou peso a escolher: abre a ficha do produto
     if (needsChoice(p) || p.soldByWeight) return onOpen(p);
@@ -96,7 +88,7 @@ export function Upsell({
                 </span>
                 <span className="flex flex-col gap-0.5 p-2">
                   <span className="line-clamp-2 text-xs font-medium leading-tight">{p.name}</span>
-                  <span className="text-xs text-zinc-600">{priceText(p)}</span>
+                  <span className="text-xs text-zinc-600">{p.fromCents ? 'a partir de ' : ''}{priceLabel(p, p.fromCents ?? p.promoPriceCents ?? p.priceCents)}</span>
                 </span>
               </button>
               <span className="sr-only" aria-live="polite">

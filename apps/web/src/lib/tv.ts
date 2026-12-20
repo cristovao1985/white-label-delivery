@@ -1,6 +1,6 @@
 import type { PublicMenu } from '@/lib/catalog';
 import { deviceCall } from '@/lib/kitchen';
-import { api } from './api';
+import { api, ApiError } from './api';
 
 /** Oxe TV: programação da TV do salão. */
 
@@ -10,6 +10,7 @@ export interface TvSettings {
   seconds: number;
   showPrice: boolean;
   showQr: boolean;
+  videoSound: boolean;
 }
 
 export interface TvSlide {
@@ -22,6 +23,9 @@ export interface TvSlide {
   fromTime: string | null;
   toTime: string | null;
   isActive: boolean;
+  /** vídeo da loja (um só): endereço do arquivo */
+  video: string | null;
+  videoBytes: number | null;
 }
 
 export interface TvProgram {
@@ -33,6 +37,8 @@ export interface TvProgram {
   settings: TvSettings;
   slides: TvSlide[];
   menu: PublicMenu;
+  /** o servidor de vídeos está configurado na plataforma */
+  videoEnabled: boolean;
 }
 
 export interface ReadyOrder {
@@ -53,9 +59,43 @@ export const loadTv = (storeId: string) => api<TvProgram>(base(storeId));
 export const tvImage = (storeId: string, id: string) => api<{ image: string }>(`${base(storeId)}/slides/${id}/image`).then((r) => r.image);
 export const saveTvSettings = (storeId: string, json: TvSettings) => api<TvSettings>(`${base(storeId)}/settings`, { method: 'PUT', json });
 export const addTvSlides = (storeId: string, json: { image: string; title?: string } | { productIds: string[] }) => api<{ ok: true }>(`${base(storeId)}/slides`, { method: 'POST', json });
-export const updateTvSlide = (storeId: string, id: string, json: Partial<Omit<TvSlide, 'id' | 'productId'>>) => api<{ ok: true }>(`${base(storeId)}/slides/${id}`, { method: 'PATCH', json });
+export const updateTvSlide = (storeId: string, id: string, json: Partial<Omit<TvSlide, 'id' | 'productId' | 'video' | 'videoBytes'>>) => api<{ ok: true }>(`${base(storeId)}/slides/${id}`, { method: 'PATCH', json });
 export const removeTvSlide = (storeId: string, id: string) => api<{ ok: true }>(`${base(storeId)}/slides/${id}`, { method: 'DELETE' });
 export const orderTvSlides = (storeId: string, ids: string[]) => api<{ ok: true }>(`${base(storeId)}/order`, { method: 'PUT', json: { ids } });
+
+export const MAX_VIDEO_MB = 200;
+export const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024 / 1024))} MB`;
+
+/** Envia o vídeo em pedaços (com nova tentativa em cada um) e troca o antigo pelo novo no fim. */
+export async function sendTvVideo(storeId: string, file: File, onProgress: (percent: number) => void) {
+  if (!/\.mp4$/i.test(file.name) && file.type !== 'video/mp4') throw new Error('Envie um vídeo MP4. Outros formatos não tocam na maioria das TVs');
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`O vídeo tem ${megabytes(file.size)}. O máximo é ${MAX_VIDEO_MB} MB`);
+  const url = `${base(storeId)}/video`;
+  const { id, chunk } = await api<{ id: string; chunk: number }>(url, { method: 'POST', json: { size: file.size, name: file.name }, notify: false, ownError: true });
+  let sent = 0;
+  let tries = 0;
+  while (sent < file.size) {
+    onProgress(Math.floor((sent / file.size) * 100));
+    try {
+      const r = await api<{ received: number }>(`${url}/${id}?offset=${sent}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file.slice(sent, sent + chunk),
+        notify: false,
+        ownError: true,
+      });
+      tries = r.received > sent ? 0 : tries + 1;
+      sent = r.received;
+      if (tries > 4) throw new Error('O envio parou. Tente de novo');
+    } catch (e) {
+      // envio perdido no servidor ou sem permissão: não adianta insistir
+      if ((e instanceof ApiError && e.status !== 400 && e.status < 500) || ++tries > 4) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * tries));
+    }
+  }
+  onProgress(100);
+  await api(`${url}/${id}/finish`, { method: 'POST', notify: 'Vídeo no ar', ownError: true });
+}
 
 // ------------------------------------------------------------ o que passa agora
 

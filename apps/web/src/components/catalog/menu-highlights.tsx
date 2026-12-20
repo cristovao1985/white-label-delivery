@@ -39,9 +39,13 @@ export function priceOf({ p, c }: MenuItem) {
     const before = promoSizes.length ? Math.min(...promoSizes.map((s) => p.sizeRegularPrices![s])) : null;
     return { now, before: before && before > now ? before : null, from: sizes.length > 1 };
   }
+  if (p.fromCents !== undefined) return { now: p.fromCents, before: null, from: p.fromCents > 0 };
   const now = p.promoPriceCents ?? p.priceCents;
   return { now, before: p.promoPriceCents != null ? p.priceCents : null, from: p.optionGroupIds.length > 0 && p.promoPriceCents == null };
 }
+
+/** Preço escrito; produto que só tem preço depois de escolher não mostra R$ 0,00. */
+export const priceLabel = (p: PublicProduct, cents: number) => (p.fromCents === 0 ? 'Ver opções' : formatBRL(cents));
 
 /** Os 3 mais pedidos da loja ganham a etiqueta "Mais pedido". */
 export const topSellers = (popular: string[] | undefined) => new Set((popular ?? []).slice(0, 3));
@@ -89,7 +93,7 @@ export function ItemCard({ item, onOpen, className = 'w-40 shrink-0', top = fals
         <span className={`line-clamp-2 break-words font-medium leading-snug ${large ? 'text-base sm:text-xl short:text-sm!' : 'text-sm'}`}>{p.name}</span>
         <span className={`mt-auto ${large ? 'text-base sm:text-lg short:text-sm!' : 'text-sm'}`}>
           {from && <span className="text-xs text-zinc-500">a partir de </span>}
-          <span className={`font-semibold ${before ? 'text-emerald-700' : ''}`}>{formatBRL(now)}</span>
+          <span className={`font-semibold ${before ? 'text-emerald-700' : ''}`}>{priceLabel(item.p, now)}</span>
           {before && <span className="ml-1 inline-block text-xs text-zinc-400 line-through">{formatBRL(before)}</span>}
           {!!rewardPoints && <span className={`block font-medium text-zinc-600 ${large ? 'text-xs sm:text-sm short:text-xs!' : 'text-xs'}`}>ou {pts(rewardPoints)}</span>}
         </span>

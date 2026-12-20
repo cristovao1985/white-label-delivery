@@ -8,7 +8,7 @@ import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
 import { activePoints, applyReward, pointsBalance, publicPoints } from '../points/points';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
 import { PlaceOrderDto, ReviewDto } from './catalog.dto';
-import { CartError, priceCart } from './pricing';
+import { CartError, priceCart, startingCents } from './pricing';
 import { loadPricingData } from './pricing-data';
 import { insertOrderItems } from '../orders/order-items';
 import { describeCoupon, evaluateCoupon } from '../coupons/coupon-rules';
@@ -258,6 +258,9 @@ export class CatalogService {
         publicPoints(trx, store.id),
       ]);
 
+      const groupIdsOf = (productId: string) => links.filter((l) => l.productId === productId).map((l) => l.groupId);
+      const groupsOf = (productId: string) => groups.filter((g) => groupIdsOf(productId).includes(g.id)).map((g) => ({ ...g, options: options.filter((o) => o.groupId === g.id) }));
+
       const { id, ...publicStore } = store;
       return {
         tenantSlug: tenant.slug,
@@ -274,7 +277,9 @@ export class CatalogService {
               .filter((p) => p.categoryId === c.id)
               .map(({ categoryId: _c, ...p }) => ({
                 ...p,
-                optionGroupIds: links.filter((l) => l.productId === p.id).map((l) => l.groupId),
+                optionGroupIds: groupIdsOf(p.id),
+                // preço só na escolha (tamanho...): o menor valor, para não aparecer R$ 0,00
+                ...(c.kind !== 'pizza' && !(p.promoPriceCents ?? p.priceCents) && groupIdsOf(p.id).length ? { fromCents: startingCents(groupsOf(p.id)) } : {}),
                 ...(c.kind === 'pizza' ? { sizePrices: pricesOf(p.id), sizeRegularPrices: regularOf(p.id) } : {}),
               }))
               // sabor de pizza sem preço em nenhum tamanho não aparece

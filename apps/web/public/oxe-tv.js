@@ -149,22 +149,6 @@
     if (s.fromTime < s.toTime) return on(now.day) && now.time >= s.fromTime && now.time < s.toTime;
     return now.time >= s.fromTime ? on(now.day) : now.time < s.toTime && on((now.day + 6) % 7);
   }
-  /** menor valor das escolhas obrigatórias (produto que só tem preço no tamanho escolhido) */
-  function required(p) {
-    var sum = 0;
-    (program.menu.optionGroups || []).forEach(function (g) {
-      if (!g.minSelect || p.optionGroupIds.indexOf(g.id) < 0) return;
-      var prices = [];
-      g.options.forEach(function (o) {
-        for (var k = 0; o.isAvailable && k < Math.min(o.maxQuantity || 1, g.minSelect); k++) prices.push(o.priceCents);
-      });
-      prices.sort(function (a, b) {
-        return a - b;
-      });
-      for (var n = 0; n < g.minSelect && n < prices.length; n++) sum += prices[n];
-    });
-    return sum;
-  }
   function priceOf(i) {
     var p = i.p;
     if (i.c.kind === 'pizza') {
@@ -180,7 +164,8 @@
     }
     var promo = p.promoPriceCents != null;
     var base = promo ? p.promoPriceCents : p.priceCents;
-    if (!base) return { now: required(p) || Infinity, before: null, from: true };
+    // preço só na escolha (tamanho...): o menor valor; sem como saber, não mostra preço
+    if (p.fromCents !== undefined) return { now: p.fromCents || Infinity, before: null, from: true };
     return { now: base, before: promo ? p.priceCents : null, from: !promo && p.optionGroupIds.length > 0 };
   }
   /** automático: promoções, mais pedidos e depois os demais; só com foto, preço e em estoque */
@@ -217,10 +202,10 @@
     var set = program.settings;
     var now = clock();
     var live = program.slides.filter(function (s) {
-      return onAir(s, now);
+      return onAir(s, now) && !(s.video && broken[s.video] > new Date().getTime());
     });
     function art(s) {
-      return { key: s.id, seconds: s.seconds || set.seconds, media: s.id };
+      return { key: s.id, seconds: s.seconds || set.seconds, media: s.video ? '' : s.id, video: s.video };
     }
     if (set.products === 'chosen') {
       var byId = {};
@@ -251,7 +236,7 @@
       out.push({ key: i.p.id, seconds: set.seconds, product: i });
       if (n % 2 && arts.length) {
         var x = arts[a++ % arts.length];
-        out.push({ key: x.key + ':' + n, seconds: x.seconds, media: x.media });
+        out.push({ key: x.key + ':' + n, seconds: x.seconds, media: x.media, video: x.video });
       }
     });
     return out.concat(arts.slice(a));
@@ -355,10 +340,87 @@
       if (status === 200 && body) media[id] = body.image;
     });
   }
+  // ------------------------------------------------------------------ vídeo
+  // um aparelho de vídeo só, reaproveitado a cada volta: o que já baixou não baixa de novo
+  var player = null;
+  var playerUrl = '';
+  var broken = {};
+  var lastTime = -1;
+  var still = 0;
+  function playVideo(url) {
+    if (playerUrl !== url) {
+      if (player) {
+        player.removeAttribute('src');
+        player.load();
+      }
+      playerUrl = url;
+      player = el('video', 'arte');
+      player.setAttribute('playsinline', '');
+      player.setAttribute('preload', 'auto');
+      player.addEventListener('ended', function () {
+        if (current && current.video === url) show(true);
+      });
+      player.addEventListener('error', function () {
+        if (playerUrl === url && current && current.video === url) giveUp(url);
+      });
+      player.src = url;
+    }
+    return player;
+  }
+  function rewind() {
+    lastTime = -1;
+    still = 0;
+    try {
+      if (player.currentTime > 0) player.currentTime = 0;
+    } catch (e) {}
+    play();
+  }
+  // o navegador não deixou tocar com som antes do primeiro toque na tela
+  var silenced = false;
+  function wantSound() {
+    return !PREVIEW && !silenced && program.settings.videoSound !== false;
+  }
+  function play() {
+    var v = player;
+    v.muted = !wantSound();
+    function quiet() {
+      if (v.muted) return;
+      silenced = true;
+      hint();
+      if (v === player && current && current.video) play();
+    }
+    try {
+      var p = v.play();
+      if (p && p['catch'])
+        p['catch'](function (e) {
+          if (e && e.name === 'NotAllowedError') quiet();
+        });
+      else
+        setTimeout(function () {
+          if (v.paused && !v.ended && !v.error && current && current.video) quiet();
+        }, 1500);
+    } catch (e) {}
+  }
+  /** Não toca ou travou: segue com o resto e tenta o vídeo de novo em 2 minutos. */
+  function giveUp(url) {
+    broken[url] = new Date().getTime() + 120000;
+    playerUrl = '';
+    player = null;
+    show(true);
+  }
+  function watchVideo() {
+    if (!player || !current || !current.video) return;
+    still = player.currentTime === lastTime ? still + 1 : 0;
+    lastTime = player.currentTime;
+    if (still >= 4) return giveUp(current.video);
+    slideTimer = setTimeout(watchVideo, 5000);
+  }
+
   function draw(item) {
     var s = el('div', 'slide');
-    s.setAttribute('data-slide', item ? (item.product ? 'produto' : 'arte') : 'marca');
+    s.setAttribute('data-slide', item ? (item.product ? 'produto' : item.video ? 'video' : 'arte') : 'marca');
     if (item && item.product) add(s, productSlide(item.product));
+    else if (item && item.video) add(s, playVideo(item.video));
     else if (item && media[item.media]) add(s, img(media[item.media], 'arte'));
     else add(s, brandSlide(!item));
     var old = slideEl;
@@ -367,6 +429,8 @@
     fit(s);
     s.offsetWidth; // aplica o estado inicial antes da transição
     s.className = 'slide on';
+    if (item && item.video) rewind();
+    else if (player) player.pause();
     if (old)
       setTimeout(function () {
         drop(old);
@@ -386,10 +450,21 @@
     // a arte ainda está baixando: passa para o próximo e volta nela depois
     for (var k = 0; next && k < list.length && list[pos].media && !media[list[pos].media]; k++) pos = (pos + 1) % list.length;
     var item = list[pos];
-    var sign = (item ? item.key + JSON.stringify(item.product ? [item.product.p, program.settings, program.menu.branding] : !!media[item.media]) : '') + '|' + root.style.width + root.style.height + !!ready.length;
+    var sign = (item ? item.key + JSON.stringify(item.product ? [item.product.p, program.settings, program.menu.branding] : item.video || !!media[item.media]) : '');
+    // o vídeo se ajusta sozinho ao tamanho: não recomeça por causa da faixa de prontos
+    if (!item || !item.video) sign += '|' + root.style.width + root.style.height + !!ready.length;
     // um item só fica parado, sem piscar
-    if (!slideEl || !current || current.sign !== sign) draw(item);
-    current = { key: item ? item.key : '', sign: sign };
+    var changed = !slideEl || !current || current.sign !== sign;
+    current = { key: item ? item.key : '', sign: sign, video: item ? item.video : null };
+    if (changed) draw(item);
+    if (item && item.video) {
+      // vai até o fim; sozinho na programação, repete sem piscar
+      player.loop = list.length === 1;
+      if (!changed && player.ended) rewind();
+      else if (!changed && player.muted === wantSound()) play();
+      slideTimer = setTimeout(watchVideo, 5000);
+      return;
+    }
     slideTimer = setTimeout(
       function () {
         show(true);
@@ -467,6 +542,14 @@
   function ring() {
     unlock();
     if (!sound) return;
+    // o vídeo abaixa para o aviso ser ouvido
+    if (player) {
+      var v = player;
+      v.volume = 0.15;
+      setTimeout(function () {
+        v.volume = 1;
+      }, 4000);
+    }
     try {
       [880, 1175, 1568].forEach(function (hz, i) {
         var t = sound.currentTime + i * 0.35;
@@ -489,10 +572,12 @@
   function isFull() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen);
   }
-  /** OK no controle (ou toque na tela): o navegador só libera som e tela cheia depois disso. */
+  /** OK no controle, toque ou tecla: o navegador só libera som e tela cheia depois disso. */
   function gesture() {
     unlock();
-    drop(tip);
+    silenced = false;
+    closeTip();
+    if (player && current && current.video && player.muted === wantSound()) play();
     if (!goFull || isFull()) return;
     try {
       var r = goFull.call(page);
@@ -501,12 +586,17 @@
   }
   function hint() {
     // aplicativo instalado já abre em tela cheia
-    if (tip || !goFull || isFull() || Math.abs(window.innerHeight - window.screen.height) < 4) return;
-    tip = el('div', 'dica', 'Aperte OK no controle para tela cheia e som');
+    var small = goFull && !isFull() && Math.abs(window.innerHeight - window.screen.height) >= 4;
+    if (PREVIEW || tip || !stage || (!small && !silenced)) return;
+    tip = el('div', 'dica', 'Clique na tela ou aperte OK no controle para ' + (small ? 'tela cheia e som' : 'ligar o som'));
     root.appendChild(tip);
-    setTimeout(function () {
-      drop(tip);
-    }, 15000);
+    tipTimer = setTimeout(closeTip, 30000);
+  }
+  var tipTimer = null;
+  function closeTip() {
+    clearTimeout(tipTimer);
+    drop(tip);
+    tip = null;
   }
   function awake() {
     try {
@@ -641,8 +731,11 @@
   }
   document.addEventListener('click', gesture);
   document.addEventListener('keydown', function (e) {
-    if (e.keyCode === 13) gesture();
+    // Esc sai da tela cheia; F11 já é a tela cheia do navegador
+    if (e.keyCode !== 27 && e.keyCode !== 122) gesture();
   });
+  // mexeu o mouse: lembra como abrir em tela cheia
+  document.addEventListener('mousemove', hint);
   document.addEventListener('contextmenu', function (e) {
     e.preventDefault();
   });

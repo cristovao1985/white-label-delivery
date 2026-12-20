@@ -271,3 +271,14 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
 
   return { items: priced, subtotalCents: priced.reduce((n, i) => n + i.totalCents, 0) };
 }
+
+/**
+ * Produto com preço zero que só custa algo na escolha obrigatória (tamanho, sabor): o menor valor
+ * possível, para mostrar "a partir de". Zero = não dá para saber antes de escolher.
+ */
+export function startingCents(groups: { minSelect: number; options: { priceCents: number; maxQuantity: number; isAvailable: boolean }[] }[]) {
+  return groups.reduce((sum, g) => {
+    const prices = g.options.filter((o) => o.isAvailable).flatMap((o) => Array<number>(Math.min(o.maxQuantity || 1, g.minSelect)).fill(o.priceCents));
+    return sum + prices.sort((a, b) => a - b).slice(0, g.minSelect).reduce((n, v) => n + v, 0);
+  }, 0);
+}

@@ -156,7 +156,9 @@ function storeText({ store: s, categories, optionGroups, neighborhoods, coupons,
       const price =
         sizes && 'sizePrices' in p && p.sizePrices
           ? sizes.filter((x) => p.sizePrices![x.id] != null).map((x) => `${x.name} ${brl(p.sizePrices![x.id])}`).join(', ')
-          : `${brl(p.promoPriceCents ?? p.priceCents)}${p.soldByWeight ? ' cada 100 g' : ''}`;
+          : 'fromCents' in p && p.fromCents !== undefined
+            ? 'preço conforme a escolha abaixo'
+            : `${brl(p.promoPriceCents ?? p.priceCents)}${p.soldByWeight ? ' cada 100 g' : ''}`;
       const line = `- ${p.name}${tag(p.id)}: ${price}${p.isAvailable ? '' : ' (EM FALTA)'}${p.description ? `. ${p.description.slice(0, 200)}` : ''}`;
       return [line, ...p.optionGroupIds.map(group)].filter(Boolean).join('\n');
     });

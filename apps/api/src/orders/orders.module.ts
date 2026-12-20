@@ -14,6 +14,7 @@ import { AutoFinishService } from './auto-finish.service';
 import { CatalogModule } from '../catalog/catalog.module';
 import { DeviceGuard, KdsDeviceController, KioskController, KitchenDevicesController, KitchenDevicesService } from './kitchen-devices';
 import { KioskReadyController, TvController, TvDeviceController, TvService } from './tv';
+import { TvVideoService } from './tv-video';
 
 class SetStatusDto {
   @IsIn(['placed', 'preparing', 'dispatch', 'completed', 'cancelled']) status: OrderStatus;
@@ -170,5 +171,5 @@ export class OrdersController {
 @Module({
   imports: [CatalogModule],
   controllers: [OrdersController, KdsDeviceController, KioskController, KioskReadyController, KitchenDevicesController, PaperTabsController, TvController, TvDeviceController],
-  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService, AutoFinishService, TvService], exports: [OrdersService, OrderEventsService] })
+  providers: [OrdersService, OrderEventsService, KitchenService, KitchenDevicesService, DeviceGuard, PaperTabsService, AutoFinishService, TvService, TvVideoService], exports: [OrdersService, OrderEventsService] })
 export class OrdersModule {}
