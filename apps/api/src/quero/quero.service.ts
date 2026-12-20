@@ -12,6 +12,9 @@ import { QueroClient, QueroError, cancelCodeFor, type QueroEnvironment, type Que
 const POLL_MS = 30_000;
 const SYNC_MS = 10_000;
 const MAX_ATTEMPTS = 10;
+/** pedido em aberto: de quanto em quanto tempo confere a etapa na Quero, e quantos por rodada */
+const CHECK_MS = 5 * 60_000;
+const CHECK_LIMIT = 5;
 // chaves dos locks de "só um servidor faz isto por vez"
 const LOCK_POLL = 74_031_001;
 const LOCK_SYNC = 74_031_002;
@@ -28,6 +31,9 @@ type Integration = {
 
 const STEP = { placed: 0, preparing: 1, dispatch: 2, completed: 3, cancelled: -1 } as const;
 
+/** Última etapa do pedido na Quero -> a mesma régua de STEP. */
+const QUERO_STEP: Record<string, number> = { CREATED: 0, CONFIRMED: 1, READY_FOR_PICKUP: 2, DISPATCHED: 2, DELIVERED: 3, CONCLUDED: 3, CANCELLED: -1 };
+
 /** Reais (número ou { value }) -> centavos. */
 const cents = (m: QueroMoney | number | null | undefined) => Math.round(Number(typeof m === 'object' && m ? m.value : (m ?? 0)) * 100) || 0;
 const clip = (s: string | null | undefined, n: number) => (s ?? '').trim().slice(0, n) || null;
@@ -35,11 +41,16 @@ const clip = (s: string | null | undefined, n: number) => (s ?? '').trim().slice
 /** Mensagem curta para guardar/mostrar. */
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
 
+/** A Quero diz que o pedido foi cancelado lá. */
+class QueroCancelled extends Error {}
+
 @Injectable()
 export class QueroService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Quero');
   private timers: NodeJS.Timeout[] = [];
   private busy = { poll: false, sync: false };
+  /** pedido -> última conferência da etapa na Quero */
+  private checked = new Map<string, number>();
 
   constructor(private readonly database: DatabaseService) {}
 
@@ -125,6 +136,7 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
         ack.push({ id: eventId ?? ev.orderId, orderId: ev.orderId, eventType: type });
       }
       if (ack.length) await client.acknowledge(ack);
+      await this.checkOpen(i, client);
       await this.db()
         .updateTable('queroIntegrations')
         .set(failed ? { lastPollAt: now, lastError: failed, lastErrorAt: now } : { lastPollAt: now, lastOkAt: now, lastError: null })
@@ -144,9 +156,79 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
     // pedido que ainda não temos (novo, ou já aceito no painel da Quero): traz
     if (!link && ['CREATED', 'CONFIRMED', 'PLACED'].includes(type)) {
       const order = await client.getOrder(ev.orderId);
-      await this.importOrder(i, order);
+      const id = await this.importOrder(i, order);
+      // já andou no painel da Quero antes de chegar aqui
+      await this.followQuero(i.tenantId, id, order.lastEvent ?? type);
+      return;
     }
-    // os demais (avisos do que nós mesmos mandamos) só são confirmados
+    // a loja mexeu no painel da Quero (ou é o eco do que nós mandamos, que não muda nada)
+    if (link) await this.followQuero(i.tenantId, link.orderId, type);
+  }
+
+  /**
+   * Leva o pedido daqui até a etapa em que ele está na Quero, sem mandar o aviso de volta. Só anda para a frente.
+   * Concluído lá, mas a receber aqui: para em Entrega, e a loja conclui depois de conferir o pagamento.
+   */
+  private async followQuero(tenantId: string, orderId: string, event: string | undefined) {
+    const step = QUERO_STEP[String(event ?? '').toUpperCase()];
+    if (step === -1) return this.cancelFromQuero({ tenantId }, orderId);
+    if (!step) return;
+    await this.database.withTenant({ tenantId }, async (trx) => {
+      await sql`SELECT set_config('app.quero_sync', 'off', true)`.execute(trx);
+      const o = await trx.selectFrom('orders').select(['status', 'isPaid', 'preparingAt', 'dispatchedAt']).where('id', '=', orderId).forUpdate().executeTakeFirst();
+      if (!o || o.status === 'cancelled') return;
+      const known = await trx.selectFrom('queroOrders').select(['confirmedAt', 'dispatchedAt', 'completedAt']).where('orderId', '=', orderId).executeTakeFirst();
+      // etapa que já sabíamos (ou eco do nosso aviso): se a loja voltou o pedido aqui, ele fica onde ela deixou
+      const news = !(step >= 3 ? known?.completedAt : step >= 2 ? known?.dispatchedAt : known?.confirmedAt);
+      const to = step >= 3 && o.isPaid ? 'completed' : step >= 2 ? 'dispatch' : 'preparing';
+      const now = new Date();
+      if (news && STEP[o.status] < STEP[to]) {
+        await trx
+          .updateTable('orders')
+          .set({ status: to, ...(o.preparingAt ? {} : { preparingAt: now }), ...(STEP[to] >= 2 && !o.dispatchedAt ? { dispatchedAt: now } : {}) })
+          .where('id', '=', orderId)
+          .execute();
+        await syncDeliveryOnStatus(trx, orderId, o.status, to);
+      }
+      await trx
+        .updateTable('queroOrders')
+        .set({
+          confirmedAt: sql`coalesce(confirmed_at, now())`,
+          ...(step >= 2 ? { dispatchedAt: sql`coalesce(dispatched_at, now())` } : {}),
+          ...(step >= 3 ? { completedAt: sql`coalesce(completed_at, now())` } : {}),
+          // a Quero já está na mesma etapa ou adiante: não há o que avisar
+          ...(STEP[o.status] <= step ? { syncPending: false, syncAttempts: 0, nextSyncAt: null, lastError: null } : {}),
+        })
+        .where('orderId', '=', orderId)
+        .execute();
+    });
+  }
+
+  /** Pedidos em aberto aqui: confere de tempos em tempos se já andaram na Quero (evento perdido ou antigo). */
+  private async checkOpen(i: Integration, client: QueroClient) {
+    const open = await this.database.withTenant({ tenantId: i.tenantId }, (trx) =>
+      trx
+        .selectFrom('orders as o')
+        .innerJoin('queroOrders as q', 'q.orderId', 'o.id')
+        .select(['o.id', 'q.queroOrderId'])
+        .where('q.integrationId', '=', i.id)
+        .where('q.completedAt', 'is', null)
+        .where('o.status', 'in', ['placed', 'preparing', 'dispatch'])
+        .where('o.placedAt', '>', new Date(Date.now() - 3 * 24 * 3600_000))
+        .orderBy('o.placedAt', 'desc')
+        .limit(50)
+        .execute(),
+    );
+    const now = Date.now();
+    for (const [id, at] of this.checked) if (now - at > 2 * CHECK_MS) this.checked.delete(id);
+    for (const o of open.filter((x) => now - (this.checked.get(x.id) ?? 0) >= CHECK_MS).slice(0, CHECK_LIMIT)) {
+      this.checked.set(o.id, now);
+      try {
+        await this.followQuero(i.tenantId, o.id, (await client.getOrder(o.queroOrderId)).lastEvent);
+      } catch (e) {
+        this.logger.warn(`[${i.storeId}] Conferência do pedido ${o.queroOrderId}: ${errText(e)}`);
+      }
+    }
   }
 
   /** Cria o pedido daqui a partir do pedido da Quero. */
@@ -326,7 +408,7 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** A Quero (ou o cliente) cancelou: cancela aqui sem mandar o cancelamento de volta. */
-  private async cancelFromQuero(i: Integration, orderId: string) {
+  private async cancelFromQuero(i: Pick<Integration, 'tenantId'>, orderId: string) {
     await this.database.withTenant({ tenantId: i.tenantId }, async (trx) => {
       await sql`SELECT set_config('app.quero_sync', 'off', true)`.execute(trx);
       const o = await trx.selectFrom('orders').select(['status']).where('id', '=', orderId).forUpdate().executeTakeFirst();
@@ -390,6 +472,27 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
     const client = this.client(row);
     const done = (col: 'confirmedAt' | 'dispatchedAt' | 'completedAt' | 'cancelledAt') =>
       this.db().updateTable('queroOrders').set({ [col]: new Date() }).where('orderId', '=', row.orderId).execute();
+    /**
+     * Avisa uma etapa. Recusada com 422 = o pedido já não está na etapa anterior lá (a loja mexeu no painel da
+     * Quero, ou a resposta do primeiro aviso se perdeu): confere onde ele está e, se já passou, segue adiante.
+     */
+    let remote = '';
+    const advance = async (step: number, col: 'confirmedAt' | 'dispatchedAt' | 'completedAt', send: () => Promise<unknown>) => {
+      try {
+        await send();
+      } catch (e) {
+        if (!(e instanceof QueroError) || e.status !== 422) throw e;
+        const last = String((await client.getOrder(row.queroOrderId).catch(() => null))?.lastEvent ?? '').toUpperCase();
+        const there = QUERO_STEP[last];
+        if (there === -1) throw new QueroCancelled();
+        remote = last;
+        // aceitar só é recusado assim quando o pedido já saiu da espera, mesmo que a etapa não venha na consulta
+        const past = (there ?? 0) >= step || (step === 1 && /status/i.test(e.message));
+        if (!past) throw e;
+        this.logger.log(`Pedido ${row.queroOrderId}: a Quero já tinha passado da etapa ${step} (${last || 'sem etapa na consulta'})`);
+      }
+      await done(col);
+    };
     try {
       if (order.status === 'cancelled') {
         if (!row.cancelledAt) {
@@ -398,22 +501,15 @@ export class QueroService implements OnModuleInit, OnModuleDestroy {
         }
       } else {
         const step = STEP[order.status];
-        if (step >= 1 && !row.confirmedAt) {
-          await client.confirm(row.queroOrderId);
-          await done('confirmedAt');
-        }
-        if (step >= 2 && !row.dispatchedAt) {
-          if (order.type === 'pickup') await client.readyForPickup(row.queroOrderId);
-          else await client.dispatch(row.queroOrderId);
-          await done('dispatchedAt');
-        }
-        if (step >= 3 && !row.completedAt) {
-          await client.deliveryCompleted(row.queroOrderId);
-          await done('completedAt');
-        }
+        if (step >= 1 && !row.confirmedAt) await advance(1, 'confirmedAt', () => client.confirm(row.queroOrderId));
+        if (step >= 2 && !row.dispatchedAt) await advance(2, 'dispatchedAt', () => (order.type === 'pickup' ? client.readyForPickup(row.queroOrderId) : client.dispatch(row.queroOrderId)));
+        if (step >= 3 && !row.completedAt) await advance(3, 'completedAt', () => client.deliveryCompleted(row.queroOrderId));
       }
       await this.db().updateTable('queroOrders').set({ syncPending: false, syncAttempts: 0, lastError: null, nextSyncAt: null }).where('orderId', '=', row.orderId).execute();
+      // na Quero o pedido está mais adiantado do que aqui
+      if (remote && order.status !== 'cancelled') await this.followQuero(row.tenantId, row.orderId, remote);
     } catch (e) {
+      if (e instanceof QueroCancelled) return this.cancelFromQuero(row, row.orderId);
       const attempts = row.syncAttempts + 1;
       // erro de quem chamou (4xx, menos limite de uso) não melhora tentando de novo muitas vezes
       const giveUp = attempts >= MAX_ATTEMPTS || (e instanceof QueroError && e.status >= 400 && e.status < 500 && e.status !== 429 && attempts >= 3);

@@ -60,6 +60,8 @@ export interface QueroOrder {
   displayId?: string;
   createdAt?: string;
   orderTiming?: string;
+  /** última etapa na Quero (vem na resposta, mas não está na documentação) */
+  lastEvent?: string;
   items?: {
     id?: string;
     name: string;

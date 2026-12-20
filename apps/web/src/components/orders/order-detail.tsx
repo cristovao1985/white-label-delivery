@@ -675,7 +675,7 @@ function QueroSyncLine({ orderId, sync }: { orderId: string; sync: NonNullable<D
           : sync.syncPending || sent
             ? 'avisando a Quero…'
             : steps.length
-              ? `Quero avisada: ${steps.join(', ')}`
+              ? `na Quero: ${steps.join(', ')}`
               : 'aguardando aceite'}
       </p>
       {failed && (
