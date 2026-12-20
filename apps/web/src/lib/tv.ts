@@ -1,5 +1,3 @@
-import { slideItems } from '@/components/kiosk/welcome-slides';
-import type { MenuItem } from '@/components/catalog/menu-highlights';
 import type { PublicMenu } from '@/lib/catalog';
 import { deviceCall } from '@/lib/kitchen';
 import { api } from './api';
@@ -46,10 +44,7 @@ export interface ReadyOrder {
 /** posição da tela em graus (TV pendurada em pé) */
 export const ROTATION_LABEL: Record<number, string> = { 0: 'Deitada', 90: 'Em pé, gira à direita', 270: 'Em pé, gira à esquerda' };
 
-// ------------------------------------------------------------ TV e totem
-export const tvProgram = (token: string) => deviceCall<TvProgram>(token, '/kds/tv');
-export const tvState = (token: string) => deviceCall<{ rotation: number; ready: ReadyOrder[]; version: string }>(token, '/kds/tv/state');
-export const tvMedia = (token: string, id: string) => deviceCall<{ image: string }>(token, `/kds/tv/media/${id}`).then((r) => r.image);
+// ------------------------------------------------------------ totem (a TV fala com a API em public/oxe-tv.js)
 export const kioskReady = (token: string) => deviceCall<{ ready: ReadyOrder[] }>(token, '/kds/kiosk/ready').then((r) => r.ready);
 
 // ------------------------------------------------------------ painel
@@ -80,35 +75,4 @@ export function onAir(s: TvSlide, at: number, timezone: string) {
   if (!s.fromTime || !s.toTime) return s.days.includes(day);
   if (s.fromTime < s.toTime) return s.days.includes(day) && time >= s.fromTime && time < s.toTime;
   return time >= s.fromTime ? s.days.includes(day) : time < s.toTime && s.days.includes((day + 6) % 7);
-}
-
-export type TvItem = { key: string; seconds: number } & ({ media: string; product?: undefined } | { product: MenuItem; media?: undefined });
-
-/** Sequência que passa na TV neste momento. */
-export function playlist(p: TvProgram, at: number): TvItem[] {
-  const { settings, menu } = p;
-  const live = p.slides.filter((s) => onAir(s, at, p.timezone));
-  const media = (s: TvSlide): TvItem => ({ key: s.id, seconds: s.seconds ?? settings.seconds, media: s.id });
-  if (settings.products === 'chosen') {
-    const byId = new Map(menu.categories.flatMap((c) => c.products.map((x) => [x.id, { p: x, c }] as const)));
-    return live.flatMap((s): TvItem[] => {
-      if (!s.productId) return [media(s)];
-      const item = byId.get(s.productId);
-      // em falta ou fora do cardápio: pula, e volta sozinho quando a loja repuser
-      return item?.p.isAvailable ? [{ key: s.id, seconds: s.seconds ?? settings.seconds, product: item }] : [];
-    });
-  }
-  const arts = live.filter((s) => !s.productId).map(media);
-  if (settings.products === 'off') return arts;
-  // automático: uma arte a cada dois produtos, sem deixar nenhuma de fora
-  const out: TvItem[] = [];
-  let a = 0;
-  slideItems(menu).forEach((i, n) => {
-    out.push({ key: i.p.id, seconds: settings.seconds, product: i });
-    if (n % 2 && arts.length) {
-      const art = arts[a++ % arts.length];
-      out.push({ ...art, key: `${art.key}:${n}` });
-    }
-  });
-  return [...out, ...arts.slice(a)];
 }

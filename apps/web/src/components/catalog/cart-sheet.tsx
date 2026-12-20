@@ -3,8 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, ChevronLeft } from 'lucide-react';
-import { formatBRL, optionLabel, parseBRL } from '@/lib/api';
-import { lineTotal, savedCustomer, type useCart } from '@/lib/cart';
+import { formatBRL, parseBRL } from '@/lib/api';
+import { lineTotal, optionSummary, savedCustomer, type useCart } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, weightLabel } from '@/lib/weight';
 import { PUBLIC_API_URL, type LoyaltyStatus, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { PAYMENT_LABELS, storePayments, type StorePayment } from '@/lib/payments';
@@ -378,30 +378,32 @@ export function CartSheet({
         <>
           <ul className="divide-y divide-zinc-100">
             {cart.lines.map((l) => (
-              <li key={l.key} className="flex gap-3 px-5 py-4">
-                <div className="min-w-0 flex-1">
+              <li key={l.key} className="px-5 py-4">
+                <div className="min-w-0">
                   <div className="font-medium">{l.name}</div>
                   {l.flavorNames?.map((n) => (
                     <div key={n} className="text-sm text-zinc-600">
                       {n}
                     </div>
                   ))}
-                  {l.options.map((o) => (
-                    <div key={o.optionId} className="text-sm text-zinc-500">
-                      {o.quantity > 1 && `${o.quantity}x `}
-                      {optionLabel(o)}
+                  {optionSummary(l.options).map((o) => (
+                    <div key={o.group} className="text-sm text-zinc-500">
+                      {o.group}: <span className="text-zinc-700">{o.names}</span>
                     </div>
                   ))}
                   {l.notes && <div className="text-sm italic text-zinc-500">“{l.notes}”</div>}
-                  <div className="mt-1 text-sm font-medium">{formatBRL(lineTotal(l))}</div>
                 </div>
-                <Stepper
-                  value={l.quantity}
-                  onChange={(v) => cart.setQuantity(l.key, v)}
-                  label={`${l.soldByWeight ? 'Peso' : 'Quantidade'} de ${l.name}`}
-                  disableAdd={l.quantity >= (l.soldByWeight ? MAX_WEIGHT_UNITS : 99)}
-                  display={l.soldByWeight ? weightLabel : undefined}
-                />
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className="font-semibold">{formatBRL(lineTotal(l))}</span>
+                  <Stepper
+                    value={l.quantity}
+                    onChange={(v) => cart.setQuantity(l.key, v)}
+                    label={`${l.soldByWeight ? 'Peso' : 'Quantidade'} de ${l.name}`}
+                    disableAdd={l.quantity >= (l.soldByWeight ? MAX_WEIGHT_UNITS : 99)}
+                    display={l.soldByWeight ? weightLabel : undefined}
+                    removes
+                  />
+                </div>
               </li>
             ))}
           </ul>

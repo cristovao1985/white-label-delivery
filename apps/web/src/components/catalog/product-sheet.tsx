@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { Trash2 } from 'lucide-react';
 import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, kgPriceCents, weightLabel } from '@/lib/weight';
@@ -256,6 +257,7 @@ export function Stepper({
   disableAdd,
   label,
   display,
+  removes,
 }: {
   value: number;
   onChange: (v: number) => void;
@@ -264,17 +266,19 @@ export function Stepper({
   label: string;
   /** como mostrar o valor (ex.: fracionado: 3 → "300 g") */
   display?: (v: number) => string;
+  /** na última unidade, o botão vira lixeira (tira da sacola) */
+  removes?: boolean;
 }) {
   return (
     <div className="flex shrink-0 items-center rounded-lg border border-zinc-200" role="group" aria-label={label}>
       <button
         type="button"
-        aria-label="Diminuir"
+        aria-label={removes && value <= 1 ? 'Tirar da sacola' : 'Diminuir'}
         disabled={value <= min}
         onClick={() => onChange(value - 1)}
-        className="h-9 w-9 text-lg text-brand disabled:text-zinc-300"
+        className="flex h-9 w-9 items-center justify-center text-lg text-brand disabled:text-zinc-300"
       >
-        −
+        {removes && value <= 1 ? <Trash2 aria-hidden className="h-4 w-4" /> : '−'}
       </button>
       <span className={`${display ? 'min-w-14 px-1' : 'w-6'} text-center text-sm font-medium tabular-nums`}>{display ? display(value) : value}</span>
       <button

@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useReadyCalls } from '@/components/tv/tv-player';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { playOrderSound, unlockSound } from '@/lib/order-sound';
 import { kioskReady, type ReadyOrder } from '@/lib/tv';
 
@@ -49,4 +48,31 @@ function List({ ready }: { ready: ReadyOrder[] }) {
       {ready.length > 4 && <p className="pb-2 text-center text-sm text-zinc-500">e mais {ready.length - 4}</p>}
     </div>
   );
+}
+
+/** quanto tempo o aviso de pedido pronto fica em destaque */
+const CALL_MS = 9_000;
+
+/** Pedidos que acabaram de ficar prontos (os que já estavam prontos ao abrir a tela não chamam de novo). */
+function useReadyCalls(ready: ReadyOrder[], onCall?: () => void) {
+  const known = useRef<Set<string> | null>(null);
+  const [calls, setCalls] = useState<ReadyOrder[]>([]);
+  const ring = useRef(onCall);
+  useEffect(() => {
+    ring.current = onCall;
+  }, [onCall]);
+  useEffect(() => {
+    const first = !known.current;
+    const fresh = ready.filter((o) => !known.current?.has(o.id));
+    known.current = new Set(ready.map((o) => o.id));
+    if (first || !fresh.length) return;
+    setCalls((c) => [...fresh, ...c].slice(0, 4));
+    ring.current?.();
+  }, [ready]);
+  useEffect(() => {
+    if (!calls.length) return;
+    const t = setTimeout(() => setCalls([]), CALL_MS);
+    return () => clearTimeout(t);
+  }, [calls]);
+  return calls;
 }

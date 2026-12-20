@@ -146,3 +146,10 @@ export const savedCustomer = {
     localStorage.setItem(CUSTOMER_KEY, JSON.stringify(c));
   },
 };
+
+/** Complementos da linha juntos por grupo: "Frutas: Banana, 2x Morango". */
+export function optionSummary(options: CartLineOption[]) {
+  const by = new Map<string, string[]>();
+  for (const o of options) by.set(o.groupName, [...(by.get(o.groupName) ?? []), `${o.quantity > 1 ? `${o.quantity}x ` : ''}${o.name}`]);
+  return [...by].map(([group, names]) => ({ group, names: names.join(', ') }));
+}

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { priceOf } from '@/components/catalog/menu-highlights';
 import { fileToDataUrl } from '@/components/menu/image-field';
-import { TvPlayer } from '@/components/tv/tv-player';
+import { TvPreview } from '@/components/tv/tv-preview';
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Switch } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { addTvSlides, loadTv, onAir, orderTvSlides, removeTvSlide, saveTvSettings, tvImage, updateTvSlide, type TvProgram, type TvSettings, type TvSlide } from '@/lib/tv';
@@ -326,7 +326,7 @@ export default function TvPanelPage() {
             }
           >
             <div data-previa className={`mx-auto overflow-hidden rounded-xl ring-1 ring-zinc-300 ${tall ? 'w-52' : 'w-full'}`} style={{ aspectRatio: tall ? '9 / 16' : '16 / 9' }}>
-              <TvPlayer key={storeId} program={program} loadMedia={loadMedia} />
+              <TvPreview key={storeId} program={program} images={images} />
             </div>
             <p className="mt-3 text-xs text-zinc-500">As TVs ligadas mudam sozinhas em poucos segundos.</p>
           </Card>

@@ -1,0 +1,72 @@
+/* Oxe TV: só recursos que existem em navegador antigo de TV (sem gap, inset, variáveis, grid ou aspect-ratio). */
+* { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+body { color: #fff; font-family: 'Segoe UI', Roboto, 'LG Smart UI', 'Helvetica Neue', Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+img { display: block; border: 0; }
+#tv { position: absolute; left: 50%; top: 50%; overflow: hidden; background: #09090b; }
+#tv.ativa { cursor: none; }
+.aviso { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 1.4em; color: #d4d4d8; padding: 0 2em; }
+
+.palco { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }
+.com-prontos .palco { bottom: 3.6em; }
+.slide { position: absolute; left: 0; right: 0; top: 0; bottom: 0; opacity: 0; -webkit-transition: opacity .7s; transition: opacity .7s; }
+.slide.on { opacity: 1; }
+.arte { width: 100%; height: 100%; object-fit: contain; background: #09090b; }
+
+.foto { position: absolute; left: 0; top: 0; overflow: hidden; background: #18181b; }
+.deitada .foto { width: 54%; height: 100%; }
+.pe .foto { width: 100%; height: 56%; }
+.foto img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.foto .fundo { left: -8%; top: -8%; width: 116%; height: 116%; opacity: .55; -webkit-filter: blur(24px); filter: blur(24px); }
+.foto .inteira { object-fit: contain; }
+.letra { position: absolute; left: 0; right: 0; top: 50%; margin-top: -.6em; line-height: 1.2; text-align: center; font-size: 14em; font-weight: 900; opacity: .2; }
+
+.texto { position: absolute; right: 0; bottom: 0; overflow: hidden; }
+.deitada .texto { width: 46%; height: 100%; }
+.pe .texto { width: 100%; height: 44%; }
+/* centraliza na altura sem flex: o conteúdo nunca encolhe nem corta */
+.meio { position: absolute; left: 2.2em; right: 2.2em; top: 50%; -webkit-transform: translateY(-50%); transform: translateY(-50%); }
+.loja { margin-bottom: 1em; white-space: nowrap; overflow: hidden; }
+.loja img { display: inline-block; vertical-align: middle; width: 3.2em; height: 3.2em; padding: .2em; margin-right: .7em; background: #fff; border-radius: .6em; object-fit: contain; }
+.loja span { display: inline-block; vertical-align: middle; font-size: 1.4em; font-weight: 700; }
+.tag { display: inline-block; padding: .25em .9em; margin: 0 .5em .6em 0; font-size: 1.2em; font-weight: 700; border-radius: 2em; }
+.nome { font-size: 3.3em; line-height: 1.15; font-weight: 900; word-wrap: break-word; }
+.preco { margin-top: .7em; line-height: 1.1; }
+.preco b { margin-right: .12em; font-size: 4em; font-weight: 900; white-space: nowrap; }
+.preco .pre { display: block; font-size: 1.3em; opacity: .85; }
+.preco s { font-size: 1.7em; opacity: .7; white-space: nowrap; }
+.preco .peso { font-size: 1.4em; opacity: .85; white-space: nowrap; }
+.qr { margin-top: 1.5em; white-space: nowrap; }
+.qr img, .qr span { display: inline-block; vertical-align: middle; }
+.qr img { width: 7.5em; height: 7.5em; }
+.qr span { font-size: 1.25em; line-height: 1.25; font-weight: 600; margin-left: .8em; text-align: left; }
+
+.marca { position: absolute; left: 0; right: 0; top: 0; bottom: 0; text-align: center; }
+.marca .logo { width: 10em; height: 10em; padding: .6em; margin: 0 auto 1em; background: #fff; border-radius: 1.4em; object-fit: contain; }
+.marca .titulo { font-size: 3.4em; line-height: 1.15; font-weight: 900; }
+
+.prontos { position: absolute; left: 0; right: 0; bottom: 0; height: 3.6em; line-height: 3.6em; background: #047857; overflow: hidden; white-space: nowrap; }
+.prontos .rotulo { position: absolute; left: 0; top: 0; bottom: 0; width: 12.6em; text-align: center; background: #064e3b; font-weight: 700; }
+.prontos .rotulo span { font-size: 1.15em; }
+/* o que não cabe vai para a linha de baixo, escondida: nenhum número aparece cortado */
+.prontos .lista { position: absolute; left: 12.6em; right: 0; top: 0; height: 3.6em; overflow: hidden; white-space: normal; }
+.prontos .um { float: left; height: 3.6em; padding-left: 1.4em; white-space: nowrap; }
+.prontos .um b { font-size: 1.7em; line-height: 1; font-weight: 900; }
+.prontos .um span { font-size: 1.15em; line-height: 1; margin-left: .4em; }
+
+.chamada { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: #047857; text-align: center; }
+.chamada h1 { font-size: 2.6em; }
+.chamada .cartao { display: inline-block; margin: 1.2em .6em; padding: .8em 1.8em; background: #fff; color: #065f46; border-radius: 1.4em; }
+.chamada .cartao b { display: block; font-size: 5em; line-height: 1; font-weight: 900; }
+.chamada .cartao span { display: block; font-size: 1.7em; font-weight: 700; margin-top: .2em; }
+.chamada.so-um .cartao b { font-size: 9em; }
+.chamada.so-um .cartao span { font-size: 2.6em; }
+.chamada p { font-size: 1.9em; font-weight: 600; }
+
+.parear { position: absolute; left: 0; right: 0; top: 0; bottom: 0; text-align: center; background: #09090b; }
+.parear .sub { font-size: 1.2em; color: #a1a1aa; }
+.parear h1 { font-size: 2.4em; }
+.parear .codigo { display: inline-block; margin: .4em 0; padding: .15em .6em; font-size: 5.4em; font-weight: 900; letter-spacing: .06em; background: #fff; color: #18181b; border-radius: .3em; }
+.parear .passo { font-size: 1.2em; line-height: 1.7; color: #d4d4d8; }
+.parear .nota { margin-top: 1.2em; font-size: 1em; color: #a1a1aa; }
+.dica { position: absolute; left: 1.2em; top: 1.2em; width: 26em; padding: .7em 1em; text-align: center; background: #000; background: rgba(0, 0, 0, .78); color: #fff; border-radius: 2em; }

@@ -404,7 +404,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Oxe TV: a TV do salão',
         steps: [
-          'Na TV, abra o endereço do painel seguido de **/tv** (aparece em **Telas**). Em TV box Android, instale o mesmo aplicativo do totem (**/totem.apk**). Aparece um código.',
+          'No navegador da própria TV (LG, Samsung e outras), abra o endereço do painel seguido de **/tv** (aparece em **Telas**). Em TV box Android, instale o mesmo aplicativo do totem (**/totem.apk**). Aparece um código.',
           'Em **Telas**, digite o código, escolha o tipo **Oxe TV (salão)** e a **posição da TV**. Se a TV está pendurada em pé e a imagem saiu deitada, escolha **Em pé, gira à direita** ou **gira à esquerda**. Se a imagem já sai certa, deixe **Deitada**.',
           'No menu **Oxe TV**, escolha o que passa: **Produtos automáticos**, **Eu escolho os produtos** ou **Só as minhas artes**.',
           'Toque em **Enviar artes** para subir as suas imagens. Use **1920 x 1080** para a TV deitada e **1080 x 1920** para a TV em pé. A arte aparece inteira, sem cortar.',
@@ -418,7 +418,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           'No **totem**, os pedidos prontos aparecem só na tela inicial. Quando alguém começa a pedir, eles somem e o aviso não toca.',
           'Para não mostrar os prontos, desligue **Pedidos prontos** na tela, em **Telas**.',
           'Se a internet cair, a TV continua passando o que já carregou, enquanto não for desligada.',
-          'No navegador da TV, toque uma vez na tela para liberar o som. No aplicativo ele já vem liberado.',
+          'No navegador da TV, aperte **OK** no controle uma vez: abre em tela cheia e libera o som. No aplicativo ele já vem liberado.',
+          'Cada produto passa com foto, nome e preço, sem a descrição. Nome comprido diminui para caber, e a foto larga ou alta demais aparece inteira.',
           'Por enquanto a TV aceita **imagens** (PNG, JPG, WebP). Vídeo ainda não.',
         ],
         tip: 'A Oxe TV é liberada pelo nosso suporte, loja por loja. Veja em **Oxe Loja**.',
