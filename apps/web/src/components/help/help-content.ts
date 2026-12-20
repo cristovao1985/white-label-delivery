@@ -277,11 +277,11 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Lançar um pedido (telefone, WhatsApp, balcão, mesa, iFood…)',
         steps: [
-          'Toque em **+ Novo pedido**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
+          'Toque em **+ Novo pedido**. A janela de produtos já abre, com o cursor na busca (no computador): digite, toque nos produtos e depois em **Concluir**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
           '**Forma de pagamento**: se o cliente ainda não decidiu, deixe em **Na hora de pagar**. A forma é escolhida quando ele pagar.',
           '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
           '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
-          'Em Itens, toque em **+ Adicionar produtos**: abre uma janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. As categorias ficam em ordem alfabética. A busca procura em todo o cardápio e não precisa de acento ("pao" acha "Pão"). Toque nos produtos para adicionar e em **Concluir** para voltar.',
+          'Para escolher mais, toque em **+ Adicionar produtos** em Itens: abre a janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. As categorias ficam em ordem alfabética. A busca procura em todo o cardápio e não precisa de acento ("pao" acha "Pão"). Toque nos produtos para adicionar e em **Concluir** para voltar.',
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
           'Digite o **WhatsApp do cliente**: se ele já pediu, aparecem o nome, quantos pedidos fez, quanto gastou e os endereços usados (toque para usar). Vale para pedidos do painel, do catálogo e dos apps.',
           'Não sabe o número? Digite parte do **nome do cliente**: aparecem quem já pediu na loja com esse nome, com o WhatsApp e quantos pedidos fez. Toque no cliente certo e o painel preenche o resto.',

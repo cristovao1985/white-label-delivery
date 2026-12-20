@@ -112,6 +112,9 @@ function linePrice(menu: Menu, productId: string, options: { optionId: string; q
   return (product.promoPriceCents ?? product.priceCents) + (product.soldByWeight ? 0 : extra);
 }
 
+/** computador (mouse): dá para pôr o cursor num campo sem abrir teclado na tela */
+const hasMouse = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+
 /** itens escolhidos antes de ver que a comanda já estava aberta: vão junto para a edição dela */
 const CARRY_KEY = 'dwl.comanda.itens';
 function carried(orderId: string | undefined): FormLine[] | null {
@@ -197,8 +200,10 @@ export function OrderForm({
   const [cashClosed, setCashClosed] = useState(false);
   const [serviceFee, setServiceFee] = useState(order ? (order.serviceFeeCents ?? 0) > 0 : true);
   /** janela de escolha dos produtos */
-  // veio da comanda aberta sem nenhum item escolhido: já abre os produtos
-  const [catalogOpen, setCatalogOpen] = useState(() => carried(order?.id)?.length === 0);
+  // pedido novo já começa pelos produtos (na janela do WhatsApp não: lá os itens podem vir da conversa);
+  // e também quem veio da comanda aberta sem nenhum item escolhido
+  const [catalogOpen, setCatalogOpen] = useState(() => (!order && !onClose) || carried(order?.id)?.length === 0);
+  const tableInput = useRef<HTMLDivElement>(null);
   /** produto "valor na hora" esperando o valor */
   const [askPrice, setAskPrice] = useState<{ product: Product; value: string } | null>(null);
   const [lines, setLines] = useState<FormLine[]>(() => [
@@ -507,6 +512,29 @@ export function OrderForm({
 
   if (!menu) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando cardápio…</p>;
 
+  const tabNotice = tabOrder && (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:order-last sm:col-span-2">
+      <span>
+        A comanda <strong>{tabCode}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.
+      </span>
+      <Button
+        type="button"
+        onClick={() => {
+          sessionStorage.setItem(CARRY_KEY, JSON.stringify({ orderId: tabOrder.id, lines }));
+          router.push(`/painel/pedidos/${tabOrder.id}/editar`);
+        }}
+      >
+        Adicionar nesta comanda
+      </Button>
+    </div>
+  );
+
+  /** fecha os produtos; no pedido novo de mesa, o cursor vai para a comanda (digitar ou ler o código) */
+  function closeCatalog() {
+    setCatalogOpen(false);
+    if (!editing && mode === 'table' && !table && hasMouse()) setTimeout(() => tableInput.current?.querySelector('input')?.focus());
+  }
+
   // rodapé do pedido: itens, valores, total e salvar (largura toda, fixo embaixo, no celular e no computador)
   const summary = (
     <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
@@ -658,24 +686,11 @@ export function OrderForm({
             {mode === 'table' && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Mesa ou comanda (opcional)">
-                  <Input autoFocus value={table} onChange={(e) => setTable(e.target.value)} onBlur={() => setTable(cleanTab)} onKeyDown={(e) => e.key === 'Enter' && setTable(cleanTab)} placeholder="Digite ou leia o código" inputMode="numeric" />
-                </Field>
-                {tabOrder && (
-                  <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:order-last sm:col-span-2">
-                    <span>
-                      A comanda <strong>{tabCode}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.
-                    </span>
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        sessionStorage.setItem(CARRY_KEY, JSON.stringify({ orderId: tabOrder.id, lines }));
-                        router.push(`/painel/pedidos/${tabOrder.id}/editar`);
-                      }}
-                    >
-                      Adicionar nesta comanda
-                    </Button>
+                  <div ref={tableInput}>
+                    <Input autoFocus={!catalogOpen} value={table} onChange={(e) => setTable(e.target.value)} onBlur={() => setTable(cleanTab)} onKeyDown={(e) => e.key === 'Enter' && setTable(cleanTab)} placeholder="Digite ou leia o código" inputMode="numeric" className="w-full" />
                   </div>
-                )}
+                </Field>
+                {tabNotice}
                 {storeCfg.useWaiters && (
                   <Field label="Garçom">
                     <Select value={waiterId} onChange={(e) => setWaiterId(e.target.value)}>
@@ -933,13 +948,13 @@ export function OrderForm({
         <Modal
           title="Escolher produtos"
           huge
-          onClose={() => setCatalogOpen(false)}
+          onClose={closeCatalog}
           footer={
             <div className="flex w-full items-center gap-3">
               <span className="mr-auto truncate text-sm text-zinc-600">
                 {itemCount ? <><strong className="text-zinc-900">{itemCount} {itemCount === 1 ? 'item' : 'itens'}</strong> · {formatBRL(subtotal)}</> : 'Toque nos produtos para adicionar.'}
               </span>
-              <Button type="button" onClick={() => setCatalogOpen(false)}>Concluir</Button>
+              <Button type="button" onClick={closeCatalog}>Concluir</Button>
             </div>
           }
         >
@@ -978,9 +993,23 @@ export function OrderForm({
             </nav>
     
             <div className="flex min-h-0 flex-col gap-2">
+              {tabNotice || (tabCode && <p role="status" className="text-sm text-zinc-600">Comanda <strong className="text-zinc-900">{tabCode}</strong></p>)}
               <div className="relative">
                 <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <Input placeholder="Buscar em todo o cardápio…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-9!" />
+                <Input
+                  // no celular o teclado cobriria os produtos: lá a busca espera o toque
+                  autoFocus={hasMouse()}
+                  placeholder="Buscar em todo o cardápio…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    // leitor de código de barras com o cursor na busca: o número é da comanda
+                    if (e.key !== 'Enter' || editing || onClose || mode !== 'table' || !/^\d{2,}$/.test(term) || products.length) return;
+                    setTable(cleanTab(term));
+                    setSearch('');
+                  }}
+                  className="w-full pl-9!"
+                />
               </div>
               <div className="flex max-h-[45dvh] min-h-0 flex-col gap-3 overflow-y-auto rounded-xl pr-1 [scrollbar-width:thin] sm:max-h-none sm:flex-1">
                 {products.map((c) => (
