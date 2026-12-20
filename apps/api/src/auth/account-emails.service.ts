@@ -116,8 +116,42 @@ export class AccountEmailsService {
     return this.safeSend({ to: user.email, subject: `Bem-vindo à ${p.name} · ${tenant.name}`, html, text });
   }
 
+  /**
+   * Novo pedido de cadastro: avisa a plataforma. Vai para SIGNUP_NOTIFY_EMAIL (um ou mais, com vírgula) ou,
+   * sem ele, para os administradores ativos. Responder o e-mail fala direto com o interessado.
+   */
+  async sendSignupNotice(r: { businessName: string; contactName: string; email: string; phone: string; city: string; state: string; segment: string; storesCount: number; message: string | null; menuUrl: string | null }) {
+    const fixed = (this.config.get<string>('SIGNUP_NOTIFY_EMAIL') ?? '').split(/[,;\s]+/).filter((e) => e.includes('@'));
+    const to = fixed.length ? fixed : (await this.database.db.selectFrom('platformAdmins').select('email').where('isActive', '=', true).execute()).map((a) => a.email).filter((e) => !e.endsWith('.test'));
+    if (!to.length) {
+      this.logger.warn('Nova solicitação sem ninguém para avisar: defina SIGNUP_NOTIFY_EMAIL');
+      return false;
+    }
+    const p = this.platform;
+    const { html, text } = renderEmail({
+      brand: p,
+      preheader: `${r.contactName}, de ${r.city}/${r.state}, quer usar a ${p.name}.`,
+      title: `Nova solicitação: ${r.businessName}`,
+      paragraphs: [`${r.contactName} pediu para usar a ${p.name}. Quanto antes você chamar, melhor.`],
+      details: [
+        { label: 'Negócio', value: r.businessName },
+        { label: 'Segmento', value: `${r.segment}, ${r.storesCount} loja(s)` },
+        { label: 'Cidade', value: `${r.city}/${r.state}` },
+        { label: 'Contato', value: r.contactName },
+        { label: 'WhatsApp', value: r.phone },
+        { label: 'E-mail', value: r.email },
+        ...(r.menuUrl ? [{ label: 'Cardápio atual', value: r.menuUrl }] : []),
+        ...(r.message ? [{ label: 'Mensagem', value: r.message }] : []),
+      ],
+      button: { label: 'Abrir na plataforma', url: `${this.appUrl}/plataforma` },
+      note: 'Responder este e-mail fala direto com quem pediu o cadastro.',
+      footer: `Enviado por ${p.name} para a equipe da plataforma.`,
+    });
+    return this.safeSend({ to: to.join(', '), replyTo: r.email, subject: `Nova solicitação: ${r.businessName} (${r.city}/${r.state})`, html, text });
+  }
+
   /** Falha de envio não derruba a operação: fica no log e devolve false. */
-  private async safeSend(msg: { to: string; subject: string; html: string; text: string }) {
+  private async safeSend(msg: { to: string; subject: string; html: string; text: string; replyTo?: string }) {
     try {
       await this.mail.send(msg);
       return this.mail.configured;

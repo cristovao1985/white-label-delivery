@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -42,6 +42,8 @@ const REQUEST_COLUMNS = [
 
 @Injectable()
 export class PlatformService {
+  private readonly logger = new Logger('Platform');
+
   constructor(
     private readonly database: DatabaseService,
     private readonly jwt: JwtService,
@@ -70,7 +72,11 @@ export class PlatformService {
       menuPlatform: data.menuPlatform || null,
     };
     if (open) await this.database.db.updateTable('signupRequests').set(values).where('id', '=', open.id).execute();
-    else await this.database.db.insertInto('signupRequests').values(values).execute();
+    else {
+      await this.database.db.insertInto('signupRequests').values(values).execute();
+      // sem esperar: o formulário não depende do servidor de e-mail
+      this.emails.sendSignupNotice(values).catch((e: Error) => this.logger.error(`Aviso de nova solicitação falhou: ${e.message}`));
+    }
     return { ok: true };
   }
 
@@ -227,13 +233,22 @@ export class PlatformService {
 
   // -------------------------------------------------------------- clientes
 
-  listTenants() {
-    return this.database.db
+  async listTenants() {
+    const stats = sql<{ tenantId: string; stores: number; orders30d: number; lastOrderAt: Date | null; modules: string[]; city: string | null; state: string | null }>`
+      SELECT tenant_id, stores, orders_30d AS "orders30d", last_order_at, modules, city, state FROM platform_tenant_stats()`.execute(this.database.db);
+    const list = await this.database.db
       .selectFrom('tenants as t')
       .leftJoin('signupRequests as r', 'r.tenantId', 't.id')
       .select(['t.id', 't.name', 't.slug', 't.customDomain', 't.isActive', 't.createdAt', 'r.contactName', 'r.phone', 'r.city', 'r.state', 'r.segment'])
       .orderBy('t.createdAt', 'desc')
       .execute();
+    const byId = new Map((await stats).rows.map((s) => [s.tenantId, s]));
+    return list.map((t) => {
+      const s = byId.get(t.id);
+      // sem formulário de cadastro, vale a cidade da loja
+      const place = t.city ? { city: t.city, state: t.state } : { city: s?.city ?? null, state: s?.state ?? null };
+      return { ...t, ...place, stores: s?.stores ?? 0, orders30d: s?.orders30d ?? 0, lastOrderAt: s?.lastOrderAt ?? null, modules: s?.modules ?? [] };
+    });
   }
 
   /**

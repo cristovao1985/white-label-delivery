@@ -7,6 +7,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** para quem vai a resposta (ex.: quem pediu o cadastro) */
+  replyTo?: string;
 }
 
 /**

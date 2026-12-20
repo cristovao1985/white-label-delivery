@@ -53,10 +53,10 @@ export default function PlatformPage() {
   return (
     <div className="min-h-dvh bg-zinc-50" style={platformStyle}>
       <header className="border-b border-zinc-200 bg-zinc-900 text-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 md:h-14 md:flex-nowrap md:py-0">
           <OxeLogo size="sm" />
           <span className="rounded bg-white/10 px-2 py-0.5 text-xs">Plataforma</span>
-          <nav className="ml-4 flex gap-1">
+          <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto whitespace-nowrap md:order-none md:mx-0 md:ml-4 md:w-auto">
             {TABS.map((t) => (
               <button
                 key={t.id}

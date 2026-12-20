@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Field, Input, Modal, Switch, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { auth } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { loginLines } from '@/lib/whatsapp';
-import { STATUS_LABEL, menuPlatformLabel, platformApi, slugify, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+import { MODULE_LABEL, STATUS_LABEL, matches, menuPlatformLabel, platformApi, slugify, type PlatformModule, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
 const STATUS_TONE: Record<RequestStatus, 'amber' | 'brand' | 'emerald' | 'zinc'> = { new: 'amber', contacted: 'brand', approved: 'emerald', rejected: 'zinc' };
 
@@ -40,8 +40,11 @@ export function RequestList({
   onChanged: () => void;
   onApprove: (r: SignupRequest) => void;
 }) {
+  const [q, setQ] = useState('');
+  const list = data?.requests.filter((r) => matches(q, [r.businessName, r.contactName, r.email, r.city, r.state, r.segment, r.notes, r.phone]));
   return (
     <>
+      <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por negócio, contato, telefone, e-mail ou cidade" aria-label="Buscar solicitação" className="bg-white" />
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <button
@@ -55,9 +58,9 @@ export function RequestList({
         ))}
       </div>
       {!data && <p className="text-zinc-500">Carregando…</p>}
-      {data?.requests.length === 0 && <p className="rounded-xl bg-white p-8 text-center text-zinc-500 ring-1 ring-zinc-200">Nenhuma solicitação aqui.</p>}
+      {list?.length === 0 && <p className="rounded-xl bg-white p-8 text-center text-zinc-500 ring-1 ring-zinc-200">{q ? 'Nenhuma solicitação com essa busca neste filtro.' : 'Nenhuma solicitação aqui.'}</p>}
       <div className="flex flex-col gap-3">
-        {data?.requests.map((r) => (
+        {list?.map((r) => (
           <RequestCard key={r.id} request={r} onChanged={onChanged} onApprove={() => onApprove(r)} />
         ))}
       </div>
@@ -655,13 +658,70 @@ function RowMenu({ items }: { items: { label: string; onClick: () => void }[] })
   );
 }
 
+const DAY = 86_400_000;
+/** dias desde o último pedido (null: nunca vendeu) */
+const idleDays = (t: PlatformTenant) => (t.lastOrderAt ? Math.floor((Date.now() - new Date(t.lastOrderAt).getTime()) / DAY) : null);
+const selling = (t: PlatformTenant) => t.isActive && (idleDays(t) ?? 99) < 7;
+
+const TENANT_FILTERS: { id: string; label: string; test: (t: PlatformTenant) => boolean; hint: string }[] = [
+  { id: 'all', label: 'Todos', test: () => true, hint: 'Todos os clientes' },
+  { id: 'selling', label: 'Vendendo', test: selling, hint: 'Com pedido nos últimos 7 dias' },
+  { id: 'idle', label: 'Parados', test: (t) => t.isActive && !!t.lastOrderAt && !selling(t), hint: 'Já venderam, mas estão há 7 dias ou mais sem pedido' },
+  { id: 'never', label: 'Nunca venderam', test: (t) => t.isActive && !t.lastOrderAt, hint: 'Ativos, sem nenhum pedido até hoje' },
+  { id: 'off', label: 'Desativados', test: (t) => !t.isActive, hint: 'Painel e catálogo desligados' },
+];
+
+const TENANT_SORTS: Record<string, { label: string; by: (a: PlatformTenant, b: PlatformTenant) => number }> = {
+  recent: { label: 'Mais novos', by: (a, b) => b.createdAt.localeCompare(a.createdAt) },
+  name: { label: 'Nome (A a Z)', by: (a, b) => a.name.localeCompare(b.name, 'pt-BR') },
+  orders: { label: 'Mais pedidos', by: (a, b) => b.orders30d - a.orders30d },
+  last: { label: 'Último pedido', by: (a, b) => (b.lastOrderAt ?? '').localeCompare(a.lastOrderAt ?? '') },
+};
+
+function LastOrder({ tenant: t }: { tenant: PlatformTenant }) {
+  const d = idleDays(t);
+  if (d === null) return <span className="text-zinc-400">Nenhum pedido</span>;
+  const tone = !t.isActive ? '' : d < 7 ? 'text-emerald-700' : d < 30 ? 'text-amber-700' : 'text-red-600';
+  return (
+    <>
+      <span className="block">{t.orders30d} em 30 dias</span>
+      <span className={`block text-xs ${tone}`} title={new Date(t.lastOrderAt!).toLocaleString('pt-BR')}>
+        Último {d === 0 ? 'nas últimas 24 h' : d === 1 ? 'há 1 dia' : `há ${d} dias`}
+      </span>
+    </>
+  );
+}
+
 export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [city, setCity] = useState('');
+  const [module, setModule] = useState<PlatformModule | 'none' | ''>('');
+  const [sort, setSort] = useState('recent');
   const [loginOf, setLoginOf] = useState<PlatformTenant | null>(null);
   const [domainOf, setDomainOf] = useState<PlatformTenant | null>(null);
   const [integrationsOf, setIntegrationsOf] = useState<PlatformTenant | null>(null);
   const [newPassword, setNewPassword] = useState<{ data: Parameters<typeof NewPasswordModal>[0]['data']; phone: string | null } | null>(null);
   if (!tenants) return <p className="text-zinc-500">Carregando…</p>;
+
+  const cityOf = (t: PlatformTenant) => (t.city ? `${t.city.trim()}/${t.state}` : '');
+  const cities = [...new Set(tenants.map(cityOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  // os números dos botões já consideram a busca e os outros filtros
+  const found = tenants.filter(
+    (t) =>
+      matches(q, [t.name, t.slug, t.customDomain, t.contactName, t.city, t.state, t.segment, t.phone]) &&
+      (!city || cityOf(t) === city) &&
+      (!module || (module === 'none' ? !t.modules.length : t.modules.includes(module))),
+  );
+  const list = found.filter(TENANT_FILTERS.find((f) => f.id === filter)!.test).sort(TENANT_SORTS[sort].by);
+  const filtered = !!(q || city || module || filter !== 'all');
+  const clear = () => {
+    setQ('');
+    setCity('');
+    setModule('');
+    setFilter('all');
+  };
 
   async function resetPassword(t: PlatformTenant) {
     if (!confirm(`Gerar uma senha nova para o dono de ${t.name}? A senha atual deixa de valer.`)) return;
@@ -707,21 +767,68 @@ Motivo (opcional, fica registrado):`);
   return (
     <div className="flex flex-col gap-3">
       {error && <Alert>{error}</Alert>}
-      <div className="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-zinc-200">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]">
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, endereço, contato ou telefone" aria-label="Buscar cliente" className="bg-white" />
+        <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Cidade" className="bg-white lg:w-auto">
+          <option value="">Todas as cidades</option>
+          {cities.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </Select>
+        <Select value={module} onChange={(e) => setModule(e.target.value as PlatformModule)} aria-label="Integração ou recurso liberado" className="bg-white lg:w-auto">
+          <option value="">Qualquer recurso</option>
+          {Object.entries(MODULE_LABEL).map(([id, label]) => (
+            <option key={id} value={id}>
+              Com {label}
+            </option>
+          ))}
+          <option value="none">Sem nada liberado</option>
+        </Select>
+        <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordenar" className="bg-white lg:w-auto">
+          {Object.entries(TENANT_SORTS).map(([id, s]) => (
+            <option key={id} value={id}>
+              {s.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {TENANT_FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            title={f.hint}
+            aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}
+            className={`rounded-full px-3 py-1.5 text-sm ${filter === f.id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100'}`}
+          >
+            {f.label} <span className="ml-1 opacity-70">{found.filter(f.test).length}</span>
+          </button>
+        ))}
+        {filtered && (
+          <button type="button" onClick={clear} className="px-2 py-1.5 text-sm text-amber-700 hover:underline">
+            Limpar filtros
+          </button>
+        )}
+      </div>
+      {!list.length && <p className="rounded-xl bg-white p-8 text-center text-zinc-500 ring-1 ring-zinc-200">{filtered ? 'Nenhum cliente com esses filtros.' : 'Nenhum cliente ainda.'}</p>}
+      <div className={list.length ? "overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-zinc-200" : 'hidden'}>
+        <table className="block w-full text-sm md:table md:min-w-[820px]">
+          <thead className="hidden bg-zinc-50 text-left md:table-header-group text-xs text-zinc-500">
             <tr>
               <th className="px-4 py-2 font-medium">Cliente</th>
               <th className="px-4 py-2 font-medium">Contato</th>
+              <th className="px-4 py-2 font-medium">Pedidos</th>
               <th className="px-4 py-2 font-medium">Desde</th>
               <th className="px-4 py-2 text-center font-medium">Ativo</th>
               <th className="px-4 py-2" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {tenants.map((t) => (
-              <tr key={t.id} className={t.isActive ? '' : 'text-zinc-400'}>
-                <td className="px-4 py-2.5">
+          <tbody className="block divide-y divide-zinc-100 md:table-row-group">
+            {list.map((t) => (
+              // no celular cada cliente vira um cartão
+              <tr key={t.id} className={`grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 p-4 md:table-row ${t.isActive ? '' : 'text-zinc-400'}`}>
+                <td className="md:px-4 md:py-2.5">
                   <span className="font-medium">{t.name}</span>
                   <a
                     href={t.customDomain ? `https://${t.customDomain}` : `/c/${t.slug}`}
@@ -731,8 +838,12 @@ Motivo (opcional, fica registrado):`);
                   >
                     {t.customDomain ?? `/c/${t.slug}`}
                   </a>
+                  <span className="block text-xs text-zinc-500">
+                    {t.stores === 0 ? 'Sem loja ativa' : t.stores === 1 ? '1 loja' : `${t.stores} lojas`}
+                    {t.modules.length > 0 && ` · ${t.modules.map((m) => MODULE_LABEL[m]).join(', ')}`}
+                  </span>
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="order-1 md:px-4 md:py-2.5">
                   {t.contactName ?? (t.phone ? '' : '—')}
                   {t.phone && (
                     <a href={whatsapp(t.phone)} target="_blank" rel="noreferrer" className="block text-xs text-amber-700 hover:underline">
@@ -741,12 +852,15 @@ Motivo (opcional, fica registrado):`);
                   )}
                   {t.city && <span className="block text-xs text-zinc-500">{`${t.city}/${t.state}`}</span>}
                 </td>
-                <td className="px-4 py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
-                <td className="px-4 py-2.5 text-center">
+                <td className="order-1 whitespace-nowrap md:px-4 md:py-2.5">
+                  <LastOrder tenant={t} />
+                </td>
+                <td className="hidden md:table-cell md:px-4 md:py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
+                <td className="text-right md:px-4 md:py-2.5 md:text-center">
                   <Switch label={t.isActive ? 'Desativar cliente' : 'Reativar cliente'} checked={t.isActive} onChange={(v) => toggle(t, v)} />
                 </td>
-                <td className="px-4 py-2.5 text-right">
-                  <span className="flex justify-end gap-1">
+                <td className="order-2 col-span-2 md:px-4 md:py-2.5 md:text-right">
+                  <span className="flex flex-wrap gap-1 md:flex-nowrap md:justify-end">
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => support(t)}>
                       Acessar painel
                     </Button>

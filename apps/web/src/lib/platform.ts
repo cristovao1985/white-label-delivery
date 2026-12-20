@@ -151,6 +151,41 @@ export interface PlatformTenant {
   city: string | null;
   state: string | null;
   segment: string | null;
+  /** lojas ativas */
+  stores: number;
+  orders30d: number;
+  lastOrderAt: string | null;
+  /** integrações e recursos liberados em alguma loja */
+  modules: PlatformModule[];
+}
+
+export const MODULE_LABEL = {
+  ifood: 'iFood',
+  quero: 'Quero Delivery',
+  ninetyNine: '99Food',
+  base87: 'Base87',
+  kds: 'Monitor da cozinha',
+  totem: 'Totem',
+  paperTab: 'Comanda de papel',
+  tv: 'Oxe TV',
+} as const;
+export type PlatformModule = keyof typeof MODULE_LABEL;
+
+/** Busca sem acento e por qualquer ordem das palavras; número também acha telefone com máscara. */
+export function matches(q: string, fields: (string | null | undefined)[]) {
+  const plain = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const text = plain(fields.filter(Boolean).join(' '));
+  const numbers = text.replace(/\D/g, '');
+  const asPhone = q.replace(/[\s()+-]/g, '');
+  if (/^\d{4,}$/.test(asPhone)) return numbers.includes(asPhone);
+  return plain(q)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => text.includes(w));
 }
 
 /** "Pizzaria do João" -> "pizzaria-do-joao" */

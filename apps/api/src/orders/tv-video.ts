@@ -147,7 +147,7 @@ export class TvVideoService implements OnModuleInit, OnModuleDestroy {
         (res) => {
           let text = '';
           res.setEncoding('utf8');
-          res.on('data', (d: string) => (text = (text + d).slice(0, 4000)));
+          res.on('data', (d: string) => (text = (text + d).slice(-4000)));
           res.on('end', () => {
             const file = savedFile(text);
             if (res.statusCode === 200 && file) resolve(file);
@@ -198,7 +198,8 @@ export class TvVideoService implements OnModuleInit, OnModuleDestroy {
 /** "uploads/oxe-tv/123_abc.mp4" → caminho que volta no apagar; só aceita o formato esperado. */
 function savedFile(text: string) {
   try {
-    const r = JSON.parse(text) as { success?: boolean; url?: string };
+    // avisos do PHP podem sair antes do JSON na mesma resposta
+    const r = JSON.parse(text.slice(text.lastIndexOf('{'))) as { success?: boolean; url?: string };
     const file = r.success ? r.url?.split('/uploads/')[1] : undefined;
     return file && /^[\w-]+\/[\w.-]+\.mp4$/.test(file) ? file : null;
   } catch {
