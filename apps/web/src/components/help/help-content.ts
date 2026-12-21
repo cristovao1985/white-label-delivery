@@ -507,11 +507,24 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Despachar (quem vai levar?)',
         steps: [
           'Toque em **Saiu p/ entrega** no card (ou arraste para Entrega).',
-          'Escolha o entregador. O sistema mostra quem está **livre** e quem está **em rota**. Motoboy de aplicativo? Use "Sem entregador definido".',
+          'Escolha o entregador. O sistema já sugere quem **aceitou a chamada** ou o **1º da fila**, e mostra quem está na loja, voltando ou **em rota**. Motoboy de aplicativo? Use "Sem entregador definido".',
           'Marque outros pedidos para irem **na mesma rota**. O sistema localiza os endereços e já mostra a **ordem mais curta** saindo da loja.',
           'Quer outra ordem? Use as setas. Endereço não achado no mapa vai para o fim: toque em **ajustar** e cole o link do Google Maps do cliente.',
           'Depois de despachar: **Imprimir rota** e/ou **Enviar pelo WhatsApp** para o entregador.',
         ],
+      },
+      {
+        title: 'Fila na loja e chamar o entregador',
+        items: [
+          'Em **Entregadores → Agora** (ou no botão Entregadores da tela de Pedidos), a **Fila na loja** mostra quem está esperando, pela **ordem de chegada**.',
+          'O entregador entra na fila tocando em **Cheguei na loja** no app. O celular confere a localização: só vale perto da loja (uns 150 metros). Sem app ou sem GPS? Toque em **Marcar chegada** ao lado do nome.',
+          'Quem terminou as entregas mas ainda não chegou aparece em **Voltando**: não entra na fila até chegar.',
+          '**Chamar o próximo**: escolha os pedidos que ele vai levar (opcional) e chame. O primeiro da fila recebe o aviso no celular com a quantidade de pedidos, os bairros e quanto vai ganhar, e tem **1 minuto** para **Aceitar** ou **Recusar**.',
+          'Recusou: ele mantém o lugar na fila e a chamada passa para o próximo. Não respondeu em 1 minuto: vai para o fim da fila e a chamada passa para o próximo. Ninguém aceitou: aparece um aviso para chamar quem está voltando ou pelo WhatsApp.',
+          'Também dá para tocar em **Chamar** ao lado de um entregador específico (inclusive quem está voltando). Nesse caso, se ele recusar, a chamada não passa para outro.',
+          'Aceitou: aparece **Aceitou: vindo buscar**, e ao despachar ele já vem escolhido. Ao receber a rota, ele sai da fila sozinho; quando voltar, toca em Cheguei de novo e entra no fim.',
+        ],
+        tip: 'Para receber as chamadas com o app fechado, o entregador toca em **Ligar** em "Trabalho agora" no app e permite os avisos. No iPhone, só com o app na Tela de Início. Com o app aberto, a chamada aparece na tela com som.',
       },
       {
         title: 'Organizar a rota do motoboy e imprimir',
@@ -859,6 +872,14 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   {
     q: 'O entregador aparece como "sem sinal" no mapa.',
     a: 'A posição só chega com a página da rota aberta e a tela ligada. Peça para ele deixar a rota aberta (a página mantém a tela acesa) e liberar a localização para o site do navegador. Se ele não usa a página da rota, o mapa mostra só as paradas.',
+  },
+  {
+    q: 'O entregador não recebe a chamada.',
+    a: 'Ele precisa usar o app do entregador (/entregador) com o acesso liberado e tocar em "Ligar" em Trabalho agora, permitindo os avisos. No iPhone, só com o app na Tela de Início. Celular no silencioso ou economia de bateria pode atrasar o aviso; com o app aberto a chamada aparece na hora. Sem o app, chame pelo WhatsApp ao lado do nome.',
+  },
+  {
+    q: 'O "Cheguei na loja" diz que o entregador está longe.',
+    a: 'O app confere a localização do celular com o endereço da loja no mapa (Lojas → Dados). Se ele está na loja, o GPS pode estar impreciso dentro do prédio: peça para tentar perto da porta, ou toque em Marcar chegada na Fila na loja.',
   },
   {
     q: 'O pedido chegou só como "Catálogo", sem a rede.',

@@ -159,6 +159,21 @@ export interface CourierAccounts {
   vehicleUpdatedAt: Timestamp | null;
 }
 
+export interface CourierCalls {
+  answeredAt: Timestamp | null;
+  auto: Generated<boolean>;
+  chainId: string;
+  courierId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  orderIds: Generated<string[]>;
+  status: Generated<string>;
+  storeId: string;
+  tenantId: string;
+}
+
 export interface CourierLinks {
   accountId: string;
   courierId: string | null;
@@ -167,6 +182,24 @@ export interface CourierLinks {
   decidedBy: string | null;
   id: Generated<string>;
   status: Generated<string>;
+  tenantId: string;
+}
+
+export interface CourierPushSubscriptions {
+  accountId: string;
+  auth: string;
+  createdAt: Generated<Timestamp>;
+  endpoint: string;
+  id: Generated<string>;
+  p256dh: string;
+}
+
+export interface CourierQueue {
+  arrivedAt: Generated<Timestamp>;
+  courierId: string;
+  markedBy: string | null;
+  source: string;
+  storeId: string;
   tenantId: string;
 }
 
@@ -1141,8 +1174,11 @@ export interface DB {
   categorySizes: CategorySizes;
   coupons: Coupons;
   courierAccounts: CourierAccounts;
+  courierCalls: CourierCalls;
   courierLinks: CourierLinks;
   courierPayments: CourierPayments;
+  courierPushSubscriptions: CourierPushSubscriptions;
+  courierQueue: CourierQueue;
   couriers: Couriers;
   courierStores: CourierStores;
   customerAddresses: CustomerAddresses;

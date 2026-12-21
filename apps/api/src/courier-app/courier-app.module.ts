@@ -1,5 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, Ip, Module, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsIn, IsISO8601, IsOptional, IsString, IsUUID, Length, Matches, MaxLength, MinLength } from 'class-validator';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Ip, Module, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsISO8601, IsLatitude, IsLongitude, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { CourierCallsModule } from '../courier-calls/courier-calls.module';
+import { CourierCallsService } from '../courier-calls/courier-calls.service';
+import { PushModule, PushService } from '../push/push.module';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import { limiter } from '../common/rate-limit';
@@ -43,6 +47,25 @@ class StatementQuery {
 class ApproveDto {
   @IsUUID() courierId: string;
 }
+class ArriveDto {
+  @IsLatitude() lat: number;
+  @IsLongitude() lng: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(100_000) accuracyM?: number | null;
+}
+class AnswerDto {
+  @IsBoolean() accept: boolean;
+}
+class PushKeys {
+  @IsString() @MaxLength(200) p256dh: string;
+  @IsString() @MaxLength(100) auth: string;
+}
+class CourierPushDto {
+  @IsString() @MaxLength(1000) @Matches(/^https:\/\//) endpoint: string;
+  @IsObject() @ValidateNested() @Type(() => PushKeys) keys: PushKeys;
+}
+class EndpointDto {
+  @IsString() @MaxLength(1000) endpoint: string;
+}
 class AccessDto {
   @IsBoolean() active: boolean;
 }
@@ -50,7 +73,56 @@ class AccessDto {
 /** App do entregador (PWA /entregador): conta própria, fora do login das lojas. */
 @Controller('courier-app')
 export class CourierAppController {
-  constructor(private readonly app: CourierAppService) {}
+  constructor(
+    private readonly app: CourierAppService,
+    private readonly calls: CourierCallsService,
+    private readonly push: PushService,
+  ) {}
+
+  /** Fila, rota e chamada aberta em cada loja (o app confere a cada poucos segundos). */
+  @Get('work')
+  async work(@Headers('authorization') auth: string) {
+    const acc = await this.app.accountFromToken(auth);
+    return this.calls.work(acc.id);
+  }
+
+  @Post('stores/:tenantId/arrive')
+  @HttpCode(200)
+  async arrive(@Headers('authorization') auth: string, @Param('tenantId', Uuid) tenantId: string, @Body() dto: ArriveDto) {
+    const acc = await this.app.accountFromToken(auth);
+    codeLimit(acc.id);
+    return this.calls.arrive(acc.id, tenantId, dto);
+  }
+
+  @Post('stores/:tenantId/leave')
+  @HttpCode(200)
+  async leave(@Headers('authorization') auth: string, @Param('tenantId', Uuid) tenantId: string) {
+    const acc = await this.app.accountFromToken(auth);
+    return this.calls.leave(acc.id, tenantId);
+  }
+
+  @Post('stores/:tenantId/calls/:id/answer')
+  @HttpCode(200)
+  async answer(@Headers('authorization') auth: string, @Param('tenantId', Uuid) tenantId: string, @Param('id', Uuid) id: string, @Body() dto: AnswerDto) {
+    const acc = await this.app.accountFromToken(auth);
+    return this.calls.answer(acc.id, tenantId, id, dto.accept);
+  }
+
+  /** Este celular passa a receber as chamadas. */
+  @Post('push')
+  @HttpCode(204)
+  async subscribePush(@Headers('authorization') auth: string, @Body() dto: CourierPushDto) {
+    const acc = await this.app.accountFromToken(auth);
+    codeLimit(acc.id);
+    await this.push.subscribeCourier(acc.id, dto);
+  }
+
+  @Delete('push')
+  @HttpCode(204)
+  async unsubscribePush(@Headers('authorization') auth: string, @Body() dto: EndpointDto) {
+    const acc = await this.app.accountFromToken(auth);
+    await this.push.unsubscribeCourier(acc.id, dto.endpoint);
+  }
 
   @Post('signup')
   signup(@Body() dto: SignupDto, @Ip() ip: string) {
@@ -142,7 +214,7 @@ export class CourierAppStoreController {
 }
 
 @Module({
-  imports: [DeliveriesModule],
+  imports: [DeliveriesModule, CourierCallsModule, PushModule],
   controllers: [CourierAppController, CourierAppStoreController],
   providers: [CourierAppService],
 })

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bike, Check, MessageCircle, Printer } from '@/components/icons';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
-import { POSITION_STALE_MIN, VEHICLE_LABEL, describePay, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
+import { POSITION_STALE_MIN, VEHICLE_LABEL, describePay, localCallTimes, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
 import { formatPhone, minutesSince, paymentName, subscribeOrders } from '@/lib/orders';
 import { getRouteLink } from '@/lib/routes';
 import { whatsappLink } from '@/lib/whatsapp';
@@ -14,6 +14,7 @@ import { routeWhatsAppUrl } from './dispatch-modal';
 import { OrganizeRouteModal } from './organize-route-modal';
 import { useStoreScope } from '@/lib/permissions';
 import { CouriersMap, seenLabel } from './couriers-map';
+import { CallBadge, QueueCard, presenceLabel } from './courier-queue';
 
 // ====================================================================== agora
 
@@ -27,7 +28,7 @@ export function NowView({ storeId }: { storeId: string }) {
     () =>
       api<CouriersNow>(`/stores/${storeId}/couriers/now`)
         .then((d) => {
-          setData(d);
+          setData(localCallTimes(d));
           setError('');
         })
         .catch((e) => setError(e.message)),
@@ -48,6 +49,18 @@ export function NowView({ storeId }: { storeId: string }) {
     };
   }, [storeId, load]);
 
+  // chamada em andamento: confere a resposta a cada 3 s (e o relógio da contagem a cada 1 s)
+  const calling = !!data?.couriers.some((c) => c.call);
+  useEffect(() => {
+    if (!calling) return;
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(load, 3000);
+    return () => {
+      clearInterval(tick);
+      clearInterval(poll);
+    };
+  }, [calling, load]);
+
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <p className="text-zinc-500">Carregando…</p>;
   if (!data.couriers.length && !data.unassignedRoutes.length) {
@@ -55,16 +68,22 @@ export function NowView({ storeId }: { storeId: string }) {
   }
 
   const onRoute = data.couriers.filter((c) => c.status === 'on_route');
-  const free = data.couriers.filter((c) => c.status === 'available');
+  // na loja pela ordem da fila, depois voltando, depois os outros
+  const rank = { in_store: 0, returning: 1, other_store: 2, away: 3, on_route: 4 } as const;
+  const free = data.couriers
+    .filter((c) => c.status === 'available')
+    .sort((a, b) => rank[a.presence] - rank[b.presence] || (a.queuePosition ?? 0) - (b.queuePosition ?? 0));
   const hasRoutes = onRoute.length > 0 || data.unassignedRoutes.length > 0;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-3 text-sm">
-        <Badge tone="emerald">{free.length} livre(s)</Badge>
+        <Badge tone="emerald">{free.filter((c) => c.presence === 'in_store').length} na loja</Badge>
+        <Badge>{free.filter((c) => c.presence === 'returning').length} voltando</Badge>
         <Badge tone="amber">{onRoute.length} em rota</Badge>
         <Badge>{data.couriers.reduce((n, c) => n + c.today.deliveries, 0)} entrega(s) hoje</Badge>
       </div>
+      <QueueCard storeId={storeId} data={data} now={now} onChanged={load} />
       {hasRoutes && (
         <Card>
           <div className="flex flex-col gap-2">
@@ -86,9 +105,10 @@ export function NowView({ storeId }: { storeId: string }) {
                   <Bike aria-hidden strokeWidth={1.75} className="h-5 w-5 text-zinc-700" />
                   <h3 className="font-semibold">{c.name}</h3>
                   <span className="text-xs text-zinc-500">{VEHICLE_LABEL[c.vehicle]}</span>
-                  <Badge tone={c.status === 'on_route' ? 'amber' : 'emerald'}>
+                  <CallBadge call={c.call} now={now} />
+                  <Badge tone={c.status === 'on_route' ? 'amber' : c.presence === 'in_store' ? 'emerald' : 'zinc'}>
                     {c.status !== 'on_route'
-                      ? 'Livre'
+                      ? presenceLabel(c, now)
                       : c.routes.some((r) => r.started)
                         ? `Em rota há ${minutesSince(c.routes.find((r) => r.started)!.departedAt!, now)} min`
                         : `Aguardando saída há ${minutesSince(c.routes[0].assignedAt, now)} min`}

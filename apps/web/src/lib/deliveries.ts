@@ -58,12 +58,41 @@ export interface CourierNow {
   status: 'available' | 'on_route';
   routes: Route[];
   today: { deliveries: number; feeCents: number };
+  /** na loja (fila), em rota, voltando (entregou na última hora), na fila de outra loja do negócio, fora */
+  presence: 'in_store' | 'on_route' | 'returning' | 'other_store' | 'away';
+  queuePosition: number | null;
+  arrivedAt: string | null;
+  arrivedBy: 'app' | 'panel' | null;
+  lastDeliveredAt: string | null;
+  /** usa o app do entregador (pode ser chamado por ele) */
+  hasApp: boolean;
+  /** expiresAt já no relógio deste aparelho (a tela recalcula pelos secondsLeft do servidor) */
+  call: { id: string; status: 'ringing' | 'accepted'; expiresAt: string; secondsLeft: number; auto: boolean; orders: number } | null;
+}
+
+/** Pedido de entrega ainda sem entregador (para escolher na chamada). */
+export interface ReadyOrder {
+  id: string;
+  number: number;
+  status: string;
+  customerName: string;
+  neighborhood: string | null;
+  deliveryFeeCents: number;
 }
 
 export interface CouriersNow {
   couriers: CourierNow[];
   unassignedRoutes: Route[];
+  readyOrders?: ReadyOrder[];
+  /** última chamada que ninguém aceitou (até 5 min) */
+  missedCall?: { at: string; tried: number } | null;
   store?: { name: string; lat: number | null; lng: number | null };
+}
+
+/** Fim da chamada no relógio deste aparelho, pelos segundos que o servidor contou. */
+export function localCallTimes(d: CouriersNow): CouriersNow {
+  const at = Date.now();
+  return { ...d, couriers: d.couriers.map((c) => (c.call ? { ...c, call: { ...c.call, expiresAt: new Date(at + c.call.secondsLeft * 1000).toISOString() } } : c)) };
 }
 
 /** posição com mais de 5 min: o celular provavelmente bloqueou a tela ou saiu da página */

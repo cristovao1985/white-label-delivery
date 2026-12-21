@@ -112,6 +112,29 @@ export interface Statement {
   }[];
 }
 
+/** Chamada da loja no app do entregador. */
+export interface WorkCall {
+  id: string;
+  storeId: string;
+  storeName: string;
+  status: 'ringing' | 'accepted';
+  expiresAt: string;
+  /** contado pelo servidor; a tela converte para o relógio do aparelho */
+  secondsLeft: number;
+  orders: number;
+  neighborhoods: string[];
+  feeCents: number | null;
+}
+
+/** Situação do entregador em cada negócio: fila, rota e chamada aberta. */
+export interface CourierWork {
+  tenantId: string;
+  stores: { id: string; name: string }[];
+  queue: { storeId: string; storeName: string; arrivedAt: string; position: number } | null;
+  onRoute: boolean;
+  call: WorkCall | null;
+}
+
 /** Link que o QR da loja abre (o celular já cai no app com o código preenchido). */
 export const courierJoinUrl = (code: string) => `${window.location.origin}/entregador?codigo=${encodeURIComponent(code)}`;
 

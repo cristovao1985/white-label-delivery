@@ -15,6 +15,7 @@ import {
   type CourierStore,
   type Statement,
 } from '@/lib/courier-app';
+import { WorkPanel } from './work';
 import { VehicleCard, VehicleFields, emptyVehicle, vehiclePayload, vehicleProblem, type VehicleForm } from './vehicle';
 
 /** (87) 99999-0000 enquanto digita */
@@ -261,6 +262,8 @@ function Home({ pendingCode, onCodeUsed, onLogout }: { pendingCode: string; onCo
             <p className="text-zinc-600">
               Olá, <strong className="text-zinc-900">{me.account.name.split(' ')[0]}</strong>
             </p>
+            <WorkPanel stores={me.stores} />
+
             <section className="rounded-2xl bg-zinc-900 p-4 text-white">
               <p className="text-sm text-white/70">A receber de todas as lojas</p>
               <p className="mt-1 text-3xl font-bold">{formatBRL(me.totalPendingCents)}</p>

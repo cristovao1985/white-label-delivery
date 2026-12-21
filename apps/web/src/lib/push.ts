@@ -63,12 +63,10 @@ function friendlyError(e: unknown) {
   return 'Não foi possível ligar os avisos agora.';
 }
 
-/** Pede a permissão (precisa vir de um toque) e inscreve o aparelho no pedido. */
-export async function enablePush(tenantKey: string, orderId: string): Promise<PushState> {
-  if (!pushSupported()) return pushState(orderId);
+/** Pede a permissão (precisa vir de um toque) e devolve a inscrição deste aparelho (null = não permitiu). */
+async function deviceSubscription(): Promise<{ state: 'denied' | 'off' } | { endpoint: string; keys: { p256dh: string; auth: string } }> {
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
-
+  if (permission !== 'granted') return { state: permission === 'denied' ? 'denied' : 'off' };
   const reg = await registration();
   const { publicKey } = await fetch(`${PUBLIC_API_URL}/public/push/key`).then((r) => {
     if (!r.ok) throw new Error('Não foi possível ligar os avisos agora');
@@ -82,7 +80,14 @@ export async function enablePush(tenantKey: string, orderId: string): Promise<Pu
     sub = null;
   }
   sub ??= await subscribeWithRetry(reg, keyBytes(publicKey));
-  const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  return sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+}
+
+/** Pede a permissão (precisa vir de um toque) e inscreve o aparelho no pedido. */
+export async function enablePush(tenantKey: string, orderId: string): Promise<PushState> {
+  if (!pushSupported()) return pushState(orderId);
+  const json = await deviceSubscription();
+  if ('state' in json) return json.state;
 
   const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${orderId}/push`, {
     method: 'POST',
@@ -94,6 +99,28 @@ export async function enablePush(tenantKey: string, orderId: string): Promise<Pu
     throw new Error(body.message ?? 'Não foi possível ligar os avisos agora');
   }
   localStorage.setItem(flagKey(orderId), '1');
+  return 'on';
+}
+
+// ---------------------------------------------------------------- app do entregador
+
+const COURIER_FLAG = 'dwl.push.entregador';
+
+/** Chamadas das lojas neste celular: ligadas? */
+export function courierPushState(): PushState {
+  if (typeof window === 'undefined') return 'unsupported';
+  if (!pushSupported()) return isIos() && !isStandalone() ? 'ios-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return Notification.permission === 'granted' && localStorage.getItem(COURIER_FLAG) ? 'on' : 'off';
+}
+
+/** Liga as chamadas neste celular: `save` manda a inscrição para a conta do entregador. */
+export async function enableCourierPush(save: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) => Promise<unknown>): Promise<PushState> {
+  if (!pushSupported()) return courierPushState();
+  const json = await deviceSubscription();
+  if ('state' in json) return json.state;
+  await save(json);
+  localStorage.setItem(COURIER_FLAG, '1');
   return 'on';
 }
 

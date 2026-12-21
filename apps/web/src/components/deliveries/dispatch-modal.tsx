@@ -60,9 +60,11 @@ export function DispatchModal({
     api<CouriersNow>(`/stores/${storeId}/couriers/now`)
       .then((d) => {
         setData(d);
-        // corrigir: começa no entregador atual; senão, sugere o primeiro livre
+        // corrigir: começa no entregador atual; senão, quem aceitou a chamada, o primeiro da fila ou o primeiro livre
         const current = mode === 'assign' ? d.couriers.find((c) => c.name === order.courierName) : undefined;
-        setCourierId(current?.id ?? d.couriers.find((c) => c.status === 'available')?.id ?? d.couriers[0]?.id ?? NO_COURIER);
+        const accepted = d.couriers.find((c) => c.call?.status === 'accepted');
+        const queued = d.couriers.filter((c) => c.presence === 'in_store').sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))[0];
+        setCourierId(current?.id ?? accepted?.id ?? queued?.id ?? d.couriers.find((c) => c.status === 'available')?.id ?? d.couriers[0]?.id ?? NO_COURIER);
       })
       .catch((e) => setError(e.message));
   }, [storeId, mode, order.courierName]);
@@ -216,7 +218,15 @@ export function DispatchModal({
                     <span className="ml-2 text-xs text-zinc-500">{VEHICLE_LABEL[c.vehicle]}</span>
                   </span>
                   <span className={`text-xs ${c.status === 'available' ? 'text-emerald-700' : 'text-amber-700'}`}>
-                    {c.status === 'available' ? 'Livre' : `Em rota (${c.routes.reduce((n, r) => n + r.orders.filter((o) => !o.deliveredAt).length, 0)})`}
+                    {c.call?.status === 'accepted'
+                      ? 'Aceitou a chamada'
+                      : c.presence === 'in_store'
+                        ? `Na loja · ${c.queuePosition}º da fila`
+                        : c.presence === 'returning'
+                          ? 'Voltando'
+                          : c.status === 'available'
+                            ? 'Livre'
+                            : `Em rota (${c.routes.reduce((n, r) => n + r.orders.filter((o) => !o.deliveredAt).length, 0)})`}
                   </span>
                 </Option>
               ))}

@@ -23,12 +23,15 @@ function normalizePay<T extends { payType?: string; payValue?: number }>(dto: T)
 const COURIER_COLUMNS = ['id', 'name', 'phone', 'document', 'vehicle', 'vehiclePlate', 'payType', 'payValue', 'isActive', 'createdAt'] as const;
 
 /** Quanto o entregador recebe por um pedido, pela regra dele no momento do despacho. */
-function feeForOrder(courier: { payType: string; payValue: number } | null, deliveryFeeCents: number) {
+export function feeForOrder(courier: { payType: string; payValue: number } | null, deliveryFeeCents: number) {
   if (!courier) return 0;
   if (courier.payType === 'fixed_per_delivery') return courier.payValue;
   if (courier.payType === 'percent_of_fee') return Math.round((deliveryFeeCents * courier.payValue) / 10_000);
   return 0; // diária: paga por dia trabalhado, no acerto
 }
+
+/** Entregou há menos que isso e não está na fila: "voltando". */
+const RETURNING_MIN = 60;
 
 /** Dia (YYYY-MM-DD) da entrega no fuso da loja. */
 const deliveredDay = sql<string>`to_char(dor.delivered_at AT TIME ZONE s.timezone, 'YYYY-MM-DD')`;
@@ -472,11 +475,87 @@ export class DeliveriesService {
         });
       };
 
+      // fila da loja (ordem de chegada), última entrega de cada um e chamadas
+      const [queue, lastDrop, calls, apps, ready] = await Promise.all([
+        trx.selectFrom('courierQueue').select(['courierId', 'storeId', 'arrivedAt', 'source']).execute(),
+        trx
+          .selectFrom('deliveryOrders as dor')
+          .innerJoin('deliveries as d', 'd.id', 'dor.deliveryId')
+          .select(['d.courierId', (eb) => eb.fn.max('dor.deliveredAt').as('at')])
+          .where('d.storeId', '=', storeId)
+          .where('dor.deliveredAt', '>', sql<Date>`now() - make_interval(mins => ${RETURNING_MIN})`)
+          .groupBy('d.courierId')
+          .execute(),
+        trx
+          .selectFrom('courierCalls')
+          .select(['id', 'courierId', 'chainId', 'auto', 'status', 'expiresAt', 'answeredAt', 'createdAt', 'orderIds', sql<number>`greatest(0, ceil(extract(epoch from expires_at - now())))::int`.as('secondsLeft')])
+          .where('storeId', '=', storeId)
+          .where('createdAt', '>', sql<Date>`now() - interval '30 minutes'`)
+          .orderBy('createdAt', 'desc')
+          .execute(),
+        this.database.db.selectFrom('courierLinks').select('courierId').where('tenantId', '=', user.tenantId).where('status', '=', 'active').execute(),
+        // pedidos de entrega ainda sem entregador (para escolher na chamada)
+        trx
+          .selectFrom('orders as o')
+          .select(['o.id', 'o.number', 'o.status', 'o.customerName', 'o.deliveryAddress', 'o.deliveryFeeCents'])
+          .where('o.storeId', '=', storeId)
+          .where('o.type', '=', 'delivery')
+          .where('o.status', 'in', ['placed', 'preparing', 'dispatch'])
+          .where((eb) =>
+            eb.not(
+              eb.exists(
+                eb
+                  .selectFrom('deliveryOrders as x')
+                  .innerJoin('deliveries as y', 'y.id', 'x.deliveryId')
+                  .select('x.orderId')
+                  .whereRef('x.orderId', '=', 'o.id')
+                  .where('y.status', 'in', ['assigned', 'on_route'])
+                  .where('y.courierId', 'is not', null),
+              ),
+            ),
+          )
+          .orderBy('o.number')
+          .limit(40)
+          .execute(),
+      ]);
+      const here = queue.filter((q) => q.storeId === storeId).sort((a, b) => +new Date(a.arrivedAt) - +new Date(b.arrivedAt));
+      const withApp = new Set(apps.map((a) => a.courierId));
+      const openCall = (id: string) => calls.find((k) => k.courierId === id && (k.status === 'ringing' || k.status === 'accepted'));
+      // última chamada que ninguém aceitou (aviso na tela por 5 min)
+      const lastChain = calls[0]?.chainId;
+      const chain = calls.filter((k) => k.chainId === lastChain);
+      const missed =
+        chain.length && chain.every((k) => k.status === 'refused' || k.status === 'expired') && Date.now() - +new Date(chain[0].answeredAt ?? chain[0].createdAt) < 5 * 60_000
+          ? { at: chain[0].answeredAt ?? chain[0].createdAt, tried: chain.length }
+          : null;
+
       return {
+        missedCall: missed,
+        readyOrders: ready.map((o) => ({
+          id: o.id,
+          number: o.number,
+          status: o.status,
+          customerName: o.customerName,
+          neighborhood: (o.deliveryAddress as { neighborhood?: string } | null)?.neighborhood ?? null,
+          deliveryFeeCents: o.deliveryFeeCents,
+        })),
         couriers: couriers.map((c) => {
           const t = today.find((x) => x.courierId === c.id);
           const routes = routesOf(c.id);
+          const q = here.findIndex((x) => x.courierId === c.id);
+          const elsewhere = queue.find((x) => x.courierId === c.id && x.storeId !== storeId);
+          const call = openCall(c.id);
+          const last = lastDrop.find((x) => x.courierId === c.id)?.at ?? null;
           return {
+            /** na_loja: na fila; voltando: entregou na última hora e ainda não chegou; fora: o resto */
+            presence: routes.length ? ('on_route' as const) : q >= 0 ? ('in_store' as const) : elsewhere ? ('other_store' as const) : last ? ('returning' as const) : ('away' as const),
+            queuePosition: q >= 0 ? q + 1 : null,
+            arrivedAt: q >= 0 ? here[q].arrivedAt : null,
+            arrivedBy: q >= 0 ? here[q].source : null,
+            lastDeliveredAt: last,
+            hasApp: withApp.has(c.id),
+            // segundos contados pelo servidor: o relógio do aparelho pode estar adiantado ou atrasado
+            call: call ? { id: call.id, status: call.status, expiresAt: call.expiresAt, secondsLeft: call.secondsLeft, auto: call.auto, orders: call.orderIds.length } : null,
             id: c.id,
             name: c.name,
             phone: c.phone,

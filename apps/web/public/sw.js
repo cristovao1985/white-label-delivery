@@ -22,6 +22,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // Aviso do pedido no celular do cliente ("Seu pedido saiu para entrega")
+// e chamada da loja no app do entregador (call: fica na tela até tocar, vibra)
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -35,6 +36,8 @@ self.addEventListener('push', (event) => {
       icon: data.icon || undefined,
       tag: data.tag || undefined,
       renotify: !!data.tag,
+      requireInteraction: !!data.call,
+      vibrate: data.call ? [400, 200, 400, 200, 400] : undefined,
       data: { url: data.url || '/' },
     }),
   );

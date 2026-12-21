@@ -294,6 +294,55 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // ---------------------------------------------------------- app do entregador
+
+  /** Celular do entregador passa a receber as chamadas das lojas (vale para todas as lojas da conta). */
+  async subscribeCourier(accountId: string, dto: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+    if (!allowedEndpoint(dto.endpoint)) throw new BadRequestException('Serviço de aviso não suportado neste navegador');
+    const db = this.database.db;
+    const count = await db.selectFrom('courierPushSubscriptions').select(sql<number>`count(*)::int`.as('n')).where('accountId', '=', accountId).executeTakeFirstOrThrow();
+    if (count.n >= MAX_PER_ORDER) {
+      // aparelho novo: o mais antigo sai
+      const old = await db.selectFrom('courierPushSubscriptions').select('id').where('accountId', '=', accountId).orderBy('createdAt').executeTakeFirst();
+      if (old) await db.deleteFrom('courierPushSubscriptions').where('id', '=', old.id).execute();
+    }
+    await db
+      .insertInto('courierPushSubscriptions')
+      .values({ accountId, endpoint: dto.endpoint, p256dh: dto.keys.p256dh, auth: dto.keys.auth })
+      .onConflict((oc) => oc.column('endpoint').doUpdateSet({ accountId, p256dh: dto.keys.p256dh, auth: dto.keys.auth }))
+      .execute();
+  }
+
+  async unsubscribeCourier(accountId: string, endpoint: string) {
+    await this.database.db.deleteFrom('courierPushSubscriptions').where('accountId', '=', accountId).where('endpoint', '=', endpoint).execute();
+  }
+
+  /** Manda um aviso para os celulares do entregador. Devolve em quantos aparelhos foi entregue ao serviço de push. */
+  async sendToCourier(accountId: string, data: { title: string; body: string; tag: string; url: string; call?: boolean }) {
+    const db = this.database.db;
+    const subs = await db.selectFrom('courierPushSubscriptions').select(['id', 'endpoint', 'p256dh', 'auth']).where('accountId', '=', accountId).execute();
+    if (!subs.length) return 0;
+    const { publicKey, privateKey } = await this.vapid();
+    const vapidDetails = { subject: this.subject(), publicKey, privateKey };
+    const gone: string[] = [];
+    let sent = 0;
+    await Promise.all(
+      subs.map(async (s) => {
+        try {
+          // chamada vale por 1 minuto: aviso atrasado não serve
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(data), { vapidDetails, TTL: 90, urgency: 'high' });
+          sent++;
+        } catch (e) {
+          const status = (e as { statusCode?: number }).statusCode;
+          if (status === 404 || status === 410) gone.push(s.id);
+          else this.logger.warn(`Falha ao avisar entregador (${status ?? 'sem resposta'}): ${(e as Error).message}`);
+        }
+      }),
+    );
+    if (gone.length) await db.deleteFrom('courierPushSubscriptions').where('id', 'in', gone).execute();
+    return sent;
+  }
+
   /** Contato exigido pelos serviços de push (site https ou e-mail). */
   private subject() {
     const app = this.config.get<string>('APP_URL') ?? '';
@@ -327,5 +376,5 @@ export class PushController {
   }
 }
 
-@Module({ imports: [OrdersModule], controllers: [PushController], providers: [PushService] })
+@Module({ imports: [OrdersModule], controllers: [PushController], providers: [PushService], exports: [PushService] })
 export class PushModule {}
