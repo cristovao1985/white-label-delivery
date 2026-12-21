@@ -37,7 +37,8 @@ export async function courierAppApi<T>(path: string, init: { method?: string; js
     if (res.status === 401 && token && !path.startsWith('/login')) courierAuth.clear();
     throw new ApiError(res.status, msg ?? 'Erro inesperado');
   }
-  return res.json();
+  // 204 (sem conteúdo, ex.: ligar avisos): não há o que ler
+  return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export type LinkStatus = 'pending' | 'active' | 'revoked';
