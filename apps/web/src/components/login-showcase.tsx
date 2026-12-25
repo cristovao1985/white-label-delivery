@@ -1,7 +1,7 @@
 'use client';
 
 import { BellRing, Bike, Check, ChefHat, ChevronLeft, ChevronRight, Gift, MessageCircle, Pause, Play, Smartphone, Sparkles, Store, Trophy, Tv, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { OxeLogo } from '@/components/site/oxe-logo';
 
 const SLIDE_MS = 7000;
@@ -98,32 +98,19 @@ const SLIDES: { title: string; text: string; art: ReactNode }[] = [
   },
 ];
 
-const MOTION = '(prefers-reduced-motion: reduce)';
-/** quem pediu menos movimento no aparelho passa os slides na mão */
-const useLessMotion = () =>
-  useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(MOTION);
-      m.addEventListener('change', cb);
-      return () => m.removeEventListener('change', cb);
-    },
-    () => window.matchMedia(MOTION).matches,
-    () => true,
-  );
-
-/** Carrossel ao lado do login (só em tela larga): o que o sistema faz, sem prometer o que não existe. */
+/**
+ * Carrossel ao lado do login (só em tela larga): o que o sistema faz, sem prometer o que não existe.
+ * Passa sozinho sempre, com botão de pausar. Com as animações do aparelho desligadas, troca sem o efeito de transição.
+ */
 export function LoginShowcase() {
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [hover, setHover] = useState(false);
-  const still = useLessMotion();
-  const running = !paused && !hover && !still;
 
   useEffect(() => {
-    if (!running) return;
+    if (paused) return;
     const t = setTimeout(() => setAt((i) => (i + 1) % SLIDES.length), SLIDE_MS);
     return () => clearTimeout(t);
-  }, [at, running]);
+  }, [at, paused]);
 
   const go = (i: number) => setAt((i + SLIDES.length) % SLIDES.length);
   const control = 'grid size-10 place-items-center rounded-full opacity-70 hover:bg-current/10 hover:opacity-100';
@@ -132,10 +119,6 @@ export function LoginShowcase() {
     <section
       aria-roledescription="carrossel"
       aria-label="O que você encontra aqui"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocus={() => setHover(true)}
-      onBlur={() => setHover(false)}
       className="hidden min-w-0 flex-1 flex-col justify-between gap-8 border-r border-zinc-200 bg-(--bg) p-10 text-(--fg) transition-colors duration-500 motion-reduce:transition-none lg:flex xl:p-14"
       style={TONES[at % TONES.length]}
     >
@@ -166,11 +149,9 @@ export function LoginShowcase() {
           </button>
         ))}
         <span className="ml-auto flex">
-          {!still && (
-            <button type="button" className={control} onClick={() => setPaused(!paused)} aria-label={paused ? 'Continuar' : 'Pausar'}>
-              {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-            </button>
-          )}
+          <button type="button" className={control} onClick={() => setPaused(!paused)} aria-label={paused ? 'Continuar' : 'Pausar'}>
+            {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+          </button>
           <button type="button" className={control} onClick={() => go(at - 1)} aria-label="Anterior">
             <ChevronLeft className="size-5" />
           </button>
