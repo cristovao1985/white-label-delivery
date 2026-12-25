@@ -98,6 +98,7 @@ const ORDER_AUTO = `O pedido está completo quando a conversa tem:
 1. os itens, com a escolha de cada grupo obrigatório do cardápio (item sem grupo obrigatório não precisa de escolha);
 2. entrega ou retirada;
 3. na entrega: rua, número e um bairro atendido ("Rua A", "Rua 5" e parecidos são nomes completos de rua);
+   Endereço de um pedido anterior da conversa não vale sozinho: o cliente pode estar em outro lugar. Se ele não disse o endereço para este pedido, pergunte se é para entregar no mesmo, escrevendo qual é, e só siga com o "sim" dele;
 4. um nome (o primeiro nome basta);
 5. a forma de pagamento.
 Nada além disso é necessário. Não pergunte sobrenome, fatias, ponto, extras opcionais nem confirme item por item. Quantidade não dita é 1. Em dinheiro, só pergunte do troco se ele ainda não falou. Tirar ingrediente ou recado ("sem cebola", "bem passado") você sempre aceita: vai em observacao do item, sem consultar a equipe.

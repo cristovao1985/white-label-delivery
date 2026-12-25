@@ -280,6 +280,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Lançar um pedido (telefone, WhatsApp, balcão, mesa, iFood…)',
         steps: [
           'Toque em **+ Novo pedido**. A janela de produtos já abre, com o cursor na busca (no computador): digite, toque nos produtos e depois em **Concluir**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
+          '**Endereço do último pedido**: ao digitar o WhatsApp, o painel preenche o endereço anterior e mostra um aviso amarelo. Pergunte ao cliente se hoje é para entregar ali e toque em **Confirmado**, ou troque o endereço. O aviso é um lembrete e não impede de lançar.',
           '**Forma de pagamento**: se o cliente ainda não decidiu, deixe em **Na hora de pagar**. A forma é escolhida quando ele pagar.',
           '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
           '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
@@ -369,7 +370,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Ligue e desligue na chave **Robô**, na coluna dos pedidos. Comece em **Só conversas de teste**; só depois passe para todos os clientes.',
           'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros, taxas e formas de pagamento, que você marca em **Lojas**). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp.',
-          'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja.',
+          'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja. Na entrega, ele também pergunta se o endereço está certo.',
           '**Sugerir resposta** só escreve a mensagem para você enviar. Quem lança o pedido sozinho é o robô ligado.',
           'Se falta só uma informação, a conversa mostra **Dúvida para a equipe** e o robô continua atendendo. Responda ao cliente e ele segue sozinho.',
           'Áudio do cliente vira texto: o robô faz sozinho e, com ele desligado, toque em **Transcrever**. Para escutar sem sair da janela, toque em **Ouvir**. O WhatsApp pode marcar o áudio como ouvido.',
@@ -841,6 +842,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Abre o seu link. No topo vê a capa, se a loja está aberta, o tempo de entrega, o horário de hoje e as formas de pagamento aceitas (as bandeiras de vale ficam em **Informações**). Busca o produto ou toca na categoria.',
           'Escolhe os produtos e os complementos (o botão **Continuar** leva até a escolha obrigatória que falta) e vai para a sacola. Lá aparecem o **Peça também**, com os mais vendidos da loja, e o cupom.',
           'Finaliza em **3 passos**: **Seus dados** (o telefone vem primeiro e já puxa o nome e o último bairro de quem já pediu), **Entrega** e **Pagamento**.',
+          'Se o endereço veio do último pedido, o cardápio pergunta **É para entregar neste endereço?** antes do pagamento, porque muita gente pede fora de casa e esquece de trocar. Quem já liberou a localização e está longe vê também a distância aproximada.',
           'Na entrega, pode tocar em **Estou no endereço de entrega**: o celular manda a localização exata, e o pedido aparece com **Localização enviada pelo cliente**. A rota e o QR do entregador vão direto ao ponto.',
           'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga na entrega com uma das formas que a loja aceita: Pix, dinheiro (com troco), cartão ou vale-refeição, dizendo a bandeira.',
           'Se a loja aceita, escolhe **O quanto antes** ou agenda um dia e horário.',

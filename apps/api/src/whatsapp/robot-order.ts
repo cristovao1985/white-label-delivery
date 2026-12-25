@@ -251,7 +251,7 @@ export function summary(order: OrderInput, sim: Simulation, menu: StoreMenu, sho
     `Pagamento: ${pay}`,
     ...(order.notes ? [`Obs.: ${order.notes}`] : []),
     '',
-    'Posso confirmar?',
+    a ? 'O endereço de entrega está certo? Posso confirmar?' : 'Posso confirmar?',
   ].join('\n');
 }
 

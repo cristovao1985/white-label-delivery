@@ -314,6 +314,8 @@ export function OrderForm({
 
   // cliente pelo WhatsApp: com DDD + número, busca o cadastro e os pedidos anteriores
   const [lookup, setLookup] = useState<LookupState>({ status: 'idle' });
+  /** endereço que o painel preencheu sozinho: o atendente confirma com o cliente (ele pode estar fora de casa) */
+  const [lastAddress, setLastAddress] = useState<LookupAddress | null>(null);
   const phoneDigits = phone.replace(/\D/g, '');
   useEffect(() => {
     if (phoneDigits.length < 10) {
@@ -330,7 +332,11 @@ export function OrderForm({
         // pedido novo: preenche o que ainda está vazio (nome e, na entrega, o último endereço)
         if (!editing && c.found) {
           if (c.name) setName((n) => n.trim() || c.name!);
-          if (c.addresses[0]) setAddr((a) => (a.street.trim() ? a : addressFields(c.addresses[0], hoods, a)));
+          if (c.addresses[0]) {
+            setAddr((a) => (a.street.trim() ? a : addressFields(c.addresses[0], hoods, a)));
+            // o cliente disse o endereço nesta conversa: não é lembrança do último pedido
+            setLastAddress(fill?.address?.street ? null : c.addresses[0]);
+          }
         }
       } catch {
         if (alive) setLookup({ status: 'idle' });
@@ -387,6 +393,7 @@ export function OrderForm({
   const [rewardId, setRewardId] = useState('');
   function applyAddress(a: LookupAddress) {
     setAddr((cur) => addressFields(a, hoods, cur));
+    setLastAddress(null);
     setFeeOverride(null);
   }
 
@@ -799,6 +806,16 @@ export function OrderForm({
                   if (p) addProduct(p);
                 }}
               />
+            )}
+            {mode === 'delivery' && lastAddress && sameAddress(lastAddress, addr) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
+                <span className="min-w-0 flex-1">
+                  <strong>Endereço do último pedido.</strong> Pergunte ao cliente se hoje é para entregar aí.
+                </span>
+                <button type="button" onClick={() => setLastAddress(null)} className="rounded-md bg-white px-2.5 py-1 font-medium ring-1 ring-amber-300 hover:bg-amber-100">
+                  Confirmado
+                </button>
+              </div>
             )}
             {mode === 'delivery' && (
               <div className="grid grid-cols-6 gap-3">

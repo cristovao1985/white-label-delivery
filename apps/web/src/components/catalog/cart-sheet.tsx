@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft, MapPin } from 'lucide-react';
 import { formatBRL, parseBRL } from '@/lib/api';
 import { lineTotal, optionSummary, savedCustomer, type useCart } from '@/lib/cart';
 import { MAX_WEIGHT_UNITS, weightLabel } from '@/lib/weight';
@@ -12,7 +12,7 @@ import { myOrders, summarize } from '@/lib/my-orders';
 import { couponDiscount, couponProblem, type AppliedCoupon } from '@/lib/coupons';
 import { CouponField } from './coupon-field';
 import { Stepper } from './product-sheet';
-import { MyLocationButton, type CustomerLocation, type FoundAddress } from './my-location';
+import { MyLocationButton, metersFromAddress, type CustomerLocation, type FoundAddress } from './my-location';
 import { Sheet } from './sheet';
 import { LoyaltyCheckout } from './loyalty';
 import { PointsCheckout } from './points';
@@ -35,6 +35,9 @@ const STEPS = [
   ['entrega', 'Entrega'],
   ['pagamento', 'Pagamento'],
 ] as const;
+
+/** a partir daqui o aviso diz que a pessoa parece estar longe (o mapa pode errar algumas quadras) */
+const FAR_M = 1000;
 
 const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand';
 
@@ -111,6 +114,15 @@ export function CartSheet({
   const [couponError, setCouponError] = useState('');
   /** GPS do cliente ("estou no endereço de entrega"): só neste pedido, não fica salvo */
   const [location, setLocation] = useState<CustomerLocation | null>(null);
+  // endereço lembrado do último pedido: quem pede fora de casa esquece de trocar, então perguntamos uma vez
+  const [askAddress, setAskAddress] = useState(false);
+  const [awayM, setAwayM] = useState<number | null>(null);
+  const [confirmed, setConfirmed] = useState('');
+  const placeKey = [form.street, form.number, form.neighborhoodId].map((v) => v.trim().toLowerCase()).join('|');
+  // sem o bairro: ele muda de loja para loja, e o endereço lembrado vale em todas
+  const same = (a: string, b?: string) => a.trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+  const remembered = !!saved.street && same(form.street, saved.street) && same(form.number, saved.number);
+  const streetInput = useRef<HTMLInputElement>(null);
   // sugestões calculadas ao abrir a sacola (não somem ao adicionar, para o cliente ver o ✓)
   const [suggestions] = useState(() => pickSuggestions(menu, cart.lines));
   // agendamento: loja fechada agora só aceita agendado
@@ -331,7 +343,63 @@ export function CartSheet({
     e.preventDefault();
     if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
     if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
+    // endereço digitado agora ou marcado pelo GPS não precisa de pergunta
+    if (type === 'delivery' && remembered && !location && confirmed !== placeKey) {
+      setAskAddress(true);
+      setAwayM(null);
+      metersFromAddress({ street: form.street, number: form.number, city: store.city, state: store.state }).then(setAwayM);
+      return;
+    }
     go('pagamento');
+  }
+  function confirmAddress() {
+    setConfirmed(placeKey);
+    setAskAddress(false);
+    go('pagamento');
+  }
+  /** Está em outro lugar: limpa o endereço antigo inteiro, para não sobrar número ou referência de casa */
+  function otherAddress() {
+    setForm((f) => ({ ...f, zipCode: '', street: '', number: '', complement: '', reference: '', neighborhoodId: '' }));
+    setAskAddress(false);
+    setError('');
+    requestAnimationFrame(() => streetInput.current?.focus());
+  }
+
+  if (askAddress) {
+    const far = awayM !== null && awayM >= FAR_M;
+    return (
+      <Sheet onClose={() => setAskAddress(false)} label="Confirmar endereço">
+        <div className="flex flex-col gap-4 px-5 pb-5 pt-6">
+          <h2 className="pr-10 text-lg font-semibold">É para entregar neste endereço?</h2>
+          <div className="flex gap-3 rounded-xl bg-zinc-50 px-4 py-3 ring-1 ring-zinc-200">
+            <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-zinc-500" />
+            <div className="min-w-0 break-words">
+              <strong className="block">
+                {form.street}, {form.number}
+              </strong>
+              <span className="text-sm text-zinc-600">{[form.complement.trim(), hood?.name, form.reference.trim()].filter(Boolean).join(' · ')}</span>
+            </div>
+          </div>
+          <div aria-live="polite">
+            {far ? (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                Parece que você está a cerca de <strong>{Math.round(awayM / 1000)} km</strong> deste endereço. Confira antes de continuar.
+              </p>
+            ) : (
+              <p className="text-sm text-zinc-600">É o endereço do seu último pedido. Se hoje você está em outro lugar, troque aqui.</p>
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <button type="button" autoFocus onClick={confirmAddress} className={btn}>
+              Sim, entregar aqui
+            </button>
+            <button type="button" onClick={otherAddress} className="w-full rounded-xl border border-zinc-300 bg-white py-3 font-medium text-zinc-900 hover:bg-zinc-50">
+              Não, é em outro lugar
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    );
   }
 
   if (sentUrl) {
@@ -522,7 +590,7 @@ export function CartSheet({
                 </div>
                 <div className="grid grid-cols-6 gap-3">
                   <input placeholder="CEP" value={form.zipCode} onChange={set('zipCode')} onBlur={lookupCep} inputMode="numeric" className={`${inputCls} col-span-2`} />
-                  <input required placeholder="Rua" autoComplete="address-line1" value={form.street} onChange={set('street')} className={`${inputCls} col-span-4`} />
+                  <input ref={streetInput} required placeholder="Rua" autoComplete="address-line1" value={form.street} onChange={set('street')} className={`${inputCls} col-span-4`} />
                   <input required placeholder="Número" value={form.number} onChange={set('number')} className={`${inputCls} col-span-2`} />
                   <input placeholder="Complemento" value={form.complement} onChange={set('complement')} className={`${inputCls} col-span-4`} />
                   <select required value={form.neighborhoodId} onChange={set('neighborhoodId')} className={`${inputCls} col-span-6`}>
