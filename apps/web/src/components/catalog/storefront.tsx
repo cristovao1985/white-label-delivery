@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent, X } from 'lucide-react';
 import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
@@ -383,8 +383,21 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               aria-label="Buscar no cardápio"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.parentElement?.querySelector('input')?.focus();
+                  setSearch('');
+                }}
+                className="-my-2 -mr-2 flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100"
+              >
+                <X aria-hidden className="h-4 w-4" />
+                Limpar
+              </button>
+            )}
           </label>
           {/* grade: dentro da categoria, um seletor para trocar sem voltar (no início, a própria grade já mostra as categorias) */}
           {!term && grid && viewCategory && (

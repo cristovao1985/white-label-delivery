@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Download, Share, SquarePlus, X } from 'lucide-react';
+import { Download, EllipsisVertical, Share, SquarePlus, X } from 'lucide-react';
 import { Button, Modal } from '@/components/ui';
-import { installMode, isStandalone, promptInstall, setupPwa, subscribeInstall } from '@/lib/pwa';
+import { installMode, isStandalone, manualInstall, promptInstall, setupPwa, subscribeInstall, wasInstalled } from '@/lib/pwa';
 
 /** Registra o service worker e escuta o convite de instalação (uma vez por página). */
 export function PwaSetup() {
@@ -56,7 +56,7 @@ export function InstallAppButton({ className, onDone, appName }: { className?: s
 }
 
 const DISMISS_KEY = 'oxe.installBanner.dismissed';
-const INVITE_KEY = 'oxe.installInvite.dismissed';
+const INVITE_KEY = 'oxe.installInvite.closed';
 /** reabre o convite logo depois de recarregar (quando estava carregado o app errado) */
 const INVITE_NOW = 'oxe.installInvite.now';
 const DISMISS_MS = 30 * 24 * 3600 * 1000;
@@ -112,31 +112,32 @@ export function InstallBanner({ appName, text }: { appName: string; text: string
 
 /** segundos com a página à vista (continua contando se a pessoa abriu uma loja e voltou) */
 let seenSeconds = 0;
+/** última vez digitando ou com outra janela aberta (ex.: escolha da cidade): o convite espera 5 s depois disso */
+let busyAt = 0;
 
 /**
  * Mensagem que abre depois de um tempo na vitrine, pedindo para instalar o app.
- * Conta só o tempo com a página à vista e não interrompe quem está digitando ou com outra janela aberta. Fechou: 30 dias sem aparecer
- * (também não aparece para quem já fechou o convite discreto, já instalou ou não tem como instalar).
+ * Conta desde que a página abriu (só o tempo à vista), sem esperar o navegador liberar a instalação: se ele não liberar, ensina o caminho.
+ * Não interrompe quem está digitando ou com outra janela aberta. Fechou: 30 dias sem aparecer. Quem já instalou não vê.
  */
 export function InstallInvite({ appName, afterSeconds }: { appName: string; afterSeconds: number }) {
   const mode = useInstallMode();
   const [open, setOpen] = useState(false);
-  const [iosHelp, setIosHelp] = useState(false);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
-    if (!mode || dismissedRecently(INVITE_KEY) || dismissedRecently(DISMISS_KEY)) return;
+    if (isStandalone() || wasInstalled() || (!mode && !manualInstall()) || dismissedRecently(INVITE_KEY)) return;
     if (mode !== 'reload' && sessionStorage.getItem(INVITE_NOW)) {
       sessionStorage.removeItem(INVITE_NOW);
       seenSeconds = afterSeconds;
     }
-    let typedAt = 0;
-    const typed = () => (typedAt = Date.now());
+    const typed = () => (busyAt = Date.now());
     window.addEventListener('input', typed);
     const t = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       seenSeconds += 1;
-      const busy = Date.now() - typedAt < 5000 || document.querySelector('[role="dialog"]');
-      if (seenSeconds < afterSeconds || busy) return;
+      if (document.querySelector('[role="dialog"]')) busyAt = Date.now();
+      if (seenSeconds < afterSeconds || Date.now() - busyAt < 5000) return;
       clearInterval(t);
       setOpen(true);
     }, 1000);
@@ -149,7 +150,7 @@ export function InstallInvite({ appName, afterSeconds }: { appName: string; afte
   const close = () => {
     localStorage.setItem(INVITE_KEY, String(Date.now()));
     setOpen(false);
-    setIosHelp(false);
+    setHelp(false);
   };
 
   useEffect(() => {
@@ -163,8 +164,8 @@ export function InstallInvite({ appName, afterSeconds }: { appName: string; afte
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (iosHelp) return <IosInstallHelp appName={appName} onClose={close} />;
-  if (!open || !mode) return null;
+  if (help) return mode === 'ios' ? <IosInstallHelp appName={appName} onClose={close} /> : <ManualInstallHelp appName={appName} onClose={close} />;
+  if (!open) return null;
   return (
     // celular: cartão que sobe de baixo; computador: centralizado
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -184,22 +185,58 @@ export function InstallInvite({ appName, afterSeconds }: { appName: string; afte
           autoFocus
           className="min-h-12 w-full"
           onClick={async () => {
-            if (mode === 'ios') return setIosHelp(true);
+            if (!mode || mode === 'ios') return setHelp(true);
             if (mode === 'reload') {
               sessionStorage.setItem(INVITE_NOW, '1');
               return window.location.reload();
             }
-            await promptInstall();
+            await promptInstall().catch(() => false);
             close();
           }}
         >
-          {mode === 'ios' ? 'Ver como instalar' : 'Instalar o app'}
+          {!mode || mode === 'ios' ? 'Ver como instalar' : 'Instalar o app'}
         </Button>
         <button type="button" className="min-h-11 px-4 text-sm text-zinc-600 hover:underline" onClick={close}>
           Agora não
         </button>
       </div>
     </div>
+  );
+}
+
+/** Android e computador sem o convite automático: onde fica a opção no navegador. */
+function ManualInstallHelp({ appName, onClose }: { appName: string; onClose: () => void }) {
+  const where = manualInstall();
+  const menu = <EllipsisVertical aria-label="três pontos" className="inline h-4 w-4 align-text-bottom" />;
+  const steps =
+    where === 'in-app'
+      ? [
+          <>Toque no menu {menu} no alto da tela e em <strong>Abrir no navegador</strong> ou <strong>Abrir no Chrome</strong>.</>,
+          <>No Chrome, toque de novo no menu {menu}.</>,
+          <>Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</>,
+        ]
+      : where === 'desktop'
+        ? [
+            <>Procure o ícone de instalar no fim da <strong>barra de endereço</strong> e clique nele.</>,
+            <>Não achou? Abra o menu do navegador {menu}, no alto à direita, e procure <strong>Instalar {appName}</strong> (no Chrome, fica em <strong>Transmitir, salvar e compartilhar</strong>; no Edge, em <strong>Aplicativos</strong>).</>,
+          ]
+        : [
+            <>Toque no menu do navegador {menu}.</>,
+            <>Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</>,
+            <>Confirme em <strong>Instalar</strong>.</>,
+          ];
+  return (
+    <Modal title={`Instalar o ${appName}`} onClose={onClose} footer={<Button onClick={onClose}>Entendi</Button>}>
+      <ol className="flex flex-col gap-4 text-sm text-zinc-700">
+        {steps.map((s, i) => (
+          <li key={i} className="flex gap-3">
+            <Step n={i + 1} />
+            <span>{s}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 text-sm text-zinc-500">Se aparecer <strong>Abrir no app</strong>, ele já está instalado neste aparelho.</p>
+    </Modal>
   );
 }
 

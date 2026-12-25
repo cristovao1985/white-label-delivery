@@ -110,7 +110,7 @@ function CityPicker({ cities, current, onPick, onClose }: { cities: MarketplaceC
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-2xl bg-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Onde você está?" className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-2xl bg-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center gap-2 border-b border-zinc-100 p-4">
           <h2 className="font-semibold">Onde você está?</h2>
           {onClose && (
@@ -338,8 +338,21 @@ export function Marketplace() {
               placeholder="Buscar loja ou produto: pizza, açaí, X-burger…"
               aria-label="Buscar loja ou produto"
               disabled={!city}
-              className="w-full rounded-2xl border border-zinc-200 bg-white py-4 pl-12 pr-4 text-base shadow-sm outline-none focus:border-brand focus:ring-4 focus:ring-yellow-200 disabled:bg-zinc-50"
+              className="w-full rounded-2xl border border-zinc-200 bg-white py-4 pl-12 pr-28 text-base shadow-sm outline-none focus:border-brand focus:ring-4 focus:ring-yellow-200 disabled:bg-zinc-50 [&::-webkit-search-cancel-button]:hidden"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.parentElement?.querySelector('input')?.focus();
+                  setQuery('');
+                }}
+                className="absolute right-2 top-1/2 flex min-h-11 -translate-y-1/2 items-center gap-1 rounded-xl px-3 text-sm font-medium text-zinc-600 hover:bg-zinc-100"
+              >
+                <X aria-hidden className="h-4 w-4" />
+                Limpar
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {SUGGESTIONS.map(({ label, icon: Icon }) => (

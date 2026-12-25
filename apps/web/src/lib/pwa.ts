@@ -27,6 +27,10 @@ export const marketplaceViewport: Viewport = { themeColor: '#FFCC00' };
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 
 let deferred: InstallPrompt | null = null;
+/** guarda o convite que o navegador libera antes de o site terminar de carregar (ele avisa uma vez só) */
+export const EARLY_INSTALL_SCRIPT = "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__installPrompt=e})";
+/** instalou por este navegador: não convidar de novo quando abrir o site fora do app */
+const INSTALLED_KEY = 'oxe.app.installed';
 /**
  * Manifesto da página que o navegador carregou de fato. O site troca de página sem recarregar:
  * ao ir da página inicial (app do cliente) para o login (app do lojista), o navegador continua com o
@@ -43,6 +47,8 @@ export function setupPwa() {
   (window as Window & { __pwa?: boolean }).__pwa = true;
   loadedManifest = currentManifest();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  deferred = (window as Window & { __installPrompt?: InstallPrompt }).__installPrompt ?? null;
+  if (deferred) emit();
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // o painel mostra o próprio botão "Instalar app"
     deferred = e as InstallPrompt;
@@ -50,8 +56,22 @@ export function setupPwa() {
   });
   window.addEventListener('appinstalled', () => {
     deferred = null;
+    if (loadedManifest) localStorage.setItem(`${INSTALLED_KEY}:${loadedManifest}`, '1');
     emit();
   });
+}
+
+/** O app desta página já foi instalado por este navegador? */
+export const wasInstalled = () => !!localStorage.getItem(`${INSTALLED_KEY}:${currentManifest()}`);
+
+/**
+ * Onde a pessoa acha a opção de instalar quando o navegador não libera o convite (ele demora, ou some por um tempo depois de um "não").
+ * null = este navegador não instala (ex.: Firefox no computador).
+ */
+export function manualInstall(): 'in-app' | 'android' | 'desktop' | null {
+  const ua = navigator.userAgent;
+  if (/Android/.test(ua)) return /Instagram|FBAN|FBAV|; wv\)/.test(ua) ? 'in-app' : 'android';
+  return /Chrome\/|Edg\//.test(ua) && !/OPR\/|Mobile/.test(ua) ? 'desktop' : null;
 }
 
 export const subscribeInstall = (cb: () => void) => {
@@ -81,6 +101,7 @@ export function installMode(): 'prompt' | 'ios' | 'reload' | null {
 export async function promptInstall() {
   if (!deferred) return false;
   const e = deferred;
+  delete (window as Window & { __installPrompt?: InstallPrompt }).__installPrompt;
   await e.prompt();
   const { outcome } = await e.userChoice;
   deferred = null;
