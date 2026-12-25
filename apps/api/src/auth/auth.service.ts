@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { sql } from 'kysely';
 import type { AuthUser, UserRole } from '../common/auth-user';
 import { DatabaseService } from '../db/database.service';
 import { looksLikeEmail, normalizePhone, phoneVariants } from '../common/phone';
@@ -15,32 +16,37 @@ export class AuthService {
     private readonly emails: AccountEmailsService,
   ) {}
 
-  /** Login no painel: o usuário informa o endereço (slug) do negócio, e-mail ou WhatsApp, e a senha. */
+  /** Em quais negócios ativos este e-mail ou WhatsApp tem acesso. */
+  private async findLogins(email: string | null, phones: string[]) {
+    const { rows } = await sql<{ tenantId: string; userId: string; slug: string; name: string }>`
+      SELECT tenant_id AS "tenantId", user_id AS "userId", tenant_slug AS slug, tenant_name AS name FROM find_logins(${email}, ${phones}::text[])`.execute(this.database.db);
+    return rows;
+  }
+
+  /**
+   * Login no painel: e-mail ou WhatsApp e a senha. O negócio é achado pelo login; se a mesma senha
+   * valer em mais de um, devolve a lista para a pessoa escolher (só depois da senha certa).
+   */
   async login(dto: LoginDto) {
     const login = (dto.login ?? dto.email ?? '').trim();
     const phone = looksLikeEmail(login) ? null : normalizePhone(login);
     if (!login || (!looksLikeEmail(login) && !phone)) throw new UnauthorizedException('Credenciais inválidas');
-    const tenant = await this.database.db
-      .selectFrom('tenants')
-      .select('id')
-      .where('slug', '=', dto.tenantSlug)
-      .where('isActive', '=', true)
-      .executeTakeFirst();
-    if (!tenant) throw new UnauthorizedException('Credenciais inválidas');
-
-    const user = await this.database.withTenant({ tenantId: tenant.id }, (trx) =>
-      trx
-        .selectFrom('users')
-        .select(['id', 'role', 'passwordHash', 'mustChangePassword'])
-        .$if(!phone, (q) => q.where('email', '=', login))
-        .$if(!!phone, (q) => q.where('phone', 'in', phoneVariants(phone!)))
-        .where('isActive', '=', true)
-        .executeTakeFirst(),
-    );
-    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new UnauthorizedException('Credenciais inválidas');
-    }
-    return this.issueToken(user.id, tenant.id, user.role as UserRole, user.mustChangePassword, dto.remember);
+    const wanted = dto.tenantSlug?.trim().toLowerCase();
+    const found = (await this.findLogins(phone ? null : login, phone ? phoneVariants(phone) : [])).filter((f) => !wanted || f.slug === wanted);
+    const matches = (
+      await Promise.all(
+        found.map(async (f) => {
+          const user = await this.database.withTenant({ tenantId: f.tenantId }, (trx) =>
+            trx.selectFrom('users').select(['id', 'role', 'passwordHash', 'mustChangePassword']).where('id', '=', f.userId).executeTakeFirst(),
+          );
+          return user && (await bcrypt.compare(dto.password, user.passwordHash)) ? { ...f, user } : null;
+        }),
+      )
+    ).filter((m) => m !== null);
+    if (!matches.length) throw new UnauthorizedException('E-mail, WhatsApp ou senha incorretos');
+    if (new Set(matches.map((m) => m.tenantId)).size > 1) return { choose: matches.map(({ slug, name }) => ({ slug, name })) };
+    const [{ tenantId, user }] = matches;
+    return this.issueToken(user.id, tenantId, user.role as UserRole, user.mustChangePassword, dto.remember);
   }
 
   // ------------------------------------------------------ esqueci minha senha
@@ -50,20 +56,11 @@ export class AuthService {
    * para não revelar quais e-mails estão cadastrados.
    */
   async forgotPassword(dto: ForgotPasswordDto) {
-    const tenant = await this.database.db
-      .selectFrom('tenants as t')
-      .select(['t.id', 't.slug'])
-      .where('t.slug', '=', dto.tenantSlug.trim().toLowerCase())
-      .where('t.isActive', '=', true)
-      .executeTakeFirst();
-    if (!tenant) return { ok: true };
-
-    const user = await this.database.withTenant({ tenantId: tenant.id }, (trx) =>
-      trx.selectFrom('users').select(['id', 'name', 'email']).where('email', '=', dto.email.trim()).where('isActive', '=', true).executeTakeFirst(),
-    );
-    if (!user?.email) return { ok: true };
-
-    await this.emails.sendPasswordReset({ id: tenant.id, slug: tenant.slug }, { ...user, email: user.email });
+    // mesmo e-mail em mais de um negócio: um link para cada, com o nome do negócio no e-mail
+    for (const f of await this.findLogins(dto.email.trim(), [])) {
+      const user = await this.database.withTenant({ tenantId: f.tenantId }, (trx) => trx.selectFrom('users').select(['id', 'name', 'email']).where('id', '=', f.userId).executeTakeFirst());
+      if (user?.email) await this.emails.sendPasswordReset({ id: f.tenantId, slug: f.slug }, { ...user, email: user.email });
+    }
     return { ok: true };
   }
 

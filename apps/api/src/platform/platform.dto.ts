@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min, MinLength, IsUUID, ValidateIf, ValidateNested } from 'class-validator';
 import { IsImageRef } from '../common/image-ref';
 import { SLUG_REGEX } from '../auth/auth.dto';
 import { CreateStoreDto, OpeningHourDto } from '../stores/stores.dto';
@@ -40,6 +40,42 @@ export class SignupRequestDto {
   @IsOptional() @IsIn(MENU_PLATFORMS) menuPlatform?: (typeof MENU_PLATFORMS)[number];
   /** armadilha para robôs: campo escondido que pessoas não preenchem */
   @IsOptional() @IsString() website?: string;
+}
+
+/** Valores padrão: cliente direto, mínimo e comissão da revenda (1000 = 10%). Por loja, por mês. */
+export class PlatformSettingsDto {
+  @IsInt() @Min(0) @Max(100_000_00) directPriceCents: number;
+  @IsInt() @Min(0) @Max(100_000_00) resellerMinPriceCents: number;
+  @IsInt() @Min(0) @Max(10_000) resellerCommissionBps: number;
+}
+
+/** Revendedor. Mínimo e comissão vazios (null) = valem os padrões. */
+export class CreateResellerDto {
+  @Transform(trim) @IsString() @Length(2, 120) name: string;
+  @Transform(trim) @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) email: string;
+  @IsOptional() @Transform(trimOrUndefined) @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe o WhatsApp com DDD' }) phone?: string;
+  @IsOptional() @Transform(trimOrUndefined) @IsString() @MaxLength(30) document?: string;
+  @IsOptional() @Transform(trimOrUndefined) @IsString() @MaxLength(2000) notes?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_00) minPriceCents?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(10_000) commissionBps?: number | null;
+}
+
+const trimOrNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
+export class UpdateResellerDto {
+  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @Length(2, 120) name?: string;
+  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsEmail({}, { message: 'Informe um e-mail válido' }) @MaxLength(200) email?: string;
+  @IsOptional() @Transform(trimOrNull) @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe o WhatsApp com DDD' }) phone?: string | null;
+  @IsOptional() @Transform(trimOrNull) @IsString() @MaxLength(30) document?: string | null;
+  @IsOptional() @Transform(trimOrNull) @IsString() @MaxLength(2000) notes?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_00) minPriceCents?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(10_000) commissionBps?: number | null;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean() isActive?: boolean;
+}
+
+/** Mensalidade por loja (null = valor padrão ou o mínimo da revenda). resellerId: só o super admin; null = cliente direto. */
+export class TenantBillingDto {
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_00) monthlyPriceCents?: number | null;
+  @IsOptional() @IsUUID() resellerId?: string | null;
 }
 
 export class PlatformLoginDto {
@@ -141,4 +177,9 @@ export class CreateClientDto {
   @ValidateNested() @Type(() => CreateStoreDto) store: CreateStoreDto;
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OpeningHourDto) @ArrayMaxSize(50) hours?: OpeningHourDto[];
   @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) notes?: string;
+
+  /** mensalidade por loja; vazio = valor padrão (ou o mínimo da revenda) */
+  @IsOptional() @IsInt() @Min(0) @Max(100_000_00) monthlyPriceCents?: number;
+  /** cliente de uma revenda (só o super admin escolhe) */
+  @IsOptional() @IsUUID() resellerId?: string;
 }

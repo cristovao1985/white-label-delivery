@@ -51,7 +51,7 @@ Depois: http://localhost:3000/para-empresas → envie o formulário → http://l
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/auth/login` | Login com `tenantSlug`, e-mail e senha → JWT |
+| POST | `/api/auth/login` | Login com e-mail ou WhatsApp e senha → JWT (ou `choose`, se valer em mais de um negócio) |
 | GET | `/api/auth/me` | Usuário logado |
 | GET/PUT | `/api/branding` | Nome, logo, capa e cores da marca. Logo e capa aceitam link https:// ou a imagem enviada pelo painel (base64, até ~1 MB): logo reduzido a 512 px em PNG (mantém transparência), capa a 1600 px em JPEG |
 | GET | `/api/public/tenants/:slugOuDominio/branding` | Marca pública (catálogo, tela de login) |
@@ -343,16 +343,24 @@ Painel → **Ajuda** (`/painel/ajuda`, só para quem está logado): guia de cada
 pedidos, entregas e rotas, cupons, Divulgar, relatórios, catálogo) e dúvidas comuns, com **pesquisa** sem acento que filtra
 e destaca os trechos. O conteúdo fica em `apps/web/src/components/help/help-content.ts` (`**texto**` vira negrito).
 
+## Revenda
+
+- **/plataforma → Revendas**: mensalidade dos clientes diretos, mínimo da revenda e comissão (valores padrão, com exceção por
+  revendedor). Cria o acesso do revendedor (senha provisória) e mostra quanto fica para cada lado.
+- **/revenda**: o revendedor cadastra e cuida só dos clientes dele. Não libera recursos nem muda domínio.
+- **Conta** (`billing()` em `apps/api/src/platform/resellers.service.ts`): por loja ativa; a plataforma fica com o mínimo mais a
+  comissão sobre o que passar dele. Ainda **não gera cobrança**: só registra.
+
 ## Senhas
 
-- **Esqueci minha senha** (`/esqueci-senha`, link no login): endereço do negócio + e-mail. Envia um link de redefinição
+- **Esqueci minha senha** (`/esqueci-senha`, link no login): só o e-mail. Envia um link de redefinição
   que vale **1 hora** e serve **uma vez** (só o hash fica no banco, em `password_reset_tokens`). A resposta é sempre a mesma,
   exista ou não a conta, e há limite por IP e por e-mail. Ao salvar a nova senha, a pessoa já entra no painel.
 - **E-mail por SMTP** (qualquer provedor): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
   e `APP_URL` (endereço do painel usado no link). **Sem SMTP_HOST, o link aparece no log da API** (desenvolvimento).
   O `.env` só é lido quando a API sobe: **depois de mudar o SMTP, reinicie a API**. No início, o log mostra
   `SMTP pronto` ou o motivo da falha de conexão.
-- **E-mail de boas-vindas**: ao **Criar conta** na plataforma, o dono recebe um e-mail com o endereço do negócio,
+- **E-mail de boas-vindas**: ao **Criar conta** na plataforma, o dono recebe um e-mail com o link do painel,
   o e-mail de acesso e o botão **Criar minha senha** (link de 3 dias). A senha provisória continua valendo até ele trocar.
 - **Modelo de e-mail** (`apps/api/src/mail/templates.ts`): cabeçalho na cor da marca (cliente na redefinição, plataforma
   nas boas-vindas), quadro de dados, botão compatível com Gmail/Outlook e versão em texto. Nome e cor da plataforma:

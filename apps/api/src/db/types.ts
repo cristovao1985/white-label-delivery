@@ -670,12 +670,39 @@ export interface PasswordResetTokens {
 }
 
 export interface PlatformAccessLog {
-  adminId: string;
+  adminId: string | null;
+  resellerId: string | null;
   createdAt: Generated<Timestamp>;
   expiresAt: Timestamp;
   id: Generated<string>;
   reason: string | null;
   tenantId: string;
+}
+
+export interface PlatformSettings {
+  directPriceCents: Generated<number>;
+  id: Generated<boolean>;
+  resellerCommissionBps: Generated<number>;
+  resellerMinPriceCents: Generated<number>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Resellers {
+  commissionBps: number | null;
+  createdAt: Generated<Timestamp>;
+  document: string | null;
+  email: string;
+  id: Generated<string>;
+  isActive: Generated<boolean>;
+  lastLoginAt: Timestamp | null;
+  minPriceCents: number | null;
+  mustChangePassword: Generated<boolean>;
+  name: string;
+  notes: string | null;
+  passwordHash: string;
+  phone: string | null;
+  sessionVersion: Generated<number>;
+  updatedAt: Generated<Timestamp>;
 }
 
 export interface PlatformAdminOtp {
@@ -1021,7 +1048,10 @@ export interface Tenants {
   document: string | null;
   id: Generated<string>;
   isActive: Generated<boolean>;
+  monthlyPriceCents: number | null;
   name: string;
+  platformBlocked: Generated<boolean>;
+  resellerId: string | null;
   slug: string;
   updatedAt: Generated<Timestamp>;
 }
@@ -1229,6 +1259,8 @@ export interface DB {
   passwordResetTokens: PasswordResetTokens;
   platformAccessLog: PlatformAccessLog;
   platformAdminOtp: PlatformAdminOtp;
+  platformSettings: PlatformSettings;
+  resellers: Resellers;
   platformAdmins: PlatformAdmins;
   productOptionGroups: ProductOptionGroups;
   products: Products;

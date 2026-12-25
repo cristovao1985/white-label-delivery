@@ -1,7 +1,6 @@
 import { ApiError } from './api';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
-const TOKEN_KEY = 'dwl.platform.token';
 
 /** Nome da plataforma (marketplace, landing, área da plataforma). Defina NEXT_PUBLIC_PLATFORM_NAME. */
 export const PLATFORM_NAME = process.env.NEXT_PUBLIC_PLATFORM_NAME?.trim() || 'Oxe Delivery';
@@ -55,35 +54,35 @@ export const SEGMENTS = [
 
 export const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
 
-/** Sessão da área da plataforma: separada da sessão do lojista. */
-export const platformAuth = {
-  get token() {
-    return typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
-  },
-  set(token: string) {
-    localStorage.setItem(TOKEN_KEY, token);
-  },
-  clear() {
-    localStorage.removeItem(TOKEN_KEY);
-  },
-};
+/** Sessão e chamadas de uma área própria (plataforma, revenda): separadas da sessão do lojista. */
+export function createPlatformApi(tokenKey: string, loginPage: string, loginPath: string) {
+  const session = {
+    get token() {
+      return typeof window === 'undefined' ? null : localStorage.getItem(tokenKey);
+    },
+    set(token: string) {
+      localStorage.setItem(tokenKey, token);
+    },
+    clear() {
+      localStorage.removeItem(tokenKey);
+    },
+  };
 
-export async function platformApi<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, headers, ...rest } = init;
   const res = await fetch(`${API_URL}${path}`, {
     ...rest,
     headers: {
       ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(platformAuth.token ? { Authorization: `Bearer ${platformAuth.token}` } : {}),
+      ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
       ...headers,
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
-  if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/platform/auth/login')) {
-    platformAuth.clear();
+  if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith(loginPath)) {
+    session.clear();
     // fora de componente React: navegação simples
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = '/plataforma/entrar';
+    window.location.href = loginPage;
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -91,7 +90,11 @@ export async function platformApi<T = unknown>(path: string, init: RequestInit &
     throw new ApiError(res.status, msg ?? 'Erro inesperado');
   }
   return res.status === 204 ? (undefined as T) : res.json();
+  }
+  return { session, api };
 }
+
+export const { session: platformAuth, api: platformApi } = createPlatformApi('dwl.platform.token', '/plataforma/entrar', '/platform/auth/login');
 
 export type RequestStatus = 'new' | 'contacted' | 'approved' | 'rejected';
 
@@ -157,6 +160,12 @@ export interface PlatformTenant {
   lastOrderAt: string | null;
   /** integrações e recursos liberados em alguma loja */
   modules: PlatformModule[];
+  /** desativado pela plataforma: o revendedor não reativa */
+  platformBlocked: boolean;
+  resellerId: string | null;
+  /** mensalidade por loja definida para este cliente (null: vale o padrão) */
+  monthlyPriceCents: number | null;
+  billing: { priceCents: number; stores: number; totalCents: number; platformCents: number; resellerCents: number; belowMin: boolean };
 }
 
 export const MODULE_LABEL = {

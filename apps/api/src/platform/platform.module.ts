@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, CodeDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PasswordDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, StoreIntegrationsDto, SupportAccessDto, TenantDomainDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, CodeDto, CreateClientDto, CreateResellerDto, LoginCodeDto, OwnerLoginDto, PasswordDto, PlatformLoginDto, PlatformSettingsDto, REQUEST_STATUSES, SignupRequestDto, StoreIntegrationsDto, SupportAccessDto, TenantBillingDto, TenantDomainDto, UpdateRequestDto, UpdateResellerDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
+import { ResellerController, ResellerLoginController } from './reseller.controller';
+import { ResellersService } from './resellers.service';
 import { TwoFactorService } from './two-factor.service';
 
 const Uuid = new ParseUUIDPipe();
@@ -31,6 +33,7 @@ export class PlatformController {
   constructor(
     private readonly platform: PlatformService,
     private readonly twoFactor: TwoFactorService,
+    private readonly resellers: ResellersService,
   ) {}
 
   @Post('auth/login')
@@ -125,21 +128,21 @@ export class PlatformController {
   @Post('tenants')
   @UseGuards(PlatformAuthGuard)
   createClient(@CurrentAdmin() admin: PlatformAdmin, @Body() dto: CreateClientDto) {
-    return this.platform.createClient(admin.adminId, dto);
+    return this.platform.createClient(admin, dto);
   }
 
   /** Entra no painel do cliente para ajudar (sessão de 2 horas, registrada). */
   @Post('tenants/:id/support-access')
   @UseGuards(PlatformAuthGuard)
   supportAccess(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: SupportAccessDto) {
-    return this.platform.supportAccess(admin.adminId, id, dto.reason);
+    return this.platform.supportAccess(admin, id, dto.reason);
   }
 
   /** Senha provisória nova para o dono do cliente. */
   @Post('tenants/:id/reset-owner-password')
   @UseGuards(PlatformAuthGuard)
   resetOwnerPassword(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string) {
-    return this.platform.resetOwnerPassword(admin.adminId, id);
+    return this.platform.resetOwnerPassword(admin, id);
   }
 
   /** E-mail e WhatsApp com que o dono entra no painel. */
@@ -153,7 +156,7 @@ export class PlatformController {
   @Put('tenants/:id/owner-login')
   @UseGuards(PlatformAuthGuard)
   setOwnerLogin(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: OwnerLoginDto) {
-    return this.platform.setOwnerLogin(admin.adminId, id, dto);
+    return this.platform.setOwnerLogin(admin, id, dto);
   }
 
   @Get('tenants/:id/access-log')
@@ -184,10 +187,54 @@ export class PlatformController {
 
   @Patch('tenants/:id')
   @UseGuards(PlatformAuthGuard)
-  setActive(@Param('id', Uuid) id: string, @Body() dto: UpdateTenantDto) {
-    return this.platform.setTenantActive(id, dto.isActive);
+  setActive(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: UpdateTenantDto) {
+    return this.platform.setTenantActive(admin, id, dto.isActive);
+  }
+
+  /** Mensalidade por loja e de qual revenda o cliente é. */
+  @Put('tenants/:id/billing')
+  @UseGuards(PlatformAuthGuard)
+  setBilling(@CurrentAdmin() admin: PlatformAdmin, @Param('id', Uuid) id: string, @Body() dto: TenantBillingDto) {
+    return this.resellers.setBilling(admin, id, dto);
+  }
+
+  /** Valores padrão: cliente direto, mínimo e comissão da revenda. */
+  @Get('settings')
+  @UseGuards(PlatformAuthGuard)
+  settings() {
+    return this.resellers.settings();
+  }
+
+  @Put('settings')
+  @UseGuards(PlatformAuthGuard)
+  setSettings(@Body() dto: PlatformSettingsDto) {
+    return this.resellers.setSettings(dto);
+  }
+
+  @Get('resellers')
+  @UseGuards(PlatformAuthGuard)
+  listResellers() {
+    return this.resellers.list();
+  }
+
+  @Post('resellers')
+  @UseGuards(PlatformAuthGuard)
+  createReseller(@Body() dto: CreateResellerDto) {
+    return this.resellers.create(dto);
+  }
+
+  @Patch('resellers/:id')
+  @UseGuards(PlatformAuthGuard)
+  updateReseller(@Param('id', Uuid) id: string, @Body() dto: UpdateResellerDto) {
+    return this.resellers.update(id, dto);
+  }
+
+  @Post('resellers/:id/reset-password')
+  @UseGuards(PlatformAuthGuard)
+  resetResellerPassword(@Param('id', Uuid) id: string) {
+    return this.resellers.resetPassword(id);
   }
 }
 
-@Module({ controllers: [PublicSignupController, PlatformController], providers: [PlatformService, TwoFactorService] })
+@Module({ controllers: [PublicSignupController, PlatformController, ResellerLoginController, ResellerController], providers: [PlatformService, TwoFactorService, ResellersService] })
 export class PlatformModule {}

@@ -3,8 +3,11 @@
 import { useState } from 'react';
 import { StoreForm, type StorePayload } from '@/components/store-form';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, PasswordInput, Textarea } from '@/components/ui';
-import { SEGMENTS, platformApi, slugify } from '@/lib/platform';
+import { parseMoney } from '@/lib/menu-sheet';
+import { SEGMENTS, slugify } from '@/lib/platform';
+import { useClients } from '@/lib/reseller';
 import { loginLines } from '@/lib/whatsapp';
+import { BillingFields } from './billing-modal';
 
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
@@ -38,7 +41,10 @@ const whatsapp = (phone: string, text: string) => {
  * que a equipe define) e a primeira loja com endereço, localização, operação e horários.
  */
 export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const { api, base, kind } = useClients();
   const [client, setClient] = useState({
+    price: '',
+    resellerId: '',
     businessName: '',
     slug: '',
     segment: 'Pizzaria' as string,
@@ -60,13 +66,15 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
   async function submit(store: StorePayload) {
     // validações que o navegador não faz sozinho (os campos ficam fora do <form> da loja só visualmente)
     if (client.businessName.trim().length < 2) throw new Error('Informe o nome do negócio');
-    if (!client.slug) throw new Error('Informe o endereço (slug) do negócio');
+    if (!client.slug) throw new Error('Informe o endereço do cardápio');
     if (client.ownerName.trim().length < 2) throw new Error('Informe o nome do dono');
     if (client.phone.replace(/D/g, '').length < 10) throw new Error('Informe o WhatsApp do responsável com DDD (é o login do dono)');
     if (client.ownerEmail && !client.ownerEmail.includes('@')) throw new Error('O e-mail do dono parece incompleto');
     if (client.password.length < 8) throw new Error('A senha de primeiro acesso precisa de pelo menos 8 caracteres');
+    const price = parseMoney(client.price);
+    if (price === null) throw new Error('Mensalidade inválida. Exemplo: 149,90');
     const { pizzaPricing, showInMarketplace, ...rest } = store;
-    const r = await platformApi<Result>('/platform/tenants', {
+    const r = await api<Result>(`${base}/tenants`, {
       method: 'POST',
       json: {
         businessName: client.businessName,
@@ -78,6 +86,8 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
         password: client.password,
         sendWelcomeEmail: client.sendWelcomeEmail && !!client.ownerEmail.trim(),
         notes: client.notes || undefined,
+        monthlyPriceCents: price,
+        resellerId: client.resellerId || undefined,
         store: { ...rest, pizzaPricing, showInMarketplace, phone: store.phone || client.phone || undefined },
         hours: hours.flatMap((d, weekday) => (d.open ? [{ weekday, opensAt: d.opensAt, closesAt: d.closesAt }] : [])),
       },
@@ -90,7 +100,6 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
     const message = `Olá, ${result.ownerName.split(' ')[0]}! O painel de ${result.businessName} está pronto.
 
 Acesse: ${loginUrl}
-Endereço do negócio: ${result.slug}
 ${loginLines(result.ownerEmail, result.ownerPhone)}
 Senha de primeiro acesso: ${result.password}
 
@@ -139,7 +148,7 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
               placeholder="Pizzaria do Zé"
             />
           </Field>
-          <Field label="Endereço (slug)" className="sm:col-span-3" hint="Usado no login e no link do catálogo">
+          <Field label="Endereço do cardápio" className="sm:col-span-3" hint="Só para o link do cardápio online; não é usado no login">
             <Input
               value={client.slug}
               onChange={(e) => {
@@ -214,8 +223,11 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
           <p className="text-xs text-zinc-500">Fechar depois da meia-noite: coloque o horário menor (ex.: 18:00 às 02:00). Dá para ajustar depois no painel.</p>
         </div>
       </Card>
+      <Card title="Mensalidade">
+        <BillingFields price={client.price} resellerId={client.resellerId} onPrice={(price) => setClient((c) => ({ ...c, price }))} onReseller={(resellerId) => setClient((c) => ({ ...c, resellerId }))} />
+      </Card>
       <Card title="Observações internas">
-        <Textarea className="w-full" value={client.notes} onChange={set('notes')} rows={2} placeholder="Só a equipe da plataforma vê (ex.: plano combinado, quem indicou)" />
+        <Textarea className="w-full" value={client.notes} onChange={set('notes')} rows={2} placeholder={kind === 'platform' ? 'Só a equipe da plataforma vê (ex.: plano combinado, quem indicou)' : 'O cliente não vê. A equipe da plataforma pode ver.'} />
       </Card>
     </>
   );

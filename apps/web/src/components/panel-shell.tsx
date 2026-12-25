@@ -13,6 +13,8 @@ import { LOGIN_PATH } from '@/lib/pwa';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 import { OXE_STORE, OXE_STORE_PATH } from '@/lib/oxe-store';
 import { tellWhatsAlive, useWhatsEmbed } from '@/lib/whats-embed';
+import { platformAuth } from '@/lib/platform';
+import { resellerAuth } from '@/lib/reseller';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 import { WhatsAttendance } from './whatsapp/whats-attendance';
 
@@ -118,7 +120,7 @@ function SupportBanner() {
         onClick={() => {
           auth.clear();
           window.close(); // aberto em outra aba pelo /plataforma
-          router.replace('/plataforma');
+          router.replace(resellerAuth.token && !platformAuth.token ? '/revenda' : '/plataforma');
         }}
         className="ml-auto rounded-lg bg-amber-950 px-3 py-1 text-xs font-medium text-white hover:bg-amber-900"
       >

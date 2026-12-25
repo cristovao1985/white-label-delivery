@@ -17,8 +17,10 @@ export class JwtAuthGuard implements CanActivate {
     const [type, token] = String(req.headers.authorization ?? '').split(' ');
     if (type !== 'Bearer' || !token) throw new UnauthorizedException();
 
+    let resellerId: string | undefined;
     try {
-      const payload = await this.jwt.verifyAsync<{ sub: string; tid?: string; role: UserRole; scope?: string; imp?: string; pwc?: boolean; rem?: boolean }>(token);
+      const payload = await this.jwt.verifyAsync<{ sub: string; tid?: string; role: UserRole; scope?: string; imp?: string; rsl?: string; pwc?: boolean; rem?: boolean }>(token);
+      resellerId = payload.rsl;
       if (!payload.tid || payload.scope) throw new Error('token sem cliente');
       const user: AuthUser = { userId: payload.sub, tenantId: payload.tid!, role: payload.role, ...(payload.imp ? { supportAdminId: payload.imp } : {}), ...(payload.pwc ? { mustChangePassword: true } : {}), ...(payload.rem ? { remember: true } : {}) };
       req.user = user;
@@ -30,6 +32,11 @@ export class JwtAuthGuard implements CanActivate {
     // (o dono muda o acesso de alguém e vale na hora, sem esperar a sessão acabar)
     const u: AuthUser = req.user;
     const row = await this.database.withTenant({ tenantId: u.tenantId }, async (trx) => {
+      // suporte aberto por um revendedor: acaba na hora se o cliente saiu da revenda ou ela foi desativada
+      if (resellerId) {
+        const ok = await trx.selectFrom('tenants as t').innerJoin('resellers as r', 'r.id', 't.resellerId').select('t.id').where('t.id', '=', u.tenantId).where('r.id', '=', resellerId).where('r.isActive', '=', true).executeTakeFirst();
+        if (!ok) return undefined;
+      }
       const r = await trx.selectFrom('users').select(['role', 'isActive', 'allStores']).where('id', '=', u.userId).executeTakeFirst();
       if (!r || r.allStores || r.role === 'owner') return r && { ...r, storeIds: undefined };
       const stores = await trx.selectFrom('userStores').select('storeId').where('userId', '=', u.userId).execute();

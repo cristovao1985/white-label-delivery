@@ -5,7 +5,8 @@ export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
 const PASSWORD_MIN = 8;
 
 export class LoginDto {
-  @IsString() tenantSlug: string;
+  /** só quando o mesmo login e senha valem em mais de um negócio (a pessoa escolheu na tela) e em versões antigas do painel */
+  @IsOptional() @IsString() @MaxLength(60) tenantSlug?: string;
   /** e-mail ou WhatsApp */
   @IsOptional() @IsString() @MaxLength(200) login?: string;
   /** versões antigas do painel mandam o login neste campo */
@@ -16,7 +17,6 @@ export class LoginDto {
 }
 
 export class ForgotPasswordDto {
-  @IsString() @MaxLength(60) tenantSlug: string;
   @IsEmail({}, { message: 'Informe um e-mail válido' }) email: string;
 }
 

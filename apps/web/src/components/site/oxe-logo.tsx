@@ -6,8 +6,8 @@ const SIZES = { sm: 44, md: 60, lg: 112, xl: 160 } as const;
  * Logo da plataforma: quadrado amarelo de cantos arredondados, com "Oxe!" e "Delivery" embaixo, em preto, centralizados.
  * inverse: fundo preto com texto amarelo (para fundos amarelos).
  */
-export function OxeLogo({ size = 'md', inverse = false, className = '' }: { size?: keyof typeof SIZES; inverse?: boolean; className?: string }) {
-  const d = SIZES[size];
+export function OxeLogo({ size = 'md', inverse = false, className = '' }: { size?: keyof typeof SIZES | number; inverse?: boolean; className?: string }) {
+  const d = typeof size === 'number' ? size : SIZES[size];
   return (
     <span
       role="img"

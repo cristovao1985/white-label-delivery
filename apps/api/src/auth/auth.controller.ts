@@ -33,7 +33,7 @@ export class AuthController {
   @HttpCode(200)
   forgot(@Body() dto: ForgotPasswordDto, @Ip() ip: string) {
     forgotByIp(ip);
-    forgotByEmail(`${dto.tenantSlug.toLowerCase()}|${dto.email.toLowerCase()}`);
+    forgotByEmail(dto.email.trim().toLowerCase());
     return this.auth.forgotPassword(dto);
   }
 

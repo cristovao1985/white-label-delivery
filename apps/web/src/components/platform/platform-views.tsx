@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { auth } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
+import { brl, useClients } from '@/lib/reseller';
 import { loginLines } from '@/lib/whatsapp';
+import { BillingModal } from './billing-modal';
 import { MODULE_LABEL, STATUS_LABEL, matches, menuPlatformLabel, platformApi, slugify, type PlatformModule, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
 
 const STATUS_TONE: Record<RequestStatus, 'amber' | 'brand' | 'emerald' | 'zinc'> = { new: 'amber', contacted: 'brand', approved: 'emerald', rejected: 'zinc' };
@@ -204,7 +206,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
 
   const loginUrl = typeof window === 'undefined' ? '/painel/entrar' : `${window.location.origin}/painel/entrar`;
   const message = result
-    ? `Olá, ${form.ownerName.split(' ')[0]}! Sua conta está pronta.\n\nAcesse: ${loginUrl}\nEndereço do negócio: ${result.slug}\nE-mail: ${result.ownerEmail}\nSenha provisória: ${result.temporaryPassword}\n\nNo primeiro acesso, o sistema pede para você criar uma senha só sua. Depois, cadastre sua loja e o cardápio.`
+    ? `Olá, ${form.ownerName.split(' ')[0]}! Sua conta está pronta.\n\nAcesse: ${loginUrl}\nE-mail: ${result.ownerEmail}\nSenha provisória: ${result.temporaryPassword}\n\nNo primeiro acesso, o sistema pede para você criar uma senha só sua. Depois, cadastre sua loja e o cardápio.`
     : '';
 
   if (result) {
@@ -255,7 +257,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
         <Field label="Nome do negócio">
           <Input value={form.businessName} onChange={set('businessName')} />
         </Field>
-        <Field label="Endereço (slug)" hint={`Usado no login e no link do catálogo: ${form.slug || '…'}.suaplataforma.com.br`}>
+        <Field label="Endereço do cardápio" hint={`Só para o link do cardápio online: ${form.slug || '…'}.suaplataforma.com.br`}>
           <Input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} autoCapitalize="none" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -285,7 +287,6 @@ function NewPasswordModal({ data, phone, onClose }: { data: { tenantName: string
   const message = `Olá, ${data.ownerName.split(' ')[0]}! Redefinimos a senha do painel de ${data.tenantName}.
 
 Acesse: ${loginUrl}
-Endereço do negócio: ${data.slug}
 ${loginLines(data.ownerEmail, data.ownerPhone)}
 Senha provisória: ${data.temporaryPassword}
 
@@ -390,6 +391,7 @@ function DomainModal({ tenant, onClose, onSaved }: { tenant: PlatformTenant; onC
 }
 
 function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
+  const { api, base } = useClients();
   const [current, setCurrent] = useState<{ name: string; email: string | null; phone: string | null } | null>(null);
   const [form, setForm] = useState({ email: '', phone: '' });
   const [error, setError] = useState('');
@@ -398,7 +400,7 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
 
   useEffect(() => {
     let alive = true;
-    platformApi<{ name: string; email: string | null; phone: string | null }>(`/platform/tenants/${tenant.id}/owner-login`)
+    api<{ name: string; email: string | null; phone: string | null }>(`${base}/tenants/${tenant.id}/owner-login`)
       .then((o) => {
         if (!alive) return;
         setCurrent(o);
@@ -408,14 +410,14 @@ function OwnerLoginModal({ tenant, onClose }: { tenant: PlatformTenant; onClose:
     return () => {
       alive = false;
     };
-  }, [tenant.id]);
+  }, [tenant.id, api, base]);
 
   async function save() {
     setError('');
     if (!form.email.trim() && !form.phone.trim()) return setError('Informe o e-mail ou o WhatsApp: é o login do dono');
     setBusy(true);
     try {
-      const o = await platformApi<{ name: string; email: string | null; phone: string | null }>(`/platform/tenants/${tenant.id}/owner-login`, {
+      const o = await api<{ name: string; email: string | null; phone: string | null }>(`${base}/tenants/${tenant.id}/owner-login`, {
         method: 'PUT',
         json: { email: form.email.trim() || undefined, phone: form.phone.trim() || undefined },
       });
@@ -692,7 +694,14 @@ function LastOrder({ tenant: t }: { tenant: PlatformTenant }) {
   );
 }
 
-export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] | null; onChanged: () => void }) {
+/** Lista de clientes: da plataforma (todos) ou do revendedor (só os dele), conforme o ClientsProvider. */
+export function TenantList({ tenants, onChanged, initialReseller = '' }: { tenants: PlatformTenant[] | null; onChanged: () => void; initialReseller?: string }) {
+  const scope = useClients();
+  const { api, base } = scope;
+  const admin = scope.kind === 'platform';
+  const resellers = scope.kind === 'platform' ? scope.resellers : [];
+  const [reseller, setReseller] = useState(initialReseller);
+  const [billingOf, setBillingOf] = useState<PlatformTenant | null>(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
@@ -712,13 +721,15 @@ export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] |
     (t) =>
       matches(q, [t.name, t.slug, t.customDomain, t.contactName, t.city, t.state, t.segment, t.phone]) &&
       (!city || cityOf(t) === city) &&
+      (!reseller || (reseller === 'direct' ? !t.resellerId : t.resellerId === reseller)) &&
       (!module || (module === 'none' ? !t.modules.length : t.modules.includes(module))),
   );
   const list = found.filter(TENANT_FILTERS.find((f) => f.id === filter)!.test).sort(TENANT_SORTS[sort].by);
-  const filtered = !!(q || city || module || filter !== 'all');
+  const filtered = !!(q || city || reseller || module || filter !== 'all');
   const clear = () => {
     setQ('');
     setCity('');
+    setReseller('');
     setModule('');
     setFilter('all');
   };
@@ -727,7 +738,7 @@ export function TenantList({ tenants, onChanged }: { tenants: PlatformTenant[] |
     if (!confirm(`Gerar uma senha nova para o dono de ${t.name}? A senha atual deixa de valer.`)) return;
     setError('');
     try {
-      const data = await platformApi<Parameters<typeof NewPasswordModal>[0]['data']>(`/platform/tenants/${t.id}/reset-owner-password`, { method: 'POST' });
+      const data = await api<Parameters<typeof NewPasswordModal>[0]['data']>(`${base}/tenants/${t.id}/reset-owner-password`, { method: 'POST' });
       setNewPassword({ data, phone: t.phone });
     } catch (e) {
       setError((e as Error).message);
@@ -742,7 +753,7 @@ Motivo (opcional, fica registrado):`);
     if (reason === null) return;
     setError('');
     try {
-      const r = await platformApi<{ accessToken: string; tenantName: string }>(`/platform/tenants/${t.id}/support-access`, {
+      const r = await api<{ accessToken: string; tenantName: string }>(`${base}/tenants/${t.id}/support-access`, {
         method: 'POST',
         json: { reason: reason.trim() || undefined },
       });
@@ -757,7 +768,7 @@ Motivo (opcional, fica registrado):`);
     if (!isActive && !confirm(`Desativar ${t.name}? O painel e o catálogo deixam de funcionar até reativar.`)) return;
     setError('');
     try {
-      await platformApi(`/platform/tenants/${t.id}`, { method: 'PATCH', json: { isActive } });
+      await api(`${base}/tenants/${t.id}`, { method: 'PATCH', json: { isActive } });
       onChanged();
     } catch (e) {
       setError((e as Error).message);
@@ -767,14 +778,25 @@ Motivo (opcional, fica registrado):`);
   return (
     <div className="flex flex-col gap-3">
       {error && <Alert>{error}</Alert>}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, endereço, contato ou telefone" aria-label="Buscar cliente" className="bg-white" />
+      <div className="grid gap-2 sm:grid-cols-2 lg:flex">
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, contato ou telefone" aria-label="Buscar cliente" className="bg-white lg:min-w-0 lg:flex-1" />
         <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Cidade" className="bg-white lg:w-auto">
           <option value="">Todas as cidades</option>
           {cities.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </Select>
+        {resellers.length > 0 && (
+          <Select value={reseller} onChange={(e) => setReseller(e.target.value)} aria-label="Revenda" className="bg-white lg:w-auto">
+            <option value="">Todas as revendas</option>
+            <option value="direct">Só os diretos</option>
+            {resellers.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select value={module} onChange={(e) => setModule(e.target.value as PlatformModule)} aria-label="Integração ou recurso liberado" className="bg-white lg:w-auto">
           <option value="">Qualquer recurso</option>
           {Object.entries(MODULE_LABEL).map(([id, label]) => (
@@ -819,7 +841,8 @@ Motivo (opcional, fica registrado):`);
               <th className="px-4 py-2 font-medium">Cliente</th>
               <th className="px-4 py-2 font-medium">Contato</th>
               <th className="px-4 py-2 font-medium">Pedidos</th>
-              <th className="px-4 py-2 font-medium">Desde</th>
+              <th className="px-4 py-2 font-medium">Mensalidade</th>
+              <th className="hidden px-4 py-2 font-medium xl:table-cell">Desde</th>
               <th className="px-4 py-2 text-center font-medium">Ativo</th>
               <th className="px-4 py-2" />
             </tr>
@@ -842,6 +865,8 @@ Motivo (opcional, fica registrado):`);
                     {t.stores === 0 ? 'Sem loja ativa' : t.stores === 1 ? '1 loja' : `${t.stores} lojas`}
                     {t.modules.length > 0 && ` · ${t.modules.map((m) => MODULE_LABEL[m]).join(', ')}`}
                   </span>
+                  {admin && t.resellerId && <span className="block text-xs font-medium text-zinc-700">Revenda: {resellers.find((r) => r.id === t.resellerId)?.name ?? '…'}</span>}
+                  {!admin && t.platformBlocked && <span className="block text-xs text-red-600">Desativado pela plataforma</span>}
                 </td>
                 <td className="order-1 md:px-4 md:py-2.5">
                   {t.contactName ?? (t.phone ? '' : '—')}
@@ -855,7 +880,15 @@ Motivo (opcional, fica registrado):`);
                 <td className="order-1 whitespace-nowrap md:px-4 md:py-2.5">
                   <LastOrder tenant={t} />
                 </td>
-                <td className="hidden md:table-cell md:px-4 md:py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
+                <td className="order-1 whitespace-nowrap md:px-4 md:py-2.5">
+                  <button type="button" className="block text-left font-medium hover:underline" onClick={() => setBillingOf(t)} title="Alterar a mensalidade">
+                    {brl(t.billing.totalCents)}
+                  </button>
+                  {t.billing.stores > 1 && <span className="block text-xs text-zinc-500">{`${t.billing.stores} × ${brl(t.billing.priceCents)}`}</span>}
+                  {t.resellerId && <span className="block text-xs text-zinc-500">{admin ? `Sua parte ${brl(t.billing.platformCents)}` : `Você fica com ${brl(t.billing.resellerCents)}`}</span>}
+                  {t.billing.belowMin && <span className="block text-xs text-red-600">Abaixo do mínimo</span>}
+                </td>
+                <td className="hidden xl:table-cell xl:px-4 xl:py-2.5">{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
                 <td className="text-right md:px-4 md:py-2.5 md:text-center">
                   <Switch label={t.isActive ? 'Desativar cliente' : 'Reativar cliente'} checked={t.isActive} onChange={(v) => toggle(t, v)} />
                 </td>
@@ -864,14 +897,17 @@ Motivo (opcional, fica registrado):`);
                     <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => support(t)}>
                       Acessar painel
                     </Button>
-                    <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setIntegrationsOf(t)}>
-                      Integrações e recursos
-                    </Button>
+                    {admin && (
+                      <Button variant="ghost" className="whitespace-nowrap py-1 text-xs" onClick={() => setIntegrationsOf(t)}>
+                        Integrações e recursos
+                      </Button>
+                    )}
                     <RowMenu
                       items={[
+                        { label: 'Mensalidade', onClick: () => setBillingOf(t) },
                         { label: 'Redefinir senha', onClick: () => resetPassword(t) },
                         { label: 'Alterar login', onClick: () => setLoginOf(t) },
-                        { label: 'Endereço do site', onClick: () => setDomainOf(t) },
+                        ...(admin ? [{ label: 'Endereço do site', onClick: () => setDomainOf(t) }] : []),
                       ]}
                     />
                   </span>
@@ -881,6 +917,16 @@ Motivo (opcional, fica registrado):`);
           </tbody>
         </table>
       </div>
+      {billingOf && (
+        <BillingModal
+          tenant={billingOf}
+          onClose={() => setBillingOf(null)}
+          onSaved={() => {
+            setBillingOf(null);
+            onChanged();
+          }}
+        />
+      )}
       {loginOf && <OwnerLoginModal tenant={loginOf} onClose={() => setLoginOf(null)} />}
       {integrationsOf && <IntegrationsModal tenant={integrationsOf} onClose={() => setIntegrationsOf(null)} />}
       {domainOf && (

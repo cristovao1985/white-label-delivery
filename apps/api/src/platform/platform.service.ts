@@ -1,22 +1,21 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { sql } from 'kysely';
 import { normalizePhone } from '../common/phone';
 import { ApproveRequestDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
+import { Actor, billing, ResellersService, temporaryPassword } from './resellers.service';
 import { TwoFactorService } from './two-factor.service';
 
 /** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
-const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
+const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'revenda', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
 
-/** Senha provisória legível: sem 0/O/1/l para não confundir ao ditar. */
-function temporaryPassword() {
-  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  return Array.from(randomBytes(12), (b) => chars[b % chars.length]).join('');
-}
+/** Colunas de quem agiu no histórico de acessos: administrador ou revendedor. */
+const who = (actor: Actor) => ('adminId' in actor ? { adminId: actor.adminId } : { resellerId: actor.resellerId });
+const via = (actor: Actor) => ('adminId' in actor ? 'pela plataforma' : 'pela revenda');
 
 /** Duração da sessão de suporte no painel do cliente. */
 const SUPPORT_HOURS = 2;
@@ -50,6 +49,7 @@ export class PlatformService {
     private readonly jwt: JwtService,
     private readonly twoFactor: TwoFactorService,
     private readonly emails: AccountEmailsService,
+    private readonly resellers: ResellersService,
   ) {}
 
   // ------------------------------------------------------- formulário público
@@ -157,7 +157,10 @@ export class PlatformService {
    * A senha só é devolvida aqui, uma vez, para a plataforma repassar ao cliente (ele troca depois).
    */
   /** Cadastro completo pela plataforma: cliente, identidade, dono (troca a senha no 1º acesso) e a primeira loja. */
-  async createClient(adminId: string, dto: CreateClientDto) {
+  async createClient(actor: Actor, dto: CreateClientDto) {
+    // o revendedor só cria cliente para ele mesmo
+    const resellerId = 'resellerId' in actor ? actor.resellerId : (dto.resellerId ?? null);
+    const monthlyPriceCents = resellerId ? await this.resellers.checkedPrice(resellerId, dto.monthlyPriceCents) : (dto.monthlyPriceCents ?? null);
     if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
     const taken = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', dto.slug).executeTakeFirst();
     if (taken) throw new ConflictException('Este endereço já está em uso');
@@ -170,7 +173,7 @@ export class PlatformService {
     const tenantId = randomUUID();
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const result = await this.database.withTenant({ tenantId }, async (trx) => {
-      await trx.insertInto('tenants').values({ id: tenantId, name: dto.businessName, slug: dto.slug }).execute();
+      await trx.insertInto('tenants').values({ id: tenantId, name: dto.businessName, slug: dto.slug, resellerId, monthlyPriceCents }).execute();
       await trx.insertInto('tenantBranding').values({ tenantId, displayName: dto.businessName }).execute();
       const owner = await trx
         .insertInto('users')
@@ -199,11 +202,11 @@ export class PlatformService {
           city: store.city,
           state: store.state.toUpperCase(),
           segment: dto.segment,
-          message: 'Cadastrado pela plataforma',
+          message: `Cadastrado ${via(actor)}`,
           notes: dto.notes ?? null,
           status: 'approved',
           tenantId,
-          handledBy: adminId,
+          handledBy: 'adminId' in actor ? actor.adminId : null,
         })
         .execute();
       return { owner, store: created };
@@ -244,21 +247,26 @@ export class PlatformService {
 
   // -------------------------------------------------------------- clientes
 
-  async listTenants() {
+  /** Clientes com o movimento e a mensalidade. Com revendedor, só os dele. */
+  async listTenants(resellerId?: string) {
     const stats = sql<{ tenantId: string; stores: number; orders30d: number; lastOrderAt: Date | null; modules: string[]; city: string | null; state: string | null }>`
       SELECT tenant_id, stores, orders_30d AS "orders30d", last_order_at, modules, city, state FROM platform_tenant_stats()`.execute(this.database.db);
     const list = await this.database.db
       .selectFrom('tenants as t')
       .leftJoin('signupRequests as r', 'r.tenantId', 't.id')
-      .select(['t.id', 't.name', 't.slug', 't.customDomain', 't.isActive', 't.createdAt', 'r.contactName', 'r.phone', 'r.city', 'r.state', 'r.segment'])
+      .select(['t.id', 't.name', 't.slug', 't.customDomain', 't.isActive', 't.platformBlocked', 't.resellerId', 't.monthlyPriceCents', 't.createdAt', 'r.contactName', 'r.phone', 'r.city', 'r.state', 'r.segment'])
+      .$if(!!resellerId, (q) => q.where('t.resellerId', '=', resellerId!))
       .orderBy('t.createdAt', 'desc')
       .execute();
+    const { settings, terms } = await this.resellers.termsById();
     const byId = new Map((await stats).rows.map((s) => [s.tenantId, s]));
     return list.map((t) => {
       const s = byId.get(t.id);
       // sem formulário de cadastro, vale a cidade da loja
       const place = t.city ? { city: t.city, state: t.state } : { city: s?.city ?? null, state: s?.state ?? null };
-      return { ...t, ...place, stores: s?.stores ?? 0, orders30d: s?.orders30d ?? 0, lastOrderAt: s?.lastOrderAt ?? null, modules: s?.modules ?? [] };
+      const term = t.resellerId ? (terms.get(t.resellerId) ?? null) : null;
+      const price = t.monthlyPriceCents ?? (term ? term.minPriceCents : settings.directPriceCents);
+      return { ...t, ...place, billing: billing(price, s?.stores ?? 0, term), stores: s?.stores ?? 0, orders30d: s?.orders30d ?? 0, lastOrderAt: s?.lastOrderAt ?? null, modules: s?.modules ?? [] };
     });
   }
 
@@ -266,7 +274,7 @@ export class PlatformService {
    * Acesso de suporte: sessão de 2 horas no painel do cliente, como o dono, marcada com o administrador (imp).
    * Fica registrada em platform_access_log. O painel mostra o aviso de "modo suporte".
    */
-  async supportAccess(adminId: string, tenantId: string, reason?: string) {
+  async supportAccess(actor: Actor, tenantId: string, reason?: string) {
     const tenant = await this.database.db.selectFrom('tenants').select(['id', 'name', 'slug']).where('id', '=', tenantId).executeTakeFirst();
     if (!tenant) throw new NotFoundException('Cliente não encontrado');
     // usa o usuário dono para que o que for feito (ex.: pedido lançado) aponte para um usuário do cliente
@@ -275,8 +283,8 @@ export class PlatformService {
     );
     if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
     const expiresAt = new Date(Date.now() + SUPPORT_HOURS * 3600_000);
-    await this.database.db.insertInto('platformAccessLog').values({ adminId, tenantId, reason: reason || null, expiresAt }).execute();
-    const accessToken = await this.jwt.signAsync({ sub: owner.id, tid: tenantId, role: 'owner', imp: adminId }, { expiresIn: `${SUPPORT_HOURS}h` });
+    await this.database.db.insertInto('platformAccessLog').values({ ...who(actor), tenantId, reason: reason || null, expiresAt }).execute();
+    const accessToken = await this.jwt.signAsync({ sub: owner.id, tid: tenantId, role: 'owner', ...('adminId' in actor ? { imp: actor.adminId } : { imp: actor.resellerId, rsl: actor.resellerId }) }, { expiresIn: `${SUPPORT_HOURS}h` });
     return { accessToken, tenantName: tenant.name, slug: tenant.slug, expiresAt };
   }
 
@@ -284,7 +292,7 @@ export class PlatformService {
    * Senha nova para o dono do cliente (quem perdeu o acesso ao e-mail). Mostrada uma única vez.
    * Fica registrada no histórico de acessos da plataforma.
    */
-  async resetOwnerPassword(adminId: string, tenantId: string) {
+  async resetOwnerPassword(actor: Actor, tenantId: string) {
     const tenant = await this.database.db.selectFrom('tenants').select(['id', 'name', 'slug']).where('id', '=', tenantId).executeTakeFirst();
     if (!tenant) throw new NotFoundException('Cliente não encontrado');
     const password = temporaryPassword();
@@ -302,7 +310,7 @@ export class PlatformService {
     if (!owner) throw new ConflictException('Este cliente não tem um usuário dono ativo');
     await this.database.db
       .insertInto('platformAccessLog')
-      .values({ adminId, tenantId, reason: 'Senha do dono redefinida pela plataforma', expiresAt: new Date() })
+      .values({ ...who(actor), tenantId, reason: `Senha do dono redefinida ${via(actor)}`, expiresAt: new Date() })
       .execute();
     return { tenantName: tenant.name, slug: tenant.slug, ownerName: owner.name, ownerEmail: owner.email, ownerPhone: owner.phone, temporaryPassword: password };
   }
@@ -324,7 +332,7 @@ export class PlatformService {
    * Troca o e-mail e/ou o WhatsApp com que o dono entra no painel (pedido do cliente ao suporte).
    * A senha continua a mesma. Fica registrado no histórico de acessos da plataforma.
    */
-  async setOwnerLogin(adminId: string, tenantId: string, dto: OwnerLoginDto) {
+  async setOwnerLogin(actor: Actor, tenantId: string, dto: OwnerLoginDto) {
     const tenant = await this.database.db.selectFrom('tenants').select('id').where('id', '=', tenantId).executeTakeFirst();
     if (!tenant) throw new NotFoundException('Cliente não encontrado');
     const email = dto.email?.toLowerCase() ?? null;
@@ -354,7 +362,7 @@ export class PlatformService {
     const changed = [email !== owner.email && 'e-mail', phone !== owner.phone && 'WhatsApp'].filter(Boolean).join(' e ');
     await this.database.db
       .insertInto('platformAccessLog')
-      .values({ adminId, tenantId, reason: `Login do dono alterado pela plataforma (${changed})`, expiresAt: new Date() })
+      .values({ ...who(actor), tenantId, reason: `Login do dono alterado ${via(actor)} (${changed})`, expiresAt: new Date() })
       .execute();
     return this.getOwnerLogin(tenantId);
   }
@@ -363,8 +371,9 @@ export class PlatformService {
   accessLog(tenantId: string) {
     return this.database.db
       .selectFrom('platformAccessLog as l')
-      .innerJoin('platformAdmins as a', 'a.id', 'l.adminId')
-      .select(['l.id', 'l.reason', 'l.createdAt', 'l.expiresAt', 'a.name as adminName'])
+      .leftJoin('platformAdmins as a', 'a.id', 'l.adminId')
+      .leftJoin('resellers as v', 'v.id', 'l.resellerId')
+      .select(['l.id', 'l.reason', 'l.createdAt', 'l.expiresAt', 'a.name as adminName', 'v.name as resellerName'])
       .where('l.tenantId', '=', tenantId)
       .orderBy('l.createdAt', 'desc')
       .limit(20)
@@ -388,8 +397,16 @@ export class PlatformService {
     return row;
   }
 
-  async setTenantActive(id: string, isActive: boolean) {
-    const row = await this.database.db.updateTable('tenants').set({ isActive }).where('id', '=', id).returning(['id', 'isActive']).executeTakeFirst();
+  /** Desativado pela plataforma, só a plataforma reativa (o revendedor não passa por cima). */
+  async setTenantActive(actor: Actor, id: string, isActive: boolean) {
+    const admin = 'adminId' in actor;
+    if (!admin && isActive) {
+      const t = await this.database.db.selectFrom('tenants').select('platformBlocked').where('id', '=', id).executeTakeFirst();
+      if (t?.platformBlocked) throw new ForbiddenException('Este cliente foi desativado pela plataforma. Fale com a nossa equipe para reativar.');
+    }
+    const row = await this.database.db
+      .updateTable('tenants')
+      .set({ isActive, ...(admin ? { platformBlocked: !isActive } : {}) }).where('id', '=', id).returning(['id', 'isActive']).executeTakeFirst();
     if (!row) throw new NotFoundException('Cliente não encontrado');
     return row;
   }

@@ -82,7 +82,7 @@ export class AccountEmailsService {
       paragraphs: [`Olá, ${first}!`, `Recebemos um pedido para redefinir a senha do painel de ${brand.name}. Clique no botão para criar uma nova senha.`],
       button: { label: 'Criar nova senha', url: link },
       details: [
-        { label: 'Endereço do negócio', value: tenant.slug },
+        { label: 'Negócio', value: brand.name },
         { label: 'E-mail de acesso', value: user.email },
       ],
       note: 'O link vale por 1 hora e só pode ser usado uma vez. Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.',
@@ -106,7 +106,6 @@ export class AccountEmailsService {
       ],
       button: { label: 'Criar minha senha', url: link },
       details: [
-        { label: 'Endereço do negócio', value: tenant.slug },
         { label: 'E-mail de acesso', value: user.email },
         { label: 'Painel', value: `${this.appUrl}/entrar` },
       ],

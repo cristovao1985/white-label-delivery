@@ -2,17 +2,20 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
+import { ResellersView } from '@/components/platform/resellers-view';
 import { TwoFactorModal } from '@/components/platform/two-factor-modal';
 import { Alert, Button } from '@/components/ui';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { platformApi, platformAuth, platformStyle, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+import { ClientsProvider, type ClientsScope, type PlatformSettings, type Reseller } from '@/lib/reseller';
 
 const TABS = [
   { id: 'requests', label: 'Solicitações' },
   { id: 'tenants', label: 'Clientes' },
+  { id: 'resellers', label: 'Revendas' },
 ] as const;
 
 export default function PlatformPage() {
@@ -21,6 +24,8 @@ export default function PlatformPage() {
   const [status, setStatus] = useState<RequestStatus | ''>('new');
   const [data, setData] = useState<{ requests: SignupRequest[]; counts: Partial<Record<RequestStatus, number>> } | null>(null);
   const [tenants, setTenants] = useState<PlatformTenant[] | null>(null);
+  const [resale, setResale] = useState<{ resellers: Reseller[]; settings: PlatformSettings } | null>(null);
+  const [resellerFilter, setResellerFilter] = useState('');
   const [admin, setAdmin] = useState<{ name: string } | null>(null);
   const [approving, setApproving] = useState<SignupRequest | null>(null);
   const [creating, setCreating] = useState(false);
@@ -45,14 +50,21 @@ export default function PlatformPage() {
         ? platformApi<{ requests: SignupRequest[]; counts: Record<RequestStatus, number> }>(`/platform/signup-requests${status ? `?status=${status}` : ''}`).then(
             (d) => alive && setData(d),
           )
-        : platformApi<PlatformTenant[]>('/platform/tenants').then((t) => alive && setTenants(t));
+        : Promise.all([platformApi<PlatformTenant[]>('/platform/tenants'), platformApi<Reseller[]>('/platform/resellers'), platformApi<PlatformSettings>('/platform/settings')]).then(([t, resellers, settings]) => {
+            if (!alive) return;
+            setTenants(t);
+            setResale({ resellers, settings });
+          });
     load.catch((e) => alive && setError(e.message));
     return () => {
       alive = false;
     };
   }, [tab, status, version]);
 
+  const scope = useMemo<ClientsScope>(() => ({ kind: 'platform', api: platformApi, base: '/platform', resellers: resale?.resellers ?? [], settings: resale?.settings ?? null }), [resale]);
+
   return (
+    <ClientsProvider value={scope}>
     <div className="min-h-dvh bg-zinc-50" style={platformStyle}>
       <header className="border-b border-zinc-200 bg-zinc-900 text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 md:h-14 md:flex-nowrap md:py-0">
@@ -62,7 +74,10 @@ export default function PlatformPage() {
             {TABS.map((t) => (
               <button
                 key={t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => {
+                  setResellerFilter('');
+                  setTab(t.id);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-sm ${tab === t.id ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'}`}
               >
                 {t.label}
@@ -102,13 +117,24 @@ export default function PlatformPage() {
             onChanged={reload}
             onApprove={setApproving}
           />
+        ) : tab === 'resellers' ? (
+          <ResellersView
+            resellers={resale?.resellers ?? null}
+            settings={resale?.settings ?? null}
+            tenants={tenants}
+            onChanged={reload}
+            onSeeClients={(id) => {
+              setResellerFilter(id);
+              setTab('tenants');
+            }}
+          />
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-zinc-600">Cadastre um cliente completo (negócio, dono e loja) ou ajude um cliente pelo painel dele.</p>
               <Button onClick={() => setCreating(true)}>+ Novo cliente</Button>
             </div>
-            <TenantList tenants={tenants} onChanged={reload} />
+            <TenantList tenants={tenants} onChanged={reload} initialReseller={resellerFilter} />
           </>
         )}
       </main>
@@ -136,5 +162,6 @@ export default function PlatformPage() {
         />
       )}
     </div>
+    </ClientsProvider>
   );
 }

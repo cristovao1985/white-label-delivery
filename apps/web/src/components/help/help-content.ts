@@ -29,12 +29,12 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: 'primeiro-acesso',
     icon: KeyRound,
     title: 'Primeiro acesso e senha',
-    intro: 'A conta é criada pela nossa equipe. Você recebe o endereço do negócio, o e-mail de acesso e uma senha de primeiro acesso.',
+    intro: 'A conta é criada pela nossa equipe. Você recebe o link do painel, o e-mail ou WhatsApp de acesso e uma senha de primeiro acesso.',
     topics: [
       {
         title: 'Entrar no painel',
         steps: [
-          'Acesse a **Área do lojista** e informe o endereço do negócio (ex.: bella-pizza), o e-mail e a senha.',
+          'Acesse a **Área do lojista** e informe o seu e-mail ou WhatsApp e a senha. Se você tem acesso a mais de um negócio com a mesma senha, o sistema pergunta em qual quer entrar.',
           'No primeiro acesso, o sistema pede para você **criar uma senha só sua**. O painel libera assim que você salva.',
           'O painel abre direto em Pedidos, na sua primeira loja.',
         ],

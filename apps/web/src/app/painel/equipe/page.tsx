@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, PasswordInput, Select } from '@/components/ui';
 import { api, type StoreSummary } from '@/lib/api';
-import { useBrand } from '@/lib/brand';
 import { ROLE_LABEL, type Role } from '@/lib/permissions';
 import { formatPhone, loginLines, whatsappLink } from '@/lib/whatsapp';
 
@@ -267,12 +266,10 @@ function MemberModal({
 
 /** Mensagem pronta com o acesso (mostrada uma vez, logo depois de criar ou gerar senha nova). */
 function AccessModal({ info, onClose }: { info: { name: string; email: string | null; phone: string | null; password: string; isNew: boolean }; onClose: () => void }) {
-  const { branding } = useBrand();
   const [copied, setCopied] = useState(false);
   const message = `Olá, ${info.name.split(' ')[0]}! ${info.isNew ? 'Seu acesso ao painel está pronto.' : 'Sua senha do painel foi redefinida.'}
 
 Acesse: ${window.location.origin}/painel/entrar
-Endereço do negócio: ${branding?.slug ?? ''}
 ${loginLines(info.email, info.phone)}
 Senha de primeiro acesso: ${info.password}
 
