@@ -47,6 +47,19 @@ export class PlatformLoginDto {
   @IsString() password: string;
 }
 
+export class LoginCodeDto {
+  @IsString() @MaxLength(2000) challenge: string;
+  @IsString() @MinLength(6) @MaxLength(20) code: string;
+}
+
+export class CodeDto {
+  @IsString() @MinLength(6) @MaxLength(20) code: string;
+}
+
+export class PasswordDto {
+  @IsString() @MaxLength(200) password: string;
+}
+
 export class UpdateRequestDto {
   @IsOptional() @IsIn(REQUEST_STATUSES) status?: (typeof REQUEST_STATUSES)[number];
   @IsOptional() @IsString() @MaxLength(2000) notes?: string | null;

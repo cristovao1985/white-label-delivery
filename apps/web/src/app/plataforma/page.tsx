@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
+import { TwoFactorModal } from '@/components/platform/two-factor-modal';
 import { Alert, Button } from '@/components/ui';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { platformApi, platformAuth, platformStyle, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
@@ -23,6 +24,7 @@ export default function PlatformPage() {
   const [admin, setAdmin] = useState<{ name: string } | null>(null);
   const [approving, setApproving] = useState<SignupRequest | null>(null);
   const [creating, setCreating] = useState(false);
+  const [security, setSecurity] = useState(false);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -72,6 +74,9 @@ export default function PlatformPage() {
             </Link>
           </nav>
           <span className="ml-auto hidden text-sm text-white/60 sm:block">{admin?.name}</span>
+          <button onClick={() => setSecurity(true)} className="ml-auto text-sm text-white/70 hover:text-white sm:ml-0">
+            Segurança
+          </button>
           <button
             onClick={() => {
               platformAuth.clear();
@@ -107,6 +112,8 @@ export default function PlatformPage() {
           </>
         )}
       </main>
+
+      {security && <TwoFactorModal onClose={() => setSecurity(false)} />}
 
       {creating && (
         <NewClientModal

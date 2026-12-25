@@ -1,5 +1,6 @@
 // Cria (ou reativa e troca a senha de) um administrador da plataforma.
 // Uso: pnpm --filter api platform:admin -- --email voce@empresa.com --name "Seu Nome"
+// Perdeu o celular do autenticador e os códigos de recuperação? Acrescente --reset-2fa: o login volta a pedir só a senha.
 // A senha vem de PLATFORM_ADMIN_PASSWORD; sem ela, uma senha forte é gerada e mostrada uma única vez.
 // .env é só para desenvolvimento; no container as variáveis vêm do ambiente
 try {
@@ -45,6 +46,10 @@ try {
      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, password_hash = EXCLUDED.password_hash, is_active = true`,
     [email, name, hash],
   );
+  if ('reset-2fa' in args) {
+    await client.query('DELETE FROM platform_admin_otp WHERE admin_id = (SELECT id FROM platform_admins WHERE email = $1)', [email]);
+    console.log('Aplicativo autenticador desvinculado.');
+  }
   console.log(`Administrador pronto: ${email}`);
   if (generated) console.log(`Senha gerada (guarde agora, ela não será mostrada de novo): ${password}`);
 } finally {

@@ -6,7 +6,8 @@ import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { sql } from 'kysely';
 import { normalizePhone } from '../common/phone';
-import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
+import { ApproveRequestDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
+import { TwoFactorService } from './two-factor.service';
 
 /** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
 const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
@@ -47,6 +48,7 @@ export class PlatformService {
   constructor(
     private readonly database: DatabaseService,
     private readonly jwt: JwtService,
+    private readonly twoFactor: TwoFactorService,
     private readonly emails: AccountEmailsService,
   ) {}
 
@@ -85,14 +87,23 @@ export class PlatformService {
   async login(dto: PlatformLoginDto) {
     const admin = await this.database.db
       .selectFrom('platformAdmins')
-      .select(['id', 'name', 'passwordHash'])
+      .select(['id', 'passwordHash'])
       .where('email', '=', dto.email.toLowerCase())
       .where('isActive', '=', true)
       .executeTakeFirst();
     if (!admin || !(await bcrypt.compare(dto.password, admin.passwordHash))) throw new UnauthorizedException('Credenciais inválidas');
-    await this.database.db.updateTable('platformAdmins').set({ lastLoginAt: new Date() }).where('id', '=', admin.id).execute();
-    const accessToken = await this.jwt.signAsync({ sub: admin.id, scope: 'platform' }, { expiresIn: '12h' });
-    return { accessToken, name: admin.name };
+    if ((await this.twoFactor.state(admin.id)).enabled) return { challenge: await this.twoFactor.challenge(admin.id) };
+    return this.enter(admin.id);
+  }
+
+  /** 2ª etapa: o código do aplicativo autenticador. */
+  async loginCode(dto: LoginCodeDto) {
+    return this.enter(await this.twoFactor.passChallenge(dto.challenge, dto.code));
+  }
+
+  private async enter(adminId: string) {
+    const { name } = await this.database.db.updateTable('platformAdmins').set({ lastLoginAt: new Date() }).where('id', '=', adminId).returning('name').executeTakeFirstOrThrow();
+    return { accessToken: await this.twoFactor.session(adminId), name };
   }
 
   me(adminId: string) {

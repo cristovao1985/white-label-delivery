@@ -678,6 +678,17 @@ export interface PlatformAccessLog {
   tenantId: string;
 }
 
+export interface PlatformAdminOtp {
+  adminId: string;
+  createdAt: Generated<Timestamp>;
+  enabledAt: Timestamp | null;
+  failures: Generated<number>;
+  lastStep: Generated<Int8>;
+  lockedUntil: Timestamp | null;
+  recoveryCodes: Generated<string[]>;
+  secret: string;
+}
+
 export interface PlatformAdmins {
   createdAt: Generated<Timestamp>;
   email: string;
@@ -1217,6 +1228,7 @@ export interface DB {
   orderStatusHistory: OrderStatusHistory;
   passwordResetTokens: PasswordResetTokens;
   platformAccessLog: PlatformAccessLog;
+  platformAdminOtp: PlatformAdminOtp;
   platformAdmins: PlatformAdmins;
   productOptionGroups: ProductOptionGroups;
   products: Products;

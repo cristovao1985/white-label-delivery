@@ -1,13 +1,16 @@
 import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
-import { ApproveRequestDto, CreateClientDto, OwnerLoginDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, StoreIntegrationsDto, SupportAccessDto, TenantDomainDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
+import { ApproveRequestDto, CodeDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PasswordDto, PlatformLoginDto, REQUEST_STATUSES, SignupRequestDto, StoreIntegrationsDto, SupportAccessDto, TenantDomainDto, UpdateRequestDto, UpdateTenantDto } from './platform.dto';
 import { PlatformService } from './platform.service';
+import { TwoFactorService } from './two-factor.service';
 
 const Uuid = new ParseUUIDPipe();
 
 const requestLimit = limiter(5, 60 * 60 * 1000); // 5 envios por hora por IP
 const loginLimit = limiter(10, 15 * 60 * 1000); // 10 tentativas a cada 15 min por IP
+const codeLimit = limiter(30, 15 * 60 * 1000); // o limite por administrador fica no banco (TwoFactorService)
+const passwordLimit = limiter(10, 15 * 60 * 1000); // confirmar a senha para vincular o celular
 
 /** Formulário da landing page (sem login). */
 @Controller('public/signup-requests')
@@ -25,13 +28,59 @@ export class PublicSignupController {
 /** Área da plataforma: administradores aprovam solicitações e gerenciam clientes. */
 @Controller('platform')
 export class PlatformController {
-  constructor(private readonly platform: PlatformService) {}
+  constructor(
+    private readonly platform: PlatformService,
+    private readonly twoFactor: TwoFactorService,
+  ) {}
 
   @Post('auth/login')
   @HttpCode(200)
   login(@Body() dto: PlatformLoginDto, @Ip() ip: string) {
     loginLimit(ip);
     return this.platform.login(dto);
+  }
+
+  /** Com o autenticador ligado, o login devolve um passe (challenge) e a sessão só sai aqui. */
+  @Post('auth/login/code')
+  @HttpCode(200)
+  loginCode(@Body() dto: LoginCodeDto, @Ip() ip: string) {
+    codeLimit(ip);
+    return this.platform.loginCode(dto);
+  }
+
+  @Get('auth/two-factor')
+  @UseGuards(PlatformAuthGuard)
+  twoFactorState(@CurrentAdmin() admin: PlatformAdmin) {
+    return this.twoFactor.state(admin.adminId);
+  }
+
+  @Post('auth/two-factor/start')
+  @HttpCode(200)
+  @UseGuards(PlatformAuthGuard)
+  twoFactorStart(@CurrentAdmin() admin: PlatformAdmin, @Body() dto: PasswordDto) {
+    passwordLimit(admin.adminId);
+    return this.twoFactor.start(admin.adminId, dto.password);
+  }
+
+  @Post('auth/two-factor/enable')
+  @HttpCode(200)
+  @UseGuards(PlatformAuthGuard)
+  twoFactorEnable(@CurrentAdmin() admin: PlatformAdmin, @Body() dto: CodeDto) {
+    return this.twoFactor.enable(admin.adminId, dto.code);
+  }
+
+  @Post('auth/two-factor/recovery-codes')
+  @HttpCode(200)
+  @UseGuards(PlatformAuthGuard)
+  twoFactorCodes(@CurrentAdmin() admin: PlatformAdmin, @Body() dto: CodeDto) {
+    return this.twoFactor.newCodes(admin.adminId, dto.code);
+  }
+
+  @Post('auth/two-factor/disable')
+  @HttpCode(204)
+  @UseGuards(PlatformAuthGuard)
+  twoFactorDisable(@CurrentAdmin() admin: PlatformAdmin, @Body() dto: CodeDto) {
+    return this.twoFactor.disable(admin.adminId, dto.code);
   }
 
   @Get('auth/me')
@@ -140,5 +189,5 @@ export class PlatformController {
   }
 }
 
-@Module({ controllers: [PublicSignupController, PlatformController], providers: [PlatformService] })
+@Module({ controllers: [PublicSignupController, PlatformController], providers: [PlatformService, TwoFactorService] })
 export class PlatformModule {}
