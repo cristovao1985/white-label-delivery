@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatBRL } from '@/lib/api';
-import { InstallBanner } from '@/components/install-app';
+import { InstallBanner, InstallInvite } from '@/components/install-app';
 import { fetchCities, fetchStores, savedCity, storeHref, type MarketplaceCity, type MarketplaceStore } from '@/lib/marketplace';
 import { PLATFORM_NAME } from '@/lib/platform';
 
@@ -326,6 +326,7 @@ export function Marketplace() {
               'Escolha sua cidade'
             )}
           </button>
+          <InstallInvite appName={PLATFORM_NAME} afterSeconds={30} />
           <InstallBanner appName={PLATFORM_NAME} text={city ? `As lojas de ${city.city} a um toque, direto da tela inicial.` : 'As lojas da sua cidade a um toque, direto da tela inicial.'} />
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">O que você quer pedir hoje?</h1>
           <div className="relative max-w-2xl">
