@@ -75,7 +75,7 @@ export default function OrdersPage() {
           )}
         </span>
       </header>
-      {store && <OrderBoard key={store.id} storeId={store.id} storeName={store.name} />}
+      {store && <OrderBoard key={store.id} storeId={store.id} storeName={store.name} dineIn={!!store.tableCount || !!store.useWaiters} />}
       {couriersOpen && store && (
         <Modal title={`Entregadores · ${store.name}`} onClose={() => setCouriersOpen(false)} huge>
           <NowView storeId={store.id} />

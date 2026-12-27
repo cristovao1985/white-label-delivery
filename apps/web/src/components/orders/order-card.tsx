@@ -6,7 +6,7 @@ import { qtyLabel } from '@/lib/weight';
 import { CalendarClock, Gift } from 'lucide-react';
 import { ChannelIcon } from './channel-icon';
 import { QuickActions } from './quick-actions';
-import { channelLabel, paymentName, TYPE_LABEL, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
+import { channelLabel, paymentName, TYPE_LABEL, stageOf, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -41,7 +41,7 @@ export function OrderCard({
 }) {
   const elapsed = minutesSince(order.placedAt, now);
   const active = order.status === 'placed' || order.status === 'preparing' || order.status === 'dispatch';
-  const late = active && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
+  const late = active && stageOf(order) !== 'consuming' && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
   const itemCount = order.items.reduce((n, i) => n + (i.soldByWeight ? 1 : i.quantity), 0);
   // agendado e ainda não começou: mostra o horário marcado no lugar do tempo de espera
   const scheduledAhead = !!order.scheduledFor && (order.status === 'placed' || order.status === 'preparing');

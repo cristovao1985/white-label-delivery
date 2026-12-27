@@ -262,7 +262,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'O quadro de pedidos',
         items: [
-          'O pedido anda por **Pedido → Fazendo → Entrega → Concluído**. O quadro mostra só **Pedido** e **Fazendo**; as outras etapas ficam acima, com o total: toque para ver a lista. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
+          'O pedido anda por **Pedido → Fazendo → Entrega → Concluído**. No local (mesa, comanda, balcão), no lugar de Entrega vem **Consumindo**. O quadro mostra **Pedido** e **Fazendo**, e também **Consumindo** em loja que atende no local; as outras etapas ficam acima, com o total: toque para ver a lista. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
+          '**Consumindo**: toque em **Servido** quando a comida chegar à mesa. O pedido sai de Fazendo e a conta continua aberta até o cliente pagar (**Fechar conta**). Se ele pedir mais alguma coisa que precise de preparo, o pedido volta sozinho para Fazendo; item sem preparo (ex.: refrigerante) não muda a coluna.',
           'Coluna vazia vira uma faixa fina, e **Concluído** e **Cancelado** começam recolhidos: sobra espaço para os pedidos em andamento. Toque na faixa para abrir. Dá para soltar um card em cima dela.',
           'Toque em um pedido para abrir. No computador com tela larga ele abre **ao lado do quadro**, e você continua avançando os outros. Esc ou × fecha.',
           'O **ícone colorido** de cada card mostra de onde veio o pedido: catálogo, WhatsApp, telefone, balcão, totem, iFood, 99Food, Quero e outros. Um selo pequeno no canto mostra o link de origem (ex.: Instagram) ou que foi o robô que atendeu.',
@@ -514,7 +515,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Cada card mostra o número, o tipo (Entrega, Retirada, Mesa), a origem, o tempo de preparo e as observações de cada item em destaque.',
           'O card fica **amarelo** e depois **vermelho** conforme o tempo (padrão 10 e 20 minutos; mude na engrenagem ⚙).',
           'Toque num item para riscar enquanto prepara. Toque em **Pronto ✓** quando terminar. Errou? Use **Desfazer** ou toque no número na barra **Prontos** embaixo.',
-          'Pedido de **retirada** ou **mesa** pronto vai sozinho para a coluna Entrega do quadro. Pedido de **entrega** fica em Fazendo com a etiqueta **Pronto na cozinha**, e o atendente despacha como sempre.',
+          'Pedido pronto muda de coluna sozinho no quadro: **retirada** vai para Entrega e **no local** vai para Consumindo. Pedido de **entrega** fica em Fazendo com a etiqueta **Pronto na cozinha**, e o atendente despacha como sempre.',
           'Também dá para abrir o monitor no computador do balcão, com o seu login: menu **Monitor da cozinha**.',
         ],
       },
@@ -602,7 +603,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, garçons, relatórios, fechamento e consulta do caixa), menos cadastrar a equipe, que é só do dono.',
           '**Atendente**: lança e movimenta pedidos, despacha as entregas, abre o caixa e lança sangrias e reforços, sem ver faturamento, fechar o caixa nem mudar configurações.',
-          '**Balcão**: para quem atende e não mexe com dinheiro. Lança pedidos, soma itens na comanda, imprime e move entre Pedido, Fazendo e Entrega/Pronto. **Não** recebe, não fecha conta, não dá desconto, não despacha entrega, não cancela e não tira nem diminui item já lançado (isso é com o caixa).',
+          '**Balcão**: para quem atende e não mexe com dinheiro. Lança pedidos, soma itens na comanda, imprime e move entre Pedido, Fazendo e Pronto/Servido. **Não** recebe, não fecha conta, não dá desconto, não despacha entrega, não cancela e não tira nem diminui item já lançado (isso é com o caixa).',
           'Exemplo de padaria: quem serve entra como **Balcão**; quem fica no caixa, como **Atendente** (ou **Gerente**, se for fechar o caixa no fim do dia).',
           '**Cozinha**: vê os pedidos e imprime a comanda.',
           'Quem acessa só algumas lojas não altera o que vale para a marca inteira (identidade visual e cartão fidelidade).',

@@ -14,6 +14,7 @@ import {
   partsText,
   paymentName,
   STATUS_LABEL,
+  stageLabel,
   TYPE_LABEL,
   channelLabel,
   clock,
@@ -121,7 +122,7 @@ export function OrderDetailModal({
       const o = await api<Detail>(`/orders/${orderId}/status`, {
         method: 'PUT',
         json: { status, reason: cancelReason },
-        notify: status === 'cancelled' ? 'Pedido cancelado' : `Pedido movido para ${STATUS_LABEL[status]}`,
+        notify: status === 'cancelled' ? 'Pedido cancelado' : `Pedido movido para ${order ? stageLabel({ status, type: order.type }) : STATUS_LABEL[status]}`,
       });
       setOrder(o);
       onChanged(o);
@@ -224,7 +225,7 @@ export function OrderDetailModal({
             )}
             {back && (
               <Button variant="ghost" disabled={busy} onClick={() => move(back)}>
-                ← Voltar para {STATUS_LABEL[back]}
+                ← Voltar para {stageLabel({ status: back, type: order.type })}
               </Button>
             )}
             {/* mesa/comanda: o caixa recebe e encerra direto, mesmo com a cozinha ainda em "Fazendo" */}
@@ -260,7 +261,7 @@ export function OrderDetailModal({
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-x-2">
               <span className="font-semibold">{channelLabel(order)}</span>
-              <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{STATUS_LABEL[order.status]}</span>
+              <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium">{stageLabel(order)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 text-zinc-600">
               <span className="flex items-center gap-1">
@@ -526,8 +527,8 @@ export function OrderDetailModal({
           <ul className="mt-2 flex flex-col gap-1">
             {order.history.map((h, i) => (
               <li key={i}>
-                {clock(h.createdAt)} · {h.fromStatus ? `${STATUS_LABEL[h.fromStatus]} → ` : ''}
-                {STATUS_LABEL[h.toStatus]}
+                {clock(h.createdAt)} · {h.fromStatus ? `${stageLabel({ status: h.fromStatus, type: order.type })} → ` : ''}
+                {stageLabel({ status: h.toStatus, type: order.type })}
                 {h.changedByName ? ` · ${h.changedByName}` : h.fromStatus ? '' : ' · cliente'}
                 {h.reason ? ` · ${h.reason}` : ''}
               </li>

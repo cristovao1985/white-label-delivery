@@ -3,14 +3,15 @@
 import type { ReactNode } from 'react';
 import { OrderTypeIcon, TriangleAlert } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
-import { CHANNEL, COLUMNS, paymentName, STATUS_LABEL, TYPE_LABEL, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder, type OrderStatus } from '@/lib/orders';
+import { CHANNEL, COLUMNS, paymentName, STATUS_LABEL, TYPE_LABEL, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder, stageOf, stageLabel, type Stage } from '@/lib/orders';
 import { ChannelIcon } from './channel-icon';
 import { QuickActions } from './quick-actions';
 
 /** Cor fixa de cada status (não segue a marca da loja, para nunca ficarem parecidas). */
-const COLOR: Record<OrderStatus, { row: string; tag: string }> = {
+const COLOR: Record<Stage, { row: string; tag: string }> = {
   placed: { row: 'border-blue-500 bg-blue-50', tag: 'bg-blue-600 text-white' },
   preparing: { row: 'border-amber-500 bg-amber-50', tag: 'bg-amber-400 text-amber-950' },
+  consuming: { row: 'border-orange-600 bg-orange-50', tag: 'bg-orange-700 text-white' },
   dispatch: { row: 'border-violet-500 bg-violet-50', tag: 'bg-violet-600 text-white' },
   completed: { row: 'border-emerald-500 bg-emerald-50', tag: 'bg-emerald-700 text-white' },
   cancelled: { row: 'border-red-500 bg-red-50', tag: 'bg-red-700 text-white' },
@@ -48,11 +49,11 @@ export function OrderList({
   onAdd,
   onFinish,
 }: {
-  groups: Record<OrderStatus, BoardOrder[]>;
+  groups: Record<Stage, BoardOrder[]>;
   now: number;
   /** status escolhido; null = todos */
-  filter: OrderStatus | null;
-  onFilter: (s: OrderStatus | null) => void;
+  filter: Stage | null;
+  onFilter: (s: Stage | null) => void;
   isNew: (o: BoardOrder) => boolean;
   isBusy: (o: BoardOrder) => boolean;
   readOnly: boolean;
@@ -82,13 +83,13 @@ export function OrderList({
       <ul className="flex flex-col gap-1.5">
         {list.map((o) => {
           const active = o.status === 'placed' || o.status === 'preparing' || o.status === 'dispatch';
-          const late = active && !!o.estimatedDeliveryAt && now > new Date(o.estimatedDeliveryAt).getTime();
+          const late = active && stageOf(o) !== 'consuming' && !!o.estimatedDeliveryAt && now > new Date(o.estimatedDeliveryAt).getTime();
           const ahead = !!o.scheduledFor && (o.status === 'placed' || o.status === 'preparing');
           return (
             <li
               key={o.id}
               data-status={o.status}
-              className={`rounded-lg border-l-[5px] text-sm shadow-sm ${COLOR[o.status].row} ${isNew(o) ? 'animate-pulse' : ''} ${isBusy(o) ? 'opacity-60' : ''}`}
+              className={`rounded-lg border-l-[5px] text-sm shadow-sm ${COLOR[stageOf(o)].row} ${isNew(o) ? 'animate-pulse' : ''} ${isBusy(o) ? 'opacity-60' : ''}`}
             >
               <button onClick={() => onOpen(o)} className="flex w-full flex-col gap-1 px-2.5 pb-1.5 pt-2 text-left">
                 <span className="flex w-full items-center gap-2">
@@ -118,8 +119,8 @@ export function OrderList({
                 )}
               </button>
               <div className="flex items-center justify-between gap-2 px-2.5 pb-2">
-                <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${COLOR[o.status].tag}`}>
-                  {STATUS_LABEL[o.status]}
+                <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${COLOR[stageOf(o)].tag}`}>
+                  {stageLabel(o)}
                   {o.status === 'preparing' && o.kitchenReadyAt && ' · pronto'}
                 </span>
                 {!readOnly && <QuickActions order={o} busy={isBusy(o)} onAdd={() => onAdd(o)} onAdvance={() => onAdvance(o)} onFinish={() => onFinish(o)} />}

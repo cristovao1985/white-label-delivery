@@ -6,7 +6,7 @@ import { DateRange, localToday } from '@/components/date-range';
 import { Alert, Button, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { downloadCsv } from '@/lib/menu-sheet';
-import { CHANNEL, PAYMENT_LABEL, STATUS_LABEL, TYPE_LABEL, channelLabel, formatPhone, paymentName, type HistoryOrder, type OrderHistory } from '@/lib/orders';
+import { CHANNEL, PAYMENT_LABEL, stageLabel, TYPE_LABEL, channelLabel, formatPhone, paymentName, type HistoryOrder, type OrderHistory } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 import { addDays, shortDay } from '@/lib/reports';
 import { ChannelIcon } from './channel-icon';
@@ -345,7 +345,7 @@ export function OrderHistoryView({ stores, initialStoreId }: { stores: StoreSumm
 function Status({ o }: { o: HistoryOrder }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${TAG[o.status]}`}>{STATUS_LABEL[o.status]}</span>
+      <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${TAG[o.status]}`}>{stageLabel(o)}</span>
       {o.changed && <span className="text-xs text-zinc-500">alterado</span>}
     </span>
   );
@@ -359,7 +359,7 @@ const COLUMNS: [string, (o: HistoryOrder) => string][] = [
   ['Pedido', (o) => String(o.number)],
   ['Data', (o) => o.day.split('-').reverse().join('/')],
   ['Hora', (o) => hour(o.placedAt)],
-  ['Status', (o) => STATUS_LABEL[o.status]],
+  ['Status', (o) => stageLabel(o)],
   ['Cliente', (o) => plain(o.customerName)],
   ['Telefone', (o) => formatPhone(o.customerPhone)],
   ['Canal', (o) => channelLabel(o)],

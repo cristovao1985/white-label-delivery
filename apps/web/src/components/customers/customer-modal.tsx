@@ -8,7 +8,7 @@ import { api, centsToInput, formatBRL, parseBRL } from '@/lib/api';
 import { when } from '@/lib/cash';
 import { KIND_LABEL, chargeLabel, type CustomerAccount, type CustomerKind, type TabOrder } from '@/lib/customers';
 import type { Courier } from '@/lib/deliveries';
-import { STATUS_LABEL, formatPhone, paymentName } from '@/lib/orders';
+import { stageLabel, formatPhone, paymentName } from '@/lib/orders';
 import { whatsappLink } from '@/lib/whatsapp';
 import { ChargeTabModal } from './charge-tab';
 import { CustomerPoints } from './customer-points';
@@ -207,7 +207,7 @@ export function CustomerModal({ storeId, storeName, id, onClose, onChanged }: { 
                         #{o.number}
                       </button>
                       <span className="min-w-0 flex-1 text-zinc-500">
-                        {when(o.placedAt)} · {STATUS_LABEL[o.status]}
+                        {when(o.placedAt)} · {stageLabel(o)}
                         {o.paymentMethod ? ` · ${paymentName(o)}` : ''}
                         {o.paymentMethod === 'tab' && o.isPaid ? ' (pago)' : ''}
                       </span>

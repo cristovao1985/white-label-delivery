@@ -12,6 +12,9 @@ import { useCan, useMayMove } from '@/lib/permissions';
 import {
   ALLOWED,
   COLUMNS,
+  stageOf,
+  statusOfStage,
+  type Stage,
   NEXT,
   STATUS_LABEL,
   SOUND_KEY,
@@ -37,29 +40,37 @@ import { autoPrintSince as readAutoPrint, onAutoPrintChange, setAutoPrint } from
 
 const ALL_STATUSES = COLUMNS.map((c) => c.status);
 /** cor do total de cada status agrupado acima do quadro */
-const STATUS_TONE: Record<OrderStatus, string> = {
+const STATUS_TONE: Record<Stage, string> = {
+  consuming: 'bg-orange-100 text-orange-900',
   placed: 'bg-brand text-brand-contrast',
   preparing: 'bg-amber-100 text-amber-900',
   dispatch: 'bg-sky-100 text-sky-900',
   completed: 'bg-emerald-100 text-emerald-800',
   cancelled: 'bg-red-100 text-red-700',
 };
-const columnsKey = (storeId: string) => `dwl.quadro.colunas.${storeId}`;
+const columnsKey = (storeId: string) => `dwl.quadro.etapas.${storeId}`;
+/** escolhas de antes da coluna Consumindo */
+const oldColumnsKey = (storeId: string) => `dwl.quadro.colunas.${storeId}`;
 /** Padrão do quadro: só o que ainda dá trabalho. As outras ficam acima, com o total. */
-const DEFAULT_COLUMNS: OrderStatus[] = ['placed', 'preparing'];
-/** Colunas salvas neste aparelho (ou o padrão). */
-function readColumns(storeId: string): OrderStatus[] {
+const DEFAULT_COLUMNS: Stage[] = ['placed', 'preparing'];
+/** Loja que atende no local também vê quem está consumindo. */
+const DINE_IN_COLUMNS: Stage[] = [...DEFAULT_COLUMNS, 'consuming'];
+/** Colunas escolhidas neste aparelho (null = ninguém escolheu). */
+function readColumns(storeId: string): Stage[] | null {
   try {
-    const v = JSON.parse(localStorage.getItem(columnsKey(storeId)) ?? 'null');
-    const list = Array.isArray(v) ? ALL_STATUSES.filter((s) => v.includes(s)) : [];
-    return list.length ? list : DEFAULT_COLUMNS;
+    const now = localStorage.getItem(columnsKey(storeId));
+    const v = JSON.parse(now ?? localStorage.getItem(oldColumnsKey(storeId)) ?? 'null');
+    if (!Array.isArray(v)) return null;
+    // quem via Entrega via também as mesas servidas: continuam à vista
+    const list = ALL_STATUSES.filter((s) => v.includes(s) || (!now && s === 'consuming' && v.includes('dispatch')));
+    return list.length ? list : null;
   } catch {
-    return DEFAULT_COLUMNS;
+    return null;
   }
 }
 
 const openedKey = (storeId: string) => `dwl.quadro.abertas.${storeId}`;
-function readOpened(storeId: string): OrderStatus[] {
+function readOpened(storeId: string): Stage[] {
   try {
     const v = JSON.parse(localStorage.getItem(openedKey(storeId)) ?? '[]');
     return Array.isArray(v) ? ALL_STATUSES.filter((s) => v.includes(s)) : [];
@@ -78,6 +89,7 @@ const watchWide = (cb: () => void) => {
 export function OrderBoard({
   storeId,
   storeName,
+  dineIn,
   asList,
   hideOrders,
   options,
@@ -85,6 +97,8 @@ export function OrderBoard({
 }: {
   storeId: string;
   storeName: string;
+  /** loja com mesas ou garçons: a coluna Consumindo aparece mesmo sem pedido no local */
+  dineIn?: boolean;
   /** plugin do WhatsApp: pedidos em lista, no lugar das colunas */
   asList?: boolean;
   /** plugin: esconde a busca e a lista; os novos continuam avisados */
@@ -109,25 +123,27 @@ export function OrderBoard({
   const [dispatching, setDispatching] = useState<{ order: BoardOrder; mode: DispatchMode } | null>(null);
   /** concluir pedido ainda a receber: pede a forma de pagamento antes */
   const [receiving, setReceiving] = useState<BoardOrder | null>(null);
-  const [dragOver, setDragOver] = useState<OrderStatus | null>(null);
-  const [dragFrom, setDragFrom] = useState<OrderStatus | null>(null);
+  const [dragOver, setDragOver] = useState<Stage | null>(null);
+  const [dragFrom, setDragFrom] = useState<BoardOrder | null>(null);
   const [soundOn, setSoundOn] = useState(true);
   const [soundReady, setSoundReady] = useState(false);
-  const [mobileColumn, setMobileColumn] = useState<OrderStatus>('placed');
+  const [mobilePick, setMobileColumn] = useState<Stage>('placed');
   const [toast, setToast] = useState('');
   /** colunas que aparecem no quadro (o resto fica agrupado acima, com o total) */
-  const [visible, setVisible] = useState<OrderStatus[]>(DEFAULT_COLUMNS);
+  const [chosen, setChosen] = useState<Stage[] | null>(null);
+  const visible = chosen ?? (dineIn || orders?.some((o) => o.type === 'dine_in') ? DINE_IN_COLUMNS : DEFAULT_COLUMNS);
+  const mobileColumn = visible.includes(mobilePick) ? mobilePick : visible[0];
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** colunas que ficariam recolhidas e a pessoa abriu (salvas no aparelho) */
-  const [opened, setOpened] = useState<OrderStatus[]>([]);
+  const [opened, setOpened] = useState<Stage[]>([]);
   const boardRef = useRef<HTMLDivElement>(null);
   const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => false);
   /** pedido aberto ao lado do quadro, sem cobrir */
   const docked = wide && !asList && !!detail;
   const closeDetail = useCallback(() => setDetail(null), []);
-  const [hiddenOpen, setHiddenOpen] = useState<OrderStatus | null>(null);
+  const [hiddenOpen, setHiddenOpen] = useState<Stage | null>(null);
   /** lista: só um status (null = todos) */
-  const [listFilter, setListFilter] = useState<OrderStatus | null>(null);
+  const [listFilter, setListFilter] = useState<Stage | null>(null);
   /** busca: cliente, endereço, plataforma, pagamento, mesa/comanda, número… */
   const [query, setQuery] = useState('');
   const dragging = useRef<BoardOrder | null>(null);
@@ -180,11 +196,9 @@ export function OrderBoard({
 
   // colunas escolhidas neste aparelho para esta loja
   useEffect(() => {
-    const saved = readColumns(storeId);
     queueMicrotask(() => {
-      setVisible(saved);
+      setChosen(readColumns(storeId));
       setOpened(readOpened(storeId));
-      setMobileColumn((c) => (saved.includes(c) ? c : saved[0]));
     });
   }, [storeId]);
 
@@ -201,7 +215,7 @@ export function OrderBoard({
     setAutoPrintSince(setAutoPrint(storeId, !autoPrintSince));
   }
 
-  function toggleOpened(s: OrderStatus) {
+  function toggleOpened(s: Stage) {
     const next = opened.includes(s) ? opened.filter((x) => x !== s) : [...opened, s];
     setOpened(next);
     localStorage.setItem(openedKey(storeId), JSON.stringify(next));
@@ -213,11 +227,10 @@ export function OrderBoard({
     if (docked && detailId) boardRef.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [docked, detailId]);
 
-  function toggleColumn(s: OrderStatus) {
+  function toggleColumn(s: Stage) {
     const next = visible.includes(s) ? visible.filter((x) => x !== s) : ALL_STATUSES.filter((x) => x === s || visible.includes(x));
     if (!next.length) return; // pelo menos uma coluna
-    setVisible(next);
-    if (!next.includes(mobileColumn)) setMobileColumn(next[0]);
+    setChosen(next);
     localStorage.setItem(columnsKey(storeId), JSON.stringify(next));
   }
 
@@ -378,24 +391,27 @@ export function OrderBoard({
   if (!orders) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando pedidos…</p>;
 
   const found = query.trim() ? orders.filter((o) => matchesSearch(o, query)) : orders;
-  const count = (s: OrderStatus) => found.filter((o) => o.status === s).length;
+  const count = (s: Stage) => found.filter((o) => stageOf(o) === s).length;
   const shownColumns = COLUMNS.filter((c) => visible.includes(c.status));
   const hiddenColumns = COLUMNS.filter((c) => !visible.includes(c.status));
-  const isFinished = (s: OrderStatus) => s === 'completed' || s === 'cancelled';
-  const ordersIn = (s: OrderStatus) => {
-    const list = found.filter((o) => o.status === s);
+  const isFinished = (s: Stage) => s === 'completed' || s === 'cancelled';
+  const ordersIn = (s: Stage) => {
+    const list = found.filter((o) => stageOf(o) === s);
     // finalizados: o que acabou de ser concluído/cancelado aparece primeiro
     if (isFinished(s)) list.sort((a, b) => (b.completedAt ?? b.cancelledAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.cancelledAt ?? a.updatedAt));
     return list;
   };
 
-  function drop(e: React.DragEvent, to: OrderStatus) {
+  /** arrastar: a etapa precisa existir para o tipo do pedido (entrega não fica consumindo, mesa não sai para entrega) */
+  const mayDrop = (s: Stage) => !!dragFrom && ALLOWED[dragFrom.status].includes(statusOfStage(s)) && stageOf({ status: statusOfStage(s), type: dragFrom.type }) === s;
+
+  function drop(e: React.DragEvent, to: Stage) {
     e.preventDefault();
     setDragOver(null);
     const o = dragging.current;
     dragging.current = null;
     setDragFrom(null);
-    if (o) move(o, to);
+    if (o) move(o, statusOfStage(to));
   }
 
   const card = (o: BoardOrder, finished: boolean) => (
@@ -421,7 +437,7 @@ export function OrderBoard({
       }}
       onDragStart={(e) => {
         dragging.current = o;
-        setDragFrom(o.status);
+        setDragFrom(o);
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', o.id);
       }}
@@ -429,9 +445,9 @@ export function OrderBoard({
   );
 
   // coluna vazia vira faixa fina quando há pedidos em outra; Concluído e Cancelado começam recolhidos
-  const has = (s: OrderStatus) => orders.some((o) => o.status === s);
+  const has = (s: Stage) => orders.some((o) => stageOf(o) === s);
   const working = shownColumns.filter((c) => !isFinished(c.status));
-  const canThin = (s: OrderStatus) =>
+  const canThin = (s: Stage) =>
     isFinished(s) ? working.length > 0 && !(query.trim() && count(s) > 0) : !has(s) && working.some((c) => has(c.status));
 
   const open = detail && orders.find((o) => o.id === detail.id);
@@ -600,7 +616,7 @@ export function OrderBoard({
 
       {asList && !hideOrders && (
         <OrderList
-          groups={Object.fromEntries(ALL_STATUSES.map((s) => [s, isFinished(s) ? ordersIn(s) : ordersIn(s).sort((a, b) => b.placedAt.localeCompare(a.placedAt))])) as Record<OrderStatus, BoardOrder[]>}
+          groups={Object.fromEntries(ALL_STATUSES.map((s) => [s, isFinished(s) ? ordersIn(s) : ordersIn(s).sort((a, b) => b.placedAt.localeCompare(a.placedAt))])) as Record<Stage, BoardOrder[]>}
           now={now}
           filter={listFilter}
           onFilter={setListFilter}
@@ -619,7 +635,7 @@ export function OrderBoard({
         <div className="flex flex-wrap gap-2">
           {hiddenColumns.map((c) => {
             const n = count(c.status);
-            const canDrop = dragFrom ? ALLOWED[dragFrom].includes(c.status) : false;
+            const canDrop = mayDrop(c.status);
             return (
               <button
                 key={c.status}
@@ -667,7 +683,7 @@ export function OrderBoard({
             {shownColumns.map((col) => {
               const finished = isFinished(col.status);
               const list = ordersIn(col.status);
-              const canDrop = dragFrom ? ALLOWED[dragFrom].includes(col.status) : false;
+              const canDrop = mayDrop(col.status);
               const thin = canThin(col.status) && !opened.includes(col.status);
               const dropZone = {
                 onDragOver: (e: React.DragEvent) => {

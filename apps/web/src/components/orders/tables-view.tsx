@@ -287,6 +287,7 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
       </span>
       {name && <span className="line-clamp-1 w-full text-sm text-zinc-800">{name}</span>}
       <span className="flex w-full flex-wrap gap-x-2 text-xs text-zinc-700">
+        <span className="font-medium">{list.some((o) => o.status !== 'dispatch') ? 'Fazendo' : 'Consumindo'}</span>
         {people > 0 && (
           <span className="inline-flex items-center gap-1">
             <Users aria-hidden className="h-3.5 w-3.5" />

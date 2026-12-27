@@ -222,27 +222,40 @@ export interface OrderDetail extends BoardOrder {
   } | null;
 }
 
-export const COLUMNS: { status: OrderStatus; title: string; hint?: string }[] = [
+/**
+ * Etapa mostrada no painel. "consuming" é o pedido no local já servido: no banco é "dispatch",
+ * como a entrega que saiu, mas para a loja o cliente está comendo e a conta segue aberta.
+ */
+export type Stage = OrderStatus | 'consuming';
+export const stageOf = (o: { status: OrderStatus; type: BoardOrder['type'] }): Stage => (o.status === 'dispatch' && o.type === 'dine_in' ? 'consuming' : o.status);
+export const statusOfStage = (s: Stage): OrderStatus => (s === 'consuming' ? 'dispatch' : s);
+
+export const COLUMNS: { status: Stage; title: string; hint?: string }[] = [
   { status: 'placed', title: 'Pedido', hint: 'novos, aguardando aceite' },
   { status: 'preparing', title: 'Fazendo' },
+  { status: 'consuming', title: 'Consumindo', hint: 'servido, com a conta aberta' },
   { status: 'dispatch', title: 'Entrega', hint: 'saiu para entrega ou pronto para retirar' },
   { status: 'completed', title: 'Concluído', hint: 'últimas 12 h' },
   { status: 'cancelled', title: 'Cancelado', hint: 'últimas 12 h' },
 ];
 
-export const STATUS_LABEL: Record<OrderStatus, string> = {
+export const STATUS_LABEL: Record<Stage, string> = {
   placed: 'Pedido',
   preparing: 'Fazendo',
+  consuming: 'Consumindo',
   dispatch: 'Entrega',
   completed: 'Concluído',
   cancelled: 'Cancelado',
 };
 
+/** Nome da etapa deste pedido (no local, a entrega vira Consumindo). */
+export const stageLabel = (o: { status: OrderStatus; type: BoardOrder['type'] }) => STATUS_LABEL[stageOf(o)];
+
 /** Próxima etapa e o texto do botão de avançar. */
 export const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: (o: BoardOrder) => string }>> = {
   placed: { to: 'preparing', label: () => 'Aceitar' },
-  preparing: { to: 'dispatch', label: (o) => (o.type === 'delivery' ? 'Despachar' : 'Pronto') },
-  dispatch: { to: 'completed', label: (o) => (o.type === 'delivery' ? 'Entregue' : 'Finalizar') },
+  preparing: { to: 'dispatch', label: (o) => (o.type === 'delivery' ? 'Despachar' : o.type === 'dine_in' ? 'Servido' : 'Pronto') },
+  dispatch: { to: 'completed', label: (o) => (o.type === 'delivery' ? 'Entregue' : o.type === 'dine_in' && !o.isPaid ? 'Fechar conta' : 'Finalizar') },
 };
 
 /** Somar produtos: conta aberta da própria loja. Entrega e fiado, só o caixa (mesma regra da API). */

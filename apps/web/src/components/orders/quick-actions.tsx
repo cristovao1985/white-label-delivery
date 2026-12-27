@@ -30,7 +30,7 @@ export function QuickActions({
   // pedido novo ainda precisa ser aceito; na última etapa o botão com nome já finaliza
   const finish = order.status === 'preparing' && ALLOWED.preparing.includes('completed') && mayMove(order, 'completed');
   if (!next && !add && !finish) return null;
-  const Icon = next?.to === 'dispatch' && order.type === 'delivery' ? Helmet : next?.to === 'completed' ? CircleCheckBig : Check;
+  const Icon = next?.to === 'dispatch' && order.type === 'delivery' ? Helmet : next?.to === 'completed' ? (order.type === 'dine_in' && !order.isPaid ? CircleDollarSign : CircleCheckBig) : Check;
   // o desenho diz o que vai acontecer: cifrão quando ainda falta receber, visto quando já está pago
   const Finish = order.isPaid ? CircleCheckBig : CircleDollarSign;
   const finishLabel = `${order.isPaid ? 'Finalizar' : 'Receber e finalizar'}${order.type === 'dine_in' ? ' a conta' : ' o pedido'}`;
