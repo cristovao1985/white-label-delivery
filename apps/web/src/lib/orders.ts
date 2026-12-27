@@ -40,6 +40,8 @@ export interface BoardOrder {
     zipCode: string | null;
   } | null;
   tableLabel: string | null;
+  /** pessoas na mesa (vazio = não informado) */
+  people?: number | null;
   subtotalCents: number;
   deliveryFeeCents: number;
   discountCents: number;

@@ -107,8 +107,10 @@ export function PaymentParts({
 
 function ReceivePartModal({ order, leftCents, onClose, onPaid }: { order: OrderDetail; leftCents: number; onClose: () => void; onPaid: (o: OrderDetail) => void }) {
   const [name, setName] = useState('');
-  const [people, setPeople] = useState('');
-  const [value, setValue] = useState('');
+  // mesa com as pessoas informadas: já divide o que falta entre quem ainda não pagou
+  const waiting = (order.people ?? 0) - (order.paymentParts?.length ?? 0);
+  const [people, setPeople] = useState(waiting > 1 ? String(waiting) : '');
+  const [value, setValue] = useState(waiting > 1 ? centsToInput(Math.ceil(leftCents / waiting)) : '');
   const [method, setMethod] = useState<ReceiveMethod | ''>('');
   const [given, setGiven] = useState('');
   const [busy, setBusy] = useState(false);

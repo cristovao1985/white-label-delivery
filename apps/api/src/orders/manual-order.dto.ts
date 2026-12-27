@@ -74,6 +74,8 @@ export class ManualOrderDto {
   @IsIn(['delivery', 'pickup', 'dine_in']) type: 'delivery' | 'pickup' | 'dine_in';
   /** Mesa ou comanda (consumo no local). Vazio = consumo no balcão */
   @IsOptional() @IsString() @MaxLength(20) tableLabel?: string;
+  /** Pessoas na mesa; null apaga, sem o campo fica como estava */
+  @IsOptional() @IsInt() @Min(1) @Max(99) people?: number | null;
   @ValidateNested() @Type(() => ManualCustomerDto) customer: ManualCustomerDto;
   @IsOptional() @ValidateNested() @Type(() => ManualAddressDto) address?: ManualAddressDto;
   /** Sobrescreve a taxa do bairro (ex.: taxa combinada por telefone) */

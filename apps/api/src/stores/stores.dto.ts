@@ -65,6 +65,8 @@ export class CreateStoreDto {
   @IsOptional() @IsBoolean() autoPrepareManual?: boolean;
   /** usa garçons (campo Garçom no pedido de mesa, cadastro e acerto) */
   @IsOptional() @IsBoolean() useWaiters?: boolean;
+  /** mesas numeradas do salão (1 até este número); 0 = não usa */
+  @IsOptional() @IsInt() @Min(0) @Max(300) tableCount?: number;
   /** som de pedido novo e se repete até o pedido ser aceito */
   @IsOptional() @IsIn(['chime', 'bell', 'phone', 'alarm', 'horn', 'hotel']) alertSound?: 'chime' | 'bell' | 'phone' | 'alarm' | 'horn' | 'hotel';
   @IsOptional() @IsBoolean() alertRepeat?: boolean;

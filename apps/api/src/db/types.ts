@@ -618,6 +618,8 @@ export interface Orders {
   paymentMethod: PaymentMethod | null;
   /** [{ method, cents }]: pago em mais de uma forma */
   paymentParts: Json | null;
+  /** pessoas na mesa (vazio = não informado) */
+  people: number | null;
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
   scheduledFor: Timestamp | null;
@@ -961,6 +963,7 @@ export interface Stores {
   staffCommissionPercent: Numeric | null;
   state: string;
   street: string;
+  tableCount: Generated<number>;
   tenantId: string;
   timezone: Generated<string>;
   updatedAt: Generated<Timestamp>;

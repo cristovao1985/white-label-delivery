@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { OrderForm } from '@/components/orders/order-form';
 import { Alert } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -12,6 +12,15 @@ import type { OrderDetail } from '@/lib/orders';
 type DetailWithStore = OrderDetail & { storeId: string };
 
 export default function EditOrderPage() {
+  return (
+    <Suspense>
+      <EditOrder />
+    </Suspense>
+  );
+}
+
+function EditOrder() {
+  const tables = useSearchParams().get('volta') === 'mesas';
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<DetailWithStore | null>(null);
   const cashier = useCan()('orders.manage');
@@ -35,8 +44,8 @@ export default function EditOrderPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/painel/pedidos" className="text-sm text-zinc-500 hover:underline">
-          ← Pedidos
+        <Link href={tables ? '/painel/mesas' : '/painel/pedidos'} className="text-sm text-zinc-500 hover:underline">
+          ← {tables ? 'Mesas' : 'Pedidos'}
         </Link>
         <h1 className="text-xl font-semibold md:text-2xl">{cashier ? 'Editar pedido' : 'Somar itens no pedido'} #{order.number}</h1>
       </div>

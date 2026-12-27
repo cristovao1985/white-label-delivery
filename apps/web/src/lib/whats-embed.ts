@@ -16,7 +16,9 @@ export const isWhatsEmbed = () => typeof window !== 'undefined' && window.name =
 export const useWhatsEmbed = () => useSyncExternalStore(() => () => {}, isWhatsEmbed, () => false);
 
 /** Para onde voltar depois de entrar, lançar ou editar: na extensão, a tela do WhatsApp. */
-export const ordersHome = () => (isWhatsEmbed() ? WHATS_PATH : '/painel/pedidos');
+export const ordersHome = () => (isWhatsEmbed() ? WHATS_PATH : fromTables() ? '/painel/mesas' : '/painel/pedidos');
+/** lançar ou editar aberto pela tela de mesas (?volta=mesas) */
+export const fromTables = () => typeof window !== 'undefined' && (window.location.pathname === '/painel/mesas' || new URLSearchParams(window.location.search).get('volta') === 'mesas');
 
 // loja escolhida na coluna de pedidos; o robô do WhatsApp vale para ela
 const STORE_KEY = 'dwl.whats.loja';

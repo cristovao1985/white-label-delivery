@@ -16,9 +16,10 @@ import { byName, fold, hasWords } from '@/lib/text';
 import { StreetSearch } from '@/components/street-search';
 import { qtyLabel } from '@/lib/weight';
 import { GramsInput } from './grams-input';
-import { ordersHome, useWhatsEmbed } from '@/lib/whats-embed';
+import { fromTables, ordersHome, useWhatsEmbed } from '@/lib/whats-embed';
 import { KIND_LABEL, type CustomerMatch } from '@/lib/customers';
 import { rewardValue, type PointsReward } from '@/lib/points';
+import { PeopleStepper } from './people-field';
 import { PointsOption } from './points-option';
 import { NewPersonRow, TabOff } from './tab-option';
 import { CHANNEL, PAYMENT_LABEL, cleanTab, formatPhone, openTabs, type BoardOrder, type OrderChannel, type OrderDetail } from '@/lib/orders';
@@ -139,7 +140,7 @@ export function OrderForm({
   storeId: string;
   order?: OrderDetail;
   /** pedido novo já com o cliente e a origem (ex.: conversa do WhatsApp) */
-  initial?: { channel: OrderChannel; mode: Mode; name: string; phone: string };
+  initial?: { channel: OrderChannel; mode: Mode; name: string; phone: string; table?: string };
   /** chega depois de a tela abrir: preenche o que ainda está vazio */
   fill?: OrderFill;
   /** depois de salvar ou cancelar; sem isto, volta para os pedidos */
@@ -167,7 +168,8 @@ export function OrderForm({
   const [mode, setMode] = useState<Mode>(
     !order ? (initial?.mode ?? 'table') : order.type === 'dine_in' ? (order.tableLabel || order.waiterId || order.serviceFeeCents ? 'table' : 'counter') : order.type,
   );
-  const [table, setTable] = useState(order?.tableLabel ?? '');
+  const [table, setTable] = useState(order?.tableLabel ?? initial?.table ?? '');
+  const [people, setPeople] = useState(order?.people ?? 0);
   const [name, setName] = useState(order && !/^(Mesa |Consumo no balcão|Retirada no balcão)/.test(order.customerName) ? order.customerName : (initial?.name ?? ''));
   const [phone, setPhone] = useState(formatPhone(order?.customerPhone ?? initial?.phone ?? ''));
   const [addr, setAddr] = useState({
@@ -476,7 +478,7 @@ export function OrderForm({
       channel: channel === 'catalog' || channel === 'totem' ? 'counter' : channel, // pedido do catálogo ou do totem continua com a origem dele (a API mantém)
       ...(isMarketplace && externalId.trim() ? { externalDisplayId: externalId.trim() } : {}),
       type: mode === 'delivery' ? 'delivery' : mode === 'pickup' ? 'pickup' : 'dine_in',
-      ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: cleanTab(table) } : {}), serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
+      ...(mode === 'table' ? { ...(table.trim() ? { tableLabel: cleanTab(table) } : {}), people: people || null, serviceFee, ...(storeCfg.useWaiters ? { waiterId: waiterId || null } : {}) } : {}),
       customer: { ...(name.trim() ? { name: name.trim() } : {}), ...(phone.replace(/\D/g, '') ? { phone } : {}), ...(picked?.id ? { id: picked.id } : picked?.courierId ? { courierId: picked.courierId } : {}) },
       ...(mode === 'delivery'
         ? {
@@ -533,7 +535,7 @@ export function OrderForm({
         type="button"
         onClick={() => {
           sessionStorage.setItem(CARRY_KEY, JSON.stringify({ orderId: tabOrder.id, lines }));
-          router.push(`/painel/pedidos/${tabOrder.id}/editar`);
+          router.push(`/painel/pedidos/${tabOrder.id}/editar${fromTables() ? '?volta=mesas' : ''}`);
         }}
       >
         Adicionar nesta comanda
@@ -702,6 +704,10 @@ export function OrderForm({
                     <Input autoFocus={!catalogOpen} value={table} onChange={(e) => setTable(e.target.value)} onBlur={() => setTable(cleanTab)} onKeyDown={(e) => e.key === 'Enter' && setTable(cleanTab)} placeholder="Digite ou leia o código" inputMode="numeric" className="w-full" />
                   </div>
                 </Field>
+                <div className="flex flex-col gap-1 text-sm">
+                  <span className="font-medium text-zinc-700">Pessoas na mesa (opcional)</span>
+                  <PeopleStepper value={people} onChange={setPeople} />
+                </div>
                 {tabNotice}
                 {storeCfg.useWaiters && (
                   <Field label="Garçom">

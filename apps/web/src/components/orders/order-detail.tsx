@@ -31,6 +31,8 @@ import { ChannelIcon } from './channel-icon';
 import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
 import { ChangeTableModal } from './change-table';
 import { PaymentParts } from './payment-parts';
+import { OrderPeople } from './people-field';
+import { fromTables } from '@/lib/whats-embed';
 import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
 import { useBrand } from '@/lib/brand';
@@ -202,7 +204,7 @@ export function OrderDetailModal({
               <Button variant="ghost" onClick={() => {
                 // a tela de trás fica guardada: sem fechar, o detalhe reaparece ao voltar da edição
                 onClose();
-                router.push(`/painel/pedidos/${order.id}/editar`);
+                router.push(`/painel/pedidos/${order.id}/editar${fromTables() ? '?volta=mesas' : ''}`);
               }}>
                 {cashier ? 'Editar' : 'Somar itens'}
               </Button>
@@ -380,6 +382,15 @@ export function OrderDetailModal({
                 <ArrowLeftRight aria-hidden strokeWidth={1.75} className="h-4 w-4" />
                 {order.tableLabel ? 'Trocar mesa ou comanda' : 'Informar mesa ou comanda'}
               </Button>
+            )}
+            {order.type === 'dine_in' && !readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
+              <OrderPeople
+                order={order}
+                onSaved={(o) => {
+                  setOrder(o);
+                  onChanged(o);
+                }}
+              />
             )}
             {order.scheduledFor ? (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1 text-sm font-semibold text-sky-900 ring-1 ring-sky-200">
@@ -675,6 +686,7 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   ${o.serviceFeeCents ? `<div class="row"><span>Taxa de serviço</span><span>${money(o.serviceFeeCents)}</span></div>` : ''}
   ${o.extraFeeCents ? `<div class="row"><span>Taxa extra</span><span>${money(o.extraFeeCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
+  ${o.people && o.people > 1 && !o.isPaid ? `<div class="row"><span>${o.people} pessoas</span><span>${money(Math.ceil(o.totalCents / o.people))} cada</span></div>` : ''}
   <div>${esc(paymentName(o))}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
   ${!o.isPaid && o.paymentParts?.length ? `<div>${o.paymentParts.map((p) => `Pago: ${esc(partsText([p]))}`).join('<br>')}</div>` : ''}
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}

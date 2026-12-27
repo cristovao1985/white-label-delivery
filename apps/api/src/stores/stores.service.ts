@@ -47,6 +47,7 @@ const STORE_COLUMNS = [
   'autoPrepareCatalog',
   'autoPrepareManual',
   'useWaiters',
+  'tableCount',
   'serviceFeePercent',
   'waiterPayMode',
   'staffCommissionPercent',
@@ -71,7 +72,7 @@ export class StoresService {
     const stores = await this.database.withTenant(user, (trx) =>
       trx
         .selectFrom('stores')
-        .select(['id', 'name', 'slug', 'city', 'state', 'isPaused', 'isActive', 'useWaiters', 'acceptsTab', 'alertSound', 'alertRepeat'])
+        .select(['id', 'name', 'slug', 'city', 'state', 'isPaused', 'isActive', 'useWaiters', 'tableCount', 'acceptsTab', 'alertSound', 'alertRepeat'])
         .orderBy('name')
         .execute(),
     );

@@ -163,6 +163,8 @@ export interface StoreSummary {
   platforms?: { ifood: boolean; quero: boolean; ninetyNine: boolean };
   /** loja usa garçons (menu Garçons, campo nos pedidos de mesa) */
   useWaiters?: boolean;
+  /** mesas numeradas do salão (0 = não usa) */
+  tableCount?: number;
   /** finaliza sozinho o pedido em aberto há mais de 24 horas */
   autoFinishOrders?: boolean;
   /** pede a avaliação pelo WhatsApp quando o pedido é concluído */

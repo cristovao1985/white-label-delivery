@@ -298,6 +298,23 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Mesas: ver o salão inteiro',
+        steps: [
+          'Abra **Atendimento → Mesas**. Na primeira vez, o dono ou gerente toca em **Informar as mesas** e digita quantas a loja tem.',
+          'Toque numa mesa **livre** para abrir um pedido já com o número dela.',
+          'Toque numa mesa **ocupada** para ver a conta, somar itens, receber ou trocar de mesa.',
+          'Informe as **pessoas na mesa** com − e +, no pedido novo ou na conta aberta. O painel mostra quanto dá para cada uma.',
+          'Alguém vai embora antes? Na conta, toque em **Receber só uma parte**: o valor já vem dividido entre quem ainda não pagou, e dá para mudar. A mesa passa a mostrar só o que falta.',
+        ],
+        items: [
+          'Cada mesa mostra há quanto tempo está aberta, quantas pessoas, o garçom e quanto falta pagar. A tela se atualiza sozinha.',
+          'Mesa **verde** já está paga: abra e conclua o pedido para ela voltar a ficar livre.',
+          'Comanda com número acima da última mesa aparece em **Comandas e outras mesas**. Consumo no local sem número aparece em **Sem número de mesa**.',
+          'Para mudar a quantidade, use **Quantas mesas**. Zero esconde as mesas e mostra só o que está aberto.',
+          'O perfil Balcão abre pedidos e soma itens por aqui; receber é com o caixa.',
+        ],
+      },
+      {
         title: 'Comanda com código de barras',
         steps: [
           'Serve a comanda que a loja já usa, com o número em código de barras. Ligue um leitor USB no computador do caixa (ele funciona como um teclado e precisa terminar a leitura com Enter, que é o padrão).',

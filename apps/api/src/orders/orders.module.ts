@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, MessageEvent, Module, Param, ParseUUIDPipe, Post, Put, Query, Sse, UseGuards } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { from, interval, map, merge, Observable, switchMap } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
@@ -42,6 +42,11 @@ class SetPaidDto {
 
 class ChangeTableDto {
   @IsString() @MaxLength(20) tableLabel: string;
+}
+
+class SetPeopleDto {
+  /** null apaga */
+  @ValidateIf((d: SetPeopleDto) => d.people !== null) @IsInt() @Min(1) @Max(99) people: number | null;
 }
 
 class PutOnTabDto {
@@ -191,6 +196,13 @@ export class OrdersController {
   @Roles('owner', 'manager', 'attendant', 'counter')
   changeTable(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ChangeTableDto) {
     return this.orders.changeTable(user, id, dto.tableLabel);
+  }
+
+  /** Pessoas na mesa */
+  @Put('orders/:id/people')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  setPeople(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPeopleDto) {
+    return this.orders.setPeople(user, id, dto.people);
   }
 
   @Put('orders/:id/tab')

@@ -108,6 +108,7 @@ const CARD_COLUMNS = [
   'o.customerPhone',
   'o.deliveryAddress',
   'o.tableLabel',
+  'o.people',
   'o.subtotalCents',
   'o.deliveryFeeCents',
   'o.discountCents',
@@ -412,6 +413,18 @@ export class OrdersService {
       // sem nome de cliente, o pedido se chama pela mesa
       const named = o.customerName !== (o.tableLabel ? `Mesa ${o.tableLabel}` : 'Consumo no balcão');
       await trx.updateTable('orders').set({ tableLabel: label, ...(named ? {} : { customerName: `Mesa ${label}` }) }).where('id', '=', id).execute();
+    });
+    return this.get(user, id);
+  }
+
+  /** Quantas pessoas estão na mesa (para dividir a conta). */
+  async setPeople(user: AuthUser, id: string, people: number | null) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['type', 'status']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.type !== 'dine_in') throw new BadRequestException('Só pedido consumido no local tem pessoas na mesa');
+      if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Este pedido já foi encerrado');
+      await trx.updateTable('orders').set({ people }).where('id', '=', id).execute();
     });
     return this.get(user, id);
   }
@@ -866,6 +879,7 @@ export class OrdersService {
         deliveryAddress,
         neighborhoodId,
         tableLabel: table,
+        people: dto.type === 'dine_in' ? dto.people : null,
         subtotalCents: cart.subtotalCents,
         deliveryFeeCents,
         discountCents,
