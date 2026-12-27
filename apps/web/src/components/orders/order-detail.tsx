@@ -31,6 +31,7 @@ import { getDeliveryLink } from '@/lib/routes';
 import { useCan, useMayMove } from '@/lib/permissions';
 import { ChannelIcon } from './channel-icon';
 import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
+import { KitchenCheckModal, leavesKitchen } from './kitchen-check';
 import { ChangeTableModal } from './change-table';
 import { PaymentParts } from './payment-parts';
 import { OrderPeople } from './people-field';
@@ -154,6 +155,10 @@ export function OrderDetailModal({
     setFixing(null);
   }
 
+  /** a cozinha ainda não marcou pronto no monitor: confirma antes */
+  const [kitchenCheck, setKitchenCheck] = useState<{ to: OrderStatus; go: () => void } | null>(null);
+  const afterKitchen = (to: OrderStatus, go: () => void) => (order && leavesKitchen(order, to) ? setKitchenCheck({ to, go }) : go());
+
   /** concluir: se ainda falta receber, pede o pagamento antes */
   function complete(go: () => void) {
     if (order && needsPayment(order)) return setReceiving({ then: go });
@@ -230,7 +235,7 @@ export function OrderDetailModal({
             )}
             {/* mesa/comanda: o caixa recebe e encerra direto, mesmo com a cozinha ainda em "Fazendo" */}
             {cashier && next && order.type === 'dine_in' && next.to !== 'completed' && (
-              <Button disabled={busy} onClick={() => complete(() => move('completed'))}>
+              <Button disabled={busy} onClick={() => afterKitchen('completed', () => complete(() => move('completed')))}>
                 Fechar conta
               </Button>
             )}
@@ -245,7 +250,7 @@ export function OrderDetailModal({
                     if (onDispatch && order.type === 'delivery' && !order.courierName) return complete(() => onDispatch(order, 'complete'));
                     return complete(() => move('completed'));
                   }
-                  move(next.to);
+                  afterKitchen(next.to, () => move(next.to));
                 }}
               >
                 {next.label(order)} →
@@ -565,6 +570,17 @@ export function OrderDetailModal({
           setOrder(o);
           onChanged(o);
           setChangingTable(false);
+        }}
+      />
+    )}
+    {kitchenCheck && (
+      <KitchenCheckModal
+        order={order}
+        to={kitchenCheck.to}
+        onClose={() => setKitchenCheck(null)}
+        onConfirm={() => {
+          setKitchenCheck(null);
+          kitchenCheck.go();
         }}
       />
     )}

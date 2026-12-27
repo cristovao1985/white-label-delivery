@@ -29,6 +29,7 @@ import {
 } from '@/lib/orders';
 import { playOrderSound, playStoreSound, setWaitingOrders, storeSound, unlockSound } from '@/lib/order-sound';
 import { OrderCard } from './order-card';
+import { KitchenCheckModal, leavesKitchen } from './kitchen-check';
 import { OrderList, SwitchRow } from './order-list';
 import { ReceivePaymentModal } from './receive-payment';
 import { PauseOrders } from './pause-orders';
@@ -123,6 +124,8 @@ export function OrderBoard({
   const [dispatching, setDispatching] = useState<{ order: BoardOrder; mode: DispatchMode } | null>(null);
   /** concluir pedido ainda a receber: pede a forma de pagamento antes */
   const [receiving, setReceiving] = useState<BoardOrder | null>(null);
+  /** a cozinha ainda não marcou pronto no monitor: confirma antes de tirar de "Fazendo" */
+  const [kitchenCheck, setKitchenCheck] = useState<{ order: BoardOrder; to: OrderStatus } | null>(null);
   const [dragOver, setDragOver] = useState<Stage | null>(null);
   const [dragFrom, setDragFrom] = useState<BoardOrder | null>(null);
   const [soundOn, setSoundOn] = useState(true);
@@ -291,7 +294,7 @@ export function OrderBoard({
     router.push(`/painel/pedidos/${o.id}/editar?produtos=1`);
   }
 
-  async function move(order: BoardOrder, to: OrderStatus) {
+  async function move(order: BoardOrder, to: OrderStatus, kitchenOk = false) {
     if (readOnly || to === order.status) return;
     if (!ALLOWED[order.status].includes(to)) {
       setError(`Não é possível mover de ${STATUS_LABEL[order.status]} para ${STATUS_LABEL[to]}`);
@@ -308,6 +311,10 @@ export function OrderBoard({
     // pedido de entrega saindo da cozinha: pergunta quem vai levar
     if (to === 'dispatch' && order.type === 'delivery' && (order.status === 'placed' || order.status === 'preparing')) {
       setDispatching({ order, mode: 'dispatch' });
+      return;
+    }
+    if (!kitchenOk && leavesKitchen(order, to)) {
+      setKitchenCheck({ order, to });
       return;
     }
     // só conclui pedido pago (e com a forma definida)
@@ -758,6 +765,17 @@ export function OrderBoard({
         </div>
       )}
 
+      {kitchenCheck && (
+        <KitchenCheckModal
+          {...kitchenCheck}
+          onClose={() => setKitchenCheck(null)}
+          onConfirm={() => {
+            setKitchenCheck(null);
+            move(kitchenCheck.order, kitchenCheck.to, true);
+          }}
+        />
+      )}
+
       {receiving && (
         <ReceivePaymentModal
           order={receiving}
@@ -767,7 +785,7 @@ export function OrderBoard({
             const paid = { ...receiving, ...o };
             setReceiving(null);
             setOrders((list) => list?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null);
-            move(paid, 'completed');
+            move(paid, 'completed', true);
           }}
         />
       )}

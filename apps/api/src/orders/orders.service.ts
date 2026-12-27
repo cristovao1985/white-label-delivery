@@ -14,6 +14,7 @@ import { loadPricingData } from '../catalog/pricing-data';
 import { CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
 import { creditLaunches, launchesBefore } from './item-launches';
+import { kitchenPending } from './kitchen-pending';
 import { preparedBefore, requeueAdded } from './kitchen-added';
 import { assertCounterMove, assertOnlyAdded, counterEdit, counterNewOrder, isCounter, launchedItems } from './counter-role';
 import { routeStarted } from '../deliveries/route-state';
@@ -194,7 +195,8 @@ export class OrdersService {
         )
         .orderBy('o.placedAt')
         .execute();
-      return this.withItems(trx, orders);
+      const pending = await kitchenPending(trx, this.database.db, storeId, orders);
+      return this.withItems(trx, orders.map((o) => ({ ...o, kitchenPending: pending.has(o.id) })));
     });
   }
 
@@ -223,7 +225,8 @@ export class OrdersService {
         .where('o.id', '=', id)
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
-      const [withItems] = await this.withItems(trx, [order]);
+      const pending = await kitchenPending(trx, this.database.db, order.storeId, [order]);
+      const [withItems] = await this.withItems(trx, [{ ...order, kitchenPending: pending.has(order.id) }]);
       const history = await trx
         .selectFrom('orderStatusHistory as h')
         .leftJoin('users as u', 'u.id', 'h.changedBy')

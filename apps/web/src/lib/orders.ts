@@ -84,6 +84,8 @@ export interface BoardOrder {
   waiterName?: string | null;
   /** monitor da cozinha: todas as telas marcaram pronto */
   kitchenReadyAt?: string | null;
+  /** a loja marca "pronto" no monitor e este pedido (no local ou retirada) ainda não foi marcado */
+  kitchenPending?: boolean;
   /** o cliente pediu para cancelar e a loja ainda não respondeu */
   cancelAskedAt?: string | null;
   /** rota aberta do pedido já saiu? (null = não está numa rota aberta) */

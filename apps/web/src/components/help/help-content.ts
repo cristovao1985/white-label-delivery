@@ -515,6 +515,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Cada card mostra o número, o tipo (Entrega, Retirada, Mesa), a origem, o tempo de preparo e as observações de cada item em destaque.',
           'O card fica **amarelo** e depois **vermelho** conforme o tempo (padrão 10 e 20 minutos; mude na engrenagem ⚙).',
           'Toque num item para riscar enquanto prepara. Toque em **Pronto ✓** quando terminar. Errou? Use **Desfazer** ou toque no número na barra **Prontos** embaixo.',
+          'Se alguém tocar em **Servido**, **Pronto** ou finalizar antes de a cozinha marcar, o painel pergunta se ela já terminou, porque o pedido sai da tela da cozinha. A pergunta só aparece em loja que marca os pedidos no monitor.',
           'Pedido pronto muda de coluna sozinho no quadro: **retirada** vai para Entrega e **no local** vai para Consumindo. Pedido de **entrega** fica em Fazendo com a etiqueta **Pronto na cozinha**, e o atendente despacha como sempre.',
           'Também dá para abrir o monitor no computador do balcão, com o seu login: menu **Monitor da cozinha**.',
         ],
