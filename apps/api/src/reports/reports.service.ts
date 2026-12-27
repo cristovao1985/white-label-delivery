@@ -253,7 +253,7 @@ export class ReportsService {
         if (f.channel) q = q.where('o.channel', '=', f.channel);
         if (f.type) q = q.where('o.type', '=', f.type);
         if (f.payment === 'none') q = q.where('o.paymentMethod', 'is', null);
-        else if (f.payment) q = q.where('o.paymentMethod', '=', f.payment);
+        else if (f.payment) q = q.where(sql<boolean>`(o.payment_method::text = ${f.payment} OR o.payment_parts @> ${JSON.stringify([{ method: f.payment }])}::jsonb)`);
         if (f.unpaid) q = q.where('o.isPaid', '=', false).where('o.status', '<>', 'cancelled');
         if (term)
           q = q.where((eb) =>
@@ -272,7 +272,7 @@ export class ReportsService {
           .leftJoin('waiters as w', 'w.id', 'o.waiterId')
           .select([
             'o.id', 'o.number', 'o.placedAt', 'o.status', 'o.channel', 'o.source', 'o.externalDisplayId', 'o.type', 'o.tableLabel', 'o.customerName', 'o.customerPhone',
-            'o.paymentMethod', 'o.isPaid', 'o.subtotalCents', 'o.deliveryFeeCents', 'o.serviceFeeCents', 'o.extraFeeCents', 'o.discountCents', 'o.totalCents', 'o.cancelReason',
+            'o.paymentMethod', 'o.paymentParts', 'o.isPaid', 'o.subtotalCents', 'o.deliveryFeeCents', 'o.serviceFeeCents', 'o.extraFeeCents', 'o.discountCents', 'o.totalCents', 'o.cancelReason',
             day.as('day'),
             sql<string>`(SELECT string_agg(CASE WHEN i.sold_by_weight THEN round(i.quantity * 100) || ' g ' ELSE i.quantity || 'x ' END || i.name, ', ' ORDER BY i.name) FROM order_items i WHERE i.order_id = o.id)`.as('itemsText'),
             sql<boolean>`EXISTS (SELECT 1 FROM order_changes c WHERE c.order_id = o.id)`.as('changed'),
@@ -288,7 +288,7 @@ export class ReportsService {
             sql<number>`count(*) FILTER (WHERE o.status <> 'cancelled')::int`.as('orders'),
             sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint::float8`.as('revenueCents'),
             sql<number>`count(*) FILTER (WHERE o.status = 'cancelled')::int`.as('cancelled'),
-            sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE o.status <> 'cancelled' AND NOT o.is_paid), 0)::bigint::float8`.as('unpaidCents'),
+            sql<number>`coalesce(sum(o.total_cents - payment_parts_cents(o.payment_parts)) FILTER (WHERE o.status <> 'cancelled' AND NOT o.is_paid), 0)::bigint::float8`.as('unpaidCents'),
           ])
           .executeTakeFirstOrThrow(),
       ]);

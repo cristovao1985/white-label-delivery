@@ -204,7 +204,7 @@ export class CashService {
       SELECT r.id FROM cash_registers r
        WHERE r.id = ANY(${ids}::uuid[]) AND r.closed_at IS NOT NULL
          AND EXISTS (SELECT 1 FROM order_changes c JOIN orders o ON o.id = c.order_id
-                      WHERE c.store_id = r.store_id AND c.created_at > r.closed_at AND c.after ?| ARRAY['totalCents', 'paymentMethod', 'status']
+                      WHERE c.store_id = r.store_id AND c.created_at > r.closed_at AND c.after ?| ARRAY['totalCents', 'paymentMethod', 'paymentParts', 'status']
                         AND o.placed_at < r.closed_at AND o.placed_at >= r.opened_at - interval '1 day')`.execute(trx);
     return new Set(rows.map((r) => r.id));
   }
@@ -249,7 +249,7 @@ export class CashService {
       .where('c.createdAt', '>', r.closedAt!)
       .where('o.placedAt', '<', r.closedAt!)
       .where('o.placedAt', '>=', new Date(r.openedAt.getTime() - 86_400_000))
-      .where(sql<boolean>`c.after ?| ARRAY['totalCents', 'paymentMethod', 'status']`)
+      .where(sql<boolean>`c.after ?| ARRAY['totalCents', 'paymentMethod', 'paymentParts', 'status']`)
       .orderBy('c.id', 'desc')
       .limit(100)
       .execute();
@@ -328,13 +328,26 @@ export class CashService {
     ] as const;
 
     const [byPayment, byChannel, other, moves, tabReceived] = await Promise.all([
-      inWindow().select(['o.paymentMethod', ...metrics]).groupBy('o.paymentMethod').execute(),
+      // pago em mais de uma forma: cada parte conta na sua
+      inWindow()
+        .innerJoinLateral(
+          () =>
+            sql<{ method: string | null; cents: number }>`(
+              SELECT o.payment_method::text AS method, o.total_cents - payment_parts_cents(o.payment_parts) AS cents
+               WHERE o.payment_parts IS NULL OR o.total_cents > payment_parts_cents(o.payment_parts)
+              UNION ALL
+              SELECT x.method, x.cents FROM jsonb_to_recordset(o.payment_parts) AS x(method text, cents int) WHERE o.payment_parts IS NOT NULL)`.as('p'),
+          (j) => j.onTrue(),
+        )
+        .select(['p.method as paymentMethod', sql<number>`count(DISTINCT o.id) FILTER (WHERE ${valid})::int`.as('orders'), sql<number>`coalesce(sum(p.cents) FILTER (WHERE ${valid}), 0)::int`.as('totalCents')])
+        .groupBy('p.method')
+        .execute(),
       inWindow().select(['o.channel', ...metrics]).groupBy('o.channel').execute(),
       inWindow()
         .select([
           ...metrics,
           sql<number>`count(*) FILTER (WHERE ${valid} AND NOT o.is_paid)::int`.as('unpaidOrders'),
-          sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE ${valid} AND NOT o.is_paid), 0)::int`.as('unpaidCents'),
+          sql<number>`coalesce(sum(o.total_cents - payment_parts_cents(o.payment_parts)) FILTER (WHERE ${valid} AND NOT o.is_paid), 0)::int`.as('unpaidCents'),
           sql<number>`count(*) FILTER (WHERE o.status = 'cancelled')::int`.as('cancelledOrders'),
           sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE o.status = 'cancelled'), 0)::int`.as('cancelledCents'),
           sql<number>`count(*) FILTER (WHERE o.status IN ('placed', 'preparing', 'dispatch'))::int`.as('inProgress'),
@@ -344,7 +357,7 @@ export class CashService {
           sql<number>`coalesce(sum(o.delivery_fee_cents) FILTER (WHERE ${valid}), 0)::int`.as('deliveryFee'),
           sql<number>`coalesce(sum(o.extra_fee_cents) FILTER (WHERE ${valid}), 0)::int`.as('extraFee'),
           sql<number>`coalesce(sum(o.discount_cents) FILTER (WHERE ${valid}), 0)::int`.as('discount'),
-          sql<number>`coalesce(sum(o.total_cents) FILTER (WHERE ${valid} AND NOT o.is_paid AND o.payment_method = 'cash'), 0)::int`.as('cashUnpaid'),
+          sql<number>`coalesce(sum(o.total_cents - payment_parts_cents(o.payment_parts)) FILTER (WHERE ${valid} AND NOT o.is_paid AND o.payment_method = 'cash'), 0)::int`.as('cashUnpaid'),
         ])
         .executeTakeFirstOrThrow(),
       trx

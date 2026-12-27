@@ -6,7 +6,7 @@ import { DateRange, localToday } from '@/components/date-range';
 import { Alert, Button, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { downloadCsv } from '@/lib/menu-sheet';
-import { CHANNEL, PAYMENT_LABEL, STATUS_LABEL, TYPE_LABEL, channelLabel, formatPhone, type HistoryOrder, type OrderHistory } from '@/lib/orders';
+import { CHANNEL, PAYMENT_LABEL, STATUS_LABEL, TYPE_LABEL, channelLabel, formatPhone, paymentName, type HistoryOrder, type OrderHistory } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 import { addDays, shortDay } from '@/lib/reports';
 import { ChannelIcon } from './channel-icon';
@@ -41,7 +41,7 @@ const TAG: Record<HistoryOrder['status'], string> = {
 const NO_FILTER = { status: '', channel: '', type: '', payment: '' };
 
 const hour = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const payment = (o: HistoryOrder) => (o.paymentMethod ? PAYMENT_LABEL[o.paymentMethod] : 'Sem forma');
+const payment = (o: HistoryOrder) => paymentName(o) || 'Sem forma';
 
 /** Histórico de pedidos por período: busca, filtros, correção e planilha. */
 export function OrderHistoryView({ stores, initialStoreId }: { stores: StoreSummary[]; initialStoreId: string }) {

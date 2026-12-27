@@ -11,6 +11,10 @@
   const LOGGED = 'button[aria-label="Conversas"], #pane-side';
   const QR = 'canvas[aria-label="Escaneie o QR code para conectar um dispositivo"]';
   const TEXT = '[data-testid="selectable-text"]';
+  /** mensagem citada dentro de outra: é de outra pessoa e já apareceu antes */
+  const QUOTE = '[data-testid="quoted-message"], [aria-label="Mensagem citada"], .quoted-mention';
+  /** risquinhos de enviada, entregue e lida: só existem nas nossas mensagens */
+  const TICKS = '[data-icon="msg-time"], [data-icon="msg-check"], [data-icon="msg-dblcheck"], [data-icon="msg-dblcheck-ack"], [data-testid="msg-time"], [data-testid="msg-check"], [data-testid="msg-dblcheck"]';
   // o WhatsApp troca de tempos em tempos onde põe o nome do ícone: valem os dois lugares
   const AUDIO = 'audio, [data-icon^="audio"], [data-icon="ptt-status"], [data-testid="ptt-status"], [data-testid="audio-status"], [aria-label*="mensagem de voz"], [aria-label$="uzir áudio"]';
   const VIDEO = 'video, [data-icon^="video"], [data-icon="media-play"], [data-testid="media-play"], [data-testid="video-content"], [aria-label="Reproduzir GIF"]';
@@ -81,13 +85,10 @@
     const id = el.getAttribute('data-id');
     if (!id) return null;
     const meta = parseMeta(el.querySelector('.copyable-text[data-pre-plain-text]')?.getAttribute('data-pre-plain-text'));
-    const own =
-      /^true_/.test(id) ||
-      el.matches('.message-out, [aria-label="Você:"]') ||
-      !!el.querySelector('[data-testid="tail-out"], .message-out, [aria-label="Você:"]');
+    const own = ownOf(el, id, meta);
     // telefone e link viram outro trecho dentro do texto: só o de fora conta, senão saem em dobro
     const text = Array.from(el.querySelectorAll(TEXT))
-      .filter((x) => !x.parentElement?.closest(TEXT))
+      .filter((x) => !x.parentElement?.closest(TEXT) && !x.closest(QUOTE))
       .map((x) => clean(x.innerText ?? x.textContent))
       .filter(Boolean)
       .join('\n')
@@ -103,14 +104,46 @@
             ? 'image'
             : null;
     if (!text && !kind) return null;
-    return { id, own, text, kind, file: kind === 'document' ? fileName(el) : null, at: meta?.at ?? null, sender: own ? null : (meta?.sender ?? null) };
+    return { id, own, text, kind, file: kind === 'document' ? fileName(el) : null, at: meta?.at ?? null, sender: meta?.sender ?? null };
+  }
+
+  /** De quem é, pelo que está na própria mensagem: true = nossa, false = do contato, null = a tela não diz. */
+  function ownOf(el, id, meta) {
+    if (/^true_/.test(id)) return true;
+    if (/^false_/.test(id)) return false;
+    const has = (s) => el.matches(s) || Array.from(el.querySelectorAll(s)).some((x) => !x.closest(QUOTE));
+    if (has('[data-testid="tail-out"], .message-out, [aria-label="Você:"]') || has(TICKS) || meta?.sender === '~') return true;
+    if (has('[data-testid="tail-in"], .message-in')) return false;
+    return null;
+  }
+
+  /**
+   * O WhatsApp só marca "Você" na primeira mensagem de uma sequência. As seguintes são de quem tem o mesmo nome
+   * no cabeçalho escondido da mensagem ou, sem ele, de quem mandou a anterior.
+   */
+  function settleOwn(list) {
+    const ours = new Set(list.filter((m) => m.own === true && m.sender).map((m) => m.sender));
+    const theirs = new Set(list.filter((m) => m.own === false && m.sender).map((m) => m.sender));
+    let before = false;
+    for (const m of list) {
+      if (m.own === null) {
+        const mine = ours.has(m.sender);
+        const other = theirs.has(m.sender);
+        m.own = mine !== other ? mine : m.sender && !mine && ours.size ? false : before;
+      }
+      before = m.own;
+      if (m.own) m.sender = null;
+    }
+    return list;
   }
 
   const readMessages = (document) =>
-    Array.from(document.querySelectorAll('#main [data-testid^="conv-msg-"][data-id]'))
-      .slice(-MAX_MESSAGES)
-      .map(readMessage)
-      .filter(Boolean);
+    settleOwn(
+      Array.from(document.querySelectorAll('#main [data-testid^="conv-msg-"][data-id]'))
+        .slice(-MAX_MESSAGES)
+        .map(readMessage)
+        .filter(Boolean),
+    );
 
   /** Linhas visíveis da lista de conversas (a do topo é sempre a mais recente). */
   function listRows(document) {
@@ -148,5 +181,5 @@
     return { state, chats: state === 'on' ? listRows(document).map(readRow) : [], open: open && { ...open, messages: readMessages(document) } };
   }
 
-  return { clean, phoneOf, fromMessageId, parseMeta, readChat, listRows, rowName, snapshot };
+  return { clean, phoneOf, fromMessageId, parseMeta, readChat, listRows, rowName, settleOwn, snapshot };
 })());

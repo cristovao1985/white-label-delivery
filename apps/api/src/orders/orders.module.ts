@@ -1,5 +1,6 @@
-import { Body, Controller, Get, MessageEvent, Module, Param, ParseUUIDPipe, Post, Put, Query, Sse, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Body, Controller, Delete, Get, MessageEvent, Module, Param, ParseUUIDPipe, Post, Put, Query, Sse, UseGuards } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { from, interval, map, merge, Observable, switchMap } from 'rxjs';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
@@ -21,10 +22,22 @@ class SetStatusDto {
   @IsOptional() @IsString() @MaxLength(300) reason?: string;
 }
 
+class PaymentPartDto {
+  @IsIn(RECEIVE_METHODS) method: (typeof RECEIVE_METHODS)[number];
+  @IsInt() @Min(1) @Max(100_000_000) cents: number;
+}
+
+class AddPartDto extends PaymentPartDto {
+  /** quem pagou (opcional) */
+  @IsOptional() @IsString() @MaxLength(40) name?: string;
+}
+
 class SetPaidDto {
   @IsBoolean() isPaid: boolean;
   /** forma de pagamento escolhida na hora de receber (pedido sem forma ou troca) */
   @IsOptional() @IsIn(RECEIVE_METHODS) paymentMethod?: (typeof RECEIVE_METHODS)[number];
+  /** pago em mais de uma forma */
+  @IsOptional() @IsArray() @ArrayMinSize(2) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => PaymentPartDto) payments?: PaymentPartDto[];
 }
 
 class ChangeTableDto {
@@ -159,7 +172,18 @@ export class OrdersController {
 
   @Put('orders/:id/paid')
   setPaid(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPaidDto) {
-    return this.orders.setPaid(user, id, dto.isPaid, dto.paymentMethod);
+    return this.orders.setPaid(user, id, dto.isPaid, dto.paymentMethod, dto.payments);
+  }
+
+  /** Uma pessoa da mesa pagou a sua parte: a conta continua aberta para os outros */
+  @Post('orders/:id/payments')
+  addPart(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: AddPartDto) {
+    return this.orders.addPart(user, id, dto);
+  }
+
+  @Delete('orders/:id/payments/:partId')
+  removePart(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Param('partId') partId: string) {
+    return this.orders.removePart(user, id, partId);
   }
 
   /** O cliente mudou de lugar: a conta inteira vai para outra mesa/comanda */

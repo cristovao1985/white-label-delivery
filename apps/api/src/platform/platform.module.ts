@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patc
 import { limiter } from '../common/rate-limit';
 import { CurrentAdmin, PlatformAdmin, PlatformAuthGuard } from './platform-auth.guard';
 import { ApproveRequestDto, CodeDto, CreateClientDto, CreateResellerDto, LoginCodeDto, OwnerLoginDto, PasswordDto, PlatformLoginDto, PlatformSettingsDto, REQUEST_STATUSES, SignupRequestDto, StoreIntegrationsDto, SupportAccessDto, TenantBillingDto, TenantDomainDto, UpdateRequestDto, UpdateResellerDto, UpdateTenantDto } from './platform.dto';
+import { MailService } from '../mail/mail.service';
 import { PlatformService } from './platform.service';
 import { ResellerController, ResellerLoginController } from './reseller.controller';
 import { ResellersService } from './resellers.service';
@@ -13,6 +14,8 @@ const requestLimit = limiter(5, 60 * 60 * 1000); // 5 envios por hora por IP
 const loginLimit = limiter(10, 15 * 60 * 1000); // 10 tentativas a cada 15 min por IP
 const codeLimit = limiter(30, 15 * 60 * 1000); // o limite por administrador fica no banco (TwoFactorService)
 const passwordLimit = limiter(10, 15 * 60 * 1000); // confirmar a senha para vincular o celular
+
+const mailTestLimit = limiter(10, 60 * 60 * 1000); // 10 e-mails de teste por hora
 
 /** Formulário da landing page (sem login). */
 @Controller('public/signup-requests')
@@ -34,7 +37,17 @@ export class PlatformController {
     private readonly platform: PlatformService,
     private readonly twoFactor: TwoFactorService,
     private readonly resellers: ResellersService,
+    private readonly mail: MailService,
   ) {}
+
+  /** Manda um e-mail de teste para o próprio administrador e mostra a resposta do servidor. */
+  @Post('mail-test')
+  @HttpCode(200)
+  @UseGuards(PlatformAuthGuard)
+  async mailTest(@CurrentAdmin() admin: PlatformAdmin) {
+    mailTestLimit(admin.adminId);
+    return this.mail.test((await this.platform.me(admin.adminId)).email);
+  }
 
   @Post('auth/login')
   @HttpCode(200)

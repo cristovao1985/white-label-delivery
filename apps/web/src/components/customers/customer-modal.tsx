@@ -8,7 +8,7 @@ import { api, centsToInput, formatBRL, parseBRL } from '@/lib/api';
 import { when } from '@/lib/cash';
 import { KIND_LABEL, chargeLabel, type CustomerAccount, type CustomerKind, type TabOrder } from '@/lib/customers';
 import type { Courier } from '@/lib/deliveries';
-import { PAYMENT_LABEL, STATUS_LABEL, formatPhone } from '@/lib/orders';
+import { STATUS_LABEL, formatPhone, paymentName } from '@/lib/orders';
 import { whatsappLink } from '@/lib/whatsapp';
 import { ChargeTabModal } from './charge-tab';
 import { CustomerPoints } from './customer-points';
@@ -208,7 +208,7 @@ export function CustomerModal({ storeId, storeName, id, onClose, onChanged }: { 
                       </button>
                       <span className="min-w-0 flex-1 text-zinc-500">
                         {when(o.placedAt)} · {STATUS_LABEL[o.status]}
-                        {o.paymentMethod ? ` · ${PAYMENT_LABEL[o.paymentMethod]}` : ''}
+                        {o.paymentMethod ? ` · ${paymentName(o)}` : ''}
                         {o.paymentMethod === 'tab' && o.isPaid ? ' (pago)' : ''}
                       </span>
                       <span className={`tabular-nums ${o.status === 'cancelled' ? 'text-zinc-500 line-through' : ''}`}>{formatBRL(o.totalCents)}</span>

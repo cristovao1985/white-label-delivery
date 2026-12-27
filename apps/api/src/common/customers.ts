@@ -68,6 +68,31 @@ export async function courierCustomer(trx: Trx, tenantId: string, courierId: str
   return id;
 }
 
+/** Nome que não é de ninguém: a mesa, a comanda ou o texto que o sistema põe. */
+const NOT_A_NAME = /^(mesa|comanda|balc[aã]o|consumo no balc[aã]o|retirada no balc[aã]o|cliente|cliente balc[aã]o|consumidor|avulso)\b[\s\d#.-]*$/i;
+
+/**
+ * Pedido só com o nome, sem telefone: guarda o nome no cadastro. O mesmo nome sem telefone é a mesma pessoa.
+ * null = não é nome de gente ("Mesa 5") ou há mais de um cadastro igual, e aí não dá para saber quem é.
+ */
+export async function saveCustomerName(trx: Trx, tenantId: string, rawName: string): Promise<string | null> {
+  const name = rawName.trim();
+  if (name.length < 2 || !/\p{L}{2}/u.test(name) || NOT_A_NAME.test(name)) return null;
+  // dois pedidos com o mesmo nome novo ao mesmo tempo: um espera o outro
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended('cliente:' || ${tenantId} || search_norm(${name}), 0))`.execute(trx);
+  const same = await trx
+    .selectFrom('customers')
+    .select('id')
+    .where('tenantId', '=', tenantId)
+    .where('kind', '=', 'customer')
+    .where('phone', 'is', null)
+    .where(sql<boolean>`search_norm(trim(name)) = search_norm(${name})`)
+    .limit(2)
+    .execute();
+  if (same.length) return same.length === 1 ? same[0].id : null;
+  return (await trx.insertInto('customers').values({ tenantId, name }).returning('id').executeTakeFirstOrThrow()).id;
+}
+
 export interface TabPerson {
   id?: string;
   courierId?: string;

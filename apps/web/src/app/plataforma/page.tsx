@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { MailTestModal } from '@/components/platform/mail-test-modal';
 import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
 import { ResellersView } from '@/components/platform/resellers-view';
@@ -29,6 +30,7 @@ export default function PlatformPage() {
   const [admin, setAdmin] = useState<{ name: string } | null>(null);
   const [approving, setApproving] = useState<SignupRequest | null>(null);
   const [creating, setCreating] = useState(false);
+  const [mailTest, setMailTest] = useState(false);
   const [security, setSecurity] = useState(false);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
@@ -89,7 +91,10 @@ export default function PlatformPage() {
             </Link>
           </nav>
           <span className="ml-auto hidden text-sm text-white/60 sm:block">{admin?.name}</span>
-          <button onClick={() => setSecurity(true)} className="ml-auto text-sm text-white/70 hover:text-white sm:ml-0">
+          <button onClick={() => setMailTest(true)} className="ml-auto text-sm text-white/70 hover:text-white sm:ml-0">
+            E-mail
+          </button>
+          <button onClick={() => setSecurity(true)} className="text-sm text-white/70 hover:text-white">
             Segurança
           </button>
           <button
@@ -139,6 +144,7 @@ export default function PlatformPage() {
         )}
       </main>
 
+      {mailTest && <MailTestModal onClose={() => setMailTest(false)} />}
       {security && <TwoFactorModal onClose={() => setSecurity(false)} />}
 
       {creating && (

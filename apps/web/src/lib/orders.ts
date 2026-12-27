@@ -1,6 +1,6 @@
 'use client';
 
-import { auth } from './api';
+import { auth, formatBRL } from './api';
 import { fold } from './text';
 
 export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
@@ -49,6 +49,8 @@ export interface BoardOrder {
   paymentMethod: 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'voucher' | 'online' | 'marketplace' | 'tab' | null;
   /** bandeira do vale-refeição que o cliente escolheu */
   paymentBrand?: string | null;
+  /** pago em mais de uma forma: quanto em cada uma (paymentMethod é a maior) */
+  paymentParts?: PaymentPart[] | null;
   changeForCents: number | null;
   isPaid: boolean;
   notes: string | null;
@@ -135,6 +137,7 @@ export interface HistoryOrder {
   customerName: string;
   customerPhone: string | null;
   paymentMethod: BoardOrder['paymentMethod'];
+  paymentParts?: PaymentPart[] | null;
   isPaid: boolean;
   subtotalCents: number;
   deliveryFeeCents: number;
@@ -282,9 +285,22 @@ export const PAYMENT_LABEL: Record<NonNullable<BoardOrder['paymentMethod']>, str
   tab: 'Fiado',
 };
 
+export interface PaymentPart {
+  id?: string;
+  method: string;
+  cents: number;
+  /** quem pagou esta parte */
+  name?: string;
+  at?: string;
+}
+/** Já recebido de uma conta ainda aberta (cada pessoa pagando a sua parte). */
+export const receivedCents = (o: { isPaid?: boolean; paymentParts?: PaymentPart[] | null }) => (o.isPaid ? 0 : (o.paymentParts ?? []).reduce((n, p) => n + p.cents, 0));
+/** "Pix R$ 20,00 + Dinheiro R$ 10,00" */
+export const partsText = (parts: PaymentPart[]) => parts.map((p) => `${PAYMENT_LABEL[p.method as keyof typeof PAYMENT_LABEL] ?? p.method} ${formatBRL(p.cents)}${p.name ? ` (${p.name})` : ''}`).join(' + ');
+
 /** "Crédito", "Vale-refeição Alelo": a bandeira só vale enquanto a forma for o vale. */
-export const paymentName = (o: { paymentMethod: string | null; paymentBrand?: string | null }) =>
-  o.paymentMethod ? `${PAYMENT_LABEL[o.paymentMethod as keyof typeof PAYMENT_LABEL] ?? o.paymentMethod}${o.paymentMethod === 'voucher' && o.paymentBrand ? ` ${o.paymentBrand}` : ''}` : '';
+export const paymentName = (o: { paymentMethod: string | null; paymentBrand?: string | null; paymentParts?: PaymentPart[] | null; isPaid?: boolean; totalCents?: number }) =>
+  o.paymentParts?.length ? (o.isPaid === false ? `Recebido ${formatBRL(receivedCents(o))}, falta ${formatBRL((o.totalCents ?? 0) - receivedCents(o))}` : partsText(o.paymentParts)) : o.paymentMethod ? `${PAYMENT_LABEL[o.paymentMethod as keyof typeof PAYMENT_LABEL] ?? o.paymentMethod}${o.paymentMethod === 'voucher' && o.paymentBrand ? ` ${o.paymentBrand}` : ''}` : '';
 
 /** Formas para escolher na hora de receber (fiado tem baixa própria). */
 export const RECEIVE_METHODS = ['pix', 'cash', 'credit_card', 'debit_card', 'voucher', 'marketplace', 'online'] as const;

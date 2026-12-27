@@ -11,6 +11,7 @@ import { qtyLabel } from '@/lib/weight';
 import {
   ALLOWED,
   NEXT,
+  partsText,
   paymentName,
   STATUS_LABEL,
   TYPE_LABEL,
@@ -29,6 +30,7 @@ import { useCan, useMayMove } from '@/lib/permissions';
 import { ChannelIcon } from './channel-icon';
 import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
 import { ChangeTableModal } from './change-table';
+import { PaymentParts } from './payment-parts';
 import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
 import { useBrand } from '@/lib/brand';
@@ -98,7 +100,7 @@ export function OrderDetailModal({
   const [reason, setReason] = useState('');
   const [changingTable, setChangingTable] = useState(false);
   /** janela "Receber pagamento"; then = o que fazer depois (concluir) */
-  const [receiving, setReceiving] = useState<{ then: (() => void) | null } | null>(null);
+  const [receiving, setReceiving] = useState<{ then: (() => void) | null; split?: boolean } | null>(null);
 
   const { branding } = useBrand();
   const [openedAt] = useState(() => Date.now());
@@ -131,7 +133,7 @@ export function OrderDetailModal({
   async function togglePaid() {
     if (!order) return;
     // sem forma definida: escolhe como o cliente pagou
-    if (!order.isPaid && !order.paymentMethod) return setReceiving({ then: null });
+    if (!order.isPaid && (!order.paymentMethod || order.paymentParts?.length)) return setReceiving({ then: null });
     setError('');
     try {
       const o = await api<Detail>(`/orders/${orderId}/paid`, { method: 'PUT', json: { isPaid: !order.isPaid }, notify: order.isPaid ? 'Pedido marcado como não pago' : 'Pedido marcado como pago' });
@@ -468,6 +470,15 @@ export function OrderDetailModal({
               </label>
             )}
           </div>
+          <PaymentParts
+            order={order}
+            editable={cashier && !readOnly}
+            onReceiveSplit={() => setReceiving({ then: null, split: true })}
+            onChanged={(o) => {
+              setOrder(o);
+              onChanged(o);
+            }}
+          />
         </section>
 
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
@@ -537,6 +548,8 @@ export function OrderDetailModal({
     {receiving && (
       <ReceivePaymentModal
         order={order}
+        startSplit={receiving.split}
+        completes={!!receiving.then}
         storeId={order.storeId ?? ''}
         onClose={() => setReceiving(null)}
         onPaid={(o) => {
@@ -663,6 +676,7 @@ async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) 
   ${o.extraFeeCents ? `<div class="row"><span>Taxa extra</span><span>${money(o.extraFeeCents)}</span></div>` : ''}
   <div class="row big"><span>TOTAL</span><span>${money(o.totalCents)}</span></div>
   <div>${esc(paymentName(o))}${o.isPaid ? ' (PAGO)' : ''}${o.changeForCents ? ` · troco p/ ${money(o.changeForCents)}` : ''}</div>
+  ${!o.isPaid && o.paymentParts?.length ? `<div>${o.paymentParts.map((p) => `Pago: ${esc(partsText([p]))}`).join('<br>')}</div>` : ''}
   ${o.notes ? `<hr><div class="note">OBS: ${esc(o.notes)}</div>` : ''}
   ${qr ? `<hr><div class="qr"><img src="${qr}" alt=""><b>ENTREGADOR</b>: aponte a câmera<br>endereço, cobrança e rota no mapa</div>` : ''}
   </body></html>`;

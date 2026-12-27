@@ -1,9 +1,11 @@
 ﻿import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { sql, type ExpressionBuilder } from 'kysely';
 import { activePoints, applyReward, pointsBalance, storeRewards } from '../points/points';
 import type { AuthUser } from '../common/auth-user';
+import { brl } from '../common/money';
 import { assertModuleEnabled } from '../common/integration-access';
-import { customerByPhone, saveCustomer, tabCustomer, houseNumber } from '../common/customers';
+import { customerByPhone, saveCustomer, saveCustomerName, tabCustomer, houseNumber } from '../common/customers';
 import { assertNoTabPayment, assertTabLimit, chargePaidCents, tabPaidCents } from '../tabs/tab-account';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { DB, OrderStatus, PaymentMethod } from '../db/types';
@@ -42,6 +44,19 @@ const LABELS: Record<OrderStatus, string> = {
 
 /** Formas que dá para escolher na hora de receber (fiado tem baixa própria, em Clientes e fiado). */
 export const RECEIVE_METHODS = ['cash', 'pix', 'credit_card', 'debit_card', 'voucher', 'online', 'marketplace'] as const;
+
+export interface PaymentPart {
+  id?: string;
+  method: PaymentMethod;
+  cents: number;
+  /** quem pagou esta parte (opcional) */
+  name?: string;
+  at?: string;
+}
+/** O que já entrou de um pedido ainda a receber. */
+const partsOf = (o: { paymentParts: unknown }) => (o.paymentParts ?? []) as PaymentPart[];
+const sumParts = (parts: { cents: number }[]) => parts.reduce((n, p) => n + p.cents, 0);
+const HAS_PARTS = 'Já entrou uma parte do pagamento deste pedido. Tire o que foi recebido antes.';
 
 /** Só conclui pedido com forma de pagamento definida e já pago (fiado: pago depois, na baixa). */
 export function assertReadyToComplete(o: { number?: number; paymentMethod: PaymentMethod | null; isPaid: boolean }) {
@@ -100,6 +115,7 @@ const CARD_COLUMNS = [
   'o.totalCents',
   'o.paymentMethod',
   'o.paymentBrand',
+  'o.paymentParts',
   'o.changeForCents',
   'o.isPaid',
   'o.notes',
@@ -406,7 +422,7 @@ export class OrdersService {
       const o = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.storeId', 'o.placedAt', 'o.status', 'o.type', 'o.isPaid', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.discountCents', 'o.pointsUsed', 'o.customerName', 'o.customerPhone', 's.acceptsTab'])
+        .select(['o.storeId', 'o.placedAt', 'o.status', 'o.type', 'o.isPaid', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.discountCents', 'o.pointsUsed', 'o.customerName', 'o.customerPhone', 'o.paymentParts', 's.acceptsTab'])
         .where('o.id', '=', id)
         .forUpdate('o')
         .executeTakeFirst();
@@ -414,6 +430,7 @@ export class OrdersService {
       if (!o.acceptsTab) throw new BadRequestException('Esta loja não vende fiado (ligue em Lojas → Dados)');
       if (o.paymentMethod === 'tab') throw new BadRequestException('Este pedido já está no fiado');
       if (o.status === 'cancelled') throw new BadRequestException('Pedido cancelado não pode ir para o fiado');
+      if (!o.isPaid && o.paymentParts) throw new BadRequestException(HAS_PARTS);
       if (o.isPaid) throw new BadRequestException('Este pedido já foi pago. Para trocar a forma de pagamento, use Corrigir dados.');
       // finalizado sozinho sem receber: ainda dá para pôr na conta de alguém
       if (o.status === 'completed') await assertMayTouchClosedCash(trx, user, o);
@@ -440,24 +457,72 @@ export class OrdersService {
     return this.get(user, id);
   }
 
-  async setPaid(user: AuthUser, id: string, isPaid: boolean, paymentMethod?: PaymentMethod) {
+  /** parts: pago em mais de uma forma; a soma precisa dar o que falta. O banco junta com o que já tinha sido recebido (0073). */
+  async setPaid(user: AuthUser, id: string, isPaid: boolean, paymentMethod?: PaymentMethod, parts?: { method: PaymentMethod; cents: number }[]) {
+    if (parts && !isPaid) throw new BadRequestException('As partes valem só para pedido pago');
     const res = await this.database.withTenant(user, async (trx) => {
-      const cur = await trx.selectFrom('orders').select(['paymentMethod', 'status', 'storeId', 'placedAt']).where('id', '=', id).forUpdate().executeTakeFirst();
+      const cur = await trx.selectFrom('orders').select(['paymentMethod', 'status', 'storeId', 'placedAt', 'totalCents', 'paymentParts', 'isPaid']).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!cur) throw new NotFoundException('Pedido não encontrado');
       // fiado tem conta própria: o dinheiro entra no caixa do dia em que a pessoa paga
       if (cur.paymentMethod === 'tab') throw new BadRequestException('Pedido no fiado: receba ou estorne em Clientes e fiado');
-      if (isPaid && !paymentMethod && !cur.paymentMethod) throw new BadRequestException('Escolha a forma de pagamento');
+      const received = cur.isPaid ? [] : partsOf(cur);
+      const left = cur.totalCents - sumParts(received);
+      if (isPaid && !parts && !paymentMethod && !cur.paymentMethod && left > 0) throw new BadRequestException('Escolha a forma de pagamento');
       if (!isPaid && cur.status === 'completed') {
         throw new BadRequestException('Pedido concluído precisa ficar pago. Volte o pedido para Entrega antes de desmarcar.');
       }
-      if (cur.status === 'completed' && paymentMethod && paymentMethod !== cur.paymentMethod) await assertMayTouchClosedCash(trx, user, cur);
+      if (cur.status === 'cancelled' && parts) throw new BadRequestException('Este pedido foi cancelado');
+      // o total pode ter mudado em outra tela enquanto a pessoa dividia
+      const all = parts && [...received, ...parts.map(({ method, cents }) => ({ method, cents }))];
+      if (all) paymentMethod = all.reduce((a, b) => (b.cents > a.cents ? b : a)).method;
+      const sum = parts && sumParts(parts);
+      if (sum !== undefined && sum !== left) throw new BadRequestException(`As partes somam ${brl(sum)}, mas faltam ${brl(left)}`);
+      if (cur.status === 'completed' && paymentMethod && (parts || cur.paymentParts || paymentMethod !== cur.paymentMethod)) await assertMayTouchClosedCash(trx, user, cur);
       return trx
         .updateTable('orders')
-        .set({ isPaid, ...(paymentMethod ? { paymentMethod, changeForCents: paymentMethod === 'cash' ? sql<number | null>`change_for_cents` : null } : {}) })
+        .set({ isPaid, ...(paymentMethod ? { paymentMethod, changeForCents: paymentMethod === 'cash' && !parts ? sql<number | null>`change_for_cents` : null, ...(all ? { paymentParts: JSON.stringify(all) } : cur.isPaid ? { paymentParts: null } : {}) } : {}) })
         .where('id', '=', id)
         .executeTakeFirst();
     });
     if (!res.numUpdatedRows) throw new NotFoundException('Pedido não encontrado');
+    return this.get(user, id);
+  }
+
+  /**
+   * Alguém da mesa pagou a sua parte e a conta continua aberta para os outros.
+   * Quando as partes chegam ao total, o pedido fica pago.
+   */
+  async addPart(user: AuthUser, id: string, dto: { method: PaymentMethod; cents: number; name?: string }) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['status', 'type', 'externalId', 'isPaid', 'paymentMethod', 'paymentParts', 'totalCents']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Este pedido já foi encerrado');
+      if (o.type === 'delivery' || o.externalId) throw new BadRequestException('Receber por partes vale para mesa, comanda, balcão e retirada');
+      if (o.paymentMethod === 'tab') throw new BadRequestException('Pedido no fiado: receba em Clientes e fiado');
+      if (o.isPaid) throw new BadRequestException('Este pedido já está pago');
+      const parts = partsOf(o);
+      const left = o.totalCents - sumParts(parts);
+      if (dto.cents > left) throw new BadRequestException(`Faltam só ${brl(left)} nesta conta`);
+      if (parts.length >= 30) throw new BadRequestException('Esta conta já tem 30 pagamentos');
+      const part: PaymentPart = { id: randomUUID().slice(0, 8), method: dto.method, cents: dto.cents, ...(dto.name?.trim() ? { name: dto.name.trim() } : {}), at: new Date().toISOString() };
+      await trx.updateTable('orders').set({ paymentParts: JSON.stringify([...parts, part]) }).where('id', '=', id).execute();
+      // foi a última parte: em separado, para o banco escolher a forma principal
+      if (dto.cents === left) await trx.updateTable('orders').set({ isPaid: true, changeForCents: null }).where('id', '=', id).execute();
+    });
+    return this.get(user, id);
+  }
+
+  /** Parte lançada errada, com a conta ainda aberta. */
+  async removePart(user: AuthUser, id: string, partId: string) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['status', 'isPaid', 'paymentParts']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.isPaid || o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Este pedido já foi fechado: desmarque o pago ou use Corrigir dados');
+      const parts = partsOf(o);
+      const rest = parts.filter((p) => p.id !== partId);
+      if (rest.length === parts.length) throw new NotFoundException('Este pagamento já foi tirado');
+      await trx.updateTable('orders').set({ paymentParts: rest.length ? JSON.stringify(rest) : null }).where('id', '=', id).execute();
+    });
     return this.get(user, id);
   }
 
@@ -514,7 +579,7 @@ export class OrdersService {
       const current = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.type', 'o.isPaid', 'o.externalId', 'o.externalDisplayId', 'o.extraFeeCents', 'o.serviceFeeCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
+        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.type', 'o.isPaid', 'o.paymentParts', 'o.externalId', 'o.externalDisplayId', 'o.extraFeeCents', 'o.serviceFeeCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
         .where('o.id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -531,6 +596,11 @@ export class OrdersService {
       if (dto.pointsRewardId && current.pointsUsed && current.discountCents) throw new BadRequestException('Este pedido já usou pontos');
       const fields = await this.buildOrderFields(trx, user, current.storeId, current, dto, id);
       assertPointsOwner(current, fields.values);
+      const received = current.isPaid ? 0 : sumParts(partsOf(current));
+      if (received) {
+        if (dto.type === 'delivery' || dto.paymentMethod === 'tab') throw new BadRequestException(HAS_PARTS);
+        if (fields.values.totalCents < received) throw new BadRequestException(`Já foram recebidos ${brl(received)} deste pedido: o total não pode ficar menor que isso`);
+      }
       if (current.paymentMethod === 'tab' && (dto.paymentMethod !== 'tab' || fields.values.totalCents !== current.totalCents || fields.values.customerId !== current.customerId)) {
         await assertNoTabPayment(trx, id);
       }
@@ -573,7 +643,7 @@ export class OrdersService {
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
         .select([
-          'o.status', 'o.type', 'o.externalId', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.paymentMethod', 'o.tabSettledAt', 'o.notes',
+          'o.status', 'o.type', 'o.externalId', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.paymentMethod', 'o.paymentParts', 'o.isPaid', 'o.tabSettledAt', 'o.notes',
           'o.subtotalCents', 'o.deliveryFeeCents', 'o.serviceFeeCents', 'o.extraFeeCents', 'o.discountCents', 'o.totalCents', 'o.pointsUsed', 's.acceptsTab',
         ])
         .where('o.id', '=', id)
@@ -596,14 +666,16 @@ export class OrdersService {
 
       const method = dto.paymentMethod ?? o.paymentMethod;
       const methodChanged = method !== o.paymentMethod;
+      if (!o.isPaid && o.paymentParts && method === 'tab') throw new BadRequestException(HAS_PARTS);
+      if (!o.isPaid && totalCents < sumParts(partsOf(o))) throw new BadRequestException('O total não pode ficar menor que o valor já recebido');
       const name = dto.customerName !== undefined ? dto.customerName.trim() : o.customerName;
       if (!name) throw new BadRequestException('Informe o nome do cliente');
       if (methodChanged && method === 'tab' && !o.acceptsTab) throw new BadRequestException('Esta loja não vende fiado (ligue em Lojas → Dados)');
 
       const phone = dto.customerPhone !== undefined ? dto.customerPhone.replace(/\D/g, '') || null : o.customerPhone;
       let customerId = o.customerId;
-      if (phone !== o.customerPhone) {
-        customerId = phone ? await saveCustomer(trx, user.tenantId, name, phone) : null;
+      if (phone !== o.customerPhone || (!phone && name !== o.customerName)) {
+        customerId = phone ? await saveCustomer(trx, user.tenantId, name, phone) : await saveCustomerName(trx, user.tenantId, name);
       }
       // fiado: a conta é sempre de alguém; mudar o nome ou o telefone passa a dívida para a outra pessoa
       if (method === 'tab' && (methodChanged || !customerId || name !== o.customerName || phone !== o.customerPhone)) {
@@ -777,6 +849,8 @@ export class OrdersService {
       if (dto.paymentMethod === 'tab') await assertTabLimit(trx, customerId, totalCents, orderId);
     } else if (phone) {
       customerId = await saveCustomer(trx, user.tenantId, name, phone);
+    } else if (dto.customer.name?.trim()) {
+      customerId = await saveCustomerName(trx, user.tenantId, name);
     }
 
     const isMarketplace = !['counter', 'phone', 'whatsapp', 'instagram', 'facebook'].includes(dto.channel);

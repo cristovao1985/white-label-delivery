@@ -616,6 +616,8 @@ export interface Orders {
   paperTabPhoto: string | null;
   paymentBrand: string | null;
   paymentMethod: PaymentMethod | null;
+  /** [{ method, cents }]: pago em mais de uma forma */
+  paymentParts: Json | null;
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
   scheduledFor: Timestamp | null;

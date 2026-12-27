@@ -133,7 +133,7 @@ export class CustomersService {
           ])
           .executeTakeFirstOrThrow(),
         mine()
-          .select(['o.id', 'o.number', 'o.placedAt', 'o.status', 'o.channel', 'o.type', 'o.paymentMethod', 'o.isPaid', 'o.totalCents', tabPaidCents.as('tabPaidCents')])
+          .select(['o.id', 'o.number', 'o.placedAt', 'o.status', 'o.channel', 'o.type', 'o.paymentMethod', 'o.paymentParts', 'o.isPaid', 'o.totalCents', tabPaidCents.as('tabPaidCents')])
           .orderBy('o.placedAt', 'desc')
           .limit(30)
           .execute(),

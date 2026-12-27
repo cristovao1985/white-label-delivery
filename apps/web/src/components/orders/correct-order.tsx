@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { api, formatBRL } from '@/lib/api';
 import { parseMoney } from '@/lib/menu-sheet';
-import { PAYMENT_LABEL, STATUS_LABEL, formatPhone, type OrderChange, type OrderDetail } from '@/lib/orders';
+import { PAYMENT_LABEL, STATUS_LABEL, formatPhone, partsText, type OrderChange, type OrderDetail, type PaymentPart } from '@/lib/orders';
 
 const toField = (cents: number) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '');
 /** "12,50" → 1250; vazio → 0; texto que não é valor → null */
@@ -186,6 +186,7 @@ const FIELD: Record<string, string> = {
   status: 'Status',
   totalCents: 'Total',
   paymentMethod: 'Pagamento',
+  paymentParts: 'Divisão do pagamento',
   customerName: 'Cliente',
   customerPhone: 'Telefone',
   notes: 'Observação',
@@ -198,6 +199,7 @@ function show(key: string, v: unknown) {
   if (v === null || v === undefined || v === '') return 'vazio';
   if (key.endsWith('Cents')) return formatBRL(Number(v));
   if (key === 'status') return STATUS_LABEL[v as keyof typeof STATUS_LABEL] ?? String(v);
+  if (key === 'paymentParts') return Array.isArray(v) ? partsText(v as PaymentPart[]) : String(v);
   if (key === 'paymentMethod') return PAYMENT_LABEL[v as keyof typeof PAYMENT_LABEL] ?? String(v);
   if (key === 'customerPhone') return formatPhone(String(v));
   return String(v);

@@ -285,7 +285,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**CEP pela rua**: digite a rua e toque em **Buscar o CEP por esta rua**. Escolha na lista e o painel preenche o CEP e o bairro (se a loja entrega nele). O cliente tem o mesmo botão no cardápio.',
           '**Casa sem número**: deixe o campo em branco. O pedido sai com **s/n**; escreva um ponto de referência para o entregador.',
           '**Forma de pagamento**: se o cliente ainda não decidiu, deixe em **Na hora de pagar**. A forma é escolhida quando ele pagar.',
-          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Em **dinheiro**, digite quanto o cliente entregou e a tela mostra o **troco**. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
+          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Em **dinheiro**, digite quanto o cliente entregou e a tela mostra o **troco**. Pagou parte no Pix e parte em dinheiro? Toque em **Dividir em mais de uma forma** e informe o valor de cada uma. **Alguém da mesa vai embora antes?** Abra o pedido e toque em **Receber só uma parte**: informe o valor (ou por quantas pessoas dividir), a forma e, se quiser, o nome. A conta continua aberta, mostra quem já pagou e quanto falta; lançou errado, toque no X. No caixa, cada parte entra na sua forma. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
           '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
           'Para escolher mais, toque em **+ Adicionar produtos** em Itens: abre a janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. As categorias ficam em ordem alfabética. A busca procura em todo o cardápio e não precisa de acento ("pao" acha "Pão"). Toque nos produtos para adicionar e em **Concluir** para voltar.',
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
@@ -765,6 +765,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Clientes',
         items: [
+          'O cliente do pedido lançado no painel entra no cadastro **mesmo sem telefone**, só com o nome. O mesmo nome sem telefone é tratado como a mesma pessoa: para separar dois clientes, use o nome completo ou informe o telefone.',
           'Em **Clientes e fiado**, busque por nome ou telefone e ordene por pedido mais recente, quem mais compra ou maior fiado.',
           'A ficha mostra os pedidos, o total comprado, os endereços usados, os pontos e o fiado em aberto.',
           'Quem pede pelo cardápio ou informa o WhatsApp entra sozinho. Para funcionário, entregador ou cliente de caderno, use **Novo cadastro**.',
