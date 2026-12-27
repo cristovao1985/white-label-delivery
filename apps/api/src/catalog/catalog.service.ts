@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { byName } from '../common/by-name';
 import { sql } from 'kysely';
 import { paymentsText } from '../common/voucher';
-import { customerByPhone, saveCustomer } from '../common/customers';
+import { customerByPhone, saveCustomer, houseNumber } from '../common/customers';
 import { DatabaseService, Trx } from '../db/database.service';
 import { isOpenAt, localParts } from '../stores/opening-hours';
 import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
@@ -277,7 +278,8 @@ export class CatalogService {
         categories: categories
           .map((c) => ({
             ...c,
-            products: products
+            products: [...products]
+              .sort(byName)
               .filter((p) => p.categoryId === c.id)
               .map(({ categoryId: _c, ...p }) => ({
                 ...p,
@@ -600,7 +602,7 @@ export class CatalogService {
             ? {
                 zipCode: dto.address.zipCode ?? null,
                 street: dto.address.street.trim(),
-                number: dto.address.number.trim(),
+                number: houseNumber(dto.address.number),
                 complement: dto.address.complement?.trim() || null,
                 reference: dto.address.reference?.trim() || null,
                 neighborhood: neighborhood.name,

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { byName } from '../common/by-name';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { isImageRef } from '../common/image-ref';
@@ -92,6 +93,7 @@ export class MenuService {
           ...c,
           products: products
             .filter((p) => p.categoryId === c.id)
+            .sort(byName)
             .map((p) => ({
               ...p,
               optionGroupIds: groupIdsByProduct.get(p.id) ?? [],

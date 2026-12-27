@@ -49,6 +49,8 @@ export class GeocoderService {
     const key = [a.street, a.number, a.neighborhood, a.city, a.state, a.zipCode].join('|').toLowerCase();
     if (this.cache.has(key)) return this.cache.get(key)!;
     let result: GeocodeResult | null = null;
+    // "s/n" atrapalha a busca no mapa: procura só pela rua
+    if (/^s\s*\/?\s*n/i.test(a.number)) a = { ...a, number: '' };
     try {
       result = this.googleKey ? await this.google(a, near) : await this.nominatim(a, near);
     } catch (e) {
@@ -64,7 +66,7 @@ export class GeocoderService {
   // --------------------------------------------------------------- Google
 
   private async google(a: AddressQuery, near: Point): Promise<GeocodeResult | null> {
-    const address = [`${a.street}, ${a.number}`, a.neighborhood, a.city, a.state, a.zipCode, 'Brasil'].filter(Boolean).join(', ');
+    const address = [[a.street, a.number].filter(Boolean).join(', '), a.neighborhood, a.city, a.state, a.zipCode, 'Brasil'].filter(Boolean).join(', ');
     const bounds = `${near.lat - 0.3},${near.lng - 0.3}|${near.lat + 0.3},${near.lng + 0.3}`;
     const url = `https://maps.googleapis.com/maps/api/geocode/json?language=pt-BR&region=br&components=country:BR&bounds=${encodeURIComponent(bounds)}&address=${encodeURIComponent(address)}&key=${this.googleKey}`;
     const r = (await (await fetch(url, { signal: AbortSignal.timeout(8000) })).json()) as {
@@ -85,7 +87,7 @@ export class GeocoderService {
     const base = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=br&accept-language=pt-BR&bounded=1&viewbox=${viewbox}`;
     const tries: { params: string; exact: boolean }[] = [
       // endereço com número
-      { params: `&street=${encodeURIComponent(`${a.number} ${a.street}`)}&city=${encodeURIComponent(a.city)}${a.state ? `&state=${encodeURIComponent(a.state)}` : ''}`, exact: true },
+      { params: `&street=${encodeURIComponent(`${a.number} ${a.street}`.trim())}&city=${encodeURIComponent(a.city)}${a.state ? `&state=${encodeURIComponent(a.state)}` : ''}`, exact: true },
       // só a rua (no bairro)
       { params: `&q=${encodeURIComponent([a.street, a.neighborhood, a.city].filter(Boolean).join(', '))}`, exact: false },
       { params: `&q=${encodeURIComponent([a.street, a.city].join(', '))}`, exact: false },

@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Alert, Button, Field, Modal, Select } from '@/components/ui';
-import { api, formatBRL, type Store } from '@/lib/api';
+import { Alert, Button, Field, Input, Modal, Select } from '@/components/ui';
+import { api, formatBRL, parseBRL, type Store } from '@/lib/api';
 import { hasOwner, TabOff, TabOwnerField, type TabOwner } from './tab-option';
 import { PAYMENT_LABEL, RECEIVE_METHODS, type OrderDetail, type ReceiveMethod } from '@/lib/orders';
 
@@ -34,6 +34,9 @@ export function ReceivePaymentModal({
       .then(setStore)
       .catch(() => {});
   }, [storeId]);
+  /** dinheiro que o cliente entregou, só para a conta do troco */
+  const [given, setGiven] = useState('');
+  const back = parseBRL(given) - order.totalCents;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -84,6 +87,18 @@ export function ReceivePaymentModal({
             <option value="tab">Fiado (paga depois)</option>
           </Select>
         </Field>
+        {method === 'cash' && (
+          <div className="flex flex-col gap-2">
+            <Field label="Quanto o cliente entregou? (R$)" hint="Opcional. Só para calcular o troco.">
+              <Input inputMode="decimal" value={given} onChange={(e) => setGiven(e.target.value)} placeholder="0,00" />
+            </Field>
+            {given.trim() !== '' && (
+              <p role="status" className={`rounded-xl px-4 py-3 text-base font-semibold ${back < 0 ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900'}`}>
+                {back < 0 ? `Faltam ${formatBRL(-back)}` : back ? `Troco: ${formatBRL(back)}` : 'Valor certo, sem troco'}
+              </p>
+            )}
+          </div>
+        )}
         {method === 'tab' && store && (store.acceptsTab ? <TabOwnerField storeId={storeId} value={owner} onChange={setOwner} /> : <TabOff storeId={storeId} onTurnedOn={() => setStore({ ...store, acceptsTab: true })} />)}
         <Alert>{error}</Alert>
       </div>

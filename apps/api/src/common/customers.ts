@@ -3,6 +3,9 @@ import { sql } from 'kysely';
 import type { Trx } from '../db/database.service';
 import { phoneKey } from './phone';
 
+/** Casa sem número: "s/n", como nos pedidos do iFood e da 99Food. */
+export const houseNumber = (n?: string | null) => n?.trim() || 's/n';
+
 /** Sem telefone válido de DDD + número: compara os dígitos como estão. */
 const samePhone = (column: string, phone: string) => {
   const key = phoneKey(phone);

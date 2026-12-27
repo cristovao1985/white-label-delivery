@@ -42,7 +42,7 @@ class ChatDto {
 
 class LineDto {
   @IsBoolean() own: boolean;
-  @IsString() @MaxLength(1500) text: string;
+  @IsString() @MaxLength(5000) text: string;
   @IsOptional() @IsIn(['audio', 'video', 'image', 'document']) kind?: string | null;
   @IsOptional() @IsISO8601() at?: string | null;
 }

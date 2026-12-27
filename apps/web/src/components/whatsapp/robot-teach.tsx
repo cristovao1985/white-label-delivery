@@ -227,7 +227,7 @@ function RobotTry({ storeId, dirty }: { storeId: string; dirty: boolean }) {
         setError('');
         setBusy(true);
         try {
-          const messages = next.slice(-20).map(({ own, text: t }) => ({ own, text: t }));
+          const messages = next.slice(-20).map(({ own, text: t }) => ({ own, text: t.slice(0, 1500) }));
           const r = await api<{ reply: string; needsPerson: boolean }>(`/stores/${storeId}/whatsapp/suggest`, { method: 'POST', json: { mode: 'trial', messages }, notify: false, ownError: true });
           if (r.reply) setLines([...next, { own: true, text: r.reply, needsPerson: r.needsPerson }]);
           else setError('Aqui o robô preferiu não responder nada.');

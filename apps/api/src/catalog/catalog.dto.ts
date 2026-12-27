@@ -56,7 +56,8 @@ export class CustomerDto {
 export class AddressDto {
   @IsOptional() @Matches(/^\d{5}-?\d{3}$/, { message: 'CEP inválido' }) zipCode?: string;
   @IsString() @MinLength(2) @MaxLength(120) street: string;
-  @IsString() @MinLength(1) @MaxLength(20) number: string;
+  /** casa sem número: fica "s/n" */
+  @IsOptional() @IsString() @MaxLength(20) number?: string;
   @IsOptional() @IsString() @MaxLength(80) complement?: string;
   @IsOptional() @IsString() @MaxLength(120) reference?: string;
   @IsUUID() neighborhoodId: string;

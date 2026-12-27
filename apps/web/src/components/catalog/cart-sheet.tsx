@@ -1,6 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { StreetSearch, type FoundStreet } from '@/components/street-search';
+import { fold } from '@/lib/text';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, ChevronLeft, MapPin } from 'lucide-react';
 import { formatBRL, parseBRL } from '@/lib/api';
@@ -216,6 +218,12 @@ export function CartSheet({
     }));
   }
 
+  /** Rua escolhida na busca do CEP; o bairro só muda se a loja entrega nele */
+  function pickStreet(s: FoundStreet) {
+    const match = neighborhoods.find((n) => fold(n.name.trim()) === fold(s.neighborhood.trim()));
+    setForm((f) => ({ ...f, zipCode: s.zipCode, street: s.street, neighborhoodId: match?.id ?? f.neighborhoodId }));
+  }
+
   async function lookupCep() {
     const cep = form.zipCode.replace(/\D/g, '');
     if (cep.length !== 8) return;
@@ -375,7 +383,7 @@ export function CartSheet({
             <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-zinc-500" />
             <div className="min-w-0 break-words">
               <strong className="block">
-                {form.street}, {form.number}
+                {form.street}, {form.number.trim() || 's/n'}
               </strong>
               <span className="text-sm text-zinc-600">{[form.complement.trim(), hood?.name, form.reference.trim()].filter(Boolean).join(' · ')}</span>
             </div>
@@ -591,8 +599,12 @@ export function CartSheet({
                 <div className="grid grid-cols-6 gap-3">
                   <input placeholder="CEP" value={form.zipCode} onChange={set('zipCode')} onBlur={lookupCep} inputMode="numeric" className={`${inputCls} col-span-2`} />
                   <input ref={streetInput} required placeholder="Rua" autoComplete="address-line1" value={form.street} onChange={set('street')} className={`${inputCls} col-span-4`} />
-                  <input required placeholder="Número" value={form.number} onChange={set('number')} className={`${inputCls} col-span-2`} />
+                  {!form.zipCode.trim() && (
+                    <StreetSearch street={form.street} city={store.city} state={store.state} onPick={pickStreet} />
+                  )}
+                  <input placeholder="Número" value={form.number} onChange={set('number')} className={`${inputCls} col-span-2`} />
                   <input placeholder="Complemento" value={form.complement} onChange={set('complement')} className={`${inputCls} col-span-4`} />
+                  <p className="col-span-6 -mt-1 text-xs text-zinc-500">Sem número? Deixe em branco e escreva um ponto de referência.</p>
                   <select required value={form.neighborhoodId} onChange={set('neighborhoodId')} className={`${inputCls} col-span-6`}>
                     <option value="">Bairro…</option>
                     {neighborhoods.map((n) => (
@@ -735,7 +747,7 @@ export function CartSheet({
             <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
               <strong>{form.name.trim()}</strong> · {form.phone}
               <br />
-              {type === 'delivery' ? `Entrega em ${form.street}, ${form.number}${hood ? ` · ${hood.name}` : ''}` : type === 'pickup' ? 'Retirada na loja' : `Comer no local${form.tableLabel.trim() ? ` · mesa ${form.tableLabel.trim()}` : ''}`}
+              {type === 'delivery' ? `Entrega em ${form.street}, ${form.number.trim() || 's/n'}${hood ? ` · ${hood.name}` : ''}` : type === 'pickup' ? 'Retirada na loja' : `Comer no local${form.tableLabel.trim() ? ` · mesa ${form.tableLabel.trim()}` : ''}`}
               {when === 'later' && slot.label && ` · agendado para ${slot.label}`}
             </p>
           </div>

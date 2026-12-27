@@ -72,12 +72,14 @@ export function PizzaSheet({
 }) {
   const sizes = category.sizes;
   const L = sizedLabels(category);
+  /** item que só tem tamanho (batata frita P, M e G): já veio escolhido, então não pergunta o "sabor" */
+  const fixed = L.mixes ? undefined : category.products.find((p) => p.id === (initialFlavorId ?? (category.products.length === 1 ? category.products[0].id : '')));
   const one = L.one.toLowerCase();
   const many = L.many.toLowerCase();
   const firstSizeFor = (flavorId?: string) =>
     sizes.find((s) => (flavorId ? category.products.find((p) => p.id === flavorId)?.sizePrices?.[s.id] !== undefined : true))?.id ?? sizes[0]?.id;
-  const [sizeId, setSizeId] = useState(initialSizeId ?? firstSizeFor(initialFlavorId) ?? '');
-  const [flavorIds, setFlavorIds] = useState<string[]>(initialFlavorId ? [initialFlavorId] : []);
+  const [sizeId, setSizeId] = useState((initialSizeId && (!fixed || fixed.sizePrices?.[initialSizeId] !== undefined) ? initialSizeId : undefined) ?? firstSizeFor(initialFlavorId ?? fixed?.id) ?? '');
+  const [flavorIds, setFlavorIds] = useState<string[]>(() => (initialFlavorId ? [initialFlavorId] : fixed ? [fixed.id] : []));
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState('');
@@ -170,7 +172,8 @@ export function PizzaSheet({
   );
   const info = (
       <div className="flex flex-col gap-1 p-5 pb-3">
-        <h2 className="text-xl font-semibold">{L.build}</h2>
+        <h2 className="text-xl font-semibold">{fixed?.name ?? L.build}</h2>
+        {fixed?.description && <p className="text-sm text-zinc-600">{fixed.description}</p>}
         <p className="text-sm text-zinc-500">
           {category.name}
           {max > 1 && ` · ${L.count(max)} no tamanho ${size?.name}`}
@@ -183,9 +186,9 @@ export function PizzaSheet({
 
       {/* tamanho */}
       <section className="border-t border-zinc-100 px-5 py-3">
-        <h3 className="mb-2 font-medium">1. Tamanho</h3>
+        <h3 className="mb-2 font-medium">{fixed ? 'Tamanho' : '1. Tamanho'}</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {sizes.map((s) => (
+          {sizes.filter((s) => !fixed || fixed.sizePrices?.[s.id] !== undefined).map((s) => (
             <button
               key={s.id}
               type="button"
@@ -197,6 +200,7 @@ export function PizzaSheet({
                 {s.slices ? `${s.slices} fatias` : ''}
                 {s.slices && L.mixes ? ' · ' : ''}
                 {L.mixes ? L.count(s.maxFlavors) : ''}
+                {fixed && formatBRL(fixed.sizePrices![s.id])}
               </span>
             </button>
           ))}
@@ -204,7 +208,7 @@ export function PizzaSheet({
       </section>
 
       {/* sabores */}
-      <section id="pz-flavors" className="scroll-mt-2 border-t border-zinc-100">
+      <section id="pz-flavors" className={`scroll-mt-2 border-t border-zinc-100 ${fixed ? 'hidden' : ''}`}>
         <header className={`flex items-center justify-between gap-3 px-5 py-3 ${showErrors && !flavors.length ? 'bg-red-50' : 'bg-zinc-50'}`}>
           <div>
             <h3 className="font-medium">2. {max > 1 ? `${L.many} (${flavorIds.length}/${max})` : L.one}</h3>
@@ -273,7 +277,8 @@ export function PizzaSheet({
             <header className={`flex items-center justify-between gap-3 px-5 py-3 ${invalid ? 'bg-red-50' : 'bg-zinc-50'}`}>
               <div>
                 <h3 className="font-medium">
-                  {gi + 3}. {g.name}
+                  {fixed ? '' : `${gi + 3}. `}
+                  {g.name}
                 </h3>
                 <p className="text-xs text-zinc-500">
                   {describeGroupRule(g)}
@@ -369,7 +374,7 @@ export function PizzaSheet({
     </>
   );
 
-  const label = `${L.build} · ${category.name}`;
+  const label = `${fixed?.name ?? L.build} · ${category.name}`;
   if (kiosk)
     return (
       <KioskSheet label={label} photo={photo} info={info} footer={<div className="flex min-w-0 flex-1 flex-col gap-2">{actions}</div>} hasOptions onClose={onClose}>

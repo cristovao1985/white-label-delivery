@@ -1,6 +1,6 @@
 'use client';
 
-import { Bot, MessageCircle } from 'lucide-react';
+import { Bot, ClipboardList, MessageCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { OrderBoard } from '@/components/orders/order-board';
 import { OrderForm, type OrderFill } from '@/components/orders/order-form';
@@ -10,29 +10,36 @@ import { api, type StoreSummary } from '@/lib/api';
 import { orderNotice } from '@/lib/order-notice';
 import { formatPhone } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
-import { WHATS_SHOW_STORE, chooseWhatsStore, listenWhatsChat, localPhone, readWhatsChat, sendWhatsNotice, setWhatsNotice, whatsNoticeOn, whatsStore, type WhatsChat } from '@/lib/whats-embed';
+import { WHATS_SHOW_STORE, chooseWhatsStore, listenWhatsChat, localPhone, readWhatsChat, sendWhatsNotice, setWhatsNotice, useWhatsEmbed, whatsNoticeOn, whatsStore, type WhatsChat } from '@/lib/whats-embed';
 import { followWhatsOrder } from '@/lib/whats-follow';
+import { rememberedPhone, rememberPhone } from '@/lib/whats-phones';
 import { RobotTeach } from './robot-teach';
 import { switchRobot, useAttendance } from './whats-attendance';
 
+/** mostrar os pedidos do dia nesta coluna; vale neste computador */
+const LIST_KEY = 'dwl.whats.pedidos';
+
 /** Coluna da Oxe na janela do WhatsApp: ajustes, pedidos da loja e o pedido novo com o cliente da conversa. */
 export function WhatsPanel() {
-  const canManage = useCan()('orders.manage');
+  const can = useCan();
+  const canManage = can('orders.manage');
+  const embedded = useWhatsEmbed();
   const robot = useAttendance();
   const [stores, setStores] = useState<StoreSummary[] | null>(null);
   const [storeId, setStoreId] = useState('');
   const [chat, setChat] = useState<WhatsChat | null>(null);
   /** pedido sendo lançado: fica com o cliente de quando foi aberto, mesmo trocando de conversa */
-  const [draft, setDraft] = useState<{ name: string; phone: string; chat: string | null } | null>(null);
+  const [draft, setDraft] = useState<{ name: string; phone: string; chat: string | null; /** o WhatsApp mostrou o número */ known: boolean } | null>(null);
   /** pedido lido da conversa: lendo, o que achou ou por que não deu */
   const [read, setRead] = useState<{ state: 'reading' | 'done' | 'empty' | 'failed'; fill?: OrderFill; text?: string } | null>(null);
   const readTurn = useRef(0);
   const [notice, setNotice] = useState(false);
+  const [showOrders, setShowOrders] = useState(true);
   const [teaching, setTeaching] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => listenWhatsChat(setChat), []);
-  useEffect(() => queueMicrotask(() => setNotice(whatsNoticeOn())), []);
+  useEffect(() => queueMicrotask(() => (setNotice(whatsNoticeOn()), setShowOrders(localStorage.getItem(LIST_KEY) !== '0'))), []);
   const drafting = !!draft || teaching;
   useEffect(() => {
     // com pedido sendo lançado, a loja não muda embaixo dele
@@ -68,6 +75,8 @@ export function WhatsPanel() {
     }
   }
   function startOrder(d: NonNullable<typeof draft>) {
+    // o WhatsApp já não mostra o número de todos: usa o que a loja digitou da outra vez
+    if (!d.phone && d.chat) d = { ...d, phone: rememberedPhone(storeId, d.chat) };
     setDraft(d);
     if (robot?.aiReady && d.chat) void fillFrom(d.chat, d.phone);
   }
@@ -113,12 +122,20 @@ export function WhatsPanel() {
             )}
           </div>
         )}
+        {draft.chat && !draft.known && (
+          <p className="rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700">
+            {draft.phone
+              ? 'O WhatsApp não mostra o número deste contato. Usamos o que foi digitado no último pedido dele: confira.'
+              : 'O WhatsApp não mostra o número deste contato. Peça ao cliente e digite uma vez: nos próximos pedidos ele já vem preenchido.'}
+          </p>
+        )}
         <OrderForm
           fill={read?.fill}
           storeId={store.id}
           initial={{ channel: 'whatsapp', mode: 'delivery', name: draft.name, phone: draft.phone }}
           onClose={endOrder}
           onCreated={(o) => {
+            if (draft.chat && !draft.known && o.customerPhone) rememberPhone(store.id, draft.chat, o.customerPhone);
             if (!draft.chat || o.channel !== 'whatsapp') return;
             followWhatsOrder(o, store.id, draft.chat);
             if (whatsNoticeOn()) sendWhatsNotice({ name: draft.chat, number: o.number, text: orderNotice(o), created: true });
@@ -156,15 +173,23 @@ export function WhatsPanel() {
         storeId={store.id}
         storeName={store.name}
         asList
+        hideOrders={!showOrders}
         action={
           canManage && (
-            <Button className="w-full truncate" onClick={() => startOrder({ name, phone, chat: client?.name ?? null })}>
+            <Button className="w-full truncate" onClick={() => startOrder({ name, phone, chat: client?.name ?? null, known: !!phone })}>
               + Novo pedido{client && ` para ${name || formatPhone(phone)}`}
             </Button>
           )
         }
         options={
           <>
+            {!embedded && can('stores') && (
+              <div className="px-3 py-2">
+                <Button variant="ghost" className="w-full" onClick={() => setTeaching(true)}>
+                  <Bot aria-hidden strokeWidth={1.75} className="h-4 w-4" /> Configurar e testar o robô
+                </Button>
+              </div>
+            )}
             {robot && (
               <>
                 <SwitchRow
@@ -219,6 +244,15 @@ export function WhatsPanel() {
                 }}
               />
             )}
+            <SwitchRow
+              icon={<ClipboardList aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
+              label="Mostrar os pedidos do dia"
+              checked={showOrders}
+              onChange={() => {
+                localStorage.setItem(LIST_KEY, showOrders ? '0' : '1');
+                setShowOrders(!showOrders);
+              }}
+            />
           </>
         }
       />

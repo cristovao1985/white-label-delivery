@@ -211,7 +211,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Produtos, complementos e selos',
         steps: [
-          'Crie as categorias na ordem em que o cliente deve ver.',
+          'Crie as categorias na ordem em que o cliente deve ver. Os produtos de cada categoria aparecem sempre em **ordem alfabética**, em todas as telas.',
           'Cadastre os produtos com foto, descrição, preço e, se quiser, preço promocional (menor que o normal).',
           'O preço só existe no tamanho? Deixe o produto com preço zero e crie um grupo **obrigatório** com os tamanhos e os valores. O cliente vê **a partir de** com o menor valor, nunca R$ 0,00.',
           'Crie **grupos de complementos** (ex.: Adicionais, Ponto da carne): obrigatório ou opcional, com mínimo e máximo de escolhas. O mesmo grupo pode ser usado em vários produtos.',
@@ -232,6 +232,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Crie a categoria com o tipo **Com tamanhos e sabores** e escolha um modelo pronto (Pizza P/M/G, Copos 300/500/700 ml…) ou monte os seus.',
           'Em cada tamanho, diga quantos sabores o cliente pode escolher (meio a meio, três sabores…).',
           'Preencha a **tabela de sabores**: uma linha por sabor, um preço por tamanho. Dá para **colar do Excel** e usar **Reajustar %** para mudar todos os preços de uma vez.',
+          'O item **só tem tamanho** (ex.: batata frita P, M e G)? Cadastre a batata como a única linha da tabela, com o preço de cada tamanho: o cliente escolhe só o tamanho.',
           'Bordas e adicionais valem para a categoria inteira, com preço por tamanho. A seção **Complementos da categoria** aparece depois que os tamanhos estão cadastrados.',
           '**Preço promocional por tamanho**: toque em **Promoção** na linha do sabor, informe o preço promocional dos tamanhos em promoção e clique em **Salvar tabela**. No catálogo o preço normal aparece riscado e o cliente paga o promocional.',
         ],
@@ -281,8 +282,10 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Toque em **+ Novo pedido**. A janela de produtos já abre, com o cursor na busca (no computador): digite, toque nos produtos e depois em **Concluir**. A tela mostra tudo de uma vez: **Itens**, **Atendimento** (modalidade, WhatsApp, endereço) e **Origem e pagamento** (origem, forma de pagamento, desconto e observações).',
           '**Endereço do último pedido**: ao digitar o WhatsApp, o painel preenche o endereço anterior e mostra um aviso amarelo. Pergunte ao cliente se hoje é para entregar ali e toque em **Confirmado**, ou troque o endereço. O aviso é um lembrete e não impede de lançar.',
+          '**CEP pela rua**: digite a rua e toque em **Buscar o CEP por esta rua**. Escolha na lista e o painel preenche o CEP e o bairro (se a loja entrega nele). O cliente tem o mesmo botão no cardápio.',
+          '**Casa sem número**: deixe o campo em branco. O pedido sai com **s/n**; escreva um ponto de referência para o entregador.',
           '**Forma de pagamento**: se o cliente ainda não decidiu, deixe em **Na hora de pagar**. A forma é escolhida quando ele pagar.',
-          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
+          '**Para concluir**, o pedido precisa ter a forma de pagamento e estar **pago**. Ao concluir um pedido ainda a receber, abre a janela **Receber pagamento**: escolha como o cliente pagou e o pedido é concluído. Em **dinheiro**, digite quanto o cliente entregou e a tela mostra o **troco**. Pedido no **fiado** conclui direto e fica a receber em **Clientes e fiado**.',
           '**Taxa extra (R$)**: opcional. O valor informado soma no total do pedido, por exemplo para cobrir a taxa de outra plataforma. Aparece no pedido, na comanda e no caixa (em Taxas extras).',
           'Para escolher mais, toque em **+ Adicionar produtos** em Itens: abre a janela com as categorias à esquerda (com foto) e os produtos de cada uma, com foto e preço. As categorias ficam em ordem alfabética. A busca procura em todo o cardápio e não precisa de acento ("pao" acha "Pão"). Toque nos produtos para adicionar e em **Concluir** para voltar.',
           'Em Atendimento, escolha a modalidade: Mesa, Balcão, Retirada ou Entrega.',
@@ -360,6 +363,8 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Abra o WhatsApp Web e toque no botão **Oxe**, na borda direita.',
           'O WhatsApp Web precisa ficar aberto e conectado, em outra janela ou aba.',
           'Escolha a conversa, responda e lance o pedido em **+ Novo pedido**. Os itens, o endereço e o pagamento já vêm preenchidos com o que o cliente escreveu: confira antes de lançar. Com **Avisar o cliente do pedido** ligado, ele recebe o resumo e cada etapa na conversa.',
+          '**Número do cliente**: o WhatsApp não mostra mais o número de todos os contatos. Quando faltar, digite uma vez no **Novo pedido**: no próximo pedido desse contato, neste computador, ele já vem preenchido. Confira, porque contatos com nome igual podem se confundir.',
+          'Quer a coluna mais limpa? Desligue **Mostrar os pedidos do dia**. A coluna continua avisando quando houver pedido novo esperando o aceite.',
           '**Fotos** aparecem na conversa; toque para ampliar. Se o WhatsApp ainda não baixou, toque em **Ver foto**. **Vídeos e outros documentos** têm o botão **Abrir no WhatsApp**, que leva até a mensagem.',
           'Comprovante em PDF: toque em **Ver PDF** e ele abre na janela da Oxe. Comprovante não garante o pagamento: confira se o Pix caiu na conta antes de aceitar o pedido.',
           '**Atualizar o plugin**: baixe de novo em **Oxe Loja**, troque a pasta antiga pela nova, toque em recarregar no cartão do plugin, em **chrome://extensions**, e recarregue o WhatsApp Web.',
@@ -369,7 +374,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'O robô',
         items: [
           'Ligue e desligue na chave **Robô**, na coluna dos pedidos. Comece em **Só conversas de teste**; só depois passe para todos os clientes.',
-          'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros, taxas e formas de pagamento, que você marca em **Lojas**). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp.',
+          'Em **Configurar**, ele já vem montado com os dados da loja (cardápio, horários, bairros, taxas e formas de pagamento, que você marca em **Lojas**). Responda o que falta e teste em **Experimentar**: nada vai para o WhatsApp. Também dá para abrir pelo painel, sem o plugin, no endereço **/painel/whatsapp**, em **Configurar e testar o robô**.',
           'Ele mostra o resumo com o total e só lança o pedido depois do "sim" do cliente. O pedido espera o aceite da loja. Na entrega, ele também pergunta se o endereço está certo.',
           '**Sugerir resposta** só escreve a mensagem para você enviar. Quem lança o pedido sozinho é o robô ligado.',
           'Se falta só uma informação, a conversa mostra **Dúvida para a equipe** e o robô continua atendendo. Responda ao cliente e ele segue sozinho.',

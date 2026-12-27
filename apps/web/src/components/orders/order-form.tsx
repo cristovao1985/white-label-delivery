@@ -12,7 +12,8 @@ import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Ne
 import { notify } from '@/lib/notify';
 import { useCan } from '@/lib/permissions';
 import { lineTotal, type CartLine } from '@/lib/cart';
-import { byName, hasWords } from '@/lib/text';
+import { byName, fold, hasWords } from '@/lib/text';
+import { StreetSearch } from '@/components/street-search';
 import { qtyLabel } from '@/lib/weight';
 import { GramsInput } from './grams-input';
 import { ordersHome, useWhatsEmbed } from '@/lib/whats-embed';
@@ -189,10 +190,12 @@ export function OrderForm({
   const [notes, setNotes] = useState(order?.notes ?? '');
   const [startPreparing, setStartPreparing] = useState(true);
   /** garçons e taxa de serviço da loja */
-  const [storeCfg, setStoreCfg] = useState<{ useWaiters: boolean; serviceFeePercent: number | null; acceptsTab: boolean | null }>({
+  const [storeCfg, setStoreCfg] = useState<{ useWaiters: boolean; serviceFeePercent: number | null; acceptsTab: boolean | null; city: string; state: string }>({
     useWaiters: false,
     serviceFeePercent: null,
     acceptsTab: null, // carregando
+    city: '',
+    state: '',
   });
   const [waiters, setWaiters] = useState<{ id: string; name: string }[]>([]);
   const [waiterId, setWaiterId] = useState(order?.waiterId ?? '');
@@ -302,7 +305,7 @@ export function OrderForm({
     api<Store>(`/stores/${storeId}`)
       .then((s) => {
         if (!editing) setStartPreparing(s.autoPrepareManual ?? true);
-        setStoreCfg({ useWaiters: !!s.useWaiters, serviceFeePercent: s.serviceFeePercent ?? null, acceptsTab: !!s.acceptsTab });
+        setStoreCfg({ useWaiters: !!s.useWaiters, serviceFeePercent: s.serviceFeePercent ?? null, acceptsTab: !!s.acceptsTab, city: s.city, state: s.state });
         if (s.useWaiters) api<{ id: string; name: string }[]>(`/stores/${storeId}/waiters`).then(setWaiters).catch(() => {});
       })
       .catch(() => {});
@@ -465,6 +468,7 @@ export function OrderForm({
       return fail(name.trim() ? `No fiado, escolha o cliente: toque em ${name.trim()} na lista ou em Cadastrar` : 'No fiado, escolha o cliente que vai pagar');
     }
     if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente');
+    if (mode === 'delivery' && addr.street.trim().length < 2) return fail('Informe a rua da entrega');
     if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro');
     if (total < 0) return fail('O desconto é maior que o valor do pedido');
 
@@ -823,8 +827,19 @@ export function OrderForm({
                   <Input value={addr.street} onChange={(e) => setAddr({ ...addr, street: e.target.value })} />
                 </Field>
                 <Field label="Número" className="col-span-2">
-                  <Input value={addr.number} onChange={(e) => setAddr({ ...addr, number: e.target.value })} />
+                  <Input value={addr.number} placeholder="s/n" onChange={(e) => setAddr({ ...addr, number: e.target.value })} />
                 </Field>
+                {!addr.zipCode.trim() && (
+                  <StreetSearch
+                    street={addr.street}
+                    city={storeCfg.city}
+                    state={storeCfg.state}
+                    onPick={(s) => {
+                      const match = hoods.find((h) => fold(h.name.trim()) === fold(s.neighborhood.trim()));
+                      setAddr((a) => ({ ...a, zipCode: s.zipCode, street: s.street, neighborhoodId: match?.id ?? a.neighborhoodId }));
+                    }}
+                  />
+                )}
                 <Field label="Complemento" className="col-span-3">
                   <Input value={addr.complement} onChange={(e) => setAddr({ ...addr, complement: e.target.value })} />
                 </Field>
@@ -918,6 +933,11 @@ export function OrderForm({
               {payment === 'cash' && (
                 <Field label="Troco para (R$)">
                   <Input inputMode="decimal" value={changeFor} onChange={(e) => setChangeFor(e.target.value)} placeholder="opcional" />
+                  {parseBRL(changeFor) > 0 && (
+                    <span role="status" className={`text-xs font-medium ${parseBRL(changeFor) < total ? 'text-amber-800' : 'text-emerald-800'}`}>
+                      {parseBRL(changeFor) < total ? `Faltam ${formatBRL(total - parseBRL(changeFor))}` : `Levar ${formatBRL(parseBRL(changeFor) - total)} de troco`}
+                    </span>
+                  )}
                 </Field>
               )}
               <Field label="Desconto (R$)" hint={reward ? 'Do prêmio trocado por pontos.' : usedPoints ? `Trocado por ${order.pointsUsed} pontos. Apagar devolve os pontos ao cliente.` : undefined}>

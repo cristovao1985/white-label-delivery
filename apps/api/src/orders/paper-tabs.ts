@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Injectable, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Put, UseGuards } from '@nestjs/common';
+import { byName } from '../common/by-name';
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { sql } from 'kysely';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -53,12 +54,14 @@ export class PaperTabsService {
       const products = await trx
         .selectFrom('products as p')
         .innerJoin('categories as c', 'c.id', 'p.categoryId')
-        .select(['p.id', 'p.name', 'p.priceCents', 'p.promoPriceCents', 'p.openPrice', 'p.soldByWeight', 'p.isAvailable', 'c.name as categoryName'])
+        .select(['p.id', 'p.name', 'p.priceCents', 'p.promoPriceCents', 'p.openPrice', 'p.soldByWeight', 'p.isAvailable', 'p.categoryId', 'c.name as categoryName'])
         .where('p.storeId', '=', storeId)
         .where('c.kind', '=', 'standard')
         .orderBy('c.sortOrder')
-        .orderBy('p.sortOrder')
+        .orderBy('c.id')
         .execute();
+      const rank = new Map([...new Set(products.map((p) => p.categoryId))].map((id, i) => [id, i]));
+      products.sort((a, b) => rank.get(a.categoryId)! - rank.get(b.categoryId)! || byName(a, b));
       return { brandName: store.brandName, storeName: store.name, config: (store.paperTab as PaperTabConfig | null) ?? null, products };
     });
   }

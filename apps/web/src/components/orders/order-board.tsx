@@ -76,6 +76,7 @@ export function OrderBoard({
   storeId,
   storeName,
   asList,
+  hideOrders,
   options,
   action,
 }: {
@@ -83,6 +84,8 @@ export function OrderBoard({
   storeName: string;
   /** plugin do WhatsApp: pedidos em lista, no lugar das colunas */
   asList?: boolean;
+  /** plugin: esconde a busca e a lista; os novos continuam avisados */
+  hideOrders?: boolean;
   /** lista: outras chaves no mesmo card do som e da impressão */
   options?: ReactNode;
   /** lista: botão entre o card das chaves e a busca */
@@ -472,7 +475,12 @@ export function OrderBoard({
 
       {action}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {hideOrders && count('placed') > 0 && (
+        <p role="status" className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900 ring-1 ring-blue-200">
+          {count('placed') === 1 ? '1 pedido novo espera' : `${count('placed')} pedidos novos esperam`} o aceite. Ligue “Mostrar os pedidos do dia” para ver.
+        </p>
+      )}
+      <div className={`flex-wrap items-center gap-2 ${hideOrders ? 'hidden' : 'flex'}`}>
         <div className="relative min-w-40 max-w-md flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
@@ -579,7 +587,7 @@ export function OrderBoard({
 
       {error && <Alert>{error}</Alert>}
 
-      {asList && (
+      {asList && !hideOrders && (
         <OrderList
           groups={Object.fromEntries(ALL_STATUSES.map((s) => [s, isFinished(s) ? ordersIn(s) : ordersIn(s).sort((a, b) => b.placedAt.localeCompare(a.placedAt))])) as Record<OrderStatus, BoardOrder[]>}
           now={now}

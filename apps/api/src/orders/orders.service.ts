@@ -3,7 +3,7 @@ import { sql, type ExpressionBuilder } from 'kysely';
 import { activePoints, applyReward, pointsBalance, storeRewards } from '../points/points';
 import type { AuthUser } from '../common/auth-user';
 import { assertModuleEnabled } from '../common/integration-access';
-import { customerByPhone, saveCustomer, tabCustomer } from '../common/customers';
+import { customerByPhone, saveCustomer, tabCustomer, houseNumber } from '../common/customers';
 import { assertNoTabPayment, assertTabLimit, chargePaidCents, tabPaidCents } from '../tabs/tab-account';
 import { DatabaseService, Trx } from '../db/database.service';
 import type { DB, OrderStatus, PaymentMethod } from '../db/types';
@@ -711,7 +711,7 @@ export class OrdersService {
       deliveryAddress = {
         zipCode: a.zipCode ?? null,
         street: a.street.trim(),
-        number: a.number.trim(),
+        number: houseNumber(a.number),
         complement: a.complement?.trim() || null,
         reference: a.reference?.trim() || null,
         neighborhood: neighborhoodName,

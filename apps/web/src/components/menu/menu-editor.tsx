@@ -129,22 +129,6 @@ export function MenuEditor({ storeId }: { storeId: string }) {
 
   // --------------------------------------------------------------- produtos
 
-  const moveProduct = (c: Category, i: number, d: -1 | 1) => {
-    const list = swap(c.products, i, i + d);
-    if (!list) return;
-    setMenu({
-      ...menu,
-      categories: menu.categories.map((x) => (x.id === c.id ? { ...x, products: list } : x)),
-    });
-    run(() =>
-      api(`/categories/${c.id}/products/order`, {
-        method: 'PUT',
-        json: { ids: list.map((p) => p.id) },
-        notify: 'Ordem dos produtos salva',
-      }),
-    );
-  };
-
   const setAvailable = (p: Product, isAvailable: boolean) => {
     setMenu({
       ...menu,
@@ -355,7 +339,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                   ) : (
                     <>
                       <ul className="divide-y divide-zinc-100">
-                        {c.products.map((p, pi) => (
+                        {c.products.map((p) => (
                           <li key={p.id} className={`items-center gap-3 py-3 ${term && !found.get(c.id)!.has(p.id) ? 'hidden' : 'flex'}`}>
                             <div className="hidden h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 sm:block">
                               {p.imageUrl && (
@@ -397,8 +381,6 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                               actions={[
                                 { label: 'Editar', onClick: () => setProductModal({ product: p, categoryId: c.id }) },
                                 { label: 'Mover para outra categoria', onClick: () => setMoving({ id: p.id, name: p.name, categoryId: c.id }) },
-                                !term && pi > 0 && { label: 'Subir', onClick: () => moveProduct(c, pi, -1) },
-                                !term && pi < c.products.length - 1 && { label: 'Descer', onClick: () => moveProduct(c, pi, 1) },
                               ]}
                             />
                           </li>
