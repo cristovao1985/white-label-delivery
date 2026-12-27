@@ -281,12 +281,12 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                     <h3 className={`text-base font-semibold ${c.isActive ? '' : 'text-zinc-400'}`}>{c.name}</h3>
                     <span className="text-xs text-zinc-400">{c.products.length}</span>
                   </button>
-                  {c.kind === 'pizza' && <Badge tone="brand">{sizedLabels(c).item} · tamanhos</Badge>}
+                  {c.kind === 'pizza' && <Badge tone="brand">Com tamanhos</Badge>}
                   {!c.isActive && <Badge>Oculta no catálogo</Badge>}
-                  <span className="ml-auto flex items-center gap-1 text-sm text-zinc-400">
+                  <span className="ml-auto flex max-w-full min-w-0 items-center gap-1 text-sm text-zinc-400">
                     {c.kind === 'pizza' ? (
                       <Button
-                        className="px-2.5 py-1 text-xs"
+                        className="shrink-0 whitespace-nowrap px-2.5 py-1 text-xs"
                         onClick={() => {
                           setOpen((o) => ({ ...o, [c.id]: true }));
                           setAddFlavor((a) => ({ ...a, [c.id]: (a[c.id] ?? 0) + 1 }));
@@ -295,7 +295,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                         + {sizedLabels(c).one}
                       </Button>
                     ) : (
-                      <Button className="px-2.5 py-1 text-xs" onClick={() => setProductModal({ categoryId: c.id })}>
+                      <Button className="shrink-0 whitespace-nowrap px-2.5 py-1 text-xs" onClick={() => setProductModal({ categoryId: c.id })}>
                         + Produto
                       </Button>
                     )}
@@ -304,7 +304,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                       title="Em qual tela do monitor da cozinha os itens desta categoria aparecem"
                       value={c.kitchenStation ?? 'kitchen'}
                       onChange={(e) => patchCategory(c, { kitchenStation: e.target.value as CategoryStation })}
-                      className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600"
+                      className="min-w-0 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600"
                     >
                       {(Object.keys(STATION_LABEL) as CategoryStation[]).map((s) => (
                         <option key={s} value={s}>

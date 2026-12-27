@@ -14,7 +14,7 @@ import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { PAYMENT_LABELS, paymentsSummary, storePayments } from '@/lib/payments';
 import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
-import { sizedLabels } from '@/lib/sized';
+import { isOnlySize, sizedLabels } from '@/lib/sized';
 import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { AppBackLink } from './app-back-link';
 import { ProductSheet } from './product-sheet';
@@ -124,7 +124,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
         <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pb-6">
           <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
           {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
-          {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && (
+          {/* só muda o tamanho: a linha de baixo já traz a foto e o preço de cada um */}
+          {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && !isOnlySize(c) && (
             <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {c.sizes!.map((sz) => {
                 const from = Math.min(...c.products.map((p) => p.sizePrices?.[sz.id]).filter((x): x is number => x !== undefined));

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Badge, Button, Input, Modal, Switch, Textarea } from '@/components/ui';
 import { api, centsToInput, formatBRL, parseBRL, type Category, type OptionGroup, type PizzaSize } from '@/lib/api';
-import { CHOICE_LABELS, SIZE_PRESETS, sizedLabels } from '@/lib/sized';
+import { CHOICE_LABELS, SIZE_PRESETS, isOnlySize, sizedLabels } from '@/lib/sized';
 import { ActionsMenu } from './actions-menu';
 import { ImageField } from './image-field';
 
@@ -89,6 +89,10 @@ export function PizzaEditor({
     if (!dirty) setRows(toRows(category));
   }
 
+  /** o item só muda de tamanho (batata frita P, M e G): uma linha com o próprio nome do item, sem falar em sabor nem repetir o nome */
+  const [pickedOnlySize, setPickedOnlySize] = useState(false);
+  const onlySize = isOnlySize({ ...category, products: rows }) && (pickedOnlySize || isOnlySize(category));
+
   const update = (key: string, patch: Partial<FlavorRow>) => {
     setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)));
     setDirty(true);
@@ -100,13 +104,18 @@ export function PizzaEditor({
     setOk('');
   };
 
-  function addRow() {
+  function addRow(name = '') {
     const key = k();
-    setRows((r) => [...r, { key, name: '', description: '', imageUrl: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])), promos: {} }]);
+    setRows((r) => [...r, { key, name, description: '', imageUrl: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])), promos: {} }]);
     setFilter(''); // o filtro esconderia a linha nova (ainda sem nome)
     setFocusKey(key);
     setDirty(true);
     setOk('');
+  }
+
+  function startOnlySize() {
+    setPickedOnlySize(true);
+    addRow(L.item);
   }
 
   // botão "+ Sabor" do cabeçalho da categoria
@@ -172,7 +181,7 @@ export function PizzaEditor({
       });
       setDirty(false);
       await onChanged();
-      setOk(`${filled.length} ${one}(s) salvo(s).`);
+      setOk(onlySize ? 'Preços salvos.' : `${filled.length} ${one}(s) salvo(s).`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -185,7 +194,7 @@ export function PizzaEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <LabelsBar category={category} onChanged={onChanged} />
+      <LabelsBar category={category} onlySize={onlySize} onChanged={onChanged} />
 
       {/* ------------------------------------------------------------ tamanhos */}
       <section>
@@ -195,7 +204,8 @@ export function PizzaEditor({
             sizes.map((s) => (
               <Badge key={s.id}>
                 {s.name}
-                {s.slices ? ` · ${s.slices} fatias` : ''} · {L.count(s.maxFlavors)}
+                {s.slices ? ` · ${s.slices} fatias` : ''}
+                {onlySize ? '' : ` · ${L.count(s.maxFlavors)}`}
               </Badge>
             ))}
           {!editingSizes && (
@@ -230,12 +240,18 @@ export function PizzaEditor({
         <section>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h4 className="text-sm font-semibold text-zinc-700">
-              {L.many} e preços ({rows.filter((r) => r.name.trim()).length})
+              {onlySize ? 'Preço de cada tamanho' : `${L.many} e preços (${rows.filter((r) => r.name.trim()).length})`}
             </h4>
-            <Input placeholder={`Filtrar ${one}…`} value={filter} onChange={(e) => setFilter(e.target.value)} className="order-last w-full py-1.5 text-xs sm:order-none sm:ml-auto sm:w-40" />
-            <Button className="py-1 text-xs" onClick={addRow}>
-              + {L.one}
-            </Button>
+            {rows.length > 1 ? (
+              <Input placeholder={`Filtrar ${one}…`} value={filter} onChange={(e) => setFilter(e.target.value)} className="order-last w-full py-1.5 text-xs sm:order-none sm:ml-auto sm:w-40" />
+            ) : (
+              <span className="hidden sm:ml-auto sm:block" />
+            )}
+            {!onlySize && (
+              <Button className="py-1 text-xs" onClick={() => addRow()}>
+                + {L.one}
+              </Button>
+            )}
             <Button variant="ghost" className="py-1 text-xs" onClick={() => setPasting(true)}>
               Colar do Excel
             </Button>
@@ -262,20 +278,22 @@ export function PizzaEditor({
                     )}
                   </button>
                   <div className="min-w-0 flex-1">
-                    <input
-                      autoFocus={r.key === focusKey}
-                      onFocus={(e) => {
-                        if (r.key === focusKey) {
-                          e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                          setFocusKey(null);
-                        }
-                      }}
-                      value={r.name}
-                      onChange={(e) => update(r.key, { name: e.target.value })}
-                      placeholder={`Nome (${one})`}
-                      aria-label={`Nome (${one})`}
-                      className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
-                    />
+                    {!onlySize && (
+                      <input
+                        autoFocus={r.key === focusKey}
+                        onFocus={(e) => {
+                          if (r.key === focusKey) {
+                            e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                            setFocusKey(null);
+                          }
+                        }}
+                        value={r.name}
+                        onChange={(e) => update(r.key, { name: e.target.value })}
+                        placeholder={`Nome (${one})`}
+                        aria-label={`Nome (${one})`}
+                        className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
+                      />
+                    )}
                     <input
                       value={r.description}
                       onChange={(e) => update(r.key, { description: e.target.value })}
@@ -313,7 +331,7 @@ export function PizzaEditor({
             ))}
             {rows.length === 0 && (
               <li className="rounded-xl px-3 py-6 text-center text-sm text-zinc-500 ring-1 ring-zinc-200">
-                Nada cadastrado ainda. Use <strong>+ {L.one}</strong> ou <strong>Colar do Excel</strong>.
+                <EmptyChoice labels={L} onOnlySize={startOnlySize} onChoice={() => addRow()} />
               </li>
             )}
           </ul>
@@ -323,7 +341,7 @@ export function PizzaEditor({
               <thead className="bg-zinc-50 text-left text-xs text-zinc-500">
                 <tr>
                   <th className="w-14 px-2 py-2 font-medium">Foto</th>
-                  <th className="px-3 py-2 font-medium">{L.one}</th>
+                  <th className="px-3 py-2 font-medium">{onlySize ? 'Descrição' : L.one}</th>
                   {sizes.map((s) => (
                     <th key={s.id} className="w-28 px-2 py-2 font-medium">
                       {s.name} (R$)
@@ -354,19 +372,21 @@ export function PizzaEditor({
                       </button>
                     </td>
                     <td className="px-3 py-1.5">
-                      <input
-                        autoFocus={r.key === focusKey}
-                        onFocus={(e) => {
-                          if (r.key === focusKey) {
-                            e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                            setFocusKey(null);
-                          }
-                        }}
-                        value={r.name}
-                        onChange={(e) => update(r.key, { name: e.target.value })}
-                        placeholder={`Nome (${one})`}
-                        className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
-                      />
+                      {!onlySize && (
+                        <input
+                          autoFocus={r.key === focusKey}
+                          onFocus={(e) => {
+                            if (r.key === focusKey) {
+                              e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                              setFocusKey(null);
+                            }
+                          }}
+                          value={r.name}
+                          onChange={(e) => update(r.key, { name: e.target.value })}
+                          placeholder={`Nome (${one})`}
+                          className="w-full rounded border-0 bg-transparent p-1 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
+                        />
+                      )}
                       <input
                         value={r.description}
                         onChange={(e) => update(r.key, { description: e.target.value })}
@@ -416,7 +436,7 @@ export function PizzaEditor({
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={sizes.length + 4} className="px-3 py-6 text-center text-zinc-500">
-                      Nada cadastrado ainda. Use <strong>+ {L.one}</strong> ou <strong>Colar do Excel</strong> para cadastrar vários de uma vez.
+                      <EmptyChoice labels={L} onOnlySize={startOnlySize} onChoice={() => addRow()} />
                     </td>
                   </tr>
                 )}
@@ -428,9 +448,11 @@ export function PizzaEditor({
           <div
             className={`mt-3 flex flex-wrap items-center gap-2 ${dirty ? 'sticky bottom-2 z-20 rounded-xl bg-amber-50 p-2 shadow-lg ring-1 ring-amber-200' : ''}`}
           >
-            <Button variant="ghost" onClick={addRow}>
-              + {L.one}
-            </Button>
+            {!onlySize && (
+              <Button variant="ghost" onClick={() => addRow()}>
+                + {L.one}
+              </Button>
+            )}
             <Button onClick={save} disabled={saving || !dirty} className={dirty ? 'ml-auto sm:ml-0' : ''}>
               {saving ? 'Salvando…' : 'Salvar tabela'}
             </Button>
@@ -504,6 +526,25 @@ export function PizzaEditor({
 }
 
 // ------------------------------------------------------------------ tamanhos
+
+/** Tabela vazia: o item só muda de tamanho ou também tem sabores? */
+function EmptyChoice({ labels, onOnlySize, onChoice }: { labels: ReturnType<typeof sizedLabels>; onOnlySize: () => void; onChoice: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <span>O que muda de um pedido para outro?</span>
+      <div className="flex flex-wrap justify-center gap-2">
+        {!labels.mixes && (
+          <Button variant="ghost" onClick={onOnlySize}>
+            Só o tamanho
+          </Button>
+        )}
+        <Button variant="ghost" onClick={onChoice}>
+          Tamanho e {labels.one.toLowerCase()}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 /** "promo R$ 49,90" em verde embaixo do preço do tamanho */
 function PromoTag({ value, price }: { value?: string; price?: string }) {
@@ -951,10 +992,14 @@ function CategoryGroups({
 
 // ------------------------------------------- nome do item e das escolhas
 
-/** "Nome do item" (Pizza, Açaí, Refrigerante) e "como chamar as escolhas" (Sabor, Produto, Opção). */
-function LabelsBar({ category, onChanged }: { category: Category; onChanged: () => Promise<unknown> | void }) {
+/**
+ * "Nome do item" (Pizza, Açaí, Refrigerante) e "como chamar as escolhas" (Sabor, Produto, Opção).
+ * Quase sempre o nome é o da própria categoria: fica recolhido numa linha e só abre para quem quer mudar.
+ */
+function LabelsBar({ category, onlySize, onChanged }: { category: Category; onlySize: boolean; onChanged: () => Promise<unknown> | void }) {
   const [item, setItem] = useState(category.itemLabel ?? '');
   const [choice, setChoice] = useState(category.choiceLabel ?? 'Sabor');
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -966,7 +1011,11 @@ function LabelsBar({ category, onChanged }: { category: Category; onChanged: () 
     setChoice(category.choiceLabel ?? 'Sabor');
   }
 
-  const changed = item.trim() !== (category.itemLabel ?? '') || choice !== (category.choiceLabel ?? 'Sabor');
+  // digitou o mesmo nome que já sairia sozinho: grava vazio, e o item continua acompanhando a categoria
+  const auto = sizedLabels({ ...category, itemLabel: null }).item;
+  const typed = item.trim() === auto ? '' : item.trim();
+  const savedItem = category.itemLabel ?? '';
+  const changed = (typed !== savedItem && item.trim() !== savedItem) || choice !== (category.choiceLabel ?? 'Sabor');
   const preview = sizedLabels({ ...category, itemLabel: item, choiceLabel: choice });
   const firstSize = category.sizes?.[0]?.name ?? 'Grande';
 
@@ -974,8 +1023,9 @@ function LabelsBar({ category, onChanged }: { category: Category; onChanged: () 
     setSaving(true);
     setError('');
     try {
-      await api(`/categories/${category.id}`, { method: 'PATCH', json: { itemLabel: item.trim() || null, choiceLabel: choice } });
+      await api(`/categories/${category.id}`, { method: 'PATCH', json: { itemLabel: typed || null, choiceLabel: choice } });
       await onChanged();
+      setEditing(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -983,11 +1033,32 @@ function LabelsBar({ category, onChanged }: { category: Category; onChanged: () 
     }
   }
 
+  function cancel() {
+    setItem(category.itemLabel ?? '');
+    setChoice(category.choiceLabel ?? 'Sabor');
+    setError('');
+    setEditing(false);
+  }
+
+  if (!editing) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-500">
+        <span>
+          No pedido sai <strong className="font-medium text-zinc-700">&ldquo;{preview.item} {firstSize}&rdquo;</strong> e o cliente escolhe{' '}
+          {onlySize ? 'só o tamanho' : `o tamanho e ${preview.one === 'Opção' ? 'a' : 'o'} ${preview.one.toLowerCase()}`}.
+        </span>
+        <button type="button" onClick={() => setEditing(true)} className="font-medium text-zinc-700 underline underline-offset-2 hover:text-zinc-900">
+          Mudar nomes
+        </button>
+      </p>
+    );
+  }
+
   return (
     <section className="flex flex-wrap items-end gap-3 rounded-xl bg-zinc-50 p-3 text-sm">
       <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-zinc-600">Nome do item</span>
-        <Input value={item} onChange={(e) => setItem(e.target.value.slice(0, 40))} placeholder={preview.item} className="w-44 py-1" />
+        <span className="text-xs font-medium text-zinc-600">Nome no pedido, se for outro</span>
+        <Input value={item} onChange={(e) => setItem(e.target.value.slice(0, 40))} placeholder={auto} className="w-44 py-1" />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium text-zinc-600">Como chamar as escolhas</span>
@@ -1003,11 +1074,14 @@ function LabelsBar({ category, onChanged }: { category: Category; onChanged: () 
         O cliente verá <strong>&ldquo;{preview.build}&rdquo;</strong>, o item <strong>&ldquo;{preview.item} {firstSize}&rdquo;</strong> e a lista de{' '}
         <strong>{preview.many.toLowerCase()}</strong>.
       </p>
-      {changed && (
-        <Button className="py-1 text-xs" onClick={save} disabled={saving}>
+      <div className="flex gap-2">
+        <Button variant="ghost" className="py-1 text-xs" onClick={cancel} disabled={saving}>
+          Cancelar
+        </Button>
+        <Button className="py-1 text-xs" onClick={save} disabled={saving || !changed}>
           {saving ? 'Salvando…' : 'Salvar nomes'}
         </Button>
-      )}
+      </div>
       {error && (
         <div className="w-full">
           <Alert>{error}</Alert>

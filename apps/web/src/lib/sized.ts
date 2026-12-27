@@ -23,6 +23,12 @@ export function itemLabelOf(c: Pick<SizedCategoryLike, 'name' | 'itemLabel'>) {
   return c.itemLabel?.trim() || (/pizza/i.test(c.name) ? 'Pizza' : c.name);
 }
 
+/** O item só muda de tamanho (batata frita P, M e G): um único produto, com o próprio nome do item. */
+export function isOnlySize(c: SizedCategoryLike & { products: { name: string }[] }) {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return c.products.length === 1 && same(c.products[0].name, itemLabelOf(c)) && !(c.sizes ?? []).some((s) => s.maxFlavors > 1);
+}
+
 export function sizedLabels(c: SizedCategoryLike) {
   const item = itemLabelOf(c);
   const one = c.choiceLabel || 'Sabor';

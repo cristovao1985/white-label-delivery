@@ -85,7 +85,7 @@ export function MoveModal({
               {others.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
-                  {c.kind === 'pizza' ? ` (${sizedLabels(c).item} · tamanhos)` : ''}
+                  {c.kind === 'pizza' ? ' (com tamanhos)' : ''}
                 </option>
               ))}
             </Select>

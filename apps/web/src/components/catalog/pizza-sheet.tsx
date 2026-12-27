@@ -175,7 +175,7 @@ export function PizzaSheet({
         <h2 className="text-xl font-semibold">{fixed?.name ?? L.build}</h2>
         {fixed?.description && <p className="text-sm text-zinc-600">{fixed.description}</p>}
         <p className="text-sm text-zinc-500">
-          {category.name}
+          {category.name !== fixed?.name && category.name}
           {max > 1 && ` · ${L.count(max)} no tamanho ${size?.name}`}
           {max > 1 && (pricing === 'average' ? ` · cobra a média dos(as) ${many}` : ` · cobra pelo(a) ${one} mais caro(a)`)}
         </p>
