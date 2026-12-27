@@ -10,8 +10,8 @@ import { ordersPer100 } from '@/lib/visits';
 interface PlatformVisits {
   today: string;
   days: { day: string; marketplace: number | null; menus: number | null }[];
-  /** 24 posições, da 0h às 23h */
-  hours: { marketplace: number[]; menus: number[]; orders: number[] };
+  /** 24 posições, da 0h às 23h (ausente enquanto a API publicada for a anterior) */
+  hours?: { marketplace: number[]; menus: number[]; orders: number[] };
   stores: { storeId: string; storeName: string; tenantName: string; since: string; visits: number; orders: number }[];
 }
 
@@ -97,7 +97,7 @@ export function VisitsView() {
             </p>
           </Card>
 
-          {!empty && (
+          {!empty && data.hours && (
             <Card title="Horários das visitas">
               <VisitHours
                 peakLabel={store ? undefined : 'horário com mais visitas na vitrine'}
