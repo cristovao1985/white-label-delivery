@@ -15,6 +15,7 @@ import { PAYMENT_LABELS, paymentsSummary, storePayments } from '@/lib/payments';
 import { CartSheet } from './cart-sheet';
 import { PizzaSheet } from './pizza-sheet';
 import { isOnlySize, sizedLabels } from '@/lib/sized';
+import { countStoreVisit } from '@/lib/visits';
 import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { AppBackLink } from './app-back-link';
 import { ProductSheet } from './product-sheet';
@@ -73,6 +74,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
 
   // veio de um link marcado (?origem=instagram): guarda para o pedido
   useEffect(() => rememberSource(tenantKey), [tenantKey]);
+  useEffect(() => countStoreVisit(tenantKey, store.slug), [tenantKey, store.slug]);
 
   // marca a categoria visível e mantém o botão dela à vista na faixa
   useEffect(() => {

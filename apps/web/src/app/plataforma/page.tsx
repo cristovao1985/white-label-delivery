@@ -8,6 +8,7 @@ import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
 import { ResellersView } from '@/components/platform/resellers-view';
 import { TwoFactorModal } from '@/components/platform/two-factor-modal';
+import { VisitsView } from '@/components/platform/visits-view';
 import { Alert, Button } from '@/components/ui';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { platformApi, platformAuth, platformStyle, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
@@ -17,6 +18,7 @@ const TABS = [
   { id: 'requests', label: 'Solicitações' },
   { id: 'tenants', label: 'Clientes' },
   { id: 'resellers', label: 'Revendas' },
+  { id: 'visits', label: 'Visitas' },
 ] as const;
 
 export default function PlatformPage() {
@@ -45,7 +47,7 @@ export default function PlatformPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!platformAuth.token) return;
+    if (!platformAuth.token || tab === 'visits') return; // a aba de visitas busca os próprios números
     let alive = true;
     const load =
       tab === 'requests'
@@ -122,6 +124,8 @@ export default function PlatformPage() {
             onChanged={reload}
             onApprove={setApproving}
           />
+        ) : tab === 'visits' ? (
+          <VisitsView />
         ) : tab === 'resellers' ? (
           <ResellersView
             resellers={resale?.resellers ?? null}

@@ -10,6 +10,7 @@ import { SalesChart, type ChartMetric } from './sales-chart';
 import { PeakSection } from './peak-charts';
 import { StaffSection } from './staff-section';
 import { ReviewsSection } from './reviews-section';
+import { VisitsSection } from './visits-section';
 
 const PERIODS = [
   { id: '7', label: '7 dias', days: 7 },
@@ -198,6 +199,8 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
               <SalesChart report={report} metric={metric} />
             )}
           </Card>
+
+          <VisitsSection storeId={storeId} from={report.from} to={report.to} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Breakdown title="Por origem" rows={report.byChannel} label={(r) => channelLabel(r)} total={t.revenueCents} />

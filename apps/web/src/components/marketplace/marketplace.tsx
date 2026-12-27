@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { countMarketplaceVisit } from '@/lib/visits';
 import {
   Motorbike,
   Clock,
@@ -266,6 +267,8 @@ export function Marketplace() {
   const [term, setTerm] = useState(''); // termo já "assentado" (debounce)
   const [stores, setStores] = useState<MarketplaceStore[] | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => countMarketplaceVisit(), []);
 
   // cidades + cidade salva; com uma cidade só, já entra nela
   useEffect(() => {

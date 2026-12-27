@@ -16,7 +16,7 @@ export interface OrdersFilter {
 }
 
 /** No máximo um ano por consulta. */
-const MAX_DAYS = 366;
+export const MAX_DAYS = 366;
 /** O "dia" da loja vira no máximo até as 06:00. */
 const MAX_CUTOFF_MINUTES = 6 * 60;
 
@@ -25,13 +25,13 @@ const toMinutes = (t: string) => {
   return h * 60 + m;
 };
 
-const addDays = (day: string, n: number) => {
+export const addDays = (day: string, n: number) => {
   const d = new Date(`${day}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
 
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 
 /**
  * Relatórios de vendas.
@@ -44,7 +44,7 @@ export class ReportsService {
   constructor(private readonly database: DatabaseService) {}
 
   /** Minutos depois da meia-noite em que o dia de operação vira (último fechamento que passa da meia-noite). */
-  private async storeClock(trx: Trx, storeId: string) {
+  async storeClock(trx: Trx, storeId: string) {
     const store = await trx.selectFrom('stores').select(['id', 'timezone']).where('id', '=', storeId).executeTakeFirst();
     if (!store) throw new NotFoundException('Loja não encontrada');
     const hours = await trx.selectFrom('storeOpeningHours').select(['opensAt', 'closesAt']).where('storeId', '=', storeId).execute();

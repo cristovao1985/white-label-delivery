@@ -725,6 +725,16 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Visitas ao cardápio',
+        items: [
+          'Em **Relatórios → Visitas ao cardápio**: quantas pessoas abriram o cardápio em cada dia do período escolhido, numa linha. Passe o mouse ou toque no gráfico para ver um dia.',
+          'Cada aparelho conta **uma vez por dia**: recarregar a página não aumenta o número. A mesma pessoa no celular e no computador conta duas vezes.',
+          '**A cada 100 visitas** mostra quantos pedidos vieram do cardápio. Muita visita e pouco pedido? Confira preços, fotos, taxa de entrega e horário de funcionamento.',
+          'Totem, pedidos do robô do WhatsApp e quem está com o painel aberto no mesmo navegador não entram na conta. Para testar, abra o cardápio em uma **janela anônima**.',
+          'A contagem começa na primeira visita depois desta novidade; dias anteriores aparecem como **sem contagem**. Nenhum dado do visitante é guardado.',
+        ],
+      },
+      {
         title: 'Vendas por atendente e comissão',
         items: [
           'Cada item lançado no painel guarda **quem lançou e a que horas**. Aparece no detalhe do pedido, embaixo do item. Se duas pessoas somarem o mesmo produto, sai separado (ex.: 1x Maria, 14:02 · 2x José, 14:30).',

@@ -77,5 +77,5 @@ export class OrdersHistoryController {
   }
 }
 
-@Module({ controllers: [ReportsController, OrdersHistoryController], providers: [ReportsService] })
+@Module({ controllers: [ReportsController, OrdersHistoryController], providers: [ReportsService], exports: [ReportsService] })
 export class ReportsModule {}
