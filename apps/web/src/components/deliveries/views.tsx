@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bike, Check, MessageCircle, Printer } from '@/components/icons';
+import { Motorbike, Check, MessageCircle, Printer } from '@/components/icons';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
 import { POSITION_STALE_MIN, VEHICLE_LABEL, describePay, localCallTimes, type Courier, type CouriersNow, type Route } from '@/lib/deliveries';
@@ -102,7 +102,7 @@ export function NowView({ storeId }: { storeId: string }) {
             <Card key={c.id}>
               <div className="flex flex-col gap-3">
                 <header className="flex flex-wrap items-center gap-2">
-                  <Bike aria-hidden strokeWidth={1.75} className="h-5 w-5 text-zinc-700" />
+                  <Motorbike aria-hidden strokeWidth={1.75} className="h-5 w-5 text-zinc-700" />
                   <h3 className="font-semibold">{c.name}</h3>
                   <span className="text-xs text-zinc-500">{VEHICLE_LABEL[c.vehicle]}</span>
                   <CallBadge call={c.call} now={now} />

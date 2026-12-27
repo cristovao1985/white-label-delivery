@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bike } from '@/components/icons';
+import { Helmet } from '@/components/icons';
 import { NowView } from '@/components/deliveries/views';
 import { OrderBoard } from '@/components/orders/order-board';
 import { PauseOrders } from '@/components/orders/pause-orders';
@@ -64,7 +64,7 @@ export default function OrdersPage() {
         <span className="ml-auto flex items-center gap-2">
           {can('deliveries') && store && (
             <Button variant="ghost" onClick={() => setCouriersOpen(true)} title="Mapa e entregadores em rota">
-              <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+              <Helmet aria-hidden strokeWidth={1.75} className="h-4 w-4" />
               <span className="hidden sm:inline">Entregadores</span>
             </Button>
           )}

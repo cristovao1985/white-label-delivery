@@ -2,7 +2,7 @@
 
 import { Plus, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
@@ -114,6 +114,14 @@ function linePrice(menu: Menu, productId: string, options: { optionId: string; q
   return (product.promoPriceCents ?? product.priceCents) + (product.soldByWeight ? 0 : extra);
 }
 
+/** a partir desta largura o cardápio cabe ao lado dos itens */
+const WIDE = '(min-width: 1200px)';
+const watchWide = (cb: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+
 /** computador (mouse): dá para pôr o cursor num campo sem abrir teclado na tela */
 const hasMouse = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
@@ -134,6 +142,7 @@ export function OrderForm({
   order,
   initial,
   fill,
+  startAdding,
   onClose,
   onCreated,
 }: {
@@ -143,6 +152,8 @@ export function OrderForm({
   initial?: { channel: OrderChannel; mode: Mode; name: string; phone: string; table?: string };
   /** chega depois de a tela abrir: preenche o que ainda está vazio */
   fill?: OrderFill;
+  /** pedido aberto: a pessoa veio para somar produtos */
+  startAdding?: boolean;
   /** depois de salvar ou cancelar; sem isto, volta para os pedidos */
   onClose?: () => void;
   /** pedido novo gravado */
@@ -152,7 +163,12 @@ export function OrderForm({
   const embedded = useWhatsEmbed();
   /** perfil Balcão: lança e soma itens; pagamento, desconto e taxas são do caixa (a API também confere) */
   const counter = !useCan()('orders.manage');
-  const leave = () => (onClose ? onClose() : router.push(ordersHome()));
+  // volta para o quadro da mesma loja
+  const leave = () => {
+    const home = ordersHome();
+    if (onClose) onClose();
+    else router.push(home === '/painel/pedidos' ? `${home}?loja=${storeId}` : home);
+  };
   const editing = !!order;
   const [menu, setMenu] = useState<Menu | null>(null);
   const [hoods, setHoods] = useState<Neighborhood[]>([]);
@@ -207,8 +223,12 @@ export function OrderForm({
   /** janela de escolha dos produtos */
   // pedido novo já começa pelos produtos (na janela do WhatsApp não: lá os itens podem vir da conversa);
   // e também quem veio da comanda aberta sem nenhum item escolhido
-  const [catalogOpen, setCatalogOpen] = useState(() => (!order && !onClose) || carried(order?.id)?.length === 0);
-  const tableInput = useRef<HTMLDivElement>(null);
+  const [catalogOpen, setCatalogOpen] = useState(() => (!order && !onClose) || !!startAdding || carried(order?.id)?.length === 0);
+  /** 1 produtos · 2 atendimento · 3 pagamento */
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  /** tela larga: o cardápio fica na página, com os itens sempre à vista ao lado */
+  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => false);
+  const itemsList = useRef<HTMLUListElement>(null);
   /** produto "valor na hora" esperando o valor */
   const [askPrice, setAskPrice] = useState<{ product: Product; value: string } | null>(null);
   const [lines, setLines] = useState<FormLine[]>(() => [
@@ -229,6 +249,12 @@ export function OrderForm({
     ...(carried(order?.id) ?? []),
   ]);
   useEffect(() => sessionStorage.removeItem(CARRY_KEY), []);
+  // item novo entra no fim da lista: rola até ele
+  const lineCount = useRef(lines.length);
+  useEffect(() => {
+    if (lines.length > lineCount.current) itemsList.current?.scrollTo({ top: itemsList.current.scrollHeight });
+    lineCount.current = lines.length;
+  }, [lines.length]);
 
   // comanda com conta aberta: avisa para somar nela, em vez de abrir outra
   const [tabOrder, setTabOrder] = useState<BoardOrder | null>(null);
@@ -455,24 +481,37 @@ export function OrderForm({
     });
   }
 
+  function goTo(n: 1 | 2 | 3) {
+    setStep(n);
+    setError('');
+    window.scrollTo(0, 0);
+  }
+
+  /** fiado sem dono: leva ao nome do cliente, com a lista aberta */
+  function askTabOwner() {
+    goTo(2);
+    setMatchesOpen(true);
+    setTimeout(() => nameInput.current?.querySelector('input')?.focus());
+  }
+
   async function save() {
     setError('');
-    const fail = (msg: string) => {
+    const fail = (msg: string, at: 1 | 2 | 3) => {
+      if (step !== at) goTo(at);
       setError(msg);
       notify.warning('Falta informação no pedido', msg);
     };
-    if (!lines.length) return fail('Adicione pelo menos um produto');
-    if (lines.some((l) => l.missing)) return fail(counter && editing ? 'Um item deste pedido saiu do cardápio: peça ao caixa para alterar' : 'Remova os itens que não estão mais no cardápio');
-    if (payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab') return fail('Esta loja não habilitou o fiado. Veja como habilitar em Origem e pagamento.');
+    if (!lines.length) return fail('Adicione pelo menos um produto', 1);
+    if (lines.some((l) => l.missing)) return fail(counter && editing ? 'Um item deste pedido saiu do cardápio: peça ao caixa para alterar' : 'Remova os itens que não estão mais no cardápio', 1);
+    if (payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab') return fail('Esta loja não habilitou o fiado. Veja como habilitar em Origem e pagamento.', 3);
     if (payment === 'tab' && !tabOwner) {
-      nameInput.current?.querySelector('input')?.focus();
-      setMatchesOpen(true);
-      return fail(name.trim() ? `No fiado, escolha o cliente: toque em ${name.trim()} na lista ou em Cadastrar` : 'No fiado, escolha o cliente que vai pagar');
+      askTabOwner();
+      return fail(name.trim() ? `No fiado, escolha o cliente: toque em ${name.trim()} na lista ou em Cadastrar` : 'No fiado, escolha o cliente que vai pagar', 2);
     }
-    if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente');
-    if (mode === 'delivery' && addr.street.trim().length < 2) return fail('Informe a rua da entrega');
-    if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro');
-    if (total < 0) return fail('O desconto é maior que o valor do pedido');
+    if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente', 2);
+    if (mode === 'delivery' && addr.street.trim().length < 2) return fail('Informe a rua da entrega', 2);
+    if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro', 2);
+    if (total < 0) return fail('O desconto é maior que o valor do pedido', 3);
 
     const body = {
       channel: channel === 'catalog' || channel === 'totem' ? 'counter' : channel, // pedido do catálogo ou do totem continua com a origem dele (a API mantém)
@@ -543,78 +582,141 @@ export function OrderForm({
     </div>
   );
 
-  /** fecha os produtos; no pedido novo de mesa, o cursor vai para a comanda (digitar ou ler o código) */
+  /** terminou de escolher: no pedido novo, segue para o atendimento */
   function closeCatalog() {
     setCatalogOpen(false);
-    if (!editing && mode === 'table' && !table && hasMouse()) setTimeout(() => tableInput.current?.querySelector('input')?.focus());
+    if (!editing && lines.length) goTo(2);
   }
 
-  // rodapé do pedido: itens, valores, total e salvar (largura toda, fixo embaixo, no celular e no computador)
-  const summary = (
-    <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
-      <div className="min-w-0 md:flex-1">
-        <p className="truncate text-sm text-zinc-600" title={itemsSummary}>
-          {itemCount ? (
-            <>
-              <strong className="text-zinc-900">
-                {itemCount} {itemCount === 1 ? 'item' : 'itens'}
-              </strong>{' '}
-              · {itemsSummary}
-            </>
-          ) : (
-            'Nenhum item ainda: toque nos produtos para adicionar.'
-          )}
-        </p>
-        <p className="flex flex-wrap gap-x-3 text-xs text-zinc-500">
-          <span>Subtotal {formatBRL(subtotal)}</span>
-          {mode === 'delivery' && <span>Entrega {formatBRL(fee)}</span>}
-          {discountCents > 0 && <span>Desconto − {formatBRL(discountCents)}</span>}
-          {serviceFeeCents > 0 && <span>Taxa de serviço {formatBRL(serviceFeeCents)}</span>}
-          {extraFeeCents > 0 && <span>Taxa extra {formatBRL(extraFeeCents)}</span>}
-        </p>
-        {cashClosed && (
-          <p className="mt-1 text-xs text-amber-700">
-            O caixa está fechado.{' '}
-            <a href={`/painel/caixa?loja=${storeId}`} className="font-medium underline">
-              Abrir o caixa
-            </a>{' '}
-            (o pedido entra no caixa de hoje quando ele for aberto).
-          </p>
-        )}
-        {error && (
-          <div className="mt-2">
-            <Alert>{error}</Alert>
+  /** escolher mais: na tela larga o cardápio já está na primeira etapa */
+  function addMore() {
+    if (step !== 1) goTo(1);
+    if (!wide) setCatalogOpen(true);
+  }
+
+  const catalog = (
+          <div className={wide ? 'grid h-full min-h-0 grid-cols-[160px_minmax(0,1fr)] gap-4 2xl:grid-cols-[210px_minmax(0,1fr)]' : 'flex min-h-0 flex-col gap-3 sm:grid sm:h-[68dvh] sm:grid-cols-[210px_1fr] sm:gap-4'}>
+            {/* categorias: coluna à esquerda (no celular, faixa rolável) */}
+            <nav aria-label="Categorias" className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:thin] sm:mx-0 sm:flex-col sm:overflow-y-auto sm:overflow-x-visible sm:px-0 sm:py-0">
+              {categories.map((c) => {
+                const active = !term && categoryId === c.id;
+                const img = c.imageUrl || c.products.find((p) => p.imageUrl)?.imageUrl;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setCategoryId(c.id);
+                      setSearch('');
+                    }}
+                    aria-current={active ? 'true' : undefined}
+                    className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-left text-xs transition sm:rounded-xl sm:px-2 sm:py-2 sm:text-sm ${
+                      active ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {img ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={img} alt="" className="hidden h-9 w-9 shrink-0 rounded-lg object-cover sm:block" />
+                    ) : (
+                      <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold sm:flex ${active ? 'bg-white/15' : 'bg-zinc-100 text-zinc-500'}`}>
+                        {c.name[0]}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 sm:line-clamp-2">{c.name}</span>
+                    <span className={`hidden text-xs sm:inline ${active ? 'text-white/70' : 'text-zinc-400'}`}>{c.products.length}</span>
+                  </button>
+                );
+              })}
+            </nav>
+    
+            <div className="flex min-h-0 flex-col gap-2">
+              {tabNotice || (tabCode && <p role="status" className="text-sm text-zinc-600">Comanda <strong className="text-zinc-900">{tabCode}</strong></p>)}
+              <div className="relative">
+                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <Input
+                  // no celular o teclado cobriria os produtos: lá a busca espera o toque
+                  autoFocus={hasMouse() && (!wide || !order || startAdding)}
+                  placeholder="Buscar em todo o cardápio…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    // leitor de código de barras com o cursor na busca: o número é da comanda
+                    if (e.key !== 'Enter' || editing || onClose || mode !== 'table' || !/^\d{2,}$/.test(term) || products.length) return;
+                    setTable(cleanTab(term));
+                    setSearch('');
+                  }}
+                  className="w-full pl-9!"
+                />
+              </div>
+              <div className="flex max-h-[45dvh] min-h-0 flex-col gap-3 overflow-y-auto rounded-xl pr-1 [scrollbar-width:thin] sm:max-h-none sm:flex-1">
+                {products.map((c) => (
+                  <div key={c.id}>
+                    {term && <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.name}</h3>}
+                    {c.kind === 'pizza' && (
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {(c.sizes ?? []).map((sz) => (
+                          <button
+                            key={sz.id}
+                            onClick={() => setPizzaPick({ categoryId: c.id, sizeId: sz.id })}
+                            className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-contrast hover:opacity-90"
+                          >
+                            {sizedLabels(c).item} {sz.name}
+                            {sizedLabels(c).mixes && <span className="block text-xs font-normal opacity-80">{sizedLabels(c).count(sz.maxFlavors)}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+                      {c.products.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            onClick={() => (c.kind === 'pizza' ? setPizzaPick({ categoryId: c.id, flavorId: p.id }) : addProduct(p))}
+                            className={`flex h-full w-full flex-col overflow-hidden rounded-xl bg-white text-left text-sm shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${
+                              p.isAvailable ? '' : 'opacity-70'
+                            }`}
+                          >
+                            <span className="relative block aspect-[4/3] w-full bg-zinc-100">
+                              {p.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                              ) : (
+                                <span className="flex h-full w-full items-center justify-center bg-brand/10 text-2xl font-bold text-brand">{p.name[0]}</span>
+                              )}
+                              {qtyOf(p.id) > 0 && <span className="absolute right-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-contrast shadow">{qtyOf(p.id)}</span>}
+                              {!p.isAvailable && <span className="absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Esgotado</span>}
+                            </span>
+                            <span className="flex flex-1 flex-col gap-0.5 px-2.5 py-2">
+                              <span className="line-clamp-2 font-medium leading-tight">{p.name}</span>
+                              <span className="mt-auto pt-1 text-zinc-700">
+                                {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
+                                {p.openPrice ? <span className="font-semibold">Valor na hora</span> : <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>}
+                                {p.soldByWeight && !p.openPrice && <span className="text-zinc-500"> / 100 g</span>}
+                              </span>
+                              {!p.showInCatalog && <span className="text-xs text-zinc-400">fora do catálogo</span>}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                {products.length === 0 && <p className="py-6 text-center text-sm text-zinc-400">{term ? 'Nenhum produto encontrado.' : 'Nenhum produto nesta categoria.'}</p>}
+              </div>
+            </div>
           </div>
-        )}
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="mr-auto md:mr-0 md:text-right">
-          <div className="text-xs text-zinc-500">Total</div>
-          <div className="text-xl font-semibold tabular-nums">{formatBRL(Math.max(total, 0))}</div>
-        </div>
-        <Button variant="ghost" className="whitespace-nowrap px-3" onClick={leave}>
-          Cancelar
-        </Button>
-        <Button disabled={saving} onClick={save} className="whitespace-nowrap px-5">
-          {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Lançar pedido'}
-        </Button>
-      </div>
-    </div>
   );
 
-  return (
-    <div className="grid items-start gap-4 pb-44 md:pb-28 lg:grid-cols-2 2xl:grid-cols-3">
-      {/* -------------------------------------------------- pedido */}
-      {/* itens, cliente e pagamento lado a lado */}
+  const itemsCard = (
         <Card
           title="Itens"
-          actions={
-            <Button type="button" className="py-1.5" onClick={() => setCatalogOpen(true)}>
+          className={wide ? `flex flex-col ${step === 1 ? 'h-full' : `sticky top-4 max-h-[calc(100dvh-16rem)]`}` : undefined}
+          actions={!(wide && step === 1) &&
+            <Button type="button" className="py-1.5" onClick={addMore}>
               <Plus aria-hidden className="h-4 w-4" /> Adicionar produtos
             </Button>
           }
         >
-          <ul className="divide-y divide-zinc-100">
+          <ul ref={itemsList} className={`divide-y divide-zinc-100 ${wide ? '-mr-3 min-h-0 flex-1 overflow-y-auto pr-3 [scrollbar-width:thin]' : ''}`}>
             {lines.map((l) => (
               <li key={l.key} className="flex items-start gap-3 py-2 text-sm">
                 <div className="min-w-0 flex-1">
@@ -678,11 +780,12 @@ export function OrderForm({
                 </div>
               </li>
             ))}
-            {lines.length === 0 && (
+            {lines.length === 0 && wide && step === 1 && <li className="py-8 text-center text-sm text-zinc-600">Toque nos produtos ao lado para adicionar.</li>}
+            {lines.length === 0 && !(wide && step === 1) && (
               <li className="py-2">
                 <button
                   type="button"
-                  onClick={() => setCatalogOpen(true)}
+                  onClick={addMore}
                   className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-zinc-200 py-8 text-sm text-zinc-500 transition hover:border-brand hover:text-zinc-800"
                 >
                   <Plus aria-hidden className="h-6 w-6" />
@@ -692,16 +795,124 @@ export function OrderForm({
             )}
           </ul>
         </Card>
+  );
 
-        <div className="flex flex-col gap-4 2xl:col-span-2 2xl:grid 2xl:grid-cols-2 2xl:items-start">
-        <Card title="Atendimento">
-          <div className="flex flex-col gap-4">
-            {!(counter && editing) && <ModeSelector value={mode} onChange={setMode} />}
+  const STEPS = [
+    { id: 1 as const, label: 'Produtos', now: itemCount ? `${itemCount} ${itemCount === 1 ? 'item' : 'itens'}` : 'nenhum ainda' },
+    { id: 2 as const, label: 'Atendimento', now: [MODES.find((m) => m.id === mode)!.label + (mode === 'table' && table.trim() ? ` ${cleanTab(table)}` : ''), name.trim()].filter(Boolean).join(' · ') },
+    { id: 3 as const, label: counter ? 'Observações' : 'Pagamento', now: counter ? (notes.trim() ? 'com observação' : 'opcional') : payment ? `${PAYMENT_LABEL[payment]}${isPaid ? ', pago' : ''}` : 'na hora de pagar' },
+  ];
+  // mesa: quase sempre paga no fim, então já lança depois do atendimento
+  const canFinish = editing || step === 3 || (step === 2 && (counter || mode === 'table'));
+
+  // rodapé do pedido: itens, valores, total e salvar (largura toda, fixo embaixo, no celular e no computador)
+  const summary = (
+    <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
+      <div className={`min-w-0 md:block md:flex-1 ${error || cashClosed ? '' : 'hidden'}`}>
+        <p className="hidden truncate text-sm text-zinc-600 md:block" title={itemsSummary}>
+          {itemCount ? (
+            <>
+              <strong className="text-zinc-900">
+                {itemCount} {itemCount === 1 ? 'item' : 'itens'}
+              </strong>{' '}
+              · {itemsSummary}
+            </>
+          ) : (
+            'Nenhum item ainda: toque nos produtos para adicionar.'
+          )}
+        </p>
+        <p className="hidden flex-wrap gap-x-3 text-xs text-zinc-500 md:flex">
+          <span>Subtotal {formatBRL(subtotal)}</span>
+          {mode === 'delivery' && <span>Entrega {formatBRL(fee)}</span>}
+          {discountCents > 0 && <span>Desconto − {formatBRL(discountCents)}</span>}
+          {serviceFeeCents > 0 && <span>Taxa de serviço {formatBRL(serviceFeeCents)}</span>}
+          {extraFeeCents > 0 && <span>Taxa extra {formatBRL(extraFeeCents)}</span>}
+        </p>
+        {cashClosed && (
+          <p className="mt-1 text-xs text-amber-700">
+            O caixa está fechado.{' '}
+            <a href={`/painel/caixa?loja=${storeId}`} className="font-medium underline">
+              Abrir o caixa
+            </a>
+            <span className="hidden md:inline"> (o pedido entra no caixa de hoje quando ele for aberto).</span>
+          </p>
+        )}
+        {error && (
+          <div className="mt-2">
+            <Alert>{error}</Alert>
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="mr-auto md:mr-0 md:text-right">
+          <div className="text-xs text-zinc-500">
+            Total
+            {itemCount > 0 && <span className="md:hidden"> · {itemCount} {itemCount === 1 ? 'item' : 'itens'}</span>}
+          </div>
+          <div className="text-xl font-semibold tabular-nums">{formatBRL(Math.max(total, 0))}</div>
+        </div>
+        <Button variant="ghost" className="whitespace-nowrap px-3" onClick={leave}>
+          Cancelar
+        </Button>
+        {canFinish ? (
+          <Button disabled={saving} onClick={save} className="whitespace-nowrap px-5">
+            {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Lançar pedido'}
+          </Button>
+        ) : (
+          <Button onClick={() => goTo(step === 1 ? 2 : 3)} className="whitespace-nowrap px-5">
+            Continuar
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={`flex flex-col gap-4 tight:gap-3 [&_:is(input,select,textarea)]:scroll-mb-36 ${error ? 'pb-44 md:pb-28' : wide ? 'pb-20' : 'pb-24'}`}>
+      <nav aria-label="Etapas do pedido" className="grid grid-cols-3 gap-1 rounded-xl bg-white p-1 ring-1 ring-zinc-200">
+        {STEPS.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            onClick={() => goTo(x.id)}
+            aria-current={step === x.id ? 'step' : undefined}
+            className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors sm:px-3 ${step === x.id ? 'bg-zinc-900 text-white' : 'text-zinc-800 hover:bg-zinc-100'}`}
+          >
+            <span aria-hidden className={`hidden h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:flex ${step === x.id ? 'bg-white text-zinc-900' : 'bg-zinc-200 text-zinc-800'}`}>
+              {x.id}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{x.label}</span>
+              <span className={`block truncate text-xs ${step === x.id ? 'text-white/80' : 'text-zinc-600'}`}>{x.now}</span>
+            </span>
+          </button>
+        ))}
+      </nav>
+
+      <div
+        className={
+          wide
+            ? `grid grid-cols-[minmax(0,1fr)_20rem] gap-4 2xl:grid-cols-[minmax(0,1fr)_26rem] ${step === 1 ? 'grid-rows-[minmax(0,1fr)] h-[calc(100dvh-18rem-var(--faixa,0px))] min-h-80 low:h-[calc(100dvh-16rem-var(--faixa,0px))]' : 'items-start'}`
+            : ''
+        }
+      >
+        {step === 1 && (wide ? <section aria-label="Cardápio" className="min-h-0">{catalog}</section> : itemsCard)}
+
+        {step === 2 && (
+        <Card title="Atendimento" className="tight:p-3 tight:[&>header]:hidden">
+          <div className="flex flex-col gap-4 tight:gap-3">
+            {!(counter && editing) && <ModeSelector
+                value={mode}
+                onChange={(m) => {
+                  setMode(m);
+                  setError('');
+                }}
+              />}
             {mode === 'table' && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Mesa ou comanda (opcional)">
-                  <div ref={tableInput}>
-                    <Input autoFocus={!catalogOpen} value={table} onChange={(e) => setTable(e.target.value)} onBlur={() => setTable(cleanTab)} onKeyDown={(e) => e.key === 'Enter' && setTable(cleanTab)} placeholder="Digite ou leia o código" inputMode="numeric" className="w-full" />
+                  <div>
+                    <Input autoFocus={!table && hasMouse()} value={table} onChange={(e) => setTable(e.target.value)} onBlur={() => setTable(cleanTab)} onKeyDown={(e) => e.key === 'Enter' && setTable(cleanTab)} placeholder="Digite ou leia o código" inputMode="numeric" className="w-full" />
                   </div>
                 </Field>
                 <div className="flex flex-col gap-1 text-sm">
@@ -726,7 +937,7 @@ export function OrderForm({
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="WhatsApp do cliente" hint="Com o número, buscamos o cadastro e os pedidos anteriores.">
+              <Field label="WhatsApp do cliente" className="tight:[&>span.text-xs]:hidden" hint="Com o número, buscamos o cadastro e os pedidos anteriores.">
                 <div className="relative">
                   <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                   <Input type="tel" value={phone} onChange={(e) => {
@@ -735,7 +946,7 @@ export function OrderForm({
                     }} placeholder="(11) 90000-0000" className="w-full pl-9!" />
                 </div>
               </Field>
-              <Field label={payment === 'tab' ? 'Quem vai pagar o fiado' : mode === 'delivery' ? 'Nome do cliente' : 'Nome do cliente (opcional)'}
+              <Field className={payment === 'tab' ? undefined : 'tight:[&>span.text-xs]:hidden'} label={payment === 'tab' ? 'Quem vai pagar o fiado' : mode === 'delivery' ? 'Nome do cliente' : 'Nome do cliente (opcional)'}
                 hint={payment === 'tab' ? tabOwner ? '✓ Cliente escolhido.' : 'Obrigatório: digite e escolha a pessoa na lista.' : 'Ou digite o nome para achar quem já pediu.'}
              >
                 <div className="relative" ref={nameInput}>
@@ -829,10 +1040,10 @@ export function OrderForm({
             )}
             {mode === 'delivery' && (
               <div className="grid grid-cols-6 gap-3">
-                <Field label="Rua" className="col-span-4">
+                <Field label="Rua" className={wide ? 'col-span-3' : 'col-span-4'}>
                   <Input value={addr.street} onChange={(e) => setAddr({ ...addr, street: e.target.value })} />
                 </Field>
-                <Field label="Número" className="col-span-2">
+                <Field label="Número" className={wide ? 'col-span-1' : 'col-span-2'}>
                   <Input value={addr.number} placeholder="s/n" onChange={(e) => setAddr({ ...addr, number: e.target.value })} />
                 </Field>
                 {!addr.zipCode.trim() && (
@@ -846,13 +1057,13 @@ export function OrderForm({
                     }}
                   />
                 )}
-                <Field label="Complemento" className="col-span-3">
+                <Field label="Complemento" className={wide ? 'col-span-2' : 'col-span-3'}>
                   <Input value={addr.complement} onChange={(e) => setAddr({ ...addr, complement: e.target.value })} />
                 </Field>
-                <Field label="CEP" className="col-span-3">
+                <Field label="CEP" className={wide ? 'col-span-1' : 'col-span-3'}>
                   <Input value={addr.zipCode} onChange={(e) => setAddr({ ...addr, zipCode: e.target.value })} />
                 </Field>
-                <Field label="Bairro" className="col-span-6">
+                <Field label="Bairro" className={wide ? 'col-span-2' : 'col-span-6'}>
                   <Select value={addr.neighborhoodId} onChange={(e) => setAddr({ ...addr, neighborhoodId: e.target.value })}>
                     <option value="">Escolha…</option>
                     {hoods.map((h) => (
@@ -869,10 +1080,10 @@ export function OrderForm({
                     <Input value={addr.neighborhoodName} onChange={(e) => setAddr({ ...addr, neighborhoodName: e.target.value })} />
                   </Field>
                 )}
-                <Field label="Referência" className="col-span-4">
+                <Field label="Referência" className={wide ? 'col-span-2' : 'col-span-4'}>
                   <Input value={addr.reference} onChange={(e) => setAddr({ ...addr, reference: e.target.value })} />
                 </Field>
-                <Field label="Taxa (R$)" className="col-span-2" hint={feeOverride === null ? 'do bairro' : 'manual'}>
+                <Field label="Taxa (R$)" className={wide ? 'col-span-1' : 'col-span-2'} hint={feeOverride === null ? 'do bairro' : 'manual'}>
                   <Input
                     inputMode="decimal"
                     disabled={counter}
@@ -884,7 +1095,9 @@ export function OrderForm({
             )}
           </div>
         </Card>
+        )}
 
+        {step === 3 && (
         <Card title={counter ? 'Preparo e observações' : 'Origem e pagamento'}>
           <div className="flex flex-col gap-4">
             {counter && <p className="text-sm text-zinc-600">O pagamento é feito no caixa.{editing ? ' Você pode somar itens; para tirar ou trocar um item já lançado, peça ao caixa.' : ''}</p>}
@@ -958,7 +1171,14 @@ export function OrderForm({
               {counter ? null : payment === 'tab' && storeCfg.acceptsTab === false && order?.paymentMethod !== 'tab' ? (
                 <TabOff storeId={storeId} onTurnedOn={() => setStoreCfg((c) => ({ ...c, acceptsTab: true }))} />
               ) : payment === 'tab' ? (
-                <span className="text-sm text-amber-800">Fiado: entra na conta de {name.trim() || 'quem vai pagar'} até receber em Clientes e fiado.</span>
+                <span className="text-sm text-amber-800">
+                  Fiado: entra na conta de {name.trim() || 'quem vai pagar'} até receber em Clientes e fiado.
+                  {!tabOwner && (
+                    <button type="button" onClick={askTabOwner} className="ml-1 font-medium underline underline-offset-2">
+                      Escolher o cliente
+                    </button>
+                  )}
+                </span>
               ) : !payment ? (
                 <span className="text-sm text-zinc-600">A forma de pagamento é escolhida quando o cliente pagar (obrigatória para concluir).</span>
               ) : (
@@ -980,138 +1200,31 @@ export function OrderForm({
             </Field>
           </div>
         </Card>
-        </div>
+        )}
+        {wide && itemsCard}
+      </div>
 
         {/* rodapé fixo na largura da página (ao lado do menu lateral); a página tem folga embaixo para nada ficar escondido */}
-        <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_rgba(0,0,0,0.08)] backdrop-blur ${embedded ? '' : 'md:left-60'} md:px-8`}>
+        <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 tight:py-2 shadow-[0_-6px_16px_rgba(0,0,0,0.08)] backdrop-blur ${embedded ? '' : 'md:left-60'} md:px-8`}>
           {summary}
         </div>
 
       {/* escolha dos produtos: janela grande com as categorias à esquerda */}
-      {catalogOpen && (
+      {catalogOpen && !wide && (
         <Modal
           title="Escolher produtos"
           huge
-          onClose={closeCatalog}
+          onClose={() => setCatalogOpen(false)}
           footer={
             <div className="flex w-full items-center gap-3">
               <span className="mr-auto truncate text-sm text-zinc-600">
                 {itemCount ? <><strong className="text-zinc-900">{itemCount} {itemCount === 1 ? 'item' : 'itens'}</strong> · {formatBRL(subtotal)}</> : 'Toque nos produtos para adicionar.'}
               </span>
-              <Button type="button" onClick={closeCatalog}>Concluir</Button>
+              <Button type="button" onClick={closeCatalog}>{!editing && lines.length ? 'Continuar' : 'Concluir'}</Button>
             </div>
           }
         >
-          <div className="flex min-h-0 flex-col gap-3 sm:grid sm:h-[68dvh] sm:grid-cols-[210px_1fr] sm:gap-4">
-            {/* categorias: coluna à esquerda (no celular, faixa rolável) */}
-            <nav aria-label="Categorias" className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:thin] sm:mx-0 sm:flex-col sm:overflow-y-auto sm:overflow-x-visible sm:px-0 sm:py-0">
-              {categories.map((c) => {
-                const active = !term && categoryId === c.id;
-                const img = c.imageUrl || c.products.find((p) => p.imageUrl)?.imageUrl;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setCategoryId(c.id);
-                      setSearch('');
-                    }}
-                    aria-current={active ? 'true' : undefined}
-                    className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-left text-xs transition sm:rounded-xl sm:px-2 sm:py-2 sm:text-sm ${
-                      active ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50'
-                    }`}
-                  >
-                    {img ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={img} alt="" className="hidden h-9 w-9 shrink-0 rounded-lg object-cover sm:block" />
-                    ) : (
-                      <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold sm:flex ${active ? 'bg-white/15' : 'bg-zinc-100 text-zinc-500'}`}>
-                        {c.name[0]}
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1 sm:line-clamp-2">{c.name}</span>
-                    <span className={`hidden text-xs sm:inline ${active ? 'text-white/70' : 'text-zinc-400'}`}>{c.products.length}</span>
-                  </button>
-                );
-              })}
-            </nav>
-    
-            <div className="flex min-h-0 flex-col gap-2">
-              {tabNotice || (tabCode && <p role="status" className="text-sm text-zinc-600">Comanda <strong className="text-zinc-900">{tabCode}</strong></p>)}
-              <div className="relative">
-                <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <Input
-                  // no celular o teclado cobriria os produtos: lá a busca espera o toque
-                  autoFocus={hasMouse()}
-                  placeholder="Buscar em todo o cardápio…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    // leitor de código de barras com o cursor na busca: o número é da comanda
-                    if (e.key !== 'Enter' || editing || onClose || mode !== 'table' || !/^\d{2,}$/.test(term) || products.length) return;
-                    setTable(cleanTab(term));
-                    setSearch('');
-                  }}
-                  className="w-full pl-9!"
-                />
-              </div>
-              <div className="flex max-h-[45dvh] min-h-0 flex-col gap-3 overflow-y-auto rounded-xl pr-1 [scrollbar-width:thin] sm:max-h-none sm:flex-1">
-                {products.map((c) => (
-                  <div key={c.id}>
-                    {term && <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{c.name}</h3>}
-                    {c.kind === 'pizza' && (
-                      <div className="mb-2 flex flex-wrap gap-2">
-                        {(c.sizes ?? []).map((sz) => (
-                          <button
-                            key={sz.id}
-                            onClick={() => setPizzaPick({ categoryId: c.id, sizeId: sz.id })}
-                            className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-contrast hover:opacity-90"
-                          >
-                            {sizedLabels(c).item} {sz.name}
-                            {sizedLabels(c).mixes && <span className="block text-xs font-normal opacity-80">{sizedLabels(c).count(sz.maxFlavors)}</span>}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
-                      {c.products.map((p) => (
-                        <li key={p.id}>
-                          <button
-                            onClick={() => (c.kind === 'pizza' ? setPizzaPick({ categoryId: c.id, flavorId: p.id }) : addProduct(p))}
-                            className={`flex h-full w-full flex-col overflow-hidden rounded-xl bg-white text-left text-sm shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand ${
-                              p.isAvailable ? '' : 'opacity-70'
-                            }`}
-                          >
-                            <span className="relative block aspect-[4/3] w-full bg-zinc-100">
-                              {p.imageUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                              ) : (
-                                <span className="flex h-full w-full items-center justify-center bg-brand/10 text-2xl font-bold text-brand">{p.name[0]}</span>
-                              )}
-                              {qtyOf(p.id) > 0 && <span className="absolute right-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-contrast shadow">{qtyOf(p.id)}</span>}
-                              {!p.isAvailable && <span className="absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Esgotado</span>}
-                            </span>
-                            <span className="flex flex-1 flex-col gap-0.5 px-2.5 py-2">
-                              <span className="line-clamp-2 font-medium leading-tight">{p.name}</span>
-                              <span className="mt-auto pt-1 text-zinc-700">
-                                {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
-                                {p.openPrice ? <span className="font-semibold">Valor na hora</span> : <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>}
-                                {p.soldByWeight && !p.openPrice && <span className="text-zinc-500"> / 100 g</span>}
-                              </span>
-                              {!p.showInCatalog && <span className="text-xs text-zinc-400">fora do catálogo</span>}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-                {products.length === 0 && <p className="py-6 text-center text-sm text-zinc-400">{term ? 'Nenhum produto encontrado.' : 'Nenhum produto nesta categoria.'}</p>}
-              </div>
-            </div>
-          </div>
-    
+          {catalog}
         </Modal>
       )}
 
@@ -1219,12 +1332,12 @@ function ModeSelector({ value, onChange }: { value: Mode; onChange: (m: Mode) =>
               role="radio"
               aria-checked={active}
               onClick={() => onChange(m.id)}
-              className={`relative z-10 flex flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-sm font-medium transition-colors ${
+              className={`relative z-10 flex flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-sm tight:gap-0.5 tight:py-1 tight:text-xs font-medium transition-colors ${
                 active ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-800'
               }`}
             >
               <span
-                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors [&_svg]:h-5 [&_svg]:w-5 ${
+                className={`flex h-9 w-9 tight:h-7 tight:w-7 items-center justify-center rounded-full transition-colors [&_svg]:h-5 [&_svg]:w-5 tight:[&_svg]:h-4 tight:[&_svg]:w-4 ${
                   active ? 'bg-brand text-brand-contrast [&_svg]:text-brand-contrast' : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
                 }`}
               >
@@ -1235,7 +1348,7 @@ function ModeSelector({ value, onChange }: { value: Mode; onChange: (m: Mode) =>
           );
         })}
       </div>
-      <p className="text-center text-xs text-zinc-500">{MODES[index].hint}</p>
+      <p className="text-center text-xs text-zinc-500 tight:hidden">{MODES[index].hint}</p>
     </div>
   );
 }

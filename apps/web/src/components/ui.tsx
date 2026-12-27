@@ -75,9 +75,9 @@ export function Checkbox({ label, ...props }: InputHTMLAttributes<HTMLInputEleme
   );
 }
 
-export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
+export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <section className={cx('rounded-xl border border-zinc-200 bg-white p-5 shadow-sm', className)}>
       {(title || actions) && (
         <header className="mb-4 flex items-center justify-between gap-4">
           {title && <h2 className="text-base font-semibold text-zinc-900">{title}</h2>}

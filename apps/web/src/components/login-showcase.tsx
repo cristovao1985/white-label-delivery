@@ -1,6 +1,6 @@
 'use client';
 
-import { BellRing, Bike, Check, ChefHat, ChevronLeft, ChevronRight, Gift, MessageCircle, Pause, Play, Smartphone, Sparkles, Store, Trophy, Tv, type LucideIcon } from 'lucide-react';
+import { BellRing, Motorbike, Check, ChefHat, ChevronLeft, ChevronRight, Gift, MessageCircle, Pause, Play, Smartphone, Sparkles, Store, Trophy, Tv, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { OxeLogo } from '@/components/site/oxe-logo';
 
@@ -37,7 +37,7 @@ const SLIDES: { title: string; text: string; art: ReactNode }[] = [
       <>
         <Row icon={BellRing} title="#129 · 2× X-Bacon" text="Pedido novo, pelo cardápio online" end="agora" on />
         <Row icon={ChefHat} title="#126 · Açaí 500 ml" text="Fazendo, veio do WhatsApp" end="8 min" />
-        <Row icon={Bike} title="#124 · Combo Família" text="Saiu para entrega" end="21 min" />
+        <Row icon={Motorbike} title="#124 · Combo Família" text="Saiu para entrega" end="21 min" />
       </>
     ),
   },
@@ -57,7 +57,7 @@ const SLIDES: { title: string; text: string; art: ReactNode }[] = [
     text: 'Fila de quem está na loja, chamada pelo aplicativo do entregador, rota mais curta e acerto no fim do dia.',
     art: (
       <>
-        <Row icon={Bike} title="Ana" text="Na loja, primeira da fila" end="Chamar" on />
+        <Row icon={Motorbike} title="Ana" text="Na loja, primeira da fila" end="Chamar" on />
         <Row icon={Store} title="Bruno" text="Na loja, segundo da fila" end="há 6 min" />
         <Row icon={Smartphone} title="Caio" text="Voltando da última entrega" end="em rota" />
       </>

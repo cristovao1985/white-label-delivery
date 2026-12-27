@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, Bike, MapPin, MessageCircle } from '@/components/icons';
+import { Bell, Motorbike, MapPin, MessageCircle } from '@/components/icons';
 import { Alert, Badge, Button, Card, Modal } from '@/components/ui';
 import { api, formatBRL } from '@/lib/api';
 import type { CourierNow, CouriersNow, ReadyOrder } from '@/lib/deliveries';
@@ -147,7 +147,7 @@ export function QueueCard({ storeId, data, now, onChanged }: { storeId: string; 
             <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Voltando para a loja</h3>
             {returning.map((c) => (
               <div key={c.id} className="flex flex-wrap items-center gap-2 py-1">
-                <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-500" />
+                <Motorbike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-500" />
                 <span className="min-w-0">
                   <span className="font-medium">{c.name}</span>
                   <span className="ml-2 text-xs text-zinc-500">última entrega há {minutesSince(c.lastDeliveredAt!, now)} min</span>

@@ -20,7 +20,8 @@ export default function EditOrderPage() {
 }
 
 function EditOrder() {
-  const tables = useSearchParams().get('volta') === 'mesas';
+  const params = useSearchParams();
+  const tables = params.get('volta') === 'mesas';
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<DetailWithStore | null>(null);
   const cashier = useCan()('orders.manage');
@@ -49,7 +50,7 @@ function EditOrder() {
         </Link>
         <h1 className="text-xl font-semibold md:text-2xl">{cashier ? 'Editar pedido' : 'Somar itens no pedido'} #{order.number}</h1>
       </div>
-      <OrderForm storeId={order.storeId} order={order} />
+      <OrderForm storeId={order.storeId} order={order} startAdding={params.get('produtos') === '1'} />
     </div>
   );
 }

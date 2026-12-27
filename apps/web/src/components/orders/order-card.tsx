@@ -1,12 +1,12 @@
 'use client';
 
-import { Bike, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
+import { Helmet, ICON, OrderTypeIcon, StickyNote, TriangleAlert } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
 import { CalendarClock, Gift } from 'lucide-react';
 import { ChannelIcon } from './channel-icon';
-import { useMayMove } from '@/lib/permissions';
-import { NEXT, channelLabel, paymentName, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
+import { QuickActions } from './quick-actions';
+import { channelLabel, paymentName, TYPE_LABEL, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -18,6 +18,8 @@ export function OrderCard({
   readOnly,
   onOpen,
   onAdvance,
+  onAdd,
+  onFinish,
   onDragStart,
   onDragEnd,
 }: {
@@ -32,15 +34,14 @@ export function OrderCard({
   readOnly?: boolean;
   onOpen: () => void;
   onAdvance: () => void;
+  onAdd: () => void;
+  onFinish: () => void;
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
 }) {
   const elapsed = minutesSince(order.placedAt, now);
   const active = order.status === 'placed' || order.status === 'preparing' || order.status === 'dispatch';
   const late = active && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
-  const mayMove = useMayMove();
-  const step = NEXT[order.status];
-  const next = step && mayMove(order, step.to) ? step : undefined;
   const itemCount = order.items.reduce((n, i) => n + (i.soldByWeight ? 1 : i.quantity), 0);
   // agendado e ainda não começou: mostra o horário marcado no lugar do tempo de espera
   const scheduledAhead = !!order.scheduledFor && (order.status === 'placed' || order.status === 'preparing');
@@ -62,6 +63,8 @@ export function OrderCard({
       </button>
     );
   }
+
+  const tableLine = order.tableLabel && !namedByTable(order) ? `Mesa/comanda ${order.tableLabel}` : '';
 
   return (
     <article
@@ -120,15 +123,15 @@ export function OrderCard({
         {order.status === 'preparing' && order.kitchenReadyAt && (
           <span className="w-fit rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">Pronto na cozinha</span>
         )}
-        {order.type === 'dine_in' && (order.tableLabel || order.waiterName) && (
+        {order.type === 'dine_in' && (tableLine || order.waiterName) && (
           <div className="text-xs text-zinc-500">
-            {order.tableLabel ? `Mesa/comanda ${order.tableLabel}` : 'Garçom'}
-            {order.waiterName && <>{order.tableLabel ? ' · ' : ': '}{order.waiterName}</>}
+            {tableLine || 'Garçom'}
+            {order.waiterName && <>{tableLine ? ' · ' : ': '}{order.waiterName}</>}
           </div>
         )}
         {order.courierName && (
           <div className="flex items-center gap-1 text-xs font-medium text-zinc-700">
-            <Bike aria-hidden strokeWidth={1.75} className={ICON + ' h-3.5 w-3.5'} />
+            <Helmet aria-hidden strokeWidth={1.75} className={ICON + ' h-3.5 w-3.5'} />
             {order.courierName}
             {order.status === 'dispatch' && order.routeStarted != null && (
               <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${order.routeStarted ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
@@ -168,15 +171,7 @@ export function OrderCard({
           <span className="font-semibold">{formatBRL(order.totalCents)}</span>
         </footer>
       </button>
-      {next && !readOnly && (
-        <button
-          onClick={onAdvance}
-          disabled={busy}
-          className="rounded-lg bg-brand py-1.5 text-xs font-semibold text-brand-contrast opacity-90 hover:opacity-100 disabled:opacity-50"
-        >
-          {next.label(order)} →
-        </button>
-      )}
+      {!readOnly && <QuickActions order={order} busy={busy} onAdd={onAdd} onAdvance={onAdvance} onFinish={onFinish} />}
     </article>
   );
 }

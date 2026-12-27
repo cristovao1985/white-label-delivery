@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
 import { Alert, Modal } from '@/components/ui';
+import { useRouter } from 'next/navigation';
 import { ChevronsLeftRight, ChevronsRightLeft, Columns3, Printer, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/notify';
@@ -44,14 +45,16 @@ const STATUS_TONE: Record<OrderStatus, string> = {
   cancelled: 'bg-red-100 text-red-700',
 };
 const columnsKey = (storeId: string) => `dwl.quadro.colunas.${storeId}`;
-/** Colunas salvas neste aparelho (padrão: todas). */
+/** Padrão do quadro: só o que ainda dá trabalho. As outras ficam acima, com o total. */
+const DEFAULT_COLUMNS: OrderStatus[] = ['placed', 'preparing'];
+/** Colunas salvas neste aparelho (ou o padrão). */
 function readColumns(storeId: string): OrderStatus[] {
   try {
     const v = JSON.parse(localStorage.getItem(columnsKey(storeId)) ?? 'null');
     const list = Array.isArray(v) ? ALL_STATUSES.filter((s) => v.includes(s)) : [];
-    return list.length ? list : ALL_STATUSES;
+    return list.length ? list : DEFAULT_COLUMNS;
   } catch {
-    return ALL_STATUSES;
+    return DEFAULT_COLUMNS;
   }
 }
 
@@ -92,6 +95,7 @@ export function OrderBoard({
   action?: ReactNode;
 }) {
   // cozinha: só vê os pedidos e imprime (sem mover, editar ou cancelar)
+  const router = useRouter();
   const can = useCan();
   const readOnly = !can('orders.create');
   const mayMove = useMayMove();
@@ -112,7 +116,7 @@ export function OrderBoard({
   const [mobileColumn, setMobileColumn] = useState<OrderStatus>('placed');
   const [toast, setToast] = useState('');
   /** colunas que aparecem no quadro (o resto fica agrupado acima, com o total) */
-  const [visible, setVisible] = useState<OrderStatus[]>(ALL_STATUSES);
+  const [visible, setVisible] = useState<OrderStatus[]>(DEFAULT_COLUMNS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** colunas que ficariam recolhidas e a pessoa abriu (salvas no aparelho) */
   const [opened, setOpened] = useState<OrderStatus[]>([]);
@@ -269,6 +273,11 @@ export function OrderBoard({
     if (!soundOn) toggleSound();
   }
 
+  /** abre o pedido já nos produtos */
+  function addItems(o: BoardOrder) {
+    router.push(`/painel/pedidos/${o.id}/editar?produtos=1`);
+  }
+
   async function move(order: BoardOrder, to: OrderStatus) {
     if (readOnly || to === order.status) return;
     if (!ALLOWED[order.status].includes(to)) {
@@ -404,6 +413,8 @@ export function OrderBoard({
         setDetail({ id: o.id });
       }}
       onAdvance={() => advance(o)}
+      onAdd={() => addItems(o)}
+      onFinish={() => move(o, 'completed')}
       onDragEnd={() => {
         setDragFrom(null);
         setDragOver(null);
@@ -598,6 +609,8 @@ export function OrderBoard({
           readOnly={readOnly}
           onOpen={(o) => setDetail({ id: o.id })}
           onAdvance={advance}
+          onAdd={addItems}
+          onFinish={(o) => move(o, 'completed')}
         />
       )}
 

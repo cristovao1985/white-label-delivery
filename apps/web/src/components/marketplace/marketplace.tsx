@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
-  Bike,
+  Motorbike,
   Clock,
   CookingPot,
   CupSoda,
@@ -191,7 +191,7 @@ function StoreCard({ s }: { s: MarketplaceStore }) {
         )}
         {s.acceptsDelivery && s.minFeeCents !== null && (
           <span className="flex items-center gap-1">
-            <Bike aria-hidden className="h-3.5 w-3.5" />
+            <Motorbike aria-hidden className="h-3.5 w-3.5" />
             {s.minFeeCents === 0 ? 'Entrega grátis' : `a partir de ${formatBRL(s.minFeeCents)}`}
           </span>
         )}

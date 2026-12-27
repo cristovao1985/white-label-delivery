@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent, X } from 'lucide-react';
-import { Bike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
+import { Motorbike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
 import { CategoryGrid, ItemCard, ItemsRow, popularItems, priceLabel, promoItems, topSellers, type MenuItem } from './menu-highlights';
@@ -328,7 +328,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               tone={store.isOpenNow ? 'text-emerald-700' : 'text-zinc-700'}
             />
             {store.acceptsDelivery ? (
-              <InfoCell icon={<Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />} title={`${store.deliveryTimeMin}–${store.deliveryTimeMax} min`} sub="entrega" />
+              <InfoCell icon={<Motorbike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />} title={`${store.deliveryTimeMin}–${store.deliveryTimeMax} min`} sub="entrega" />
             ) : store.acceptsPickup ? (
               <InfoCell icon={<ShoppingBag aria-hidden strokeWidth={1.75} className="h-4 w-4 text-brand" />} title={`${store.pickupTimeMin}–${store.pickupTimeMax} min`} sub="retirada" />
             ) : (
@@ -529,7 +529,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             <div className="flex flex-col gap-1.5 border-t border-zinc-100 pt-3">
               {store.acceptsDelivery && (
                 <span className="flex items-center gap-2">
-                  <Bike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
+                  <Motorbike aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-700" />
                   Entrega em {store.deliveryTimeMin}–{store.deliveryTimeMax} min
                 </span>
               )}

@@ -3,9 +3,9 @@
 import type { ReactNode } from 'react';
 import { OrderTypeIcon, TriangleAlert } from '@/components/icons';
 import { formatBRL } from '@/lib/api';
-import { useMayMove } from '@/lib/permissions';
-import { CHANNEL, COLUMNS, NEXT, paymentName, STATUS_LABEL, TYPE_LABEL, clock, minutesSince, scheduleLabel, type BoardOrder, type OrderStatus } from '@/lib/orders';
+import { CHANNEL, COLUMNS, paymentName, STATUS_LABEL, TYPE_LABEL, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder, type OrderStatus } from '@/lib/orders';
 import { ChannelIcon } from './channel-icon';
+import { QuickActions } from './quick-actions';
 
 /** Cor fixa de cada status (não segue a marca da loja, para nunca ficarem parecidas). */
 const COLOR: Record<OrderStatus, { row: string; tag: string }> = {
@@ -45,6 +45,8 @@ export function OrderList({
   readOnly,
   onOpen,
   onAdvance,
+  onAdd,
+  onFinish,
 }: {
   groups: Record<OrderStatus, BoardOrder[]>;
   now: number;
@@ -56,8 +58,9 @@ export function OrderList({
   readOnly: boolean;
   onOpen: (o: BoardOrder) => void;
   onAdvance: (o: BoardOrder) => void;
+  onAdd: (o: BoardOrder) => void;
+  onFinish: (o: BoardOrder) => void;
 }) {
-  const mayMove = useMayMove();
   const statuses = COLUMNS.map((c) => c.status);
   // o que precisa de atenção primeiro: novos, em preparo, saindo; depois os finalizados
   const list = (filter ? [filter] : statuses).flatMap((s) => groups[s]);
@@ -81,8 +84,6 @@ export function OrderList({
           const active = o.status === 'placed' || o.status === 'preparing' || o.status === 'dispatch';
           const late = active && !!o.estimatedDeliveryAt && now > new Date(o.estimatedDeliveryAt).getTime();
           const ahead = !!o.scheduledFor && (o.status === 'placed' || o.status === 'preparing');
-          const step = readOnly ? undefined : NEXT[o.status];
-          const next = step && mayMove(o, step.to) ? step : undefined;
           return (
             <li
               key={o.id}
@@ -102,7 +103,7 @@ export function OrderList({
                   <OrderTypeIcon type={o.type} className="h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">
                     {TYPE_LABEL[o.type]}
-                    {o.tableLabel && ` ${o.tableLabel}`}
+                    {o.tableLabel && !namedByTable(o) && ` ${o.tableLabel}`}
                     {o.deliveryAddress && ` · ${o.deliveryAddress.neighborhood}`}
                     {o.courierName && ` · ${o.courierName}`} · {paymentName(o) || 'a receber'}
                     {o.isPaid && ' · pago'}
@@ -121,15 +122,7 @@ export function OrderList({
                   {STATUS_LABEL[o.status]}
                   {o.status === 'preparing' && o.kitchenReadyAt && ' · pronto'}
                 </span>
-                {next && (
-                  <button
-                    onClick={() => onAdvance(o)}
-                    disabled={isBusy(o)}
-                    className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:ring-zinc-500 disabled:opacity-50"
-                  >
-                    {next.label(o)} →
-                  </button>
-                )}
+                {!readOnly && <QuickActions order={o} busy={isBusy(o)} onAdd={() => onAdd(o)} onAdvance={() => onAdvance(o)} onFinish={() => onFinish(o)} />}
               </div>
             </li>
           );

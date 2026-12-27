@@ -27,7 +27,7 @@ function NewOrder() {
         <Link href={tables ? '/painel/mesas' : '/painel/pedidos'} className="text-sm text-zinc-500 hover:underline">
           ← {tables ? 'Mesas' : 'Pedidos'}
         </Link>
-        <h1 className="text-xl font-semibold md:text-2xl">Novo pedido{table && ` · Mesa ${table}`}</h1>
+        <h1 className="text-xl font-semibold md:text-2xl max-md:tight:hidden">Novo pedido{table && ` · Mesa ${table}`}</h1>
       </div>
       <OrderForm storeId={storeId} initial={table ? { channel: 'counter', mode: 'table', name: '', phone: '', table: table.slice(0, 20) } : undefined} />
     </div>

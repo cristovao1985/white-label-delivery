@@ -1,7 +1,7 @@
 import {
   BarChart3,
   BellRing,
-  Bike,
+  Motorbike,
   CalendarClock,
   CheckCircle2,
   FileUp,
@@ -108,7 +108,7 @@ export const MODULES: { icon: LucideIcon; title: string; text: string; badge?: s
     badge: 'Novo',
   },
   {
-    icon: Bike,
+    icon: Motorbike,
     title: 'Entregadores e acerto',
     text: 'Quem levou cada pedido, taxa por entrega, diária ou 100% da taxa. Acerto no fim do dia ou do mês, sem planilha. O motoboy confere tudo no app dele.',
     badge: 'Novo',

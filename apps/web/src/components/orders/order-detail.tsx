@@ -19,6 +19,7 @@ import {
   clock,
   discountLabel,
   formatPhone,
+  mayAddItems,
   needsPayment,
   scheduleLabel,
   type BoardOrder,
@@ -37,7 +38,7 @@ import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
 import { useBrand } from '@/lib/brand';
 import { ASKS_ELSEWHERE, reviewInvite } from '@/lib/review-link';
-import { ArrowLeftRight, CalendarClock } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, UtensilsCrossed } from 'lucide-react';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
 
@@ -174,6 +175,12 @@ export function OrderDetailModal({
   const prev = readOnly || (fromHistory && order.status === 'completed') ? undefined : PREV[order.status];
   const back = prev && mayMove(order, prev) ? prev : undefined;
   // balcão: só soma itens em conta aberta da loja (entrega, pedido pago e fiado são do caixa)
+  function openEdit(adding: boolean) {
+    const query = [adding && 'produtos=1', fromTables() && 'volta=mesas'].filter(Boolean).join('&');
+    // a tela de trás fica guardada: sem fechar, o detalhe reaparece ao voltar da edição
+    onClose();
+    router.push(`/painel/pedidos/${orderId}/editar${query ? `?${query}` : ''}`);
+  }
   const canEdit = cashier || (!readOnly && order.type !== 'delivery' && !order.isPaid && order.paymentMethod !== 'tab' && !order.fromPlatform);
   const canReopen = manager && (order.status === 'cancelled' ? !order.fromPlatform : order.status === 'completed' && fromHistory);
   const canCancel = cashier && ALLOWED[order.status].includes('cancelled');
@@ -201,11 +208,7 @@ export function OrderDetailModal({
               Imprimir
             </Button>
             {canEdit && order.status !== 'completed' && order.status !== 'cancelled' && (
-              <Button variant="ghost" onClick={() => {
-                // a tela de trás fica guardada: sem fechar, o detalhe reaparece ao voltar da edição
-                onClose();
-                router.push(`/painel/pedidos/${order.id}/editar${fromTables() ? '?volta=mesas' : ''}`);
-              }}>
+              <Button variant="ghost" onClick={() => openEdit(false)}>
                 {cashier ? 'Editar' : 'Somar itens'}
               </Button>
             )}
@@ -415,7 +418,15 @@ export function OrderDetailModal({
         </section>
 
         <section>
-          <h3 className="mb-2 font-medium">Itens</h3>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h3 className="font-medium">Itens</h3>
+            {canEdit && mayAddItems(order, cashier) && (
+              <Button variant="ghost" className="px-3 py-1.5 text-sm" onClick={() => openEdit(true)}>
+                <UtensilsCrossed aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+                Adicionar produtos
+              </Button>
+            )}
+          </div>
           <ul className="divide-y divide-zinc-100 rounded-xl ring-1 ring-zinc-200">
             {order.items.map((i) => (
               <li key={i.id} className="flex justify-between gap-3 px-3 py-2">

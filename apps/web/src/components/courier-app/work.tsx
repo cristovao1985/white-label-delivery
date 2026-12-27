@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, Bike, Check, LogOut as Leave, MapPin, X } from 'lucide-react';
+import { Bell, BellOff, Motorbike, Check, LogOut as Leave, MapPin, X } from 'lucide-react';
 import { Alert, Button } from '@/components/ui';
 import { formatBRL } from '@/lib/api';
 import { courierAppApi, type CourierStore, type CourierWork, type WorkCall } from '@/lib/courier-app';
@@ -211,7 +211,7 @@ function CallScreen({ call, busy, onAnswer, onTimeUp }: { call: WorkCall; busy: 
     <div role="alertdialog" aria-modal="true" aria-labelledby="chamada-titulo" className="fixed inset-0 z-50 flex flex-col justify-between bg-zinc-900 p-6 text-white">
       <div className="mt-8 flex flex-col items-center gap-4 text-center">
         <span className="flex h-20 w-20 animate-pulse items-center justify-center rounded-full bg-white/10">
-          <Bike aria-hidden className="h-10 w-10" />
+          <Motorbike aria-hidden className="h-10 w-10" />
         </span>
         <h2 id="chamada-titulo" className="text-2xl font-bold">
           {call.storeName} está te chamando

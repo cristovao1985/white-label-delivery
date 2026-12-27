@@ -241,9 +241,17 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 /** Próxima etapa e o texto do botão de avançar. */
 export const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: (o: BoardOrder) => string }>> = {
   placed: { to: 'preparing', label: () => 'Aceitar' },
-  preparing: { to: 'dispatch', label: (o) => (o.type === 'delivery' ? 'Saiu p/ entrega' : 'Pronto') },
+  preparing: { to: 'dispatch', label: (o) => (o.type === 'delivery' ? 'Despachar' : 'Pronto') },
   dispatch: { to: 'completed', label: (o) => (o.type === 'delivery' ? 'Entregue' : 'Finalizar') },
 };
+
+/** Somar produtos: conta aberta da própria loja. Entrega e fiado, só o caixa (mesma regra da API). */
+export const mayAddItems = (o: BoardOrder & { fromPlatform?: boolean }, cashier: boolean) =>
+  (o.status === 'placed' || o.status === 'preparing' || o.status === 'dispatch') &&
+  !o.isPaid &&
+  !o.fromPlatform &&
+  !['ifood', 'ninety_nine_food', 'quero'].includes(o.channel) &&
+  (cashier || (o.type !== 'delivery' && o.paymentMethod !== 'tab'));
 
 /** Mesmas regras da API (avançar livre, voltar uma etapa), para o arrastar e soltar recusar na hora. */
 export const ALLOWED: Record<OrderStatus, OrderStatus[]> = {
@@ -474,3 +482,7 @@ export function matchesSearch(o: BoardOrder, query: string) {
   const phone = (o.customerPhone ?? '').replace(/\D/g, '');
   return words.every((w) => text.includes(w) || (/^\d{3,}$/.test(w) && phone.includes(w)));
 }
+
+/** Sem nome do cliente, o pedido já se chama "Mesa 6": não repetir a mesa embaixo. */
+export const namedByTable = (o: { customerName: string; tableLabel?: string | null }) =>
+  !!o.tableLabel && o.customerName.trim().toLowerCase() === `mesa ${o.tableLabel}`.toLowerCase();
