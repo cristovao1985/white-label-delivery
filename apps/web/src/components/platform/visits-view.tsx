@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { VisitHours } from '@/components/reports/visit-hours';
 import { VisitsChart } from '@/components/reports/visits-chart';
 import { Alert, Card, Select } from '@/components/ui';
 import { platformApi } from '@/lib/platform';
@@ -9,6 +10,8 @@ import { ordersPer100 } from '@/lib/visits';
 interface PlatformVisits {
   today: string;
   days: { day: string; marketplace: number | null; menus: number | null }[];
+  /** 24 posições, da 0h às 23h */
+  hours: { marketplace: number[]; menus: number[]; orders: number[] };
   stores: { storeId: string; storeName: string; tenantName: string; since: string; visits: number; orders: number }[];
 }
 
@@ -93,6 +96,20 @@ export function VisitsView() {
               Cada aparelho conta uma vez por dia na vitrine e uma vez em cada cardápio. Quem está com o painel aberto no mesmo navegador não conta.
             </p>
           </Card>
+
+          {!empty && (
+            <Card title="Horários das visitas">
+              <VisitHours
+                peakLabel={store ? undefined : 'horário com mais visitas na vitrine'}
+                series={[
+                  ...(store ? [] : [{ label: 'Vitrine', color: MARKET, values: data.hours.marketplace }]),
+                  { label: menus.label, color: MENUS, values: data.hours.menus },
+                  { label: 'Pedidos pelo cardápio', color: '#52525b', values: data.hours.orders },
+                ]}
+              />
+              <p className="mt-3 text-xs text-zinc-500">Vale a hora da primeira visita do dia de cada aparelho.</p>
+            </Card>
+          )}
 
           {data.stores.length > 0 && (
             <Card title="Por loja">

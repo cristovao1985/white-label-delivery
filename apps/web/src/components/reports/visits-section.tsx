@@ -5,6 +5,7 @@ import { Card } from '@/components/ui';
 import { api } from '@/lib/api';
 import { change, shortDay } from '@/lib/reports';
 import { ordersPer100 } from '@/lib/visits';
+import { VisitHours } from './visit-hours';
 import { VisitsChart } from './visits-chart';
 
 interface VisitsReport {
@@ -17,6 +18,9 @@ interface VisitsReport {
   visits: number;
   previousVisits: number | null;
   orders: number;
+  /** 24 posições, da 0h às 23h */
+  visitsByHour: number[];
+  ordersByHour: number[];
 }
 
 /** Visitas ao cardápio por dia e quantos pedidos vieram dele. */
@@ -72,10 +76,19 @@ export function VisitsSection({ storeId, from, to }: { storeId: string; from: st
             )}
           </dl>
           <VisitsChart days={r.days.map((d) => d.day)} today={r.today} series={[{ label: 'Visitas', color: 'var(--brand-primary)', values: r.days.map((d) => d.visits) }]} />
+          <div className="border-t border-zinc-100 pt-4">
+            <h3 className="mb-2 text-sm font-semibold">Horários em que abrem o cardápio</h3>
+            <VisitHours
+              series={[
+                { label: 'Visitas', color: 'var(--brand-primary)', values: r.visitsByHour },
+                { label: 'Pedidos pelo cardápio', color: '#52525b', values: r.ordersByHour },
+              ]}
+            />
+          </div>
         </div>
       )}
       <p className="mt-3 text-xs text-zinc-500">
-        Cada aparelho conta uma vez por dia. Quem está com o painel aberto no mesmo navegador não conta.
+        Cada aparelho conta uma vez por dia, na hora da primeira visita. Quem está com o painel aberto no mesmo navegador não conta.
         {r.since && r.since > r.from && r.since <= r.to && ` Contagem desde ${shortDay(r.since)}.`}
       </p>
     </Card>
