@@ -29,7 +29,7 @@ export const COMPANY: {
   clients: ClientCase[];
 } = {
   /** WhatsApp comercial com DDD, só números */
-  whatsapp: '',
+  whatsapp: '8731900087',
   email: '',
   legalName: '',
   cnpj: '',
