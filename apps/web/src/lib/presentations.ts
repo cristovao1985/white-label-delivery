@@ -28,7 +28,7 @@ export const PRESENTATIONS: Record<string, Presentation> = {
     logo: '/apresentacao/tarantella/logo.jpg',
     color: '#D90B1C',
     colorDark: '#8E0410',
-    demo: { tenant: 'tarantella-teste', store: 'arcoverde' },
+    demo: { tenant: 'pizzaria-tarantella', store: 'centro' },
     today: [
       {
         label: 'Tela inicial',

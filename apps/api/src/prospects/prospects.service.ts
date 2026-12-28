@@ -1,0 +1,160 @@
+import { BadGatewayException, BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { sql } from 'kysely';
+import { normalizePhone, phoneVariants } from '../common/phone';
+import { DatabaseService } from '../db/database.service';
+import type { CreateProspectDto, SearchProspectsDto, UpdateProspectDto } from './prospects.dto';
+import { instagramUser, menuLink, ownedChecker, plain, type StoreContact } from './menu-link';
+
+const PAGE = 20; // resultados por busca no Google Maps
+const TIMEOUT_MS = 40_000;
+
+/** Um lugar devolvido pela SerpApi (só o que usamos). */
+interface Place {
+  title?: string;
+  place_id?: string;
+  type?: string;
+  address?: string;
+  phone?: string;
+  website?: string;
+  rating?: number;
+  reviews?: number;
+  gps_coordinates?: { latitude?: number; longitude?: number };
+}
+
+const cut = (s: string | undefined, max: number) => s?.trim().slice(0, max) || null;
+const middle = (n: number[]) => [...n].sort((a, b) => a - b)[Math.floor(n.length / 2)];
+
+@Injectable()
+export class ProspectsService {
+  private readonly log = new Logger(ProspectsService.name);
+  constructor(private readonly database: DatabaseService) {}
+
+  private get key() {
+    return process.env.SERPAPI_KEY?.trim() || '';
+  }
+
+  private async serp(path: string, params: Record<string, string>, timeout = TIMEOUT_MS): Promise<{ error?: string; [k: string]: unknown }> {
+    const base = process.env.SERPAPI_URL?.trim() || 'https://serpapi.com';
+    let res: Response;
+    try {
+      res = await fetch(`${base}${path}?${new URLSearchParams({ ...params, api_key: this.key })}`, { signal: AbortSignal.timeout(timeout) });
+    } catch (e) {
+      // o endereço leva a chave: registra só o motivo
+      this.log.warn(`SerpApi sem resposta: ${(e as Error).name}`);
+      throw new BadGatewayException('A SerpApi não respondeu. Tente de novo em instantes.');
+    }
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (res.status === 401) throw new BadGatewayException('A SerpApi recusou a chave. Confira SERPAPI_KEY na API.');
+    if (res.status === 429) throw new BadGatewayException('As buscas da SerpApi acabaram, ou foram muitas na última hora.');
+    if (!res.ok) {
+      this.log.warn(`SerpApi respondeu ${res.status}: ${String(body.error ?? '').slice(0, 200)}`);
+      throw new BadGatewayException('A SerpApi não conseguiu fazer esta busca.');
+    }
+    return body;
+  }
+
+  /** Buscas que ainda restam no plano (consultar não gasta). */
+  async account() {
+    if (!this.key) return { configured: false, searchesLeft: null };
+    const a = await this.serp('/account.json', {}, 10_000).catch(() => null);
+    return { configured: true, searchesLeft: typeof a?.total_searches_left === 'number' ? a.total_searches_left : null };
+  }
+
+  async list() {
+    const { db } = this.database;
+    const [rows, stores] = await Promise.all([
+      db.selectFrom('prospects').selectAll().orderBy('reviews', 'desc').orderBy('name').limit(3000).execute(),
+      sql<StoreContact>`SELECT * FROM platform_store_contacts()`.execute(db),
+    ]);
+    const owned = ownedChecker(stores.rows);
+    return rows.map(({ phoneNorm, ...p }) => ({ ...p, ...(owned({ ...p, phoneNorm }) ? { kind: 'ours' as const, platform: null } : menuLink(p.website)), whatsapp: phoneNorm && phoneNorm.length === 13 && phoneNorm[4] === '9' ? phoneNorm : null }));
+  }
+
+  /** Uma página do Google Maps (20 lugares) = 1 busca do plano. Quem já está na lista é atualizado, sem perder situação e anotações. */
+  async search(dto: SearchProspectsDto) {
+    if (!this.key) throw new ServiceUnavailableException('Falta a chave da SerpApi (SERPAPI_KEY) na API.');
+    const start = dto.start ?? 0;
+    if (start && (dto.latitude === undefined || dto.longitude === undefined)) throw new BadRequestException('Faça a primeira busca antes de pedir mais resultados');
+    const body = await this.serp('/search.json', {
+      engine: 'google_maps',
+      type: 'search',
+      q: `${dto.category} em ${dto.city}, ${dto.state}`,
+      hl: 'pt-br',
+      gl: 'br',
+      ...(start ? { start: String(start), ll: `@${dto.latitude},${dto.longitude},13z` } : {}),
+    });
+    const places = ((body.local_results as Place[] | undefined) ?? []).filter((p) => p.title && p.place_id);
+    // o Google completa a lista com lugares de cidades vizinhas
+    const here = places.filter((p) => !p.address || plain(p.address).includes(plain(dto.city)));
+
+    const term = dto.category.toLocaleLowerCase('pt-BR');
+    const { db } = this.database;
+    let added = 0;
+    for (const p of here) {
+      const phoneNorm = normalizePhone(p.phone);
+      const website = p.website && /^https?:\/\//i.test(p.website) ? p.website.slice(0, 1000) : null;
+      const google = { name: p.title!.trim().slice(0, 200), category: cut(p.type, 100), address: cut(p.address, 300), phone: cut(p.phone, 40), phoneNorm, website, rating: p.rating ?? null, reviews: p.reviews ?? 0 };
+      const instagram = website && /instagram\.com/i.test(website) ? instagramUser(website) : null;
+      const known = await db
+        .selectFrom('prospects')
+        .select(['id', 'instagram', 'terms'])
+        .where((eb) =>
+          eb.or([
+            eb('placeId', '=', p.place_id!),
+            // cadastrada à mão antes: junta pelo telefone
+            ...(phoneNorm ? [eb.and([eb('placeId', 'is', null), eb('phoneNorm', 'in', phoneVariants(phoneNorm))])] : []),
+          ]),
+        )
+        .orderBy('placeId')
+        .executeTakeFirst();
+      if (known) {
+        const { phone, phoneNorm: norm55, ...rest } = google;
+        await db.updateTable('prospects').set({ ...rest, ...(phone ? { phone, phoneNorm: norm55 } : {}), placeId: p.place_id!, instagram: known.instagram ?? instagram, terms: [...new Set([...known.terms, term])] }).where('id', '=', known.id).execute();
+      } else {
+        const r = await db
+          .insertInto('prospects')
+          .values({ ...google, placeId: p.place_id!, instagram, terms: [term], city: dto.city, state: dto.state })
+          .onConflict((oc) => oc.column('placeId').doNothing())
+          .executeTakeFirst();
+        added += Number(r.numInsertedOrUpdatedRows ?? 0);
+      }
+    }
+
+    const gps = (here.length ? here : places).flatMap(({ gps_coordinates: g }) => (g?.latitude !== undefined && g.longitude !== undefined ? [[g.latitude, g.longitude]] : []));
+    const next =
+      places.length >= PAGE && here.length > 0 && start < 100 && gps.length
+        ? { start: start + PAGE, latitude: start ? dto.latitude! : middle(gps.map((g) => g[0])), longitude: start ? dto.longitude! : middle(gps.map((g) => g[1])) }
+        : null;
+    return { found: here.length, added, otherCities: places.length - here.length, next };
+  }
+
+  async create(dto: CreateProspectDto) {
+    const phoneNorm = normalizePhone(dto.phone);
+    if (phoneNorm) {
+      const same = await this.database.db.selectFrom('prospects').select('name').where('phoneNorm', 'in', phoneVariants(phoneNorm)).executeTakeFirst();
+      if (same) throw new BadRequestException(`Este telefone já está na lista: ${same.name}`);
+    }
+    return this.database.db
+      .insertInto('prospects')
+      .values({ name: dto.name, city: dto.city, state: dto.state, category: dto.category || null, terms: dto.category ? [dto.category.toLocaleLowerCase('pt-BR')] : [], phone: dto.phone || null, phoneNorm, instagram: instagramUser(dto.instagram), notes: dto.notes || null })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+  }
+
+  async update(id: string, dto: UpdateProspectDto) {
+    const r = await this.database.db
+      .updateTable('prospects')
+      .set({
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.status === 'contacted' ? { lastContactAt: new Date() } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes || null } : {}),
+        ...(dto.instagram !== undefined ? { instagram: instagramUser(dto.instagram) } : {}),
+        updatedAt: new Date(),
+      })
+      .where('id', '=', id)
+      .returning(['id', 'status', 'notes', 'instagram', 'lastContactAt'])
+      .executeTakeFirst();
+    if (!r) throw new NotFoundException('Loja não encontrada na lista');
+    return r;
+  }
+}

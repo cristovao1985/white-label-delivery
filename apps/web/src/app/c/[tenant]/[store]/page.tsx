@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { Storefront } from '@/components/catalog/storefront';
 import { brandStyle, fetchPublic, type PublicMenu } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
-import { isTestTenant, SITE_URL } from '@/lib/seo';
+import { isDemoStore, SITE_URL } from '@/lib/seo';
 
 type Props = PageProps<'/c/[tenant]/[store]'>;
 
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ...(base ? { alternates: { canonical: `${SITE_URL}/c/${data.tenantSlug}/${data.store.slug}` } } : {}),
     title: `${data.branding.displayName}: cardápio e pedidos em ${data.store.city}, ${data.store.state}`,
     description: `Peça online: ${data.categories.map((c) => c.name).join(', ')}`.slice(0, 160),
-    ...(isTestTenant(tenant) ? { robots: { index: false } } : {}),
+    ...(isDemoStore(data.tenantSlug, data.store.slug) ? { robots: { index: false } } : {}),
     icons: data.branding.faviconUrl ? [data.branding.faviconUrl] : undefined,
   };
 }

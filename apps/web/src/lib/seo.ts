@@ -2,6 +2,7 @@ import { cacheLife } from 'next/cache';
 import { COMPANY } from './company';
 import { SERVER_API_URL } from './catalog';
 import { PLATFORM_LOGO_TEXT, PLATFORM_NAME } from './platform';
+import { PRESENTATIONS } from './presentations';
 
 /** Endereço público do site, sem barra no fim (mapa do site, endereço oficial das páginas). */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://oxedelivery.com').replace(/\/+$/, '');
@@ -58,7 +59,7 @@ export async function listedStores(): Promise<ListedStore[]> {
       cities.map((c) => publicJson<{ tenantSlug: string; storeSlug: string; brandName: string; storeName: string; neighborhood: string; city: string; state: string }[]>(`/stores?${new URLSearchParams({ city: c.city, state: c.state })}`)),
     );
     cacheLife('hours');
-    const stores = lists.flat().filter((s) => !isTestTenant(s.tenantSlug));
+    const stores = lists.flat().filter((s) => !isDemoStore(s.tenantSlug, s.storeSlug));
     // marca com mais de uma loja: o bairro diferencia
     const repeated = (s: (typeof stores)[number]) => stores.filter((o) => o.tenantSlug === s.tenantSlug).length > 1;
     return stores.map((s) => ({ name: repeated(s) ? `${s.brandName} · ${s.neighborhood || s.storeName}` : s.brandName, path: `/c/${s.tenantSlug}/${s.storeSlug}`, city: s.city, state: s.state }));
@@ -69,5 +70,6 @@ export async function listedStores(): Promise<ListedStore[]> {
   }
 }
 
-/** lojas de demonstração não vão para os buscadores */
-export const isTestTenant = (slug: string) => /(^|-)teste(-|$)/.test(slug);
+/** lojas de teste e as montadas para uma apresentação não vão para os buscadores */
+export const isDemoStore = (tenant: string, store: string) =>
+  /(^|-)teste(-|$)/.test(tenant) || Object.values(PRESENTATIONS).some((p) => p.demo.tenant === tenant && p.demo.store === store);

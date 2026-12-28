@@ -22,6 +22,7 @@ import { OrdersModule } from './orders/orders.module';
 import { MailModule } from './mail/mail.service';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { PlatformModule } from './platform/platform.module';
+import { ProspectsModule } from './prospects/prospects.module';
 import { ReportsModule } from './reports/reports.module';
 import { VisitsModule } from './visits/visits.module';
 import { RoutingModule } from './routing/routing.module';
@@ -34,7 +35,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, CourierAppModule, CourierCallsModule, QueroModule, IfoodModule,
-    NinetyNineModule, Base87Module, ReportsModule, VisitsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule, PointsModule, WhatsappModule],
+    NinetyNineModule, Base87Module, ReportsModule, VisitsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, ProspectsModule, MarketplaceModule, CouponsModule, RoutingModule, TeamModule, PushModule, LoyaltyModule, PointsModule, WhatsappModule],
   controllers: [HealthController],
 })
 export class AppModule {}

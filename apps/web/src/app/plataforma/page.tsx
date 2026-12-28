@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MailTestModal } from '@/components/platform/mail-test-modal';
 import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
+import { ProspectsView } from '@/components/platform/prospects-view';
 import { ResellersView } from '@/components/platform/resellers-view';
 import { TwoFactorModal } from '@/components/platform/two-factor-modal';
 import { VisitsView } from '@/components/platform/visits-view';
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'tenants', label: 'Clientes' },
   { id: 'resellers', label: 'Revendas' },
   { id: 'visits', label: 'Visitas' },
+  { id: 'prospects', label: 'Prospecção' },
 ] as const;
 
 export default function PlatformPage() {
@@ -47,7 +49,7 @@ export default function PlatformPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!platformAuth.token || tab === 'visits') return; // a aba de visitas busca os próprios números
+    if (!platformAuth.token || tab === 'visits' || tab === 'prospects') return; // estas abas buscam os próprios dados
     let alive = true;
     const load =
       tab === 'requests'
@@ -126,6 +128,8 @@ export default function PlatformPage() {
           />
         ) : tab === 'visits' ? (
           <VisitsView />
+        ) : tab === 'prospects' ? (
+          <ProspectsView />
         ) : tab === 'resellers' ? (
           <ResellersView
             resellers={resale?.resellers ?? null}

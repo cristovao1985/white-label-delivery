@@ -837,6 +837,28 @@ export interface SchemaMigrations {
   name: string;
 }
 
+export interface Prospects {
+  address: string | null;
+  category: string | null;
+  city: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  instagram: string | null;
+  lastContactAt: Timestamp | null;
+  name: string;
+  notes: string | null;
+  phone: string | null;
+  phoneNorm: string | null;
+  placeId: string | null;
+  rating: number | null;
+  reviews: Generated<number>;
+  state: string;
+  status: Generated<string>;
+  terms: Generated<string[]>;
+  updatedAt: Generated<Timestamp>;
+  website: string | null;
+}
+
 export interface SignupRequests {
   businessName: string;
   city: string;
@@ -1272,6 +1294,7 @@ export interface DB {
   productOptionGroups: ProductOptionGroups;
   products: Products;
   productSizePrices: ProductSizePrices;
+  prospects: Prospects;
   pushConfig: PushConfig;
   pushSubscriptions: PushSubscriptions;
   queroEvents: QueroEvents;
