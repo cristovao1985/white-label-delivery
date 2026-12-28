@@ -6,7 +6,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { isCounter } from './counter-role';
 import type { OrderStatus } from '../db/types';
-import { CorrectOrderDto, ManualOrderDto, ReopenOrderDto } from './manual-order.dto';
+import { AddItemsDto, CorrectOrderDto, ManualOrderDto, ReopenOrderDto } from './manual-order.dto';
 import { PaperTabsController, PaperTabsService } from './paper-tabs';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, RECEIVE_METHODS } from './orders.service';
@@ -140,6 +140,13 @@ export class OrdersController {
   @Roles('owner', 'manager', 'attendant', 'counter')
   update(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: ManualOrderDto) {
     return this.orders.updateOrder(user, id, dto);
+  }
+
+  /** Somar itens numa conta do salão, sem mexer no que já estava (dois garçons podem lançar ao mesmo tempo) */
+  @Post('orders/:id/items')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  addItems(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: AddItemsDto) {
+    return this.orders.addItems(user, id, dto);
   }
 
   /** Corrigir pedido concluído sem tirar de concluído (o cliente não é avisado e a cozinha não vê) */

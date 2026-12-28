@@ -150,4 +150,4 @@ export function useMayMove() {
   };
 }
 
-export const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', counter: 'Balcão', kitchen: 'Cozinha' };
+export const ROLE_LABEL: Record<Role, string> = { owner: 'Dono', manager: 'Gerente', attendant: 'Atendente', counter: 'Garçom / Balcão', kitchen: 'Cozinha' };

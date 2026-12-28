@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Users } from 'lucide-react';
+import { WaiterPhoneModal } from '@/components/waiters/waiter-phone';
 import { OrderDetailModal } from '@/components/orders/order-detail';
 import { Alert, Button, Field, Input, Modal, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
@@ -38,6 +39,7 @@ export function TablesView() {
   /** mesa com mais de um pedido: escolher qual abrir */
   const [choosing, setChoosing] = useState<string | null>(null);
   const [counting, setCounting] = useState(false);
+  const [phone, setPhone] = useState(false);
 
   useEffect(() => {
     api<StoreSummary[]>('/stores')
@@ -138,7 +140,12 @@ export function TablesView() {
         ) : (
           <span className="text-zinc-500">{store.name}</span>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {canSetUp && (
+            <Button variant="ghost" onClick={() => setPhone(true)}>
+              Garçom no celular
+            </Button>
+          )}
           {canSetUp && count > 0 && (
             <Button variant="ghost" onClick={() => setCounting(true)}>
               Quantas mesas
@@ -235,6 +242,8 @@ export function TablesView() {
           }}
         />
       )}
+
+      {phone && <WaiterPhoneModal usesWaiters={!!store.useWaiters} onClose={() => setPhone(false)} />}
 
       {counting && (
         <TableCountModal

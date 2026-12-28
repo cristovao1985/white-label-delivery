@@ -1,4 +1,6 @@
 export interface Waiter {
+  /** é quem está usando (mesmo WhatsApp do login) */
+  isMe?: boolean;
   id: string;
   name: string;
   phone: string | null;

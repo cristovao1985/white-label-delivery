@@ -8,6 +8,8 @@ import type { CreateWaiterDto, UpdateWaiterDto, WaiterPaymentDto } from './waite
 const MAX_DAYS = 366;
 type PayMode = 'service_fee' | 'commission';
 
+/** só DDD + número, sem o 55 */
+const localPhone = (p: string | null | undefined) => (p ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 const pct = (v: string | number) => Number(v);
 const shortDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
@@ -27,7 +29,9 @@ export class WaitersService {
       let q = trx.selectFrom('waiters').select(['id', 'name', 'phone', 'commissionPercent', 'isActive']).where('storeId', '=', storeId).orderBy('name');
       if (!includeInactive) q = q.where('isActive', '=', true);
       const rows = await q.execute();
-      return rows.map((w) => ({ ...w, commissionPercent: pct(w.commissionPercent) }));
+      // o garçom entra com o WhatsApp dele: o mesmo número no cadastro diz qual garçom é
+      const me = localPhone((await trx.selectFrom('users').select('phone').where('id', '=', user.userId).executeTakeFirst())?.phone);
+      return rows.map((w) => ({ ...w, commissionPercent: pct(w.commissionPercent), isMe: !!me && localPhone(w.phone) === me }));
     });
   }
 

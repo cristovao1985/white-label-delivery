@@ -22,7 +22,7 @@ interface Member {
 const ROLES: { id: Exclude<Role, 'owner'>; label: string; text: string }[] = [
   { id: 'manager', label: 'Gerente', text: 'Tudo das lojas dele (cardápio, cupons, relatórios, entregadores), menos a equipe' },
   { id: 'attendant', label: 'Atendente', text: 'Pedidos (lançar, editar, receber, cancelar) e chamar entregador' },
-  { id: 'counter', label: 'Balcão', text: 'Lança pedidos e soma itens; não recebe, não dá desconto nem cancela' },
+  { id: 'counter', label: 'Garçom / Balcão', text: 'Lança pedidos nas mesas e no balcão e soma itens; não recebe, não dá desconto nem cancela' },
   { id: 'kitchen', label: 'Cozinha', text: 'Só vê os pedidos e imprime a comanda de preparo' },
 ];
 

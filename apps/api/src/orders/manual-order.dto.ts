@@ -67,6 +67,13 @@ export class ReopenOrderDto {
   @IsString() @MinLength(3, { message: 'Escreva o motivo' }) @MaxLength(300) reason: string;
 }
 
+/** Somar itens numa conta aberta (site do garçom): só entra o que é novo. */
+export class AddItemsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => CartItemDto) items: CartItemDto[];
+  /** garçom que está atendendo: entra se a conta ainda não tem um */
+  @IsOptional() @IsUUID() waiterId?: string;
+}
+
 export class ManualOrderDto {
   @IsIn(MANUAL_CHANNELS) channel: (typeof MANUAL_CHANNELS)[number];
   /** Código do pedido na outra plataforma (ex.: #4821 do iFood) */

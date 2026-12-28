@@ -11,7 +11,7 @@ import { DatabaseService, Trx } from '../db/database.service';
 import type { DB, OrderStatus, PaymentMethod } from '../db/types';
 import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
-import { CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
+import { AddItemsDto, CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
 import { creditLaunches, launchesBefore } from './item-launches';
 import { kitchenPending } from './kitchen-pending';
@@ -644,6 +644,56 @@ export class OrdersService {
       if (launched) await assertOnlyAdded(trx, id, launched);
       await creditLaunches(trx, id, user, launches);
       await requeueAdded(trx, id, { ...current, type: dto.type }, prepared);
+    });
+    return this.get(user, id);
+  }
+
+  /**
+   * Soma itens numa conta aberta do salão. O que já estava não é regravado nem recalculado: dois garçons
+   * lançando na mesma mesa ao mesmo tempo não apagam o item um do outro.
+   */
+  async addItems(user: AuthUser, id: string, dto: AddItemsDto) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx
+        .selectFrom('orders as o')
+        .innerJoin('stores as s', 's.id', 'o.storeId')
+        .select(['o.status', 'o.type', 'o.storeId', 'o.externalId', 'o.isPaid', 'o.paymentMethod', 'o.waiterId', 'o.subtotalCents', 'o.discountCents', 'o.serviceFeeCents', 'o.totalCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.useWaiters', 's.serviceFeePercent'])
+        .where('o.id', '=', id)
+        .forUpdate('o')
+        .executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Esta conta já foi encerrada. Abra a mesa de novo.');
+      if (o.type !== 'dine_in' || o.externalId) throw new BadRequestException('Só dá para somar itens em conta de mesa ou comanda');
+      if (o.isPaid || o.paymentMethod === 'tab') throw new BadRequestException('Esta conta já foi paga ou está no fiado. Abra um pedido novo na mesa.');
+
+      const pricingData = await loadPricingData(trx, o.storeId, dto.items);
+      let cart: ReturnType<typeof priceCart>;
+      try {
+        cart = priceCart(dto.items, pricingData, { enforceAvailability: false, enforceSellable: false, allowOpenPrice: true, allowExactWeight: true });
+      } catch (e) {
+        if (e instanceof CartError) throw new UnprocessableEntityException({ message: e.message, itemIndex: e.itemIndex });
+        throw e;
+      }
+      let waiterId = o.waiterId;
+      if (!waiterId && dto.waiterId && o.useWaiters) {
+        const w = await trx.selectFrom('waiters').select('id').where('id', '=', dto.waiterId).where('storeId', '=', o.storeId).where('isActive', '=', true).executeTakeFirst();
+        waiterId = w?.id ?? null;
+      }
+      const subtotalCents = o.subtotalCents + cart.subtotalCents;
+      // conta que cobra a taxa continua cobrando, sobre o novo valor; quem não quis pagar continua sem
+      const percent = o.serviceFeePercent == null ? 0 : Number(o.serviceFeePercent);
+      const serviceFeeCents = o.serviceFeeCents > 0 && percent > 0 ? Math.round(((subtotalCents - Math.min(o.discountCents, subtotalCents)) * percent) / 100) : o.serviceFeeCents;
+
+      const prepared = await preparedBefore(trx, id, o);
+      const launches = await launchesBefore(trx, id);
+      await trx
+        .updateTable('orders')
+        .set({ subtotalCents, serviceFeeCents, totalCents: o.totalCents + cart.subtotalCents + serviceFeeCents - o.serviceFeeCents, waiterId })
+        .where('id', '=', id)
+        .execute();
+      await insertOrderItems(trx, user.tenantId, id, cart.items);
+      await creditLaunches(trx, id, user, launches);
+      await requeueAdded(trx, id, o, prepared);
     });
     return this.get(user, id);
   }

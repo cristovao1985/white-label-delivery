@@ -51,7 +51,10 @@ export function ChangePasswordModal({ onClose = noop, forced = false }: { onClos
                 variant="ghost"
                 onClick={() => {
                   auth.clear();
-                  router.replace(LOGIN_PATH);
+                  // site do garçom: a entrada é a própria página
+                  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                  if (window.location.pathname.startsWith('/garcom')) window.location.href = '/garcom';
+                  else router.replace(LOGIN_PATH);
                 }}
               >
                 Sair

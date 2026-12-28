@@ -599,15 +599,15 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Cadastrar alguém da equipe',
         steps: [
           'Toque em **+ Adicionar pessoa** e informe nome, WhatsApp (serve de login) e, se quiser, e-mail.',
-          'Escolha a função: **Gerente**, **Atendente**, **Balcão** ou **Cozinha**.',
+          'Escolha a função: **Gerente**, **Atendente**, **Garçom / Balcão** ou **Cozinha**.',
           'Marque **Todas as lojas** ou só as lojas em que a pessoa trabalha.',
           'Passe a **senha de primeiro acesso**: no primeiro login, a pessoa cria a própria senha.',
         ],
         items: [
           '**Gerente**: faz tudo nas lojas dele (cardápio, cupons, entregadores, garçons, relatórios, fechamento e consulta do caixa), menos cadastrar a equipe, que é só do dono.',
           '**Atendente**: lança e movimenta pedidos, despacha as entregas, abre o caixa e lança sangrias e reforços, sem ver faturamento, fechar o caixa nem mudar configurações.',
-          '**Balcão**: para quem atende e não mexe com dinheiro. Lança pedidos, soma itens na comanda, imprime e move entre Pedido, Fazendo e Pronto/Servido. **Não** recebe, não fecha conta, não dá desconto, não despacha entrega, não cancela e não tira nem diminui item já lançado (isso é com o caixa).',
-          'Exemplo de padaria: quem serve entra como **Balcão**; quem fica no caixa, como **Atendente** (ou **Gerente**, se for fechar o caixa no fim do dia).',
+          '**Garçom / Balcão**: para quem atende e não mexe com dinheiro. É também o acesso do **site do garçom**, no celular. Lança pedidos, soma itens na comanda, imprime e move entre Pedido, Fazendo e Pronto/Servido. **Não** recebe, não fecha conta, não dá desconto, não despacha entrega, não cancela e não tira nem diminui item já lançado (isso é com o caixa).',
+          'Exemplo de padaria: quem serve entra como **Garçom / Balcão**; quem fica no caixa, como **Atendente** (ou **Gerente**, se for fechar o caixa no fim do dia).',
           '**Cozinha**: vê os pedidos e imprime a comanda.',
           'Quem acessa só algumas lojas não altera o que vale para a marca inteira (identidade visual e cartão fidelidade).',
           'Saiu da empresa? **Desative** o acesso: o histórico de pedidos continua.',
@@ -845,6 +845,22 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Se a loja cobra, marque **Cobrar taxa de serviço nos pedidos de mesa** e informe o percentual (ex.: 10%). A taxa é calculada sobre os itens, já com o desconto.',
           'Em **Como o garçom recebe**, escolha: **a taxa de serviço dos pedidos dele** ou **comissão sobre as vendas dele** (cada garçom com o seu percentual).',
           'Em **Garçons → Cadastro**, toque em **Novo garçom** e informe o nome (WhatsApp e comissão são opcionais).',
+        ],
+      },
+      {
+        title: 'Garçom lançando pelo celular',
+        steps: [
+          'Em **Equipe**, o dono cadastra a pessoa com a função **Garçom / Balcão**. O WhatsApp serve de login.',
+          'Se a loja usa garçons, em **Garçons → Cadastro** ponha o **mesmo WhatsApp**: as mesas e a taxa de serviço ficam no nome dele. Sem isso, o site pergunta quem está atendendo na primeira vez.',
+          'Em **Mesas**, toque em **Garçom no celular**: o garçom aponta a câmera para o QR (ou digita o endereço, que termina em **/garcom**) e entra.',
+          'Ele toca na mesa, escolhe os itens, confere e toca em **Enviar pedido**. O pedido cai no quadro e na cozinha na hora.',
+        ],
+        items: [
+          'Mesa ocupada: **Adicionar itens** soma na mesma conta. Dois garçons podem lançar na mesma mesa ao mesmo tempo.',
+          'Comanda ou mesa fora da lista: digite o número em **Nº da mesa ou comanda**.',
+          'Itens escolhidos e não enviados ficam guardados naquele celular por 3 horas.',
+          'O garçom vê a conta e troca o cliente de mesa. Receber, tirar item, dar desconto e cancelar continuam com o caixa.',
+          'No menu do site, **Instalar app** deixa o ícone na tela do celular. Precisa de internet para enviar.',
         ],
       },
       {

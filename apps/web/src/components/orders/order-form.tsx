@@ -3,7 +3,7 @@
 import { Plus, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { PizzaSheet, pizzaBasePrice } from '@/components/catalog/pizza-sheet';
+import { pizzaBasePrice } from '@/components/catalog/pizza-sheet';
 import { sizedLabels } from '@/lib/sized';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
@@ -16,6 +16,7 @@ import { byName, fold, hasWords } from '@/lib/text';
 import { StreetSearch } from '@/components/street-search';
 import { qtyLabel } from '@/lib/weight';
 import { GramsInput } from './grams-input';
+import { MenuPizzaSheet } from './menu-pizza-sheet';
 import { fromTables, ordersHome, useWhatsEmbed } from '@/lib/whats-embed';
 import { KIND_LABEL, type CustomerMatch } from '@/lib/customers';
 import { rewardValue, type PointsReward } from '@/lib/points';
@@ -1228,38 +1229,18 @@ export function OrderForm({
         </Modal>
       )}
 
-      {pizzaPick && (() => {
-        const cat = menu.categories.find((x) => x.id === pizzaPick.categoryId);
-        if (!cat) return null;
-        return (
-          <PizzaSheet
-            category={{
-              ...cat,
-              sizes: cat.sizes ?? [],
-              // preço cobrado = promoção, quando há (igual à API)
-              products: cat.products.map((p) => ({
-                ...p,
-                sizePrices: { ...p.sizePrices, ...p.sizePromoPrices },
-                sizeRegularPrices: Object.fromEntries(Object.keys(p.sizePromoPrices ?? {}).map((sid) => [sid, p.sizePrices?.[sid] ?? 0])),
-              })),
-            }}
-            groups={menu.optionGroups.map((g) => ({
-              ...g,
-              options: g.options.map((o) => ({ ...o, sizePrices: cat.optionSizePrices?.[o.id] })),
-            }))}
-            pricing={menu.pizzaPricing}
-            initialSizeId={pizzaPick.sizeId}
-            initialFlavorId={pizzaPick.flavorId}
-            canOrder
-            allowUnavailable
-            onClose={() => setPizzaPick(null)}
-            onAdd={(line) => {
-              setLines((ls) => [...ls, { ...line, key: crypto.randomUUID() }]);
-              setPizzaPick(null);
-            }}
-          />
-        );
-      })()}
+      {pizzaPick && (
+        <MenuPizzaSheet
+          menu={menu}
+          pick={pizzaPick}
+          allowUnavailable
+          onClose={() => setPizzaPick(null)}
+          onAdd={(line) => {
+            setLines((ls) => [...ls, { ...line, key: crypto.randomUUID() }]);
+            setPizzaPick(null);
+          }}
+        />
+      )}
 
       {picking && (
         <ProductSheet
