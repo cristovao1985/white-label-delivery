@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value);
 const upper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
@@ -28,6 +28,8 @@ export class CreateProspectDto extends CityDto {
 }
 
 export class UpdateProspectDto {
+  /** o vendedor conhece o dono: a loja vai para o topo */
+  @IsOptional() @IsBoolean() knowsOwner?: boolean;
   @IsOptional() @IsIn(PROSPECT_STATUSES) status?: (typeof PROSPECT_STATUSES)[number];
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
   @IsOptional() @Transform(trim) @Matches(INSTAGRAM, { message: 'Instagram: informe o @ ou o link do perfil' }) instagram?: string;

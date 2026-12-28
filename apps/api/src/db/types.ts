@@ -844,6 +844,7 @@ export interface Prospects {
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
   instagram: string | null;
+  knowsOwner: Generated<boolean>;
   lastContactAt: Timestamp | null;
   name: string;
   notes: string | null;

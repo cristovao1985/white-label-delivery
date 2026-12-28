@@ -3,9 +3,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { matches, platformApi, SEGMENTS, UFS } from '@/lib/platform';
+import { byOpportunity, NEEDS, opportunity, type Level, type LinkKind } from '@/lib/prospects';
 
 type Status = 'new' | 'contacted' | 'interested' | 'client' | 'discarded';
-type LinkKind = 'none' | 'whatsapp' | 'social' | 'platform' | 'site' | 'ours';
 
 interface Prospect {
   id: string;
@@ -26,6 +26,7 @@ interface Prospect {
   terms: string[];
   status: Status;
   notes: string | null;
+  knowsOwner: boolean;
   lastContactAt: string | null;
   kind: LinkKind;
   platform: string | null;
@@ -43,8 +44,11 @@ interface SearchResult {
 }
 
 const STATUS: Record<Status, string> = { new: 'A abordar', contacted: 'Já falei', interested: 'Tem interesse', client: 'Virou cliente', discarded: 'Descartada' };
-/** sem cardápio próprio = as que mais precisam */
-const NEEDS: LinkKind[] = ['none', 'whatsapp', 'social'];
+const LEVEL: Record<Level, { label: string; tone: 'emerald' | 'amber' | 'zinc' }> = {
+  high: { label: 'Oportunidade alta', tone: 'emerald' },
+  medium: { label: 'Oportunidade média', tone: 'amber' },
+  low: { label: 'Oportunidade baixa', tone: 'zinc' },
+};
 const GROUPS = [
   { id: 'needs', label: 'Sem cardápio próprio', has: (k: LinkKind) => NEEDS.includes(k) },
   { id: 'platform', label: 'Usam outro sistema', has: (k: LinkKind) => k === 'platform' },
@@ -53,14 +57,6 @@ const GROUPS = [
   { id: 'all', label: 'Todas', has: () => true },
 ] as const;
 
-function linkLabel(p: Prospect) {
-  if (p.kind === 'none') return 'Sem link no Google';
-  if (p.kind === 'whatsapp') return 'Só WhatsApp';
-  if (p.kind === 'social') return 'Só rede social ou arquivo';
-  if (p.kind === 'platform') return `Usa ${p.platform}`;
-  if (p.kind === 'ours') return 'Já tem loja na Oxe';
-  return 'Tem site';
-}
 const mapsUrl = (p: Prospect) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.city} ${p.state}`)}${p.placeId ? `&query_place_id=${encodeURIComponent(p.placeId)}` : ''}`;
 const errorText = (e: unknown) => (e as Error).message;
 
@@ -110,7 +106,7 @@ export function ProspectsView() {
   const terms = [...new Set((list ?? []).flatMap((p) => p.terms))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   // os números de cada filtro respeitam os outros filtros escolhidos
   const base = (list ?? []).filter((p) => (!status || p.status === status) && (!city || cityOf(p) === city) && (!term || p.terms.includes(term)) && matches(q, [p.name, p.category, p.address, p.phone, p.instagram, p.notes]));
-  const shown = base.filter((p) => GROUPS.find((g) => g.id === group)!.has(p.kind));
+  const shown = base.filter((p) => GROUPS.find((g) => g.id === group)!.has(p.kind)).sort(byOpportunity);
 
   return (
     <>
@@ -220,6 +216,7 @@ export function ProspectsView() {
       {list && shown.length === 0 && (
         <p className="rounded-xl bg-white p-8 text-center text-zinc-500 ring-1 ring-zinc-200">{list.length ? 'Nenhuma loja com estes filtros.' : 'A lista está vazia. Faça uma busca ou adicione uma loja.'}</p>
       )}
+      {shown.length > 0 && <p className="text-sm text-zinc-600">Primeiro quem você conhece, depois a maior oportunidade: movimento e nota no Google, o que a loja usa hoje e se tem WhatsApp.</p>}
       <div className="flex flex-col gap-3">
         {shown.map((p) => (
           <ProspectCard key={p.id} prospect={p} onSaved={(change) => setList((l) => l?.map((x) => (x.id === p.id ? { ...x, ...change } : x)) ?? null)} />
@@ -248,11 +245,13 @@ function ProspectCard({ prospect: p, onSaved }: { prospect: Prospect; onSaved: (
   const [error, setError] = useState('');
   const changed = notes !== (p.notes ?? '') || instagram !== (p.instagram ?? '');
 
-  async function patch(body: { status?: Status; notes?: string; instagram?: string }) {
+  const chance = opportunity(p);
+
+  async function patch(body: { status?: Status; knowsOwner?: boolean; notes?: string; instagram?: string }) {
     setBusy(true);
     setError('');
     try {
-      const r = await platformApi<Pick<Prospect, 'status' | 'notes' | 'instagram' | 'lastContactAt'>>(`/platform/prospects/${p.id}`, { method: 'PATCH', json: body });
+      const r = await platformApi<Pick<Prospect, 'status' | 'notes' | 'instagram' | 'knowsOwner' | 'lastContactAt'>>(`/platform/prospects/${p.id}`, { method: 'PATCH', json: body });
       if (body.instagram !== undefined) setInstagram(r.instagram ?? '');
       onSaved(r);
     } catch (e) {
@@ -266,17 +265,24 @@ function ProspectCard({ prospect: p, onSaved }: { prospect: Prospect; onSaved: (
   return (
     <article className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-zinc-200">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
           <h3 className="flex flex-wrap items-center gap-2 font-semibold">
             {p.name}
-            <Badge tone={NEEDS.includes(p.kind) ? 'emerald' : p.kind === 'platform' ? 'amber' : 'zinc'}>{linkLabel(p)}</Badge>
+            {p.kind === 'ours' ? <Badge>Já tem loja na Oxe</Badge> : <Badge tone={LEVEL[chance.level].tone}>{LEVEL[chance.level].label}</Badge>}
           </h3>
-          <p className="text-sm text-zinc-600">
-            {[p.category, p.rating ? `nota ${p.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} (${p.reviews.toLocaleString('pt-BR')} avaliações)` : null, `${p.city}/${p.state}`].filter(Boolean).join(' · ')}
-          </p>
+          <p className="text-sm text-zinc-800 first-letter:uppercase">{chance.reason}</p>
+          <p className="text-sm text-zinc-500">{[p.category, `${p.city}/${p.state}`].filter(Boolean).join(' · ')}</p>
           {p.address && <p className="text-sm text-zinc-500">{p.address}</p>}
         </div>
-        <Select value={p.status} disabled={busy} onChange={(e) => void patch({ status: e.target.value as Status })} aria-label={`Situação de ${p.name}`} className="w-44">
+        <button
+          onClick={() => void patch({ knowsOwner: !p.knowsOwner })}
+          disabled={busy}
+          aria-pressed={p.knowsOwner}
+          className={`min-h-10 shrink-0 rounded-lg px-3 text-sm ${p.knowsOwner ? 'bg-zinc-900 font-medium text-white' : 'text-zinc-700 ring-1 ring-zinc-300 hover:bg-zinc-50'}`}
+        >
+          Conheço o dono
+        </button>
+        <Select value={p.status} disabled={busy} onChange={(e) => void patch({ status: e.target.value as Status })} aria-label={`Situação de ${p.name}`} className="min-w-0 flex-1 sm:w-44 sm:flex-none">
           {Object.entries(STATUS).map(([id, label]) => (
             <option key={id} value={id}>
               {label}

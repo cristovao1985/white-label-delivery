@@ -147,12 +147,13 @@ export class ProspectsService {
       .set({
         ...(dto.status !== undefined ? { status: dto.status } : {}),
         ...(dto.status === 'contacted' ? { lastContactAt: new Date() } : {}),
+        ...(dto.knowsOwner !== undefined ? { knowsOwner: dto.knowsOwner } : {}),
         ...(dto.notes !== undefined ? { notes: dto.notes || null } : {}),
         ...(dto.instagram !== undefined ? { instagram: instagramUser(dto.instagram) } : {}),
         updatedAt: new Date(),
       })
       .where('id', '=', id)
-      .returning(['id', 'status', 'notes', 'instagram', 'lastContactAt'])
+      .returning(['id', 'status', 'notes', 'instagram', 'knowsOwner', 'lastContactAt'])
       .executeTakeFirst();
     if (!r) throw new NotFoundException('Loja não encontrada na lista');
     return r;
