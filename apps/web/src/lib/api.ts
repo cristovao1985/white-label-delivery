@@ -330,6 +330,9 @@ export interface Menu {
   pizzaPricing: PizzaPricing;
 }
 
+/** grupos com alguma opção paga: só eles fazem o preço ser "a partir de" (escolher a carne de graça não muda nada) */
+export const paidGroupIds = (groups: OptionGroup[]) => new Set(groups.filter((g) => g.options.some((o) => o.isAvailable && o.priceCents > 0)).map((g) => g.id));
+
 /** "Obrigatório · escolha 1", "Opcional · até 3" */
 export function describeGroupRule(g: Pick<OptionGroup, 'minSelect' | 'maxSelect'>) {
   if (g.minSelect === 0) return g.maxSelect === 1 ? 'Opcional · até 1' : `Opcional · até ${g.maxSelect}`;

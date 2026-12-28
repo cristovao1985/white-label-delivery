@@ -52,6 +52,8 @@ export interface PublicProduct {
   promoPriceCents: number | null;
   /** só quando o preço vem da escolha obrigatória (tamanho...): o menor valor; 0 = só escolhendo */
   fromCents?: number;
+  /** false = tem opções, mas nenhuma é paga: o preço não muda, então nada de "a partir de" */
+  hasPaidOptions?: boolean;
   /** selo no card ("Promoção", "Mais vendido", "Novo"…) */
   badge?: string | null;
   serves: number | null;

@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent
 import { Motorbike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
-import { CategoryGrid, FlavorCard, ItemCard, ItemsRow, popularItems, priceLabel, promoItems, topSellers, type MenuItem } from './menu-highlights';
+import { CategoryGrid, FlavorCard, ItemCard, ItemsRow, optionsAddPrice, popularItems, priceLabel, promoItems, topSellers, type MenuItem } from './menu-highlights';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { fold, hasWords } from '@/lib/text';
@@ -236,7 +236,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                         </>
                       ) : (
                         <span className="font-semibold">
-                          {p.optionGroupIds.length > 0 && p.fromCents !== 0 && <span className="font-normal text-zinc-500">a partir de </span>}
+                          {optionsAddPrice(p) && p.fromCents !== 0 && <span className="font-normal text-zinc-500">a partir de </span>}
                           {priceLabel(p, p.fromCents ?? p.priceCents)}
                           {p.soldByWeight && <span className="font-normal text-zinc-500"> / 100 g</span>}
                         </span>

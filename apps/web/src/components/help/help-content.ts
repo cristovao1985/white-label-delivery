@@ -215,7 +215,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Crie as categorias na ordem em que o cliente deve ver. Os produtos de cada categoria aparecem sempre em **ordem alfabética**, em todas as telas.',
           'Cadastre os produtos com foto, descrição, preço e, se quiser, preço promocional (menor que o normal).',
           'O preço só existe no tamanho? Deixe o produto com preço zero e crie um grupo **obrigatório** com os tamanhos e os valores. O cliente vê **a partir de** com o menor valor, nunca R$ 0,00.',
-          'Crie **grupos de complementos** (ex.: Adicionais, Ponto da carne): obrigatório ou opcional, com mínimo e máximo de escolhas. O mesmo grupo pode ser usado em vários produtos.',
+          'Crie **grupos de complementos** (ex.: Adicionais, Ponto da carne): obrigatório ou opcional, com mínimo e máximo de escolhas. O mesmo grupo pode ser usado em vários produtos. O **a partir de** só aparece no preço quando alguma opção é paga; se todas são de graça (escolher a carne, por exemplo), o cliente vê o preço fixo.',
         ],
         tip: 'Quer obrigar uma escolha (massa fina, média ou grossa; ponto da carne)? Crie o grupo com a regra **Obrigatório: escolher exatamente 1**. No catálogo ele aparece como OBRIGATÓRIO, e o botão do produto leva o cliente até a escolha que falta.',
         items: [

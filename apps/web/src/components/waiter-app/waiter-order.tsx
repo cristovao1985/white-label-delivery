@@ -9,7 +9,7 @@ import { GramsInput } from '@/components/orders/grams-input';
 import { MenuPizzaSheet, type PizzaStart } from '@/components/orders/menu-pizza-sheet';
 import { PeopleStepper } from '@/components/orders/people-field';
 import { Alert, Button, Field, Input, Modal } from '@/components/ui';
-import { api, ApiError, formatBRL, optionLabel, parseBRL, type Menu, type Product, type StoreSummary } from '@/lib/api';
+import { api, ApiError, formatBRL, optionLabel, paidGroupIds, parseBRL, type Menu, type Product, type StoreSummary } from '@/lib/api';
 import { lineTotal } from '@/lib/cart';
 import { notify } from '@/lib/notify';
 import { billAsked, cleanTab, receivedCents, type BoardOrder, type OrderDetail } from '@/lib/orders';
@@ -370,6 +370,7 @@ function Bar({ children }: { children: React.ReactNode }) {
 
 function Catalog({ menu, lines, onAdd }: { menu: Menu; lines: DraftLine[]; onAdd: (l: Omit<DraftLine, 'key'>) => void }) {
   const categories = useMemo(() => menu.categories.filter((c) => c.products.length), [menu]);
+  const paidGroups = useMemo(() => paidGroupIds(menu.optionGroups), [menu]);
   const [categoryId, setCategoryId] = useState('');
   const [search, setSearch] = useState('');
   const [pizza, setPizza] = useState<PizzaStart | null>(null);
@@ -439,7 +440,7 @@ function Catalog({ menu, lines, onAdd }: { menu: Menu; lines: DraftLine[]; onAdd
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
                       <span className="block text-sm text-zinc-600">
-                        {!sellsNow(p) ? (p.isAvailable ? saleDaysLabel(p.saleDays) : 'Esgotado') : p.openPrice ? 'Valor na hora' : from === null ? '' : `${c.kind === 'pizza' || p.optionGroupIds.length ? 'a partir de ' : ''}${formatBRL(from)}${p.soldByWeight ? ' / 100 g' : ''}`}
+                        {!sellsNow(p) ? (p.isAvailable ? saleDaysLabel(p.saleDays) : 'Esgotado') : p.openPrice ? 'Valor na hora' : from === null ? '' : `${c.kind === 'pizza' || p.optionGroupIds.some((id) => paidGroups.has(id)) ? 'a partir de ' : ''}${formatBRL(from)}${p.soldByWeight ? ' / 100 g' : ''}`}
                       </span>
                     </span>
                     <span className={`flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full px-2 font-semibold ${n ? 'bg-brand text-brand-contrast' : 'bg-zinc-100 text-zinc-800'}`}>

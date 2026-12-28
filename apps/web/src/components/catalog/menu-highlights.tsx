@@ -42,8 +42,11 @@ export function priceOf({ p, c }: MenuItem) {
   }
   if (p.fromCents !== undefined) return { now: p.fromCents, before: null, from: p.fromCents > 0 };
   const now = p.promoPriceCents ?? p.priceCents;
-  return { now, before: p.promoPriceCents != null ? p.priceCents : null, from: p.optionGroupIds.length > 0 && p.promoPriceCents == null };
+  return { now, before: p.promoPriceCents != null ? p.priceCents : null, from: optionsAddPrice(p) && p.promoPriceCents == null };
 }
+
+/** Alguma opção muda o preço? Escolha de graça (sabor, carne) não conta. */
+export const optionsAddPrice = (p: PublicProduct) => p.optionGroupIds.length > 0 && p.hasPaidOptions !== false;
 
 /** Preço escrito; produto que só tem preço depois de escolher não mostra R$ 0,00. */
 export const priceLabel = (p: PublicProduct, cents: number) => (p.fromCents === 0 ? 'Ver opções' : formatBRL(cents));

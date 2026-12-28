@@ -8,7 +8,7 @@ import { sizedLabels } from '@/lib/sized';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ICON, OrderTypeIcon, Receipt } from '@/components/icons';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
-import { api, centsToInput, formatBRL, optionLabel, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
+import { api, centsToInput, formatBRL, optionLabel, paidGroupIds, parseBRL, type Menu, type Neighborhood, type Product, type Store } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { useCan } from '@/lib/permissions';
 import { lineTotal, type CartLine } from '@/lib/cart';
@@ -459,6 +459,7 @@ export function OrderForm({
   const term = search.trim();
   /** no balcão, as categorias ficam em ordem alfabética (a ordem do cardápio do cliente não muda) */
   const categories = useMemo(() => [...(menu?.categories ?? [])].sort(byName), [menu]);
+  const paidGroups = useMemo(() => paidGroupIds(menu?.optionGroups ?? []), [menu]);
   const products = useMemo(() => {
     return categories
       .filter((c) => term || c.id === categoryId) // só a categoria escolhida; a busca procura em todas
@@ -691,7 +692,7 @@ export function OrderForm({
                             <span className="flex flex-1 flex-col gap-0.5 px-2.5 py-2">
                               <span className="line-clamp-2 font-medium leading-tight">{p.name}</span>
                               <span className="mt-auto pt-1 text-zinc-700">
-                                {(p.optionGroupIds.length > 0 || c.kind === 'pizza') && <span className="text-xs text-zinc-400">a partir de </span>}
+                                {(c.kind === 'pizza' || p.optionGroupIds.some((id) => paidGroups.has(id))) && <span className="text-xs text-zinc-400">a partir de </span>}
                                 {p.openPrice ? <span className="font-semibold">Valor na hora</span> : <span className="font-semibold">{formatBRL(p.promoPriceCents ?? p.priceCents)}</span>}
                                 {p.soldByWeight && !p.openPrice && <span className="text-zinc-500"> / 100 g</span>}
                               </span>

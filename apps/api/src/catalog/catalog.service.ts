@@ -298,6 +298,8 @@ export class CatalogService {
                 ...p,
                 ...(offToday.has(p.id) ? { offToday: true, isAvailable: p.isAvailable && store.acceptsScheduled } : {}),
                 optionGroupIds: groupIdsOf(p.id),
+                // nenhuma opção paga (só escolher a carne...): o preço é fixo, sem "a partir de"
+                ...(groupIdsOf(p.id).length && !groupsOf(p.id).some((g) => g.options.some((o) => o.isAvailable && o.priceCents > 0)) ? { hasPaidOptions: false } : {}),
                 // preço só na escolha (tamanho...): o menor valor, para não aparecer R$ 0,00
                 ...(c.kind !== 'pizza' && !(p.promoPriceCents ?? p.priceCents) && groupIdsOf(p.id).length ? { fromCents: startingCents(groupsOf(p.id)) } : {}),
                 ...(c.kind === 'pizza' ? { sizePrices: pricesOf(p.id), sizeRegularPrices: regularOf(p.id) } : {}),
