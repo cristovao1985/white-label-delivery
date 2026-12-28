@@ -7,7 +7,7 @@ import type { Branding, OpeningHour } from './api';
 
 export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 /** No servidor pode ser um endereço interno (ex.: http://api:3001/api) */
-const SERVER_API_URL = process.env.API_URL ?? PUBLIC_API_URL;
+export const SERVER_API_URL = process.env.API_URL ?? PUBLIC_API_URL;
 
 export type PublicBranding = Omit<Branding, 'faviconUrl'> & { faviconUrl: string | null };
 

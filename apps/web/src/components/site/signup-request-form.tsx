@@ -77,7 +77,7 @@ export function SignupRequestForm() {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-200 sm:grid-cols-2 sm:p-8">
+    <form onSubmit={submit} className="grid grid-cols-1 gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-200 sm:grid-cols-2 sm:p-8">
       <Field label="Nome do negócio" className="sm:col-span-2">
         <Input required minLength={2} maxLength={120} value={form.businessName} onChange={set('businessName')} placeholder="ex.: Pizzaria do João" />
       </Field>
@@ -90,7 +90,7 @@ export function SignupRequestForm() {
       <Field label="E-mail" className="sm:col-span-2">
         <Input required type="email" maxLength={200} value={form.email} onChange={set('email')} autoComplete="email" />
       </Field>
-      <div className="grid grid-cols-[1fr_5.5rem] gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
         <Field label="Cidade">
           <Input required minLength={2} maxLength={80} value={form.city} onChange={set('city')} autoComplete="address-level2" />
         </Field>

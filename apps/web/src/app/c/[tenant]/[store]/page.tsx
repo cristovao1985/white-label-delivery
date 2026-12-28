@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { Storefront } from '@/components/catalog/storefront';
 import { brandStyle, fetchPublic, type PublicMenu } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
+import { isTestTenant, SITE_URL } from '@/lib/seo';
 
 type Props = PageProps<'/c/[tenant]/[store]'>;
 
@@ -11,9 +12,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { tenant, store } = await params;
   const data = await fetchPublic<PublicMenu>(`/${tenant}/stores/${store}`);
   if (!data) return { title: 'Loja não encontrada' };
+  // o mesmo cardápio abre com ?origem=instagram, ?mesa=3…: o Google deve guardar um endereço só (no domínio próprio da loja, quem manda é ele)
+  const base = await catalogBase(tenant);
   return {
-    title: `${data.branding.displayName} · ${data.store.name}`,
-    description: `Peça online: ${data.categories.map((c) => c.name).join(', ')}`,
+    ...(base ? { alternates: { canonical: `${SITE_URL}/c/${data.tenantSlug}/${data.store.slug}` } } : {}),
+    title: `${data.branding.displayName}: cardápio e pedidos em ${data.store.city}, ${data.store.state}`,
+    description: `Peça online: ${data.categories.map((c) => c.name).join(', ')}`.slice(0, 160),
+    ...(isTestTenant(tenant) ? { robots: { index: false } } : {}),
     icons: data.branding.faviconUrl ? [data.branding.faviconUrl] : undefined,
   };
 }

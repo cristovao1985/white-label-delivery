@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { COMPANY } from '@/lib/company';
+import { LANDINGS } from '@/lib/landings';
 import { platformStyle } from '@/lib/platform';
 import { OxeLogo } from './oxe-logo';
 import { StoreAreaLink } from './store-area-link';
@@ -49,6 +50,13 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <StoreAreaLink className="hover:text-zinc-800" />
           </nav>
         </div>
+        <nav aria-label="Para o seu negócio" className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 pb-8 text-sm text-zinc-600">
+          {Object.entries(LANDINGS).map(([slug, l]) => (
+            <Link key={slug} href={`/para-empresas/${slug}`} className="py-1 hover:text-zinc-900">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
         {COMPANY.legalName && (
           <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-zinc-500">
             {[COMPANY.legalName, COMPANY.cnpj && `CNPJ ${COMPANY.cnpj}`, COMPANY.city, COMPANY.email].filter(Boolean).join(' · ')}

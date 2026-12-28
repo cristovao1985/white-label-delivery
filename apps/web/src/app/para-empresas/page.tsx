@@ -5,14 +5,15 @@ import { BarChart3, ImageIcon, TicketPercent } from 'lucide-react';
 import { BoardPreview, GrowthPreview, LOYALTY_POINTS, LoyaltyPreview, MODULES, ROUTE_POINTS, RoutePreview, STEPS } from '@/components/site/business';
 import { Clients, SalesWhatsApp, salesLink, Switches, TrustFacts } from '@/components/site/sales';
 import { SignupRequestForm } from '@/components/site/signup-request-form';
+import { JsonLd } from '@/components/site/json-ld';
 import { SiteShell } from '@/components/site/site-shell';
 import { COMPANY } from '@/lib/company';
+import { LANDINGS } from '@/lib/landings';
 import { PLATFORM_NAME } from '@/lib/platform';
+import { organizationData, pageMeta } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: `${PLATFORM_NAME} para empresas · pedidos no seu link, sem comissão`,
-  description:
-    'Receba pedidos no seu próprio link, sem pagar comissão. Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, programa de pontos, fiado, pedido agendado, monitor da cozinha, totem, cupons, artes e links por rede, entregador no mapa e relatórios.',
+  ...pageMeta('/para-empresas', `Cardápio digital e sistema de delivery sem comissão | ${PLATFORM_NAME}`, 'Cardápio online com a sua marca, pedidos do link, WhatsApp, mesa e balcão no mesmo quadro, sem comissão no seu link. A nossa equipe ajuda a montar.'),
   icons: { icon: '/oxe-icon.svg' },
 };
 
@@ -91,6 +92,7 @@ function ModuleGrid({ items }: { items: typeof MODULES }) {
 export default function ForBusinessPage() {
   return (
     <SiteShell>
+      <JsonLd data={organizationData} />
       {/* hero */}
       <section className="relative overflow-hidden bg-gradient-to-b from-yellow-50 to-white">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:py-20 lg:grid-cols-2">
@@ -112,7 +114,13 @@ export default function ForBusinessPage() {
                 </Link>
               )}
             </div>
-            <p className="text-sm text-zinc-600">Para pizzarias, hamburguerias, açaí, restaurantes e mercados.</p>
+            <p className="flex flex-wrap gap-x-4 text-sm text-zinc-700">
+              {Object.entries(LANDINGS).map(([slug, l]) => (
+                <Link key={slug} href={`/para-empresas/${slug}`} className="py-2 underline underline-offset-2">
+                  {l.label}
+                </Link>
+              ))}
+            </p>
           </div>
           <div>
             <BoardPreview />
