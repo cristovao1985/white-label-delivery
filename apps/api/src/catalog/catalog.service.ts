@@ -250,12 +250,20 @@ export class CatalogService {
         trx
           .selectFrom('orderItems as i')
           .innerJoin('orders as o', 'o.id', 'i.orderId')
-          .select(['i.productId', sql<number>`sum(CASE WHEN i.sold_by_weight THEN 1 ELSE i.quantity END)::int`.as('sold')])
+          // pizza montada não tem product_id: cada sabor dela conta como vendido
+          .innerJoinLateral(
+            sql<{ productId: string }>`(
+              SELECT i.product_id AS product_id WHERE i.product_id IS NOT NULL
+              UNION ALL
+              SELECT f.id::uuid FROM jsonb_array_elements_text(coalesce(i.pizza->'flavorIds', '[]'::jsonb)) AS f(id)
+            )`.as('s'),
+            (j) => j.onTrue(),
+          )
+          .select(['s.productId', sql<number>`sum(CASE WHEN i.sold_by_weight THEN 1 ELSE i.quantity END)::int`.as('sold')])
           .where('o.storeId', '=', store.id)
           .where('o.status', '<>', 'cancelled')
           .where('o.placedAt', '>', sql<Date>`now() - interval '60 days'`)
-          .where('i.productId', 'is not', null)
-          .groupBy('i.productId')
+          .groupBy('s.productId')
           .orderBy('sold', 'desc')
           .limit(30)
           .execute(),

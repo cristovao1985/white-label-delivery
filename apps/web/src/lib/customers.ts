@@ -84,7 +84,7 @@ export interface CustomerList {
 export interface CustomerAccount extends Omit<CustomerRow, 'lastOrderAt' | 'orders' | 'spentCents' | 'openCents'> {
   courierName: string | null;
   stats: { orders: number; cancelled: number; spentCents: number; firstOrderAt: string | null; lastOrderAt: string | null };
-  orders: (Pick<OrderDetail, 'id' | 'number' | 'placedAt' | 'status' | 'channel' | 'type' | 'paymentMethod' | 'paymentParts' | 'isPaid' | 'totalCents'> & { tabPaidCents: number })[];
+  orders: (Pick<OrderDetail, 'id' | 'number' | 'placedAt' | 'status' | 'channel' | 'type' | 'tableLabel' | 'paymentMethod' | 'paymentParts' | 'isPaid' | 'totalCents'> & { tabPaidCents: number })[];
   addresses: Record<string, string | null>[];
   tab: { openCents: number; orders: TabOrder[]; payments: TabPayment[] };
 }

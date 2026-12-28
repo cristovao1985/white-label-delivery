@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
+import { COMPANY } from '@/lib/company';
 import { platformStyle } from '@/lib/platform';
 import { OxeLogo } from './oxe-logo';
 import { StoreAreaLink } from './store-area-link';
@@ -48,6 +49,11 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <StoreAreaLink className="hover:text-zinc-800" />
           </nav>
         </div>
+        {COMPANY.legalName && (
+          <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-zinc-500">
+            {[COMPANY.legalName, COMPANY.cnpj && `CNPJ ${COMPANY.cnpj}`, COMPANY.city, COMPANY.email].filter(Boolean).join(' · ')}
+          </p>
+        )}
       </footer>
     </div>
   );

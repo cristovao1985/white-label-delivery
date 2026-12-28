@@ -90,7 +90,8 @@ export async function POST(req: Request) {
 
         <div style={flex({ flexDirection: 'column', alignItems: 'center', gap: 14 })}>
           {subtitle && <div style={flex({ fontSize: 42, fontWeight: 700, textAlign: 'center', lineHeight: 1.25, maxWidth: 980 })}>{subtitle}</div>}
-          {shown && <div style={flex({ fontSize: 34, textAlign: 'center' })}>{shown}</div>}
+          {shown && <div style={flex({ fontSize: 30, textAlign: 'center' })}>A câmera não leu? Digite na internet:</div>}
+          {shown && <div style={flex({ fontSize: shown.length > 42 ? 32 : 42, fontWeight: 700, textAlign: 'center' })}>{shown}</div>}
         </div>
       </div>
     ),

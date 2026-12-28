@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent
 import { Motorbike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
 import { rememberSource } from '@/lib/order-source';
-import { CategoryGrid, ItemCard, ItemsRow, popularItems, priceLabel, promoItems, topSellers, type MenuItem } from './menu-highlights';
+import { CategoryGrid, FlavorCard, ItemCard, ItemsRow, popularItems, priceLabel, promoItems, topSellers, type MenuItem } from './menu-highlights';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
 import { useCart } from '@/lib/cart';
@@ -18,6 +18,7 @@ import { isOnlySize, sizedLabels } from '@/lib/sized';
 import { countStoreVisit } from '@/lib/visits';
 import { phoneDigits as onlyDigits, whatsappLink } from '@/lib/whatsapp';
 import { AppBackLink } from './app-back-link';
+import { HowToOrder } from './how-to-order';
 import { ProductSheet } from './product-sheet';
 import { LoyaltyBanner } from './loyalty';
 import { PointsBanner } from './points';
@@ -42,8 +43,8 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const navRef = useRef<HTMLElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const catKey = categories.map((c) => c.id).join(',');
-  /** formato escolhido pela loja: lista (padrão) ou categorias em grade */
-  const grid = branding.menuLayout === 'grid';
+  /** formato escolhido pela loja: categorias em grade (padrão) ou lista; com uma categoria só, a grade seria um toque à toa */
+  const grid = branding.menuLayout === 'grid' && categories.length > 1;
   /** o que está na tela: início, uma categoria (grade) ou todas as promoções */
   const [view, setView] = useState<{ kind: 'home' } | { kind: 'category'; id: string } | { kind: 'promos' }>({ kind: 'home' });
   const promos = useMemo(() => promoItems(categories), [categories]);
@@ -121,6 +122,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const phoneDigits = onlyDigits(store.phone);
   const storeWhatsapp = whatsappLink(store.phone);
 
+  const openItem = (i: MenuItem) => (i.c.kind === 'pizza' ? setPizza({ categoryId: i.c.id, flavorId: i.p.id }) : setSelected(i.p));
   // a seção de uma categoria (produtos ou tamanhos e sabores): lista, busca e tela da categoria
   const renderCategory = (c: (typeof categories)[number]) => (
         <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pb-6">
@@ -128,7 +130,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
           {/* só muda o tamanho: a linha de baixo já traz a foto e o preço de cada um */}
           {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && !isOnlySize(c) && (
-            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className={`mb-3 grid gap-2 sm:grid-cols-3 ${c.sizes!.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {c.sizes!.map((sz) => {
                 const from = Math.min(...c.products.map((p) => p.sizePrices?.[sz.id]).filter((x): x is number => x !== undefined));
                 if (!Number.isFinite(from)) return null;
@@ -146,14 +148,24 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                     </span>
                     <span className="mt-1 block text-sm">
                       <span className="text-zinc-500">a partir de </span>
-                      <span className="font-semibold">{formatBRL(from)}</span>
+                      <span className="whitespace-nowrap font-semibold">{formatBRL(from)}</span>
                     </span>
                   </button>
                 );
               })}
             </div>
           )}
-          {c.kind === 'pizza' && (
+          {c.kind === 'pizza' && !isOnlySize(c) && (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {c.products.map((p) => (
+                <li key={p.id}>
+                  <FlavorCard item={{ p, c }} onOpen={openItem} top={top.has(p.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* só muda o tamanho (açaí): aqui é a única lista de preços, então mostra todos */}
+          {c.kind === 'pizza' && isOnlySize(c) && (
             <ul className="divide-y divide-zinc-100 rounded-2xl bg-white shadow-sm ring-1 ring-zinc-200">
               {c.products.map((p) => (
                 <li key={p.id}>
@@ -242,7 +254,6 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   );
 
   // o que aparece no meio da página
-  const openItem = (i: MenuItem) => (i.c.kind === 'pizza' ? setPizza({ categoryId: i.c.id, flavorId: i.p.id }) : setSelected(i.p));
   const viewCategory = view.kind === 'category' ? categories.find((c) => c.id === view.id) : undefined;
   const backBar = (label: string) => (
     <div className="flex items-center gap-2 pb-1 pt-4">
@@ -370,6 +381,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               )}
             </div>
           )}
+          {canOrder && visible.length > 0 && cart.count === 0 && <HowToOrder tenantKey={tenantKey} delivery={store.acceptsDelivery} whatsapp={storeWhatsapp} />}
           {menu.loyalty && <LoyaltyBanner rules={menu.loyalty} />}
           {menu.points && <PointsBanner rules={menu.points} />}
         </div>
@@ -378,15 +390,15 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
       {/* busca larga e categorias em botões; a categoria em que o cliente está fica marcada */}
       <nav ref={navRef} className="sticky top-0 z-20 mt-3 border-b border-zinc-200 bg-zinc-50/95 backdrop-blur">
         <div className="mx-auto max-w-3xl px-4 pb-2 pt-2.5">
-          <label className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-zinc-200 focus-within:ring-brand">
-            <Search aria-hidden strokeWidth={1.75} className="h-4 w-4 shrink-0 text-zinc-400" />
+          <label className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-zinc-400 focus-within:ring-2 focus-within:ring-brand">
+            <Search aria-hidden strokeWidth={2.25} className="h-5 w-5 shrink-0 text-brand" />
             <input
               type="search"
-              placeholder="Buscar no cardápio…"
+              placeholder="O que você procura?"
               aria-label="Buscar no cardápio"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-600 [&::-webkit-search-cancel-button]:hidden"
             />
             {search && (
               <button
@@ -487,10 +499,13 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
         <div className="fixed inset-x-0 bottom-0 z-30 p-3">
           <button
             onClick={() => setCartOpen(true)}
-            className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-2xl bg-brand px-5 py-4 font-medium text-brand-contrast shadow-lg"
+            className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-2xl bg-brand px-5 py-3 font-medium text-brand-contrast shadow-lg"
           >
             <span className="rounded-md bg-black/15 px-2 py-0.5 text-sm">{cart.count}</span>
-            <span>Ver sacola</span>
+            <span className="flex flex-col leading-tight">
+              Ver sacola
+              <span className="text-xs font-normal opacity-90">para finalizar o pedido</span>
+            </span>
             <span>{formatBRL(cart.subtotalCents)}</span>
           </button>
         </div>

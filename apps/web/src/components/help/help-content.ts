@@ -79,9 +79,10 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Aparência do cardápio: lista ou categorias em grade',
         items: [
-          'Em **Identidade visual → Aparência do cardápio**, escolha o formato: **Lista** (categorias e produtos numa página só, com botões para pular) ou **Categorias em grade** (cartões grandes com foto; tocar abre só os produtos daquela categoria).',
+          'Em **Identidade visual → Aparência do cardápio**, escolha o formato: **Lista** (categorias e produtos numa página só, com botões para pular) ou **Categorias em grade** (cartões grandes com foto; tocar abre só os produtos daquela categoria). Loja nova já começa na grade. Com uma categoria só, o cardápio aparece em lista.',
           'Na grade, cada categoria usa a foto escolhida em **Cardápio → ⋯ da categoria → Foto da categoria**. Sem foto, usa a do primeiro produto da categoria.',
-          '**Destaques no topo**: ligue **Promoções** (produtos com preço promocional ou selo Promoção, com o desconto em %, e o botão Ver todas) e **Mais pedidos** (os mais vendidos da loja nos últimos 60 dias). Aparecem nos dois formatos.',
+          '**Destaques no topo**: ligue **Promoções** (produtos com preço promocional ou selo Promoção, com o desconto em %, e o botão Ver todas) e **Mais pedidos** (os mais vendidos da loja nos últimos 60 dias; na pizza, conta cada sabor). Aparecem nos dois formatos.',
+          '**Sabores de pizza**: cada sabor aparece com foto, ingredientes e o menor preço (**a partir de**). Os preços de cada tamanho aparecem quando o cliente toca para montar. Foto boa ajuda muito aqui: use uma imagem de pelo menos 600 × 600.',
           'O botão voltar do celular volta da categoria (ou das promoções) para o início do cardápio, sem sair dele. A busca procura em todas as categorias.',
           'Vale para todas as lojas da marca. A tela Cardápio mostra o formato atual, com um atalho para trocar.',
         ],
@@ -263,7 +264,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'O quadro de pedidos',
         items: [
-          'O pedido anda por **Pedido → Fazendo → Entrega → Concluído**. No local (mesa, comanda, balcão), no lugar de Entrega vem **Consumindo**. O quadro mostra **Pedido** e **Fazendo**, e também **Consumindo** em loja que atende no local; as outras etapas ficam acima, com o total: toque para ver a lista. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
+          'O pedido anda por **Pedido → Fazendo → Entrega → Concluído**. Com **mesa ou comanda**, no lugar de Entrega vem **Consumindo**. Retirada e balcão sem mesa vão para **Entrega** quando ficam prontos. O quadro mostra **Pedido** e **Fazendo**, e também **Consumindo** em loja que atende mesas; as outras etapas ficam acima, com o total: toque para ver a lista. Mova pelo botão do card ou arrastando. Dá para voltar uma etapa.',
           '**Consumindo**: toque em **Servido** quando a comida chegar à mesa. O pedido sai de Fazendo e a conta continua aberta até o cliente pagar (**Fechar conta**). Se ele pedir mais alguma coisa que precise de preparo, o pedido volta sozinho para Fazendo; item sem preparo (ex.: refrigerante) não muda a coluna.',
           'Coluna vazia vira uma faixa fina, e **Concluído** e **Cancelado** começam recolhidos: sobra espaço para os pedidos em andamento. Toque na faixa para abrir. Dá para soltar um card em cima dela.',
           'Toque em um pedido para abrir. No computador com tela larga ele abre **ao lado do quadro**, e você continua avançando os outros. Esc ou × fecha.',
@@ -517,7 +518,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'O card fica **amarelo** e depois **vermelho** conforme o tempo (padrão 10 e 20 minutos; mude na engrenagem ⚙).',
           'Toque num item para riscar enquanto prepara. Toque em **Pronto ✓** quando terminar. Errou? Use **Desfazer** ou toque no número na barra **Prontos** embaixo.',
           'Se alguém tocar em **Servido**, **Pronto** ou finalizar antes de a cozinha marcar, o painel pergunta se ela já terminou, porque o pedido sai da tela da cozinha. A pergunta só aparece em loja que marca os pedidos no monitor.',
-          'Pedido pronto muda de coluna sozinho no quadro: **retirada** vai para Entrega e **no local** vai para Consumindo. Pedido de **entrega** fica em Fazendo com a etiqueta **Pronto na cozinha**, e o atendente despacha como sempre.',
+          'Pedido pronto muda de coluna sozinho no quadro: **retirada** vai para Entrega e **mesa ou comanda** vai para Consumindo. Balcão sem mesa vai para Entrega. Pedido de **entrega** fica em Fazendo com a etiqueta **Pronto na cozinha**, e o atendente despacha como sempre.',
           'Também dá para abrir o monitor no computador do balcão, com o seu login: menu **Monitor da cozinha**.',
         ],
       },
@@ -685,14 +686,15 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
-        title: 'Imprimir o QR Code do cardápio (placa 10 × 15 cm)',
+        title: 'Imprimir o QR Code do cardápio (placa ou cupom de 80 mm)',
         steps: [
           'Em **Divulgar → QR Code para imprimir**, toque em **Criar placa**. Ela já vem com o seu logo, as suas cores e o QR Code do cardápio.',
           'Mude a chamada e o fundo se quiser (o **branco** gasta menos tinta). Com mais de uma loja, escolha a loja.',
           '**Imprimir 3 em A4** para a impressora comum (é só recortar), **Imprimir 1** para papel 10 × 15 ou **Baixar imagem** para mandar à gráfica.',
+          'Só tem impressora de cupom? Use **Imprimir em 80 mm (cupom)**: sai em preto e branco, com o passo a passo, o endereço para digitar e o WhatsApp da loja. O papel de cupom apaga com o tempo: troque quando clarear.',
           'Na janela de impressão, use **escala 100%**, e teste o QR Code com o celular antes de imprimir várias.',
         ],
-        tip: 'O pedido feito pela placa chega como **Catálogo · Panfleto / QR**: dá para ver em Relatórios quanto ela vende.',
+        tip: 'Celular antigo pode não ler QR Code pela câmera: por isso a placa também traz o endereço para digitar. O pedido feito pela placa chega como **Catálogo · Panfleto / QR**: dá para ver em Relatórios quanto ela vende.',
       },
       {
         title: 'Saber de qual rede vêm os pedidos',
@@ -879,6 +881,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Como o cliente pede',
         steps: [
           'Abre o seu link. No topo vê a capa, se a loja está aberta, o tempo de entrega, o horário de hoje e as formas de pagamento aceitas (as bandeiras de vale ficam em **Informações**). Busca o produto ou toca na categoria.',
+          'Quem nunca pediu por aquele celular vê a faixa **Como fazer seu pedido**, com 3 passos e o WhatsApp da loja. Ela some depois do primeiro pedido, ou no ×.',
           'Escolhe os produtos e os complementos (o botão **Continuar** leva até a escolha obrigatória que falta) e vai para a sacola. Lá aparecem o **Peça também**, com os mais vendidos da loja, e o cupom.',
           'Finaliza em **3 passos**: **Seus dados** (o telefone vem primeiro e já puxa o nome e o último bairro de quem já pediu), **Entrega** e **Pagamento**.',
           'Se o endereço veio do último pedido, o cardápio pergunta **É para entregar neste endereço?** antes do pagamento, porque muita gente pede fora de casa e esquece de trocar. Quem já liberou a localização e está longe vê também a distância aproximada.',

@@ -24,9 +24,9 @@ export function promoItems(categories: Category[]): MenuItem[] {
   );
 }
 
-/** Mais pedidos da loja (60 dias), na ordem de vendas; só produtos comuns disponíveis. */
+/** Mais pedidos da loja (60 dias), na ordem de vendas; produtos e sabores de pizza disponíveis. */
 export function popularItems(categories: Category[], popular: string[] | undefined, max = 10): MenuItem[] {
-  const byId = new Map(categories.flatMap((c) => (c.kind === 'pizza' ? [] : c.products.filter((p) => p.isAvailable).map((p) => [p.id, { p, c }] as const))));
+  const byId = new Map(categories.flatMap((c) => c.products.filter((p) => p.isAvailable && (c.kind !== 'pizza' || Object.keys(p.sizePrices ?? {}).length > 0)).map((p) => [p.id, { p, c }] as const)));
   return (popular ?? []).map((id) => byId.get(id)).filter((x): x is MenuItem => !!x).slice(0, max);
 }
 
@@ -98,6 +98,53 @@ export function ItemCard({ item, onOpen, className = 'w-40 shrink-0', top = fals
           {!!rewardPoints && <span className={`block font-medium text-zinc-600 ${large ? 'text-xs sm:text-sm short:text-xs!' : 'text-xs'}`}>ou {pts(rewardPoints)}</span>}
         </span>
       </span>
+    </button>
+  );
+}
+
+/** Sabor de pizza na lista: mesmo cartão dos outros produtos, com um preço só (os de cada tamanho aparecem ao montar). */
+export function FlavorCard({ item, onOpen, top = false }: { item: MenuItem; onOpen: (i: MenuItem) => void; top?: boolean }) {
+  const { p } = item;
+  const { now, before, from } = priceOf(item);
+  const off = before ? Math.round(((before - now) / before) * 100) : 0;
+  const tags = itemTags(item, top, off);
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item)}
+      disabled={!p.isAvailable}
+      className="relative flex h-full w-full gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 transition hover:ring-brand disabled:opacity-60"
+    >
+      {tags.length > 0 && (
+        <span className="absolute -top-2 right-3 z-[1] flex gap-1">
+          {tags.map((t) => (
+            <span key={t.label} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide shadow-sm ${t.className}`}>
+              {t.label}
+            </span>
+          ))}
+        </span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{p.name}</span>
+        {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}
+        <span className="mt-auto pt-2 text-sm">
+          {!p.isAvailable ? (
+            <span className="font-medium text-red-600">Esgotado</span>
+          ) : (
+            Number.isFinite(now) && (
+              <>
+                {from && <span className="text-zinc-500">a partir de </span>}
+                <span className={`font-semibold ${before ? 'text-emerald-700' : ''}`}>{formatBRL(now)}</span>
+                {before && <span className="ml-1 text-zinc-400 line-through">{formatBRL(before)}</span>}
+              </>
+            )
+          )}
+        </span>
+      </span>
+      {p.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={p.imageUrl} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+      )}
     </button>
   );
 }

@@ -54,7 +54,7 @@ const columnsKey = (storeId: string) => `dwl.quadro.etapas.${storeId}`;
 const oldColumnsKey = (storeId: string) => `dwl.quadro.colunas.${storeId}`;
 /** Padrão do quadro: só o que ainda dá trabalho. As outras ficam acima, com o total. */
 const DEFAULT_COLUMNS: Stage[] = ['placed', 'preparing'];
-/** Loja que atende no local também vê quem está consumindo. */
+/** Loja que atende mesas também vê quem está consumindo. */
 const DINE_IN_COLUMNS: Stage[] = [...DEFAULT_COLUMNS, 'consuming'];
 /** Colunas escolhidas neste aparelho (null = ninguém escolheu). */
 function readColumns(storeId: string): Stage[] | null {
@@ -98,7 +98,7 @@ export function OrderBoard({
 }: {
   storeId: string;
   storeName: string;
-  /** loja com mesas ou garçons: a coluna Consumindo aparece mesmo sem pedido no local */
+  /** loja com mesas ou garçons: a coluna Consumindo aparece mesmo sem mesa aberta */
   dineIn?: boolean;
   /** plugin do WhatsApp: pedidos em lista, no lugar das colunas */
   asList?: boolean;
@@ -134,7 +134,7 @@ export function OrderBoard({
   const [toast, setToast] = useState('');
   /** colunas que aparecem no quadro (o resto fica agrupado acima, com o total) */
   const [chosen, setChosen] = useState<Stage[] | null>(null);
-  const visible = chosen ?? (dineIn || orders?.some((o) => o.type === 'dine_in') ? DINE_IN_COLUMNS : DEFAULT_COLUMNS);
+  const visible = chosen ?? (dineIn || orders?.some((o) => o.type === 'dine_in' && o.tableLabel) ? DINE_IN_COLUMNS : DEFAULT_COLUMNS);
   const mobileColumn = visible.includes(mobilePick) ? mobilePick : visible[0];
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** colunas que ficariam recolhidas e a pessoa abriu (salvas no aparelho) */
@@ -410,7 +410,7 @@ export function OrderBoard({
   };
 
   /** arrastar: a etapa precisa existir para o tipo do pedido (entrega não fica consumindo, mesa não sai para entrega) */
-  const mayDrop = (s: Stage) => !!dragFrom && ALLOWED[dragFrom.status].includes(statusOfStage(s)) && stageOf({ status: statusOfStage(s), type: dragFrom.type }) === s;
+  const mayDrop = (s: Stage) => !!dragFrom && ALLOWED[dragFrom.status].includes(statusOfStage(s)) && stageOf({ status: statusOfStage(s), type: dragFrom.type, tableLabel: dragFrom.tableLabel }) === s;
 
   function drop(e: React.DragEvent, to: Stage) {
     e.preventDefault();

@@ -10,6 +10,8 @@
 
 /* Cores da marca do cliente: sobrescritas em tempo de execução por applyBrandColors() */
 :root {
+  /* não deixa o navegador do celular escurecer o site sozinho */
+  color-scheme: only light;
   --brand-primary: #e53935;
   --brand-secondary: #212121;
   --brand-contrast: #ffffff;

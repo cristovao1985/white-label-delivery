@@ -3,18 +3,22 @@ import Link from 'next/link';
 
 import { BarChart3, ImageIcon, TicketPercent } from 'lucide-react';
 import { BoardPreview, GrowthPreview, LOYALTY_POINTS, LoyaltyPreview, MODULES, ROUTE_POINTS, RoutePreview, STEPS } from '@/components/site/business';
+import { Clients, SalesWhatsApp, salesLink, Switches, TrustFacts } from '@/components/site/sales';
 import { SignupRequestForm } from '@/components/site/signup-request-form';
 import { SiteShell } from '@/components/site/site-shell';
+import { COMPANY } from '@/lib/company';
 import { PLATFORM_NAME } from '@/lib/platform';
 
 export const metadata: Metadata = {
-  title: `${PLATFORM_NAME} para empresas · delivery com a sua marca`,
+  title: `${PLATFORM_NAME} para empresas · pedidos no seu link, sem comissão`,
   description:
-    'Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, programa de pontos, fiado, pedido agendado, monitor da cozinha, totem, cupons, artes e links por rede, entregador no mapa e relatórios.',
+    'Receba pedidos no seu próprio link, sem pagar comissão. Cardápio online com a sua marca, pedidos do site, do iFood, da 99Food e da Quero num só quadro, programa de pontos, fiado, pedido agendado, monitor da cozinha, totem, cupons, artes e links por rede, entregador no mapa e relatórios.',
   icons: { icon: '/oxe-icon.svg' },
 };
 
 const FAQ = [
+  { q: 'Vocês cobram comissão por pedido?', a: 'Não. Nos pedidos do seu link, a venda é toda sua. Os pedidos que vêm do iFood, da 99Food e da Quero continuam com a cobrança de cada aplicativo.' },
+  ...(COMPANY.supportHours ? [{ q: 'E se eu precisar de ajuda?', a: `Você fala com a nossa equipe. Atendimento: ${COMPANY.supportHours}.` }] : []),
   { q: 'Preciso ter um domínio próprio?', a: 'Não. Sua loja já nasce num endereço pronto. Se tiver um domínio (ex.: pedidos.suamarca.com.br), dá para usar.' },
   {
     q: 'Funciona junto com o iFood, a 99Food e a Quero Delivery?',
@@ -65,56 +69,93 @@ const FAQ = [
   { q: 'Quanto custa?', a: 'Depende do número de lojas e dos módulos. Preencha o formulário e enviamos uma proposta para o seu caso.' },
 ];
 
+/** Funções mostradas de início, nesta ordem. */
+const MAIN = ['Catálogo online com a sua marca', 'Traga o cardápio que você já tem', 'Quadro de pedidos ao vivo', 'iFood, 99Food e Quero', 'Cupons e "Peça também"', 'Rota e entregador no mapa'].flatMap((t) => MODULES.filter((m) => m.title === t));
+
+function ModuleGrid({ items }: { items: typeof MODULES }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((m) => (
+        <article key={m.title} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200">
+          <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-brand-contrast">
+            <m.icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <h3 className="font-semibold">{m.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-600">{m.text}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export default function ForBusinessPage() {
   return (
     <SiteShell>
       {/* hero */}
       <section className="relative overflow-hidden bg-gradient-to-b from-yellow-50 to-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-20 lg:grid-cols-2">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:py-20 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
-            <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200">Para pizzarias, hamburguerias, açaí, restaurantes e mercados</span>
-            <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-              Seu delivery com a <span className="rounded-lg bg-brand px-2 text-brand-contrast">sua marca</span>.
+            <h1 className="text-[2rem] font-bold leading-tight tracking-tight sm:text-5xl">
+              Receba pedidos no seu link, <span className="mt-1 inline-block rounded-lg bg-brand px-2 text-brand-contrast">sem pagar comissão</span>
             </h1>
             <p className="max-w-xl text-lg text-zinc-600">
-              Cardápio online, pedidos do site, do iFood, da 99Food e da Quero num só quadro, programa de pontos, cupons, artes para o Instagram, rotas de entrega e
-              relatórios. No seu endereço, com seu logo e suas cores.
+              O cliente pede pelo seu cardápio, com o seu logo, e o pedido cai na sua tela. Você manda o cardápio que já tem, e a nossa equipe ajuda a montar tudo.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="#solicitar" className="rounded-xl bg-brand px-6 py-3 font-semibold text-brand-contrast shadow-sm hover:brightness-95">
-                Solicitar acesso
+              <SalesWhatsApp />
+              <Link href="#solicitar" className="rounded-xl bg-brand px-6 py-3 text-center font-semibold text-brand-contrast shadow-sm hover:brightness-95">
+                Quero na minha loja
               </Link>
-              <Link href="#modulos" className="rounded-xl bg-white px-6 py-3 font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
-                Ver os módulos
-              </Link>
+              {!salesLink && (
+                <Link href="#como-comecar" className="rounded-xl bg-white px-6 py-3 text-center font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
+                  Ver como funciona
+                </Link>
+              )}
             </div>
+            <p className="text-sm text-zinc-600">Para pizzarias, hamburguerias, açaí, restaurantes e mercados.</p>
           </div>
-          <BoardPreview />
+          <div>
+            <BoardPreview />
+            <p className="mt-3 text-center text-xs text-zinc-500">Tela de exemplo, com pedidos fictícios</p>
+          </div>
         </div>
       </section>
 
-      {/* módulos */}
+      <Switches />
+
+      {/* como funciona */}
+      <section id="como-comecar" className="scroll-mt-16 bg-zinc-50 py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4">
+          <h2 className="text-3xl font-bold tracking-tight">Como começar</h2>
+          <ol className="mt-10 grid gap-6 sm:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex flex-col gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand font-bold text-brand-contrast">{i + 1}</span>
+                <h3 className="text-lg font-semibold">{s.title}</h3>
+                <p className="text-zinc-600">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+          <TrustFacts />
+        </div>
+      </section>
+
+      <Clients />
+
+      {/* módulos: os que mais pesam na decisão; o resto fica a um toque */}
       <section id="modulos" className="scroll-mt-16 py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4">
-          <div className="mb-10 max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">Módulos</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">Tudo o que a operação de delivery precisa</h2>
-            <p className="mt-3 text-zinc-600">Do cardápio ao acerto com o entregador, num sistema só e pensado para quem está no balcão.</p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {MODULES.map((m) => (
-              <article key={m.title} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200 transition hover:shadow-md">
-                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-brand-contrast">
-                  <m.icon aria-hidden className="h-5 w-5" strokeWidth={1.75} />
-                </span>
-                <h3 className="flex items-center gap-2 font-semibold">
-                  {m.title}
-                  {m.badge && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase text-brand-contrast">{m.badge}</span>}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600">{m.text}</p>
-              </article>
-            ))}
-          </div>
+          <h2 className="mb-10 max-w-2xl text-3xl font-bold tracking-tight">O que você usa no dia a dia</h2>
+          <ModuleGrid items={MAIN} />
+          <details className="group mt-6">
+            <summary className="mx-auto flex w-fit cursor-pointer list-none rounded-xl px-6 py-3 font-semibold text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
+              <span className="group-open:hidden">Ver tudo o que o sistema faz</span>
+              <span className="hidden group-open:inline">Mostrar menos</span>
+            </summary>
+            <div className="mt-6">
+              <ModuleGrid items={MODULES.filter((m) => !MAIN.includes(m))} />
+            </div>
+          </details>
         </div>
       </section>
 
@@ -212,27 +253,10 @@ export default function ForBusinessPage() {
         </div>
       </section>
 
-      {/* como funciona */}
-      <section className="bg-zinc-50 py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-4">
-          <h2 className="text-3xl font-bold tracking-tight">Como começar</h2>
-          <ol className="mt-10 grid gap-6 sm:grid-cols-3">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="flex flex-col gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand font-bold text-brand-contrast">{i + 1}</span>
-                <h3 className="text-lg font-semibold">{s.title}</h3>
-                <p className="text-zinc-600">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       {/* formulário */}
       <section id="solicitar" className="scroll-mt-16 py-16 sm:py-20">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-[1fr_1.4fr]">
           <div className="flex flex-col gap-4">
-            <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">Solicitar acesso</p>
             <h2 className="text-3xl font-bold tracking-tight">Vamos montar o seu delivery</h2>
             <p className="text-zinc-600">
               As contas são criadas pela nossa equipe. Conte um pouco sobre o seu negócio e falamos com você para configurar sua marca, suas lojas e o cardápio.
@@ -242,6 +266,7 @@ export default function ForBusinessPage() {
               <li>✓ Sua marca no catálogo desde o primeiro dia</li>
               <li>✓ Integração com iFood, 99Food e Quero Delivery</li>
             </ul>
+            <SalesWhatsApp className="w-fit">Prefiro falar no WhatsApp</SalesWhatsApp>
           </div>
           <SignupRequestForm />
         </div>

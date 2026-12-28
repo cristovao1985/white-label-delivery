@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { formatPhone } from '@/lib/orders';
+import { qrRollHtml } from '@/lib/qr-roll';
 import { Download, Printer, QrCode } from 'lucide-react';
 import { Alert, Button, Checkbox, Field, Input, Select } from '@/components/ui';
-import { auth, type Branding, type StoreSummary } from '@/lib/api';
+import { api, auth, type Branding, type StoreSummary } from '@/lib/api';
 import { shortCatalogUrl } from '@/lib/catalog-link';
 import { withSource } from '@/lib/order-source';
 import { QR_CARD, qrPrintHtml, type QrCardRequest, type QrCardStyle } from '@/lib/qr-card';
 
-/** Plaquinha 10 × 15 cm com o QR Code do cardápio, para balcão, mesa, vitrine ou embalagem. */
+/** QR Code do cardápio para imprimir: plaquinha 10 × 15 cm ou cartaz na impressora de cupom (80 mm). */
 export function QrCardSection({ branding, stores }: { branding: Branding; stores: StoreSummary[] }) {
   const [open, setOpen] = useState(false);
   return (
@@ -18,8 +20,8 @@ export function QrCardSection({ branding, stores }: { branding: Branding; stores
           <QrCode aria-hidden className="h-5 w-5" strokeWidth={1.75} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">QR Code para imprimir (10 × 15 cm)</span>
-          <span className="block text-sm text-zinc-500">Placa com a sua marca para o balcão, a mesa ou a embalagem: o cliente aponta a câmera e faz o pedido.</span>
+          <span className="block font-semibold">QR Code para imprimir</span>
+          <span className="block text-sm text-zinc-500">Placa de 10 × 15 cm com a sua marca, ou cartaz na impressora de cupom (80 mm), para o balcão, a mesa ou a embalagem.</span>
         </span>
         <span className="shrink-0 text-sm font-medium text-brand">{open ? 'Fechar' : 'Criar placa'}</span>
       </button>
@@ -103,6 +105,18 @@ function Editor({ branding, stores }: { branding: Branding; stores: StoreSummary
     w.document.close();
   }
 
+  async function printRoll() {
+    if (!request) return;
+    // abre já no toque: depois de esperar, o navegador bloquearia a janela
+    const w = window.open('', '_blank', 'width=420,height=760');
+    if (!w) return setError('O navegador bloqueou a janela de impressão. Libere os pop-ups deste site e tente de novo.');
+    const phone = await api<{ phone: string | null }>(`/stores/${storeId}`)
+      .then((s) => s.phone)
+      .catch(() => null);
+    w.document.write(await qrRollHtml({ name: branding.displayName, storeName: request.storeName, title: title.trim() || 'Faça seu pedido aqui', link: request.link, shownLink: link, whatsapp: phone ? formatPhone(phone) : undefined }));
+    w.document.close();
+  }
+
   return (
     <div className="mt-4 grid grid-cols-1 gap-5 border-t border-zinc-100 pt-4 sm:grid-cols-[minmax(0,1fr)_240px]">
       <div className="flex flex-col gap-4">
@@ -141,6 +155,10 @@ function Editor({ branding, stores }: { branding: Branding; stores: StoreSummary
             <Printer aria-hidden className="h-4 w-4" />
             Imprimir 1 (papel 10 × 15)
           </Button>
+          <Button variant="ghost" onClick={printRoll} disabled={!request}>
+            <Printer aria-hidden className="h-4 w-4" />
+            Imprimir em 80 mm (cupom)
+          </Button>
           <Button variant="ghost" onClick={download} disabled={!preview || loading}>
             <Download aria-hidden className="h-4 w-4" />
             Baixar imagem
@@ -148,6 +166,9 @@ function Editor({ branding, stores }: { branding: Branding; stores: StoreSummary
         </div>
         <p className="text-xs text-zinc-500">
           Imprima em tamanho real (escala 100%). A imagem baixada já sai com 10 × 15 cm em 300 dpi, pronta para a gráfica. Teste o QR Code com o celular antes de imprimir várias.
+        </p>
+        <p className="text-xs text-zinc-500">
+          O cartaz de <strong>80 mm</strong> sai em preto e branco, com o passo a passo, o endereço e o WhatsApp da loja. O papel de cupom apaga com o calor e a luz: troque quando clarear, ou use a placa de 10 × 15 como definitiva.
         </p>
       </div>
 

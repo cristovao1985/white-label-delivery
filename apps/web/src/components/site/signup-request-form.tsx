@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Input, Select, Textarea } from '@/components/ui';
 import { CircleCheck } from 'lucide-react';
 import { MENU_PLATFORMS, SEGMENTS, UFS } from '@/lib/platform';
+import { SalesWhatsApp } from '@/components/site/sales';
 import { ImageField } from '@/components/menu/image-field';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -14,7 +15,7 @@ const EMPTY = {
   email: '',
   phone: '',
   city: '',
-  state: 'SP',
+  state: 'PE',
   segment: '',
   storesCount: '1',
   message: '',
@@ -70,6 +71,7 @@ export function SignupRequestForm() {
           Nossa equipe vai entrar em contato com <strong>{form.contactName.split(' ')[0]}</strong> pelo telefone ou e-mail informado para criar a conta
           da <strong>{form.businessName}</strong> e ajudar a montar o cardápio.
         </p>
+        <SalesWhatsApp>Adiantar a conversa no WhatsApp</SalesWhatsApp>
       </div>
     );
   }
@@ -83,7 +85,7 @@ export function SignupRequestForm() {
         <Input required minLength={2} maxLength={120} value={form.contactName} onChange={set('contactName')} autoComplete="name" />
       </Field>
       <Field label="WhatsApp / telefone">
-        <Input required inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="(11) 98888-7777" autoComplete="tel" />
+        <Input required inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="(87) 98888-7777" autoComplete="tel" />
       </Field>
       <Field label="E-mail" className="sm:col-span-2">
         <Input required type="email" maxLength={200} value={form.email} onChange={set('email')} autoComplete="email" />
@@ -113,29 +115,38 @@ export function SignupRequestForm() {
           <Input type="number" min={1} max={1000} value={form.storesCount} onChange={set('storesCount')} />
         </Field>
       </div>
-      <Field label="Logo do negócio (opcional)" hint="Do computador ou do celular. Já entra na sua conta quando ela for criada." className="sm:col-span-2">
-        <ImageField kind="logo" value={form.logoUrl} onChange={(v) => setForm((f) => ({ ...f, logoUrl: v }))} />
-      </Field>
-      <Field label="Já tem cardápio online?" hint="Com o link, trazemos seus produtos sem você digitar de novo">
-        <Select value={form.menuPlatform} onChange={set('menuPlatform')}>
-          <option value="">Escolha…</option>
-          {MENU_PLATFORMS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {form.menuPlatform && form.menuPlatform !== 'none' ? (
-        <Field label="Link do cardápio">
-          <Input inputMode="url" maxLength={500} value={form.menuUrl} onChange={set('menuUrl')} placeholder="ex.: pedido.anota.ai/sualoja" autoCapitalize="none" />
-        </Field>
-      ) : (
-        <div className="hidden sm:block" />
-      )}
-      <Field label="Quer contar mais alguma coisa? (opcional)" className="sm:col-span-2">
-        <Textarea maxLength={1000} value={form.message} onChange={set('message')} placeholder="Ex.: já vendo pelo iFood e quero meu próprio site de pedidos" />
-      </Field>
+      {/* o essencial fica à vista; o resto a equipe pode pedir na conversa */}
+      <details className="group rounded-xl ring-1 ring-zinc-200 sm:col-span-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium">
+          Adicionar logo, cardápio atual ou mensagem (opcional)
+          <span aria-hidden className="text-xl leading-none text-zinc-400 transition group-open:rotate-45">+</span>
+        </summary>
+        <div className="grid gap-4 p-4 pt-0 sm:grid-cols-2">
+          <Field label="Logo do negócio (opcional)" hint="Do computador ou do celular. Já entra na sua conta quando ela for criada." className="sm:col-span-2">
+            <ImageField kind="logo" value={form.logoUrl} onChange={(v) => setForm((f) => ({ ...f, logoUrl: v }))} />
+          </Field>
+          <Field label="Já tem cardápio online?" hint="Com o link, trazemos seus produtos sem você digitar de novo">
+            <Select value={form.menuPlatform} onChange={set('menuPlatform')}>
+              <option value="">Escolha…</option>
+              {MENU_PLATFORMS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {form.menuPlatform && form.menuPlatform !== 'none' ? (
+            <Field label="Link do cardápio">
+              <Input inputMode="url" maxLength={500} value={form.menuUrl} onChange={set('menuUrl')} placeholder="ex.: pedido.anota.ai/sualoja" autoCapitalize="none" />
+            </Field>
+          ) : (
+            <div className="hidden sm:block" />
+          )}
+          <Field label="Quer contar mais alguma coisa? (opcional)" className="sm:col-span-2">
+            <Textarea maxLength={1000} value={form.message} onChange={set('message')} placeholder="Ex.: já vendo pelo iFood e quero meu próprio site de pedidos" />
+          </Field>
+        </div>
+      </details>
       {/* armadilha para robôs: escondido de pessoas */}
       <input type="text" name="website" value={form.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
       {error && (
@@ -145,7 +156,7 @@ export function SignupRequestForm() {
       )}
       <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center">
         <Button disabled={sending} className="py-3 text-base">
-          {sending ? 'Enviando…' : 'Solicitar acesso'}
+          {sending ? 'Enviando…' : 'Quero na minha loja'}
         </Button>
         <p className="text-xs text-zinc-500">Sem compromisso. A conta é criada pela nossa equipe depois do contato.</p>
       </div>
