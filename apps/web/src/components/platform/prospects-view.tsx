@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { matches, platformApi, SEGMENTS, UFS } from '@/lib/platform';
-import { byOpportunity, NEEDS, opportunity, type Level, type LinkKind } from '@/lib/prospects';
+import { byOpportunity, localPhone, NEEDS, opportunity, splitAddress, type Level, type LinkKind } from '@/lib/prospects';
+import { NewClientModal, type ClientPrefill } from './new-client-modal';
 
 type Status = 'new' | 'contacted' | 'interested' | 'client' | 'discarded';
 
@@ -28,6 +29,8 @@ interface Prospect {
   notes: string | null;
   knowsOwner: boolean;
   lastContactAt: string | null;
+  latitude: number | null;
+  longitude: number | null;
   kind: LinkKind;
   platform: string | null;
 }
@@ -58,10 +61,23 @@ const GROUPS = [
 ] as const;
 
 const mapsUrl = (p: Prospect) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.city} ${p.state}`)}${p.placeId ? `&query_place_id=${encodeURIComponent(p.placeId)}` : ''}`;
+/** O que a Prospecção já sabe da loja, para o cadastro de cliente. */
+function prefillOf(p: Prospect): ClientPrefill {
+  const phone = localPhone(p.phone);
+  return {
+    // no Google há nome com complemento no fim: "Restaurante X (1º andar)"
+    businessName: (p.name.replace(/\s*\([^)]*\)\s*$/, '') || p.name).slice(0, 80),
+    segment: p.category?.slice(0, 60),
+    phone,
+    notes: p.notes ?? undefined,
+    store: { phone, city: p.city, state: p.state, ...splitAddress(p.address, p.city), latitude: p.latitude ?? 0, longitude: p.longitude ?? 0 },
+  };
+}
+
 const errorText = (e: unknown) => (e as Error).message;
 
 /** Lojas da cidade para oferecer a plataforma: busca no Google Maps e acompanhamento de quem já foi abordado. */
-export function ProspectsView() {
+export function ProspectsView({ onClientCreated }: { onClientCreated: () => void }) {
   const [list, setList] = useState<Prospect[] | null>(null);
   const [account, setAccount] = useState<{ configured: boolean; searchesLeft: number | null } | null>(null);
   const [form, setForm] = useState({ city: 'Arcoverde', state: 'PE', category: 'Pizzaria' });
@@ -69,6 +85,7 @@ export function ProspectsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState<Prospect | null>(null);
   const [group, setGroup] = useState<(typeof GROUPS)[number]['id']>('needs');
   const [status, setStatus] = useState<Status | ''>('new');
   const [city, setCity] = useState('');
@@ -219,9 +236,25 @@ export function ProspectsView() {
       {shown.length > 0 && <p className="text-sm text-zinc-600">Primeiro quem você conhece, depois a maior oportunidade: movimento e nota no Google, o que a loja usa hoje e se tem WhatsApp.</p>}
       <div className="flex flex-col gap-3">
         {shown.map((p) => (
-          <ProspectCard key={p.id} prospect={p} onSaved={(change) => setList((l) => l?.map((x) => (x.id === p.id ? { ...x, ...change } : x)) ?? null)} />
+          <ProspectCard key={p.id} prospect={p} onCreate={() => setCreating(p)} onSaved={(change) => setList((l) => l?.map((x) => (x.id === p.id ? { ...x, ...change } : x)) ?? null)} />
         ))}
       </div>
+
+      {creating && (
+        <NewClientModal
+          prefill={prefillOf(creating)}
+          onCreated={() =>
+            // a loja já existe: se só a situação falhar, dá para trocar no cartão
+            void platformApi(`/platform/prospects/${creating.id}`, { method: 'PATCH', json: { status: 'client' } }).catch(() => undefined)
+          }
+          onClose={() => setCreating(null)}
+          onDone={() => {
+            setCreating(null);
+            load().catch((e) => setError(errorText(e)));
+            onClientCreated();
+          }}
+        />
+      )}
 
       {adding && (
         <AddModal
@@ -238,7 +271,7 @@ export function ProspectsView() {
   );
 }
 
-function ProspectCard({ prospect: p, onSaved }: { prospect: Prospect; onSaved: (change: Partial<Prospect>) => void }) {
+function ProspectCard({ prospect: p, onCreate, onSaved }: { prospect: Prospect; onCreate: () => void; onSaved: (change: Partial<Prospect>) => void }) {
   const [notes, setNotes] = useState(p.notes ?? '');
   const [instagram, setInstagram] = useState(p.instagram ?? '');
   const [busy, setBusy] = useState(false);
@@ -282,6 +315,11 @@ function ProspectCard({ prospect: p, onSaved }: { prospect: Prospect; onSaved: (
         >
           Conheço o dono
         </button>
+        {p.kind !== 'ours' && (
+          <Button variant="ghost" onClick={onCreate} className="min-h-10 shrink-0">
+            Criar loja
+          </Button>
+        )}
         <Select value={p.status} disabled={busy} onChange={(e) => void patch({ status: e.target.value as Status })} aria-label={`Situação de ${p.name}`} className="min-w-0 flex-1 sm:w-44 sm:flex-none">
           {Object.entries(STATUS).map(([id, label]) => (
             <option key={id} value={id}>

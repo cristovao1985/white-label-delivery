@@ -5,6 +5,7 @@ import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { Alert, Button, Modal } from '@/components/ui';
 import { copyExternalPhotos, type CopyProgress } from '@/components/menu/copy-photos';
 import { api, type Menu } from '@/lib/api';
+import { readText } from '@/lib/menu-file';
 import { fromIfoodCatalog, fromNinetyNineMenu, fromQueroCatalog, readPlatformJson, type PlatformImport } from '@/lib/menu-platforms';
 import { downloadCsv, menuToSheet, readSheet, SHEET_TEMPLATE, type ParsedSheet } from '@/lib/menu-sheet';
 
@@ -20,16 +21,6 @@ interface Summary {
   neighborhoodsUpdated: number;
   errors: { line: number; message: string }[];
   warnings: { line: number; message: string }[];
-}
-
-/** Planilhas do Excel em português costumam vir em ANSI (Windows-1252), não UTF-8. */
-async function readText(file: File) {
-  const buf = await file.arrayBuffer();
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
-  } catch {
-    return new TextDecoder('windows-1252').decode(buf);
-  }
 }
 
 const slug = (s: string) =>

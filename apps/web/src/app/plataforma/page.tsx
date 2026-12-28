@@ -139,7 +139,7 @@ export default function PlatformPage() {
         ) : tab === 'visits' ? (
           <VisitsView />
         ) : tab === 'prospects' ? (
-          <ProspectsView />
+          <ProspectsView onClientCreated={reload} />
         ) : tab === 'resellers' ? (
           <ResellersView
             resellers={resale?.resellers ?? null}

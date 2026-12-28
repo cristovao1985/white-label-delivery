@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { StoreForm, type StorePayload } from '@/components/store-form';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, PasswordInput, Textarea } from '@/components/ui';
+import { importMenuAs, readMenuFile, type MenuFile } from '@/lib/menu-file';
 import { parseMoney } from '@/lib/menu-sheet';
 import { SEGMENTS, slugify } from '@/lib/platform';
 import { useClients } from '@/lib/reseller';
@@ -17,11 +18,21 @@ interface DayHours {
   closesAt: string;
 }
 
+/** Dados que já vêm preenchidos (ex.: da Prospecção). */
+export interface ClientPrefill {
+  businessName: string;
+  segment?: string;
+  phone?: string;
+  notes?: string;
+  store?: Partial<StorePayload>;
+}
+
 interface Result {
+  tenantId: string;
   slug: string;
   ownerEmail: string | null;
   ownerPhone: string | null;
-  store: { name: string };
+  store: { id: string; name: string };
   emailSent: boolean;
 }
 
@@ -40,35 +51,61 @@ const whatsapp = (phone: string, text: string) => {
  * Cadastro completo de um cliente pela plataforma: negócio, dono (com a senha de primeiro acesso
  * que a equipe define) e a primeira loja com endereço, localização, operação e horários.
  */
-export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function NewClientModal({ prefill, onCreated, onClose, onDone }: { prefill?: ClientPrefill; onCreated?: () => void; onClose: () => void; onDone: () => void }) {
   const { api, base, kind } = useClients();
   const [client, setClient] = useState({
     price: '',
     resellerId: '',
-    businessName: '',
-    slug: '',
-    segment: 'Pizzaria' as string,
-    phone: '',
+    businessName: prefill?.businessName ?? '',
+    slug: slugify(prefill?.businessName ?? ''),
+    segment: prefill ? (prefill.segment ?? '') : 'Pizzaria',
+    phone: prefill?.phone ?? '',
     ownerName: '',
     ownerEmail: '',
     password: '',
     sendWelcomeEmail: true,
-    notes: '',
+    notes: prefill?.notes ?? '',
   });
   const [slugTouched, setSlugTouched] = useState(false);
   const [hours, setHours] = useState<DayHours[]>(() => WEEKDAYS.map(() => ({ open: false, opensAt: '18:00', closesAt: '23:00' })));
   const [result, setResult] = useState<(Result & { password: string; businessName: string; ownerName: string; phone: string }) | null>(null);
   const [copied, setCopied] = useState(false);
+  const [menu, setMenu] = useState<{ fileName: string; data: MenuFile } | null>(null);
+  const [menuError, setMenuError] = useState('');
+  /** o cadastro já valeu; o cardápio entra em seguida e pode falhar sem desfazer o cliente */
+  const [imported, setImported] = useState<{ state: 'busy' } | { state: 'done'; products: number; neighborhoods: number } | { state: 'error'; message: string } | null>(null);
 
   const set = (k: keyof typeof client) => (e: { target: { value: string } }) => setClient((c) => ({ ...c, [k]: e.target.value }));
   const setDay = (i: number, patch: Partial<DayHours>) => setHours((h) => h.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+
+  async function pickMenu(file: File | undefined) {
+    if (!file) return;
+    setMenu(null);
+    setMenuError('');
+    try {
+      setMenu({ fileName: file.name, data: await readMenuFile(file) });
+    } catch (e) {
+      setMenuError((e as Error).message);
+    }
+  }
+
+  async function sendMenu(r: Pick<Result, 'tenantId' | 'store'>, data: MenuFile) {
+    setImported({ state: 'busy' });
+    try {
+      const { accessToken } = await api<{ accessToken: string }>(`${base}/tenants/${r.tenantId}/support-access`, { method: 'POST', json: { reason: 'Importar o cardápio no cadastro' } });
+      const s = await importMenuAs(accessToken, r.store.id, data);
+      setImported({ state: 'done', products: s.productsCreated, neighborhoods: s.neighborhoodsCreated });
+    } catch (e) {
+      setImported({ state: 'error', message: (e as Error).message });
+    }
+  }
 
   async function submit(store: StorePayload) {
     // validações que o navegador não faz sozinho (os campos ficam fora do <form> da loja só visualmente)
     if (client.businessName.trim().length < 2) throw new Error('Informe o nome do negócio');
     if (!client.slug) throw new Error('Informe o endereço do cardápio');
     if (client.ownerName.trim().length < 2) throw new Error('Informe o nome do dono');
-    if (client.phone.replace(/D/g, '').length < 10) throw new Error('Informe o WhatsApp do responsável com DDD (é o login do dono)');
+    if (client.phone.replace(/\D/g, '').length < 10) throw new Error('Informe o WhatsApp do responsável com DDD (é o login do dono)');
     if (client.ownerEmail && !client.ownerEmail.includes('@')) throw new Error('O e-mail do dono parece incompleto');
     if (client.password.length < 8) throw new Error('A senha de primeiro acesso precisa de pelo menos 8 caracteres');
     const price = parseMoney(client.price);
@@ -93,6 +130,8 @@ export function NewClientModal({ onClose, onDone }: { onClose: () => void; onDon
       },
     });
     setResult({ ...r, password: client.password, businessName: client.businessName, ownerName: client.ownerName, phone: client.phone || store.phone || '' });
+    onCreated?.();
+    if (menu) void sendMenu(r, menu.data);
   }
 
   if (result) {
@@ -103,13 +142,28 @@ Acesse: ${loginUrl}
 ${loginLines(result.ownerEmail, result.ownerPhone)}
 Senha de primeiro acesso: ${result.password}
 
-No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é só montar o cardápio.`;
+No primeiro acesso, o sistema pede para você criar uma senha só sua. ${imported?.state === 'done' ? 'O cardápio já está cadastrado: confira os itens e os preços.' : 'Depois é só montar o cardápio.'}`;
     return (
-      <Modal title="Cliente cadastrado" onClose={onDone} footer={<Button onClick={onDone}>Concluir</Button>}>
+      <Modal title="Cliente cadastrado" onClose={onDone} footer={<Button disabled={imported?.state === 'busy'} onClick={onDone}>Concluir</Button>}>
         <div className="flex flex-col gap-3 text-sm">
           <Alert kind="success">
             {result.businessName} foi cadastrado, com a loja &ldquo;{result.store.name}&rdquo;. Envie o acesso ao cliente: no primeiro login, o sistema pede para ele trocar a senha.
           </Alert>
+          {imported?.state === 'busy' && <p role="status" className="text-zinc-600">Importando o cardápio…</p>}
+          {imported?.state === 'done' && (
+            <Alert kind="success">
+              Cardápio importado: {imported.products} {imported.products === 1 ? 'produto' : 'produtos'}
+              {imported.neighborhoods > 0 && ` e ${imported.neighborhoods} ${imported.neighborhoods === 1 ? 'bairro' : 'bairros'} de entrega`}.
+            </Alert>
+          )}
+          {imported?.state === 'error' && menu && (
+            <div className="flex flex-col items-start gap-2">
+              <Alert>O cliente foi cadastrado, mas o cardápio não entrou. {imported.message}</Alert>
+              <Button variant="ghost" onClick={() => void sendMenu(result, menu.data)}>
+                Tentar de novo
+              </Button>
+            </div>
+          )}
           {client.sendWelcomeEmail && result.ownerEmail && (
             <p className={result.emailSent ? 'text-emerald-700' : 'text-amber-700'}>
               {result.emailSent ? `E-mail de boas-vindas enviado para ${result.ownerEmail}.` : 'O e-mail de boas-vindas não foi enviado (SMTP não configurado ou falhou).'}
@@ -127,7 +181,7 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
             )}
           </div>
           <p className="text-xs text-zinc-500">
-            Faltando algo (bairros de entrega, cardápio, logo)? Use &quot;Acessar painel&quot; na lista de clientes para terminar a configuração junto com ele.
+            Faltando algo (bairros de entrega, {imported?.state === 'done' ? 'fotos' : 'cardápio'}, logo)? Use &quot;Acessar painel&quot; na lista de clientes para terminar a configuração junto com ele.
           </p>
         </div>
       </Modal>
@@ -223,6 +277,42 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
           <p className="text-xs text-zinc-500">Fechar depois da meia-noite: coloque o horário menor (ex.: 18:00 às 02:00). Dá para ajustar depois no painel.</p>
         </div>
       </Card>
+      <Card title="Cardápio (opcional)">
+        <div className="flex flex-col items-start gap-2 text-sm">
+          <p className="text-zinc-600">Envie o arquivo .json do cardápio ou a planilha CSV no nosso modelo. Os produtos entram junto com o cadastro.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center rounded-lg px-4 py-2 font-medium text-zinc-700 ring-1 ring-zinc-300 focus-within:ring-2 focus-within:ring-zinc-900 hover:bg-zinc-50">
+              {menu ? 'Trocar arquivo' : 'Escolher arquivo'}
+              <input
+                type="file"
+                accept=".json,.csv,.txt,.tsv,application/json,text/csv"
+                className="sr-only"
+                onChange={(e) => {
+                  void pickMenu(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {menu && (
+              <button type="button" className="text-zinc-600 underline" onClick={() => setMenu(null)}>
+                Tirar
+              </button>
+            )}
+          </div>
+          {menuError && <Alert>{menuError}</Alert>}
+          {menu && (
+            <p role="status" className="text-zinc-900">
+              {menu.fileName}: {menu.data.rows.length} {menu.data.rows.length === 1 ? 'item' : 'itens'} em {new Set(menu.data.rows.map((r) => r.category)).size} categorias
+              {menu.data.neighborhoods.length > 0 && ` e ${menu.data.neighborhoods.length} bairros`}.
+            </p>
+          )}
+          {menu?.data.notes.map((n) => (
+            <p key={n} className="text-xs text-amber-800">
+              {n}
+            </p>
+          ))}
+        </div>
+      </Card>
       <Card title="Mensalidade">
         <BillingFields price={client.price} resellerId={client.resellerId} onPrice={(price) => setClient((c) => ({ ...c, price }))} onReseller={(resellerId) => setClient((c) => ({ ...c, resellerId }))} />
       </Card>
@@ -234,7 +324,7 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. Depois é
 
   return (
     <Modal title="Novo cliente" onClose={onClose} wide>
-      <StoreForm initial={{ name: 'Loja principal', slug: 'principal' }} submitLabel="Cadastrar cliente" onSubmit={submit} before={before} after={after} />
+      <StoreForm initial={{ name: 'Loja principal', slug: 'principal', ...prefill?.store }} submitLabel="Cadastrar cliente" onSubmit={submit} before={before} after={after} />
     </Modal>
   );
 }

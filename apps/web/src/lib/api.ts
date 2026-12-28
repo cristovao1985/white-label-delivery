@@ -1,6 +1,6 @@
 import type { StorePayment } from './payments';
 import { notify } from './notify';
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'dwl.token';
 const SUPPORT_KEY = 'dwl.support';
 

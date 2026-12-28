@@ -145,6 +145,8 @@ export class SaveOptionSizePricesDto {
 export class ImportSizePriceDto {
   @IsString() @MinLength(1) @MaxLength(40) size: string;
   @IsInt() @Min(0) @Max(100_000_000) priceCents: number;
+  /** quantos sabores cabem no tamanho, quando o arquivo diz (só vale para tamanho novo) */
+  @IsOptional() @IsInt() @Min(1) @Max(4) maxFlavors?: number;
 }
 
 /** Uma linha da planilha (o painel lê o CSV e manda as linhas já separadas). */

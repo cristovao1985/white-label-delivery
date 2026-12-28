@@ -1,3 +1,5 @@
+import { formatPhone } from './orders';
+
 export type LinkKind = 'none' | 'whatsapp' | 'social' | 'platform' | 'site' | 'ours';
 export type Level = 'high' | 'medium' | 'low';
 
@@ -49,3 +51,38 @@ export function opportunity(p: Signals): { points: number; level: Level; reason:
 export function byOpportunity<T extends Signals & { knowsOwner: boolean }>(a: T, b: T) {
   return Number(b.knowsOwner) - Number(a.knowsOwner) || opportunity(b).points - opportunity(a).points || b.reviews - a.reviews;
 }
+
+/**
+ * Endereço do Google ("R. X, 112 - Sala 2 - Centro, Arcoverde - PE, 56510-090") nos campos do cadastro.
+ * O que não dá para separar com segurança fica vazio, para a pessoa preencher.
+ */
+export function splitAddress(address: string | null, city: string) {
+  const out = { street: '', number: '', complement: '', neighborhood: '', zipCode: '' };
+  let rest = (address ?? '').trim();
+  // às vezes o Google traz só os 5 primeiros números do CEP: não serve
+  const zip = /,?\s*(\d{5}(?:-?\d{3})?)\s*$/.exec(rest);
+  if (zip) {
+    if (zip[1].length > 5) out.zipCode = zip[1];
+    rest = rest.slice(0, zip.index);
+  }
+  rest = rest.replace(/\s+-\s+[A-Z]{2}\s*$/, '').trim();
+  // tira a cidade do fim; endereço só com a cidade não tem rua
+  const low = rest.toLocaleLowerCase('pt-BR');
+  const end = city.trim().toLocaleLowerCase('pt-BR');
+  if (low === end) return out;
+  if (low.endsWith(`, ${end}`)) rest = rest.slice(0, -(end.length + 2)).trim();
+  const parts = rest.split(/\s+-\s+/).filter(Boolean);
+  const first = parts.shift() ?? '';
+  out.neighborhood = parts.pop() ?? '';
+  out.complement = parts.join(' - ');
+  const n = /^(.*\S)\s*,\s*(?:n[°ºo.•]*\s*)?(\d[\dA-Za-z/-]{0,14}|s\/n)$/i.exec(first);
+  out.street = n ? n[1] : first;
+  out.number = n ? n[2] : '';
+  return out;
+}
+
+/** "+55 87 99999-0000" → "(87) 99999-0000" */
+export const localPhone = (phone: string | null) => {
+  const d = (phone ?? '').replace(/\D/g, '');
+  return formatPhone(d.length > 11 && d.startsWith('55') ? d.slice(2) : d);
+};

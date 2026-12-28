@@ -93,7 +93,7 @@ export class ProspectsService {
     for (const p of here) {
       const phoneNorm = normalizePhone(p.phone);
       const website = p.website && /^https?:\/\//i.test(p.website) ? p.website.slice(0, 1000) : null;
-      const google = { name: p.title!.trim().slice(0, 200), category: cut(p.type, 100), address: cut(p.address, 300), phone: cut(p.phone, 40), phoneNorm, website, rating: p.rating ?? null, reviews: p.reviews ?? 0 };
+      const google = { name: p.title!.trim().slice(0, 200), category: cut(p.type, 100), address: cut(p.address, 300), phone: cut(p.phone, 40), phoneNorm, website, rating: p.rating ?? null, reviews: p.reviews ?? 0, latitude: p.gps_coordinates?.latitude ?? null, longitude: p.gps_coordinates?.longitude ?? null };
       const instagram = website && /instagram\.com/i.test(website) ? instagramUser(website) : null;
       const known = await db
         .selectFrom('prospects')

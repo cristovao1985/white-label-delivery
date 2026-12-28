@@ -186,6 +186,9 @@ function fromAnotaAi(d: any): PlatformImport {
         if (!size) continue;
         const steps: any[] = sizeItem.next_steps ?? [];
         const flavorStep = steps.find((s) => s.price_model === 2) ?? steps[0];
+        // o máximo do passo dos sabores é quantos cabem no tamanho (1 = não divide)
+        const max = Math.trunc(Number(flavorStep?.max));
+        const maxFlavors = max >= 1 ? Math.min(max, 4) : undefined;
         for (const step of steps) {
           const ac = aux.get(step.category);
           if (!ac) continue;
@@ -199,7 +202,7 @@ function fromAnotaAi(d: any): PlatformImport {
                 row = { line: ++line, category, name, description: text(f.description, 1000), imageUrl: httpsUrl(f.image), sizePrices: [], isAvailable: !f.out };
                 flavors.set(name.toLowerCase(), row);
               }
-              row.sizePrices!.push({ size, priceCents: price });
+              row.sizePrices!.push({ size, priceCents: price, ...(maxFlavors ? { maxFlavors } : {}) });
               if (!f.out) row.isAvailable = true;
             }
           } else {

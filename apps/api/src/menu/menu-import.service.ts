@@ -262,7 +262,7 @@ export class MenuImportService {
             sizeNext.set(cat.id, n + 1);
             const created = await trx
               .insertInto('categorySizes')
-              .values({ tenantId, categoryId: cat.id, name: sp.size.trim(), maxFlavors: 2, sortOrder: n })
+              .values({ tenantId, categoryId: cat.id, name: sp.size.trim(), maxFlavors: sp.maxFlavors ?? 2, sortOrder: n })
               .returning('id')
               .executeTakeFirstOrThrow();
             sizeId = created.id;
