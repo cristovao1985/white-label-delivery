@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { OxeLoading } from '@/components/catalog/oxe-loading';
 import { OrderTracker } from '@/components/catalog/order-tracker';
 import { brandStyle, fetchPublic, type PublicOrder, type PublicTenant } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
@@ -27,7 +28,7 @@ async function Tracker({ params }: { params: Props['params'] }) {
 
 export default function OrderPage({ params }: Props) {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-zinc-400">Carregando pedido…</div>}>
+    <Suspense fallback={<OxeLoading text="Carregando pedido…" />}>
       <Tracker params={params} />
     </Suspense>
   );

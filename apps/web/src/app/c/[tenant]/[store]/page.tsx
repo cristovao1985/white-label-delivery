@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { OxeLoading } from '@/components/catalog/oxe-loading';
 import { Storefront } from '@/components/catalog/storefront';
 import { brandStyle, fetchPublic, type PublicMenu } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
@@ -37,7 +38,7 @@ async function Menu({ params }: { params: Props['params'] }) {
 
 export default function StorePage({ params }: Props) {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-zinc-400">Carregando cardápio…</div>}>
+    <Suspense fallback={<OxeLoading text="Carregando cardápio…" />}>
       <Menu params={params} />
     </Suspense>
   );

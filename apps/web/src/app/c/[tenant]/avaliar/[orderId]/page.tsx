@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { OxeLoading } from '@/components/catalog/oxe-loading';
 import { ReviewPage } from '@/components/catalog/review-page';
 import { brandStyle, fetchPublic, type PublicTenant, type ReviewableOrder } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
@@ -25,7 +26,7 @@ async function Review({ params }: { params: Props['params'] }) {
 
 export default function Page({ params }: Props) {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-zinc-400">Carregando pedido…</div>}>
+    <Suspense fallback={<OxeLoading text="Carregando pedido…" />}>
       <Review params={params} />
     </Suspense>
   );

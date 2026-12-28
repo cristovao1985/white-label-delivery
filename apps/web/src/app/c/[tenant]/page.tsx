@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { ActiveOrderBanner } from '@/components/catalog/my-orders';
+import { OxeLoading } from '@/components/catalog/oxe-loading';
 import { brandStyle, fetchPublic, type PublicTenant } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
 import { cleanSource, withSource } from '@/lib/order-source';
@@ -69,7 +70,7 @@ async function StoreList({ params, searchParams }: { params: PageProps<'/c/[tena
 
 export default function TenantPage({ params, searchParams }: PageProps<'/c/[tenant]'>) {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-zinc-400">Carregando…</div>}>
+    <Suspense fallback={<OxeLoading text="Carregando…" />}>
       <StoreList params={params} searchParams={searchParams} />
     </Suspense>
   );
