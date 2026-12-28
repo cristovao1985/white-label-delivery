@@ -78,6 +78,7 @@ export class PlatformService {
       await this.database.db.insertInto('signupRequests').values(values).execute();
       // sem esperar: o formulário não depende do servidor de e-mail
       this.emails.sendSignupNotice(values).catch((e: Error) => this.logger.error(`Aviso de nova solicitação falhou: ${e.message}`));
+      this.emails.sendSignupReceived(values).catch((e: Error) => this.logger.error(`Confirmação da solicitação falhou: ${e.message}`));
     }
     return { ok: true };
   }

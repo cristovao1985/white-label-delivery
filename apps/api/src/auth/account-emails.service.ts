@@ -149,6 +149,32 @@ export class AccountEmailsService {
     return this.safeSend({ to: to.join(', '), replyTo: r.email, subject: `Nova solicitação: ${r.businessName} (${r.city}/${r.state})`, html, text });
   }
 
+  /**
+   * Confirmação para quem pediu o cadastro. O endereço ainda não foi verificado (pode ser de outra pessoa):
+   * só dados curtos do pedido, sem a mensagem nem links digitados.
+   */
+  async sendSignupReceived(r: { businessName: string; contactName: string; email: string; phone: string; city: string; state: string }) {
+    const p = this.platform;
+    const { html, text } = renderEmail({
+      brand: p,
+      preheader: `Nossa equipe vai falar com você para criar a conta de ${r.businessName}.`,
+      title: 'Recebemos sua solicitação!',
+      paragraphs: [
+        `Olá, ${r.contactName.split(' ')[0]}!`,
+        `Obrigado pelo interesse na ${p.name}. Nossa equipe vai entrar em contato com você para criar a conta de ${r.businessName} e ajudar a montar o cardápio.`,
+        'Quando a conta estiver pronta, você recebe outro e-mail com o link para criar sua senha.',
+      ],
+      details: [
+        { label: 'Negócio', value: r.businessName },
+        { label: 'Cidade', value: `${r.city}/${r.state}` },
+        { label: 'WhatsApp', value: r.phone },
+      ],
+      note: 'Se o WhatsApp acima estiver errado, envie a solicitação de novo pelo site, com este mesmo e-mail: os dados são atualizados. Se não foi você que pediu, ignore esta mensagem.',
+      footer: `Enviado por ${p.name} para ${r.email}. Este endereço não recebe respostas.`,
+    });
+    return this.safeSend({ to: r.email, subject: `Recebemos sua solicitação · ${p.name}`, html, text });
+  }
+
   /** Falha de envio não derruba a operação: fica no log e devolve false. */
   private async safeSend(msg: { to: string; subject: string; html: string; text: string; replyTo?: string }) {
     try {
