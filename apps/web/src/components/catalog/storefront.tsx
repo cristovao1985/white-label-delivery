@@ -8,6 +8,7 @@ import { rememberSource } from '@/lib/order-source';
 import { CategoryGrid, FlavorCard, ItemCard, ItemsRow, popularItems, priceLabel, promoItems, topSellers, type MenuItem } from './menu-highlights';
 import { formatBRL } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
+import { fold, hasWords } from '@/lib/text';
 import { useCart } from '@/lib/cart';
 import { qtyLabel } from '@/lib/weight';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
@@ -104,15 +105,16 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   // produto aberto pelo "Peça também": depois de adicionar, volta para a sacola
   const [backToCart, setBackToCart] = useState(false);
 
-  const term = search.trim().toLowerCase();
+  const term = fold(search.trim());
+  // na busca, o nome vale mais que os ingredientes: 0 = começa com, 1 = tem no nome, 2 = só na descrição
+  const rank = (p: PublicProduct) => (fold(p.name).startsWith(term) ? 0 : hasWords(p.name, term) ? 1 : 2);
   const visible = term
     ? categories
-        .map((c) => ({
-          ...c,
-          products: c.products.filter((p) => `${p.name} ${p.description ?? ''}`.toLowerCase().includes(term)),
-        }))
+        .map((c) => ({ ...c, products: c.products.filter((p) => hasWords(`${p.name} ${p.description ?? ''}`, term)).sort((a, b) => rank(a) - rank(b)) }))
         .filter((c) => c.products.length)
+        .sort((a, b) => rank(a.products[0]) - rank(b.products[0]))
     : categories;
+  const foundCount = term ? visible.reduce((n, c) => n + c.products.length, 0) : 0;
 
   const modes = [store.acceptsDelivery && 'Entrega', store.acceptsPickup && 'Retirada', store.acceptsDineIn && 'Consumo no local'].filter(Boolean);
   // dia da semana no fuso da loja (igual no servidor e no navegador)
@@ -127,9 +129,9 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
   const renderCategory = (c: (typeof categories)[number]) => (
         <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pb-6">
           <h2 className="pb-1 pt-4 text-lg font-semibold">{c.name}</h2>
-          {c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
+          {!term && c.description && <p className="pb-2 text-sm text-zinc-500">{c.description}</p>}
           {/* só muda o tamanho: a linha de baixo já traz a foto e o preço de cada um */}
-          {c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && !isOnlySize(c) && (
+          {!term && c.kind === 'pizza' && (c.sizes?.length ?? 0) > 0 && !isOnlySize(c) && (
             <div className={`mb-3 grid gap-2 sm:grid-cols-3 ${c.sizes!.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {c.sizes!.map((sz) => {
                 const from = Math.min(...c.products.map((p) => p.sizePrices?.[sz.id]).filter((x): x is number => x !== undefined));
@@ -264,7 +266,14 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
     </div>
   );
   const content = term ? (
-    visible.map(renderCategory)
+    <>
+      {foundCount > 0 && (
+        <p role="status" className="pt-3 text-sm text-zinc-600">
+          {foundCount === 1 ? '1 resultado' : `${foundCount} resultados`} para <strong className="text-zinc-900">{search.trim()}</strong>
+        </p>
+      )}
+      {visible.map(renderCategory)}
+    </>
   ) : view.kind === 'promos' ? (
     <>
       {backBar('Promoções')}
@@ -397,7 +406,12 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
               placeholder="O que você procura?"
               aria-label="Buscar no cardápio"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                // primeira letra: a busca sobe para o alto, e os resultados ficam à vista acima do teclado
+                const top = navRef.current?.getBoundingClientRect().top ?? 0;
+                if (!search && e.target.value && top > 0) window.scrollTo({ top: top + window.scrollY });
+                setSearch(e.target.value);
+              }}
               className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-600 [&::-webkit-search-cancel-button]:hidden"
             />
             {search && (
@@ -491,7 +505,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
         )}
         {content}
         {visible.length === 0 && (
-          <p className="py-16 text-center text-zinc-500">{term ? 'Nada encontrado.' : 'O cardápio ainda está sendo montado.'}</p>
+          <p className="py-16 text-center text-zinc-500">{term ? 'Não achamos esse item. Tente outra palavra.' : 'O cardápio ainda está sendo montado.'}</p>
         )}
       </main>
 
@@ -640,7 +654,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
             onAdd={(line) => {
               cart.add(line);
               setPizza(null);
-              setToast(`${qtyLabel(line.quantity, line.soldByWeight)} ${line.name} na sacola`);
+              setToast(`${qtyLabel(line.quantity, line.soldByWeight)} ${line.name}${line.flavorNames?.length ? ` (${line.flavorNames.join(', ')})` : ''} na sacola`);
               setTimeout(() => setToast(''), 2000);
             }}
           />

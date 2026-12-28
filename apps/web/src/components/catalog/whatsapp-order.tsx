@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
+import { Check } from 'lucide-react';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
 import { PAYMENT_LABELS } from '@/lib/payments';
@@ -106,14 +107,14 @@ export function WhatsAppOrderCard({ order, storeLabel, highlight }: { order: Pub
             className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white" aria-hidden>
-              <WhatsAppIcon className="h-7 w-7" />
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden>
+              <Check className="h-8 w-8" strokeWidth={2.5} />
             </span>
             <h2 id="wa-aviso-titulo" className="mt-3 text-lg font-semibold">
-              Pedido #{order.number} feito!
+              Pronto! A loja já recebeu seu pedido
             </h2>
             <p className="mt-1 text-sm text-zinc-600">
-              Mande o pedido para a loja pelo WhatsApp e acompanhe por lá. A mensagem já vai pronta: é só tocar em enviar.
+              É o pedido <strong>#{order.number}</strong>. Você não precisa fazer mais nada. Se quiser, fale com a loja pelo WhatsApp: a mensagem já vai pronta.
             </p>
             <a
               href={href}
@@ -123,10 +124,10 @@ export function WhatsAppOrderCard({ order, storeLabel, highlight }: { order: Pub
               className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-[#25D366] py-3.5 text-base font-semibold text-white shadow-sm hover:brightness-95"
             >
               <WhatsAppIcon />
-              Acompanhar pedido
+              Falar no WhatsApp
             </a>
             <button onClick={close} className="mt-3 w-full py-2 text-sm font-medium text-zinc-600 hover:text-zinc-900">
-              Agora não, ver o andamento aqui
+              Ver meu pedido aqui
             </button>
           </div>
         </div>
@@ -138,7 +139,7 @@ export function WhatsAppOrderCard({ order, storeLabel, highlight }: { order: Pub
           </span>
           <div>
             <h2 className="font-semibold">Acompanhe pelo WhatsApp</h2>
-            <p className="text-sm text-zinc-600">Envie o resumo do pedido para a loja. Assim vocês conversam por lá se precisar de algo.</p>
+            <p className="text-sm text-zinc-600">A loja já recebeu seu pedido. Se quiser conversar com ela, mande este resumo.</p>
           </div>
         </div>
 

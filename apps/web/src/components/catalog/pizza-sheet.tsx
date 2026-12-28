@@ -1,10 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Check } from '@/components/icons';
 import { describeGroupRule, formatBRL } from '@/lib/api';
 import type { CartLine, CartLineOption } from '@/lib/cart';
 import { sizedLabels } from '@/lib/sized';
+import { fold } from '@/lib/text';
 import { Stepper } from './product-sheet';
 import { KioskSheet, kioskList, kioskTile } from '@/components/kiosk/kiosk-sheet';
 import { TouchField } from '@/components/kiosk/touch-keyboard';
@@ -45,6 +47,9 @@ export function pizzaBasePrice(prices: number[], pricing: 'highest' | 'average')
   return pricing === 'average' ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : Math.max(...prices);
 }
 
+/** sabores à vista antes do "Ver mais" */
+const FEW = 7;
+
 export function PizzaSheet({
   category,
   groups,
@@ -75,10 +80,20 @@ export function PizzaSheet({
   /** item que só tem tamanho (batata frita P, M e G): já veio escolhido, então não pergunta o "sabor" */
   const fixed = L.mixes ? undefined : category.products.find((p) => p.id === (initialFlavorId ?? (category.products.length === 1 ? category.products[0].id : '')));
   const one = L.one.toLowerCase();
-  const many = L.many.toLowerCase();
+  /** cliente (site e totem): escolhe o tamanho de propósito; no painel, o atendente segue com tudo aberto */
+  const guided = !allowUnavailable;
+  /** o cliente já tocou num sabor: a tela é daquele sabor, e os outros vêm embaixo, para quem quer dividir */
+  const fromFlavor = guided && !fixed && !!initialFlavorId;
+  const [showAll, setShowAll] = useState(false);
   const firstSizeFor = (flavorId?: string) =>
     sizes.find((s) => (flavorId ? category.products.find((p) => p.id === flavorId)?.sizePrices?.[s.id] !== undefined : true))?.id ?? sizes[0]?.id;
-  const [sizeId, setSizeId] = useState((initialSizeId && (!fixed || fixed.sizePrices?.[initialSizeId] !== undefined) ? initialSizeId : undefined) ?? firstSizeFor(initialFlavorId ?? fixed?.id) ?? '');
+  const [sizeId, setSizeId] = useState(() => {
+    if (guided && !initialSizeId) {
+      const sold = category.products.find((p) => p.id === (initialFlavorId ?? fixed?.id));
+      if (sizes.filter((s) => !sold || sold.sizePrices?.[s.id] !== undefined).length > 1) return '';
+    }
+    return (initialSizeId && (!fixed || fixed.sizePrices?.[initialSizeId] !== undefined) ? initialSizeId : undefined) ?? firstSizeFor(initialFlavorId ?? fixed?.id) ?? '';
+  });
   const [flavorIds, setFlavorIds] = useState<string[]>(() => (initialFlavorId ? [initialFlavorId] : fixed ? [fixed.id] : []));
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [quantity, setQuantity] = useState(1);
@@ -87,7 +102,8 @@ export function PizzaSheet({
   const [showErrors, setShowErrors] = useState(false);
 
   const size = sizes.find((s) => s.id === sizeId);
-  const max = size?.maxFlavors ?? 1;
+  // sem tamanho ainda: pode marcar até o que o maior tamanho aceita
+  const max = size?.maxFlavors ?? (fromFlavor ? Math.max(1, ...sizes.map((s) => s.maxFlavors)) : 1);
   const catGroups = useMemo(
     () => (category.categoryGroupIds ?? []).map((id) => groups.find((g) => g.id === id)).filter((g): g is PizzaGroupData => !!g),
     [category.categoryGroupIds, groups],
@@ -134,9 +150,33 @@ export function PizzaSheet({
 
   const term = search.trim().toLowerCase();
   const list = category.products.filter((p) => !term || p.name.toLowerCase().includes(term));
+  /** quanto fica em cada tamanho com o que já foi escolhido (sem sabor ainda: o mais barato) */
+  const priceIn = (id: string) => {
+    if (flavors.length) return pizzaBasePrice(flavors.map((f) => f.sizePrices?.[id] ?? 0), pricing);
+    const all = category.products.map((p) => p.sizePrices?.[id]).filter((x): x is number => x !== undefined);
+    return all.length ? Math.min(...all) : undefined;
+  };
+  /** tamanhos em que o sabor tocado é vendido */
+  const start = fixed ?? (fromFlavor ? category.products.find((p) => p.id === initialFlavorId) : undefined);
+  const shownSizes = sizes.filter((s) => !start || start.sizePrices?.[s.id] !== undefined);
+  /** por que este tamanho não serve para os sabores já marcados (vazio: serve) */
+  const blocked = (s: (typeof sizes)[number]) =>
+    !fromFlavor ? '' : flavors.length > Math.max(1, s.maxFlavors) ? `só ${L.count(s.maxFlavors).replace(/^até /, '')}` : flavors.some((f) => f.sizePrices?.[s.id] === undefined) ? `não tem ${flavors.length > 1 ? 'um dos sabores' : `este ${one}`}` : '';
+  // "Pizza Calabresa"; sem repetir quando o sabor já traz o nome do item ("Pizza de frango") nem usar o nome da categoria
+  const prefix = L.item === category.name || flavors.some((f) => fold(f.name).startsWith(fold(L.item))) ? '' : `${L.item} `;
+  /** o sabor tocado vem no topo; dos outros, os primeiros já aparecem e o resto abre no botão, para a borda não ficar longe */
+  const pinned = fromFlavor ? [...list].sort((a, b) => Number(b.id === initialFlavorId) - Number(a.id === initialFlavorId)) : list;
+  const few = fromFlavor && !showAll && !term && pinned.length > FEW + 2;
+  const shownFlavors = few ? pinned.slice(0, FEW) : pinned;
+  const title = fromFlavor && flavors.length ? `${prefix}${flavors.length > 1 ? flavors.map((f) => `${FRACTION[flavors.length]} ${f.name}`).join(' + ') : flavors[0].name}` : L.build;
 
   function add() {
     // falta escolha: o botão leva até ela (o texto do botão já diz qual é)
+    if (!size) {
+      setShowErrors(true);
+      document.getElementById('pz-size')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     if (!flavors.length || missingGroups.length) {
       setShowErrors(true);
       document.getElementById(!flavors.length ? 'pz-flavors' : `pz-grp-${missingGroups[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -157,7 +197,7 @@ export function PizzaSheet({
 
   // foto dos sabores escolhidos (meio a meio: lado a lado)
   const photo = flavors.some((f) => f.imageUrl) && (
-        <div className={`grid w-full gap-0.5 bg-zinc-100 ${kiosk ? 'h-full' : 'aspect-video'} ${flavors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid w-full shrink-0 grid-rows-[minmax(0,1fr)] gap-0.5 bg-zinc-100 ${kiosk ? 'h-full' : 'aspect-video max-h-48 min-h-0 sm:max-h-none'} ${flavors.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {flavors.slice(0, 2).map((f) =>
             f.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -172,12 +212,12 @@ export function PizzaSheet({
   );
   const info = (
       <div className="flex flex-col gap-1 p-5 pb-3">
-        <h2 className="text-xl font-semibold">{fixed?.name ?? L.build}</h2>
+        <h2 className="text-xl font-semibold">{fixed?.name ?? title}</h2>
         {fixed?.description && <p className="text-sm text-zinc-600">{fixed.description}</p>}
+        {fromFlavor && flavors.length === 1 && flavors[0].description && <p className="text-sm text-zinc-600">{flavors[0].description}</p>}
         <p className="text-sm text-zinc-500">
-          {category.name !== fixed?.name && category.name}
-          {max > 1 && ` · ${L.count(max)} no tamanho ${size?.name}`}
-          {max > 1 && (pricing === 'average' ? ` · cobra a média dos(as) ${many}` : ` · cobra pelo(a) ${one} mais caro(a)`)}
+          {!fromFlavor && category.name !== fixed?.name && category.name}
+          {!fromFlavor && max > 1 && ` · ${L.count(max)} no tamanho ${size?.name}`}
         </p>
       </div>
   );
@@ -185,10 +225,47 @@ export function PizzaSheet({
     <>
 
       {/* tamanho */}
-      <section className="border-t border-zinc-100 px-5 py-3">
-        <h3 className="mb-2 font-medium">{fixed ? 'Tamanho' : '1. Tamanho'}</h3>
+      <section id="pz-size" className={`scroll-mt-2 border-t border-zinc-100 px-5 py-3 ${showErrors && !size ? 'bg-red-50' : ''}`}>
+        <h3 className={`mb-2 ${guided ? 'text-base font-semibold' : 'font-medium'}`}>{guided ? (fixed ? 'Qual você quer?' : 'Qual tamanho você quer?') : fixed ? 'Tamanho' : '1. Tamanho'}</h3>
+        {guided ? (
+          <div className="flex flex-col gap-2">
+            {shownSizes.map((s) => {
+              const price = priceIn(s.id);
+              const on = s.id === sizeId;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!!blocked(s)}
+                  onClick={() => chooseSize(s.id)}
+                  className={`flex min-h-14 items-center gap-3 rounded-xl border bg-white px-3 py-2 text-left disabled:opacity-50 ${on ? 'border-brand ring-1 ring-brand' : 'border-zinc-300 hover:border-zinc-500'}`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${on ? 'border-brand bg-brand text-brand-contrast' : 'border-zinc-400'}`}>
+                    {on && <Check aria-hidden strokeWidth={3} className="h-4 w-4" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-medium">{s.name}</span>
+                    <span className="block text-sm text-zinc-600">
+                      {[s.slices ? `${s.slices} fatias` : '', blocked(s) || (L.mixes ? L.count(s.maxFlavors) : '')].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  {price !== undefined && (
+                    <span className="shrink-0 text-right">
+                      {!flavors.length && <span className="block text-xs text-zinc-600">a partir de</span>}
+                      {flavors.length === 1 && flavors[0].sizeRegularPrices?.[s.id] !== undefined && (
+                        <span className="block text-xs text-zinc-500 line-through">{formatBRL(flavors[0].sizeRegularPrices[s.id])}</span>
+                      )}
+                      <span className="text-base font-semibold">{formatBRL(price)}</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {sizes.filter((s) => !fixed || fixed.sizePrices?.[s.id] !== undefined).map((s) => (
+          {shownSizes.map((s) => (
             <button
               key={s.id}
               type="button"
@@ -205,14 +282,16 @@ export function PizzaSheet({
             </button>
           ))}
         </div>
+        )}
       </section>
 
       {/* sabores */}
-      <section id="pz-flavors" className={`scroll-mt-2 border-t border-zinc-100 ${fixed ? 'hidden' : ''}`}>
+      <section id="pz-flavors" className={`scroll-mt-2 border-t border-zinc-100 ${fixed || (guided && !fromFlavor && !size) ? 'hidden' : ''}`}>
         <header className={`flex items-center justify-between gap-3 px-5 py-3 ${showErrors && !flavors.length ? 'bg-red-50' : 'bg-zinc-50'}`}>
           <div>
-            <h3 className="font-medium">2. {max > 1 ? `${L.many} (${flavorIds.length}/${max})` : L.one}</h3>
-            <p className="text-xs text-zinc-500">{max > 1 ? `Escolha de 1 a ${max}` : 'Escolha 1'}</p>
+            <h3 className="font-medium">{guided ? '' : '2. '}{fromFlavor && max > 1 && flavors.length < 2 ? `Quer dividir? Escolha ${one === 'opção' ? 'outra' : 'outro'} ${one}` : max > 1 ? `${L.many} (${flavorIds.length}/${max})` : L.one}</h3>
+            <p className="text-xs text-zinc-500">{fromFlavor && max > 1 ? `Opcional, até ${max} ${L.many.toLowerCase()}` : max > 1 ? `Escolha de 1 a ${max}` : 'Escolha 1'}</p>
+            {max > 1 && <p className="text-xs text-zinc-500">{pricing === 'average' ? `Com mais de um, o preço é a média` : 'Com mais de um, vale o preço do mais caro'}</p>}
           </div>
           <input
             type="search"
@@ -223,10 +302,10 @@ export function PizzaSheet({
           />
         </header>
         <ul className={kiosk ? kioskList : 'divide-y divide-zinc-100'}>
-          {list.map((p) => {
+          {shownFlavors.map((p) => {
             const price = p.sizePrices?.[sizeId];
             const selected = flavorIds.includes(p.id);
-            const notInSize = price === undefined;
+            const notInSize = !!size && price === undefined;
             const soldOut = !p.isAvailable && !allowUnavailable;
             const full = !selected && max > 1 && flavorIds.length >= max;
             const disabled = notInSize || soldOut || full;
@@ -266,10 +345,18 @@ export function PizzaSheet({
             );
           })}
         </ul>
+        {few && (
+          <div className="px-5 py-3">
+            <button type="button" onClick={() => setShowAll(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium hover:border-zinc-500">
+              Ver mais {pinned.length - FEW} {L.many.toLowerCase()}
+              <ChevronDown aria-hidden className="h-5 w-5 text-zinc-500" />
+            </button>
+          </div>
+        )}
       </section>
 
       {/* bordas e adicionais da categoria */}
-      {catGroups.map((g, gi) => {
+      {(!guided || size) && catGroups.map((g, gi) => {
         const total = groupTotal(g);
         const invalid = showErrors && total < g.minSelect;
         return (
@@ -277,7 +364,7 @@ export function PizzaSheet({
             <header className={`flex items-center justify-between gap-3 px-5 py-3 ${invalid ? 'bg-red-50' : 'bg-zinc-50'}`}>
               <div>
                 <h3 className="font-medium">
-                  {fixed ? '' : `${gi + 3}. `}
+                  {fixed || guided ? '' : `${gi + 3}. `}
                   {g.name}
                 </h3>
                 <p className="text-xs text-zinc-500">
@@ -356,8 +443,9 @@ export function PizzaSheet({
   );
   const actions = (
     <>
-        {showErrors && !flavors.length && <p className="text-sm text-red-600">Escolha pelo menos um(a) {one}.</p>}
-        {showErrors && missingGroups.length > 0 && <p className="text-sm text-red-600">Escolha uma opção em {missingGroups.map((g) => g.name).join(', ')}.</p>}
+        {showErrors && !size && <p role="alert" className="text-sm font-medium text-red-700">{fixed ? 'Toque na opção que você quer.' : 'Toque no tamanho que você quer.'}</p>}
+        {showErrors && size && !flavors.length && <p className="text-sm text-red-600">Escolha pelo menos um(a) {one}.</p>}
+        {showErrors && size && missingGroups.length > 0 && <p className="text-sm text-red-600">Escolha uma opção em {missingGroups.map((g) => g.name).join(', ')}.</p>}
         <div className="flex items-center gap-3">
           <Stepper value={quantity} min={1} onChange={setQuantity} label="Quantidade" />
           <button
@@ -366,15 +454,15 @@ export function PizzaSheet({
             className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-brand px-4 py-3 font-medium text-brand-contrast disabled:opacity-50"
           >
             <span className="min-w-0 truncate text-left">
-              {!canOrder ? 'Loja fechada' : !flavors.length ? `Escolha: ${max > 1 ? L.many : L.one}` : missingGroups.length ? 'Continuar' : 'Adicionar'}
+              {!canOrder ? 'Loja fechada' : !size ? (fixed ? 'Escolha uma opção' : 'Escolha o tamanho') : !flavors.length && guided ? `Escolha ${one === 'opção' ? 'a' : 'o'} ${one}` : !flavors.length ? `Escolha: ${max > 1 ? L.many : L.one}` : missingGroups.length ? 'Continuar' : 'Adicionar'}
             </span>
-            <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>
+            {size && (!guided || flavors.length > 0) && <span className="shrink-0 pl-3">{formatBRL(unit * quantity)}</span>}
           </button>
         </div>
     </>
   );
 
-  const label = `${fixed?.name ?? L.build} · ${category.name}`;
+  const label = `${fixed?.name ?? title} · ${category.name}`;
   if (kiosk)
     return (
       <KioskSheet label={label} photo={photo} info={info} footer={<div className="flex min-w-0 flex-1 flex-col gap-2">{actions}</div>} hasOptions onClose={onClose}>

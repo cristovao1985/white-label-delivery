@@ -22,6 +22,7 @@ import { rewardValue, type PointsReward } from '@/lib/points';
 import { SchedulePicker } from './schedule-picker';
 import { Upsell, pickSuggestions } from './upsell';
 import { currentSource } from '@/lib/order-source';
+import { whatsappNumber } from '@/lib/whatsapp';
 
 type OrderType = 'delivery' | 'pickup' | 'dine_in';
 type Step = 'cart' | 'dados' | 'entrega' | 'pagamento';
@@ -43,12 +44,26 @@ const FAR_M = 1000;
 
 const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand';
 
+/** só os dígitos do número daqui: tira o +55 de quem colou e o 0 de quem digita 087 */
+const localDigits = (v: string) => {
+  const d = v.replace(/\D/g, '');
+  return (d.length > 11 && d.startsWith('55') ? d.slice(2) : d).replace(/^0+/, '').slice(0, 11);
+};
+
 function maskPhone(v: string) {
-  const d = v.replace(/\D/g, '').slice(0, 11);
+  const d = localDigits(v);
+  // começou pelo 9: pode ser o número sem o DDD (completamos ao sair do campo)
+  if (d.length <= 9 && d.startsWith('9')) return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
   if (d.length <= 2) return d;
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+/** Número sem DDD (8 ou 9 dígitos): completa com o da loja, que é a cidade de quase todo cliente. */
+function withAreaCode(phone: string, area: string) {
+  const d = localDigits(phone);
+  return area && (d.length === 8 || d.length === 9) ? maskPhone(area + d) : maskPhone(phone);
 }
 
 export function CartSheet({
@@ -100,11 +115,10 @@ export function CartSheet({
     notes: '',
   });
   const payments = storePayments(store);
-  const [payment, setPayment] = useState<StorePayment>(payments[0] ?? 'pix');
+  const [payment, setPayment] = useState<StorePayment | ''>(payments.length === 1 ? payments[0] : '');
   /** vale-refeição: qual bandeira (o entregador leva a maquininha certa) */
   const brands = store.voucherBrands ?? [];
   const [brand, setBrand] = useState(brands.length === 1 ? brands[0] : '');
-  const [needsChange, setNeedsChange] = useState(false);
   const [changeFor, setChangeFor] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -132,6 +146,10 @@ export function CartSheet({
   const [when, setWhen] = useState<'now' | 'later'>(store.isOpenNow ? 'now' : 'later');
   const [slot, setSlot] = useState({ at: '', label: '' });
   // celular digitado: busca nome, bairro do último pedido e selos do cartão fidelidade
+  const areaCode = whatsappNumber(store.phone)?.slice(2, 4) ?? '';
+  const [fieldError, setFieldError] = useState<{ phone?: string; name?: string }>({});
+  const phoneInput = useRef<HTMLInputElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const phoneDigits = form.phone.replace(/\D/g, '');
   const [lookup, setLookup] = useState<({ phone: string } & CustomerLookup) | null>(null);
   const [useReward, setUseReward] = useState(false);
@@ -168,7 +186,10 @@ export function CartSheet({
   const loyaltyStatus = found?.loyalty ?? null;
   const rewardOn = useReward && !!loyaltyStatus?.available && !coupon;
 
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
+    setError(''); // está corrigindo: o aviso já cumpriu o papel
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  };
 
   const hood = type === 'delivery' ? neighborhoods.find((n) => n.id === form.neighborhoodId) : undefined;
   const fee = hood?.feeCents ?? 0;
@@ -240,9 +261,10 @@ export function CartSheet({
     if (busy.current || sentUrl || !cart.lines.length) return;
     setError('');
     if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
+    if (!payment) return setError('Escolha como você vai pagar');
     if (payment === 'voucher' && brands.length > 0 && !brand) return setError('Escolha a bandeira do seu vale');
-    const changeForCents = payment === 'cash' && needsChange ? parseBRL(changeFor) : undefined;
-    if (changeForCents !== undefined && changeForCents <= total) return setError('O troco precisa ser para um valor maior que o total');
+    const changeForCents = payment === 'cash' && changeFor.trim() ? parseBRL(changeFor) : undefined;
+    if (changeForCents !== undefined && changeForCents <= total) return setError(`O troco precisa ser para um valor maior que ${formatBRL(total)}. Se não precisa de troco, deixe em branco.`);
     if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
 
     busy.current = true;
@@ -346,9 +368,29 @@ export function CartSheet({
   const back = () => (view === 'cart' ? onClose() : go(view === 'dados' ? 'cart' : view === 'entrega' ? 'dados' : 'entrega'));
   const btn = 'w-full rounded-xl bg-brand py-3 font-medium text-brand-contrast disabled:opacity-50';
 
+  /** Passo 1 → 2: avisa em português o que falta, no lugar do aviso do navegador */
+  function toDelivery(e: FormEvent) {
+    e.preventDefault();
+    const phone = withAreaCode(form.phone, areaCode);
+    const digits = localDigits(phone).length;
+    const problems = {
+      ...(digits < 10 ? { phone: digits ? `Faltam números no celular. Exemplo: (${areaCode || '87'}) 99999-0000` : 'Escreva o número do seu celular' } : {}),
+      ...(form.name.trim().length < 2 ? { name: 'Escreva o seu nome' } : {}),
+    };
+    setForm((f) => ({ ...f, phone }));
+    setFieldError(problems);
+    if (problems.phone) return phoneInput.current?.focus();
+    if (problems.name) return nameInput.current?.focus();
+    go('entrega');
+  }
+
   /** Passo 2 → 3: confere o que o formulário não consegue (bairro, horário) */
   function toPayment(e: FormEvent) {
     e.preventDefault();
+    if (type === 'delivery' && !form.street.trim()) {
+      setError('Escreva o nome da sua rua');
+      return streetInput.current?.focus();
+    }
     if (type === 'delivery' && !form.neighborhoodId) return setError('Escolha o seu bairro');
     if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
     // endereço digitado agora ou marcado pelo GPS não precisa de pergunta
@@ -500,29 +542,33 @@ export function CartSheet({
       {/* 1. seus dados: o celular primeiro, que traz o resto */}
       {view === 'dados' && (
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            go('entrega');
-          }}
+          noValidate
+          onSubmit={toDelivery}
           className="flex flex-col"
         >
           <div className="flex flex-col gap-4 px-5 py-4">
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">Seu celular (WhatsApp)</span>
               <input
+                ref={phoneInput}
                 required
-                placeholder="(00) 00000-0000"
+                aria-invalid={!!fieldError.phone}
+                placeholder={`(${areaCode || '00'}) 00000-0000`}
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
                 autoFocus={!form.phone}
                 value={form.phone}
-                onChange={(e) => setForm((f) => ({ ...f, phone: maskPhone(e.target.value) }))}
-                pattern=".{14,15}"
-                title="Celular com DDD"
-                className={`${inputCls} text-base`}
+                onChange={(e) => {
+                  const phone = maskPhone(e.target.value);
+                  setForm((f) => ({ ...f, phone }));
+                  setFieldError((x) => ({ ...x, phone: undefined }));
+                }}
+                onBlur={() => setForm((f) => ({ ...f, phone: withAreaCode(f.phone, areaCode) }))}
+                className={`${inputCls} text-base ${fieldError.phone ? 'border-red-600' : ''}`}
               />
-              <span className="text-xs text-zinc-500">Com ele a loja fala com você sobre o pedido.</span>
+              {fieldError.phone && <span role="alert" className="text-sm font-medium text-red-700">{fieldError.phone}</span>}
+              <span className="text-xs text-zinc-500">Com ele a loja fala com você sobre o pedido.{areaCode && ` Sem o DDD, usamos o ${areaCode}.`}</span>
             </label>
             {found?.name && (
               <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
@@ -531,7 +577,20 @@ export function CartSheet({
             )}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">Seu nome</span>
-              <input required minLength={2} placeholder="Como devemos te chamar" autoComplete="name" value={form.name} onChange={set('name')} className={`${inputCls} text-base`} />
+              <input
+                ref={nameInput}
+                required
+                aria-invalid={!!fieldError.name}
+                placeholder="Como devemos te chamar"
+                autoComplete="name"
+                value={form.name}
+                onChange={(e) => {
+                  set('name')(e);
+                  setFieldError((x) => ({ ...x, name: undefined }));
+                }}
+                className={`${inputCls} text-base ${fieldError.name ? 'border-red-600' : ''}`}
+              />
+              {fieldError.name && <span role="alert" className="text-sm font-medium text-red-700">{fieldError.name}</span>}
             </label>
             {loyaltyStatus && (
               <Section title="Cartão fidelidade">
@@ -552,7 +611,7 @@ export function CartSheet({
 
       {/* 2. como e onde receber */}
       {view === 'entrega' && (
-        <form onSubmit={toPayment} className="flex flex-col">
+        <form noValidate onSubmit={toPayment} className="flex flex-col">
           <div className="flex flex-col gap-5 px-5 py-4">
             {modes.length > 1 && (
               <Section title="Como você quer receber?">
@@ -597,23 +656,35 @@ export function CartSheet({
                   <MyLocationButton value={location} onChange={setLocation} onAddress={fillFromLocation} />
                 </div>
                 <div className="grid grid-cols-6 gap-3">
-                  <input placeholder="CEP" value={form.zipCode} onChange={set('zipCode')} onBlur={lookupCep} inputMode="numeric" className={`${inputCls} col-span-2`} />
-                  <input ref={streetInput} required placeholder="Rua" autoComplete="address-line1" value={form.street} onChange={set('street')} className={`${inputCls} col-span-4`} />
+                  <Labeled label="Rua" className="col-span-6">
+                    <input ref={streetInput} required placeholder="Nome da rua" autoComplete="address-line1" value={form.street} onChange={set('street')} className={inputCls} />
+                  </Labeled>
+                  <Labeled label="Número" className="col-span-2">
+                    <input placeholder="Ex.: 120" value={form.number} onChange={set('number')} className={inputCls} />
+                  </Labeled>
+                  <Labeled label="Complemento" optional className="col-span-4">
+                    <input placeholder="Casa, apartamento" value={form.complement} onChange={set('complement')} className={inputCls} />
+                  </Labeled>
+                  <p className="col-span-6 -mt-1 text-xs text-zinc-500">Sem número? Deixe em branco e escreva um ponto de referência.</p>
+                  <Labeled label="Bairro" className="col-span-6">
+                    <select required value={form.neighborhoodId} onChange={set('neighborhoodId')} className={inputCls}>
+                      <option value="">Escolha o bairro</option>
+                      {neighborhoods.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.name} – {n.feeCents ? formatBRL(n.feeCents) : 'entrega grátis'}
+                        </option>
+                      ))}
+                    </select>
+                  </Labeled>
+                  <Labeled label="Ponto de referência" optional className="col-span-6">
+                    <input placeholder="Ex.: perto da farmácia" value={form.reference} onChange={set('reference')} className={inputCls} />
+                  </Labeled>
+                  <Labeled label="CEP" optional className="col-span-3">
+                    <input placeholder="Se souber" value={form.zipCode} onChange={set('zipCode')} onBlur={lookupCep} inputMode="numeric" className={inputCls} />
+                  </Labeled>
                   {!form.zipCode.trim() && (
                     <StreetSearch street={form.street} city={store.city} state={store.state} onPick={pickStreet} />
                   )}
-                  <input placeholder="Número" value={form.number} onChange={set('number')} className={`${inputCls} col-span-2`} />
-                  <input placeholder="Complemento" value={form.complement} onChange={set('complement')} className={`${inputCls} col-span-4`} />
-                  <p className="col-span-6 -mt-1 text-xs text-zinc-500">Sem número? Deixe em branco e escreva um ponto de referência.</p>
-                  <select required value={form.neighborhoodId} onChange={set('neighborhoodId')} className={`${inputCls} col-span-6`}>
-                    <option value="">Bairro…</option>
-                    {neighborhoods.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.name} – {n.feeCents ? formatBRL(n.feeCents) : 'entrega grátis'}
-                      </option>
-                    ))}
-                  </select>
-                  <input placeholder="Ponto de referência" value={form.reference} onChange={set('reference')} className={`${inputCls} col-span-6`} />
                 </div>
                 {neighborhoods.length === 0 && <p className="mt-2 text-sm text-red-600">Esta loja ainda não cadastrou bairros de entrega.</p>}
                 <p className="mt-2 text-xs text-zinc-500">Não achou seu bairro? A loja ainda não entrega aí; você pode retirar no balcão.</p>
@@ -702,7 +773,7 @@ export function CartSheet({
             <Section title={type === 'delivery' ? 'Pagamento na entrega' : 'Pagamento na loja'}>
               <div className="grid grid-cols-2 gap-2">
                 {payments.map((id) => (
-                  <Choice key={id} checked={payment === id} onSelect={() => setPayment(id)} name="payment">
+                  <Choice key={id} checked={payment === id} onSelect={() => { setPayment(id); setError(''); }} name="payment">
                     {PAYMENT_LABELS[id]}
                   </Choice>
                 ))}
@@ -720,22 +791,14 @@ export function CartSheet({
                 </fieldset>
               )}
               {payment === 'cash' && (
-                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={needsChange} onChange={(e) => setNeedsChange(e.target.checked)} className="h-4 w-4 accent-[var(--brand-primary)]" />
-                    Preciso de troco
-                  </label>
-                  {needsChange && (
-                    <input
-                      required
-                      inputMode="decimal"
-                      placeholder="Troco para R$"
-                      value={changeFor}
-                      onChange={(e) => setChangeFor(e.target.value)}
-                      className={`${inputCls} w-40`}
-                    />
-                  )}
-                </div>
+                <label className="mt-3 flex flex-col gap-1.5 text-sm">
+                  <span className="font-medium">Troco para quanto?</span>
+                  <input inputMode="decimal" placeholder="Ex.: 100" value={changeFor} onChange={(e) => {
+                      setError('');
+                      setChangeFor(e.target.value);
+                    }} className={`${inputCls} max-w-40`} />
+                  <span className="text-xs text-zinc-500">Não precisa de troco? Deixe em branco.</span>
+                </label>
               )}
             </Section>
 
@@ -770,6 +833,19 @@ export function CartSheet({
         </form>
       )}
     </Sheet>
+  );
+}
+
+/** Nome do campo sempre à vista: o texto de dentro some quando a pessoa começa a escrever. */
+function Labeled({ label, optional, className = '', children }: { label: string; optional?: boolean; className?: string; children: ReactNode }) {
+  return (
+    <label className={`flex flex-col justify-end gap-1 text-sm ${className}`}>
+      <span className="font-medium">
+        {label}
+        {optional && <span className="font-normal text-zinc-500"> (opcional)</span>}
+      </span>
+      {children}
+    </label>
   );
 }
 
