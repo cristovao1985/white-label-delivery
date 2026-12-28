@@ -31,6 +31,8 @@ export class MailService implements OnModuleInit {
       ? createTransport({
           host,
           port,
+          // nome com que a API se apresenta: sem ele vai "[127.0.0.1]", que filtros de spam podem barrar depois de aceitar
+          name: config.get<string>('SMTP_NAME')?.trim() || host,
           // a porta 465 é sempre com SSL: sem isso a conexão fica parada até cair
           secure: port === 465 || config.get('SMTP_SECURE') === 'true',
           // servidor bloqueado ou fora do ar: desiste logo, em vez de prender a tela por minutos

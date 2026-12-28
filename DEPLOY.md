@@ -39,6 +39,7 @@ SMTP_PASS=...
   migrations param com erro.
 - **E-mail não chega?** Em `/plataforma`, toque em **E-mail** e envie o teste: a tela mostra a resposta do servidor. Porta 465 já usa SSL
   sozinha; `SMTP_PASS` com `#` precisa de aspas; `MAIL_FROM` precisa ser o endereço de `SMTP_USER`.
+  Aceito pelo servidor mas não chega: a API se apresenta com o nome de `SMTP_HOST`; para usar outro, defina `SMTP_NAME`.
 - Cores: use **sem o `#`** (ex.: `FFCC00`). Em vários painéis de variáveis, o `#` começa um comentário e o valor chega vazio.
 - Senha com símbolos dentro de URL precisa ser codificada (`\` → `%5C`, `)` → `%29`, `*` → `%2A`, `@` → `%40`).
   Mais simples: use senhas só com letras e números.

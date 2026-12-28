@@ -53,7 +53,7 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
   const logo =
     c.brand.logoUrl && /^https:\/\//i.test(c.brand.logoUrl)
       ? `<img src="${escapeHtml(c.brand.logoUrl)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:10px;background:#ffffff;object-fit:contain">`
-      : `<div style="width:44px;height:44px;line-height:44px;border-radius:10px;background:#ffffff;color:${color};font:700 20px ${font};text-align:center">${escapeHtml(c.brand.name.charAt(0).toUpperCase())}</div>`;
+      : `<div style="width:44px;height:44px;border-radius:10px;background:#ffffff;color:${color};font:700 20px/44px ${font};text-align:center">${escapeHtml(c.brand.name.charAt(0).toUpperCase())}</div>`;
 
   const paragraphs = c.paragraphs.map((p) => `<p style="margin:0 0 14px;font:16px/1.55 ${font};color:#3f3f46">${escapeHtml(p)}</p>`).join('');
 
