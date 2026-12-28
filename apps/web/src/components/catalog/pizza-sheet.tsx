@@ -11,6 +11,7 @@ import { Stepper } from './product-sheet';
 import { KioskSheet, kioskList, kioskTile } from '@/components/kiosk/kiosk-sheet';
 import { TouchField } from '@/components/kiosk/touch-keyboard';
 import { Sheet } from './sheet';
+import { saleDaysLabel } from '@/lib/sale-days';
 
 export interface PizzaCategoryData {
   id: string;
@@ -24,6 +25,8 @@ export interface PizzaCategoryData {
     description: string | null;
     imageUrl?: string | null;
     isAvailable: boolean;
+    saleDays?: number[] | null;
+    offToday?: boolean;
     sizePrices?: Record<string, number>;
     /** tamanhos em promoção: { sizeId: preço normal } */
     sizeRegularPrices?: Record<string, number>;
@@ -330,7 +333,11 @@ export function PizzaSheet({
                     <span className="block text-sm">{p.name}</span>
                     {p.description && <span className="block truncate text-xs text-zinc-500">{p.description}</span>}
                     {notInSize && <span className="text-xs text-zinc-500">não disponível neste tamanho</span>}
-                    {!p.isAvailable && <span className="text-xs text-red-600">{allowUnavailable ? 'marcado como esgotado' : 'esgotado'}</span>}
+                    {p.offToday ? (
+                      <span className="text-xs text-amber-700">{saleDaysLabel(p.saleDays)}</span>
+                    ) : (
+                      !p.isAvailable && <span className="text-xs text-red-600">{allowUnavailable ? 'marcado como esgotado' : 'esgotado'}</span>
+                    )}
                   </span>
                   {price !== undefined && (
                     <span className="shrink-0 text-right text-sm text-zinc-700">

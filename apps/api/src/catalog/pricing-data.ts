@@ -1,8 +1,10 @@
+import { isOffDay, saleDaysText } from '../common/sale-days';
 import type { Trx } from '../db/database.service';
 import type { CartItemInput, PricingData, PricingGroup, PricingPizzaCategory, PricingProduct } from './pricing';
 
-/** Carrega do banco tudo que o priceCart precisa para os itens do carrinho (produtos comuns e pizzas). */
-export async function loadPricingData(trx: Trx, storeId: string, items: CartItemInput[]): Promise<PricingData> {
+/** Carrega do banco tudo que o priceCart precisa para os itens do carrinho (produtos comuns e pizzas). weekday = dia em que o pedido será feito, para os produtos com dias certos de venda. */
+export async function loadPricingData(trx: Trx, storeId: string, items: CartItemInput[], weekday?: number): Promise<PricingData> {
+  const offDay = (days: number[] | null) => (weekday !== undefined && days && isOffDay(days, weekday) ? saleDaysText(days) : null);
   const productIds = [...new Set(items.map((i) => i.productId).filter((x): x is string => !!x))];
   const pizzaCategoryIds = [...new Set(items.map((i) => i.pizza?.categoryId).filter((x): x is string => !!x))];
 
@@ -13,7 +15,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
     ? await trx
         .selectFrom('products as p')
         .innerJoin('categories as c', 'c.id', 'p.categoryId')
-        .select(['p.id', 'p.name', 'p.priceCents', 'p.promoPriceCents', 'p.isAvailable', 'p.showInCatalog', 'p.soldByWeight', 'p.openPrice', 'c.isActive as categoryActive'])
+        .select(['p.id', 'p.name', 'p.priceCents', 'p.promoPriceCents', 'p.isAvailable', 'p.saleDays', 'p.showInCatalog', 'p.soldByWeight', 'p.openPrice', 'c.isActive as categoryActive'])
         .where('p.storeId', '=', storeId)
         .where('c.kind', '=', 'standard')
         .where('p.id', 'in', productIds)
@@ -46,7 +48,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
   const [sizes, flavors, sizePrices, catLinks] = catIds.length
     ? await Promise.all([
         trx.selectFrom('categorySizes').select(['id', 'categoryId', 'name', 'maxFlavors']).where('categoryId', 'in', catIds).execute(),
-        trx.selectFrom('products').select(['id', 'categoryId', 'name', 'isAvailable', 'showInCatalog']).where('categoryId', 'in', catIds).execute(),
+        trx.selectFrom('products').select(['id', 'categoryId', 'name', 'isAvailable', 'saleDays', 'showInCatalog']).where('categoryId', 'in', catIds).execute(),
         trx
           .selectFrom('productSizePrices as psp')
           .innerJoin('products as p', 'p.id', 'psp.productId')
@@ -81,6 +83,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
         priceCents: r.priceCents,
         promoPriceCents: r.promoPriceCents,
         isAvailable: r.isAvailable,
+        offDay: offDay(r.saleDays),
         isSellable: r.showInCatalog && r.categoryActive,
         soldByWeight: r.soldByWeight,
         openPrice: r.openPrice,
@@ -123,6 +126,7 @@ export async function loadPricingData(trx: Trx, storeId: string, items: CartItem
                 id: f.id,
                 name: f.name,
                 isAvailable: f.isAvailable,
+                offDay: offDay(f.saleDays),
                 showInCatalog: f.showInCatalog,
                 // em promoção, cobra o preço promocional
                 prices: Object.fromEntries(sizePrices.filter((p) => p.productId === f.id).map((p) => [p.sizeId, p.promoPriceCents ?? p.priceCents])),

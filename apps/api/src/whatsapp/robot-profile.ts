@@ -158,7 +158,7 @@ export function bestSellers(menu: StoreMenu, max = 5) {
   const products = new Map(menu.categories.flatMap((c) => c.products).map((p) => [p.id, p]));
   return menu.popular
     .flatMap((id) => products.get(id) ?? [])
-    .filter((p) => p.isAvailable)
+    .filter((p) => p.isAvailable && !('offToday' in p && p.offToday))
     .slice(0, max)
     .map((p) => p.name);
 }

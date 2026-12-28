@@ -6,6 +6,8 @@ import { api, centsToInput, formatBRL, parseBRL, type Category, type OptionGroup
 import { CHOICE_LABELS, SIZE_PRESETS, isOnlySize, sizedLabels } from '@/lib/sized';
 import { ActionsMenu } from './actions-menu';
 import { ImageField } from './image-field';
+import { SaleDaysField } from './sale-days-field';
+import { saleDaysLabel } from '@/lib/sale-days';
 
 interface SizeRow {
   key: string;
@@ -22,6 +24,8 @@ interface FlavorRow {
   description: string;
   imageUrl: string;
   isAvailable: boolean;
+  /** dias de venda (vazio = todos) */
+  saleDays: number[];
   /** sizeId -> "59,90" (vazio = não vende nesse tamanho) */
   prices: Record<string, string>;
   /** sizeId -> "49,90" (vazio = sem promoção nesse tamanho) */
@@ -39,6 +43,7 @@ const toRows = (c: Category): FlavorRow[] =>
     description: p.description ?? '',
     imageUrl: p.imageUrl ?? '',
     isAvailable: p.isAvailable,
+    saleDays: p.saleDays ?? [],
     prices: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePrices?.[s.id] !== undefined ? centsToInput(p.sizePrices[s.id]) : ''])),
     promos: Object.fromEntries((c.sizes ?? []).map((s) => [s.id, p.sizePromoPrices?.[s.id] !== undefined ? centsToInput(p.sizePromoPrices[s.id]) : ''])),
   }));
@@ -80,6 +85,8 @@ export function PizzaEditor({
   const photoRow = rows.find((r) => r.key === photoKey);
   /** linha com a janela de promoção aberta */
   const [promoKey, setPromoKey] = useState<string | null>(null);
+  const [daysKey, setDaysKey] = useState<string | null>(null);
+  const daysRow = rows.find((r) => r.key === daysKey);
   const promoRow = rows.find((r) => r.key === promoKey);
 
   // recarregou o cardápio (ex.: tamanhos mudaram): reconstrói a tabela se não houver edição pendente
@@ -106,7 +113,7 @@ export function PizzaEditor({
 
   function addRow(name = '') {
     const key = k();
-    setRows((r) => [...r, { key, name, description: '', imageUrl: '', isAvailable: true, prices: Object.fromEntries(sizes.map((s) => [s.id, ''])), promos: {} }]);
+    setRows((r) => [...r, { key, name, description: '', imageUrl: '', isAvailable: true, saleDays: [], prices: Object.fromEntries(sizes.map((s) => [s.id, ''])), promos: {} }]);
     setFilter(''); // o filtro esconderia a linha nova (ainda sem nome)
     setFocusKey(key);
     setDirty(true);
@@ -174,6 +181,7 @@ export function PizzaEditor({
             description: r.description.trim() || null,
             imageUrl: r.imageUrl.trim() || null,
             isAvailable: r.isAvailable,
+            saleDays: r.saleDays.length ? r.saleDays : null,
             prices: Object.fromEntries(sizes.map((s) => [s.id, r.prices[s.id]?.trim() ? parseBRL(r.prices[s.id]) : null])),
             promoPrices: Object.fromEntries(sizes.map((s) => [s.id, r.prices[s.id]?.trim() && r.promos[s.id]?.trim() ? parseBRL(r.promos[s.id]) : null])),
           })),
@@ -301,12 +309,18 @@ export function PizzaEditor({
                       aria-label="Descrição"
                       className="w-full rounded border-0 bg-transparent p-1 text-xs text-zinc-500 outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
                     />
+                    {r.saleDays.length > 0 && (
+                      <button type="button" onClick={() => setDaysKey(r.key)} className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                        {saleDaysLabel(r.saleDays)}
+                      </button>
+                    )}
                   </div>
                   <Switch label={r.isAvailable ? 'Marcar como esgotado' : 'Marcar como disponível'} checked={r.isAvailable} onChange={(v) => update(r.key, { isAvailable: v })} />
                   <ActionsMenu
                     label={`Ações de ${r.name || one}`}
                     actions={[
                       { label: hasPromo(r) ? 'Editar promoção' : 'Preço promocional', onClick: () => setPromoKey(r.key) },
+                      { label: 'Dias de venda', onClick: () => setDaysKey(r.key) },
                       !!r.id && !!onMove && { label: dirty ? 'Mover (salve a tabela antes)' : 'Mover para outra categoria', onClick: () => !dirty && onMove!({ id: r.id!, name: r.name }) },
                       { label: 'Excluir', onClick: () => removeRow(r), danger: true },
                     ]}
@@ -393,6 +407,11 @@ export function PizzaEditor({
                         placeholder="Descrição / ingredientes (opcional)"
                         className="w-full rounded border-0 bg-transparent p-1 text-xs text-zinc-500 outline-none focus:bg-white focus:ring-2 focus:ring-brand/30"
                       />
+                      {r.saleDays.length > 0 && (
+                        <button type="button" onClick={() => setDaysKey(r.key)} className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                          {saleDaysLabel(r.saleDays)}
+                        </button>
+                      )}
                     </td>
                     {sizes.map((s) => (
                       <td key={s.id} className="px-2 py-1.5">
@@ -416,6 +435,9 @@ export function PizzaEditor({
                         className={`px-1 text-xs hover:underline ${hasPromo(r) ? 'font-medium text-emerald-700' : 'text-zinc-500 hover:text-brand'}`}
                       >
                         Promoção
+                      </button>
+                      <button onClick={() => setDaysKey(r.key)} title="Dias da semana em que é vendido" className="px-1 text-xs text-zinc-500 hover:text-brand hover:underline">
+                        Dias
                       </button>
                       {r.id && onMove && (
                         <button
@@ -500,6 +522,15 @@ export function PizzaEditor({
         </Modal>
       )}
 
+      {daysRow && (
+        <Modal title={daysRow.name ? `Dias de venda: ${daysRow.name}` : 'Dias de venda'} onClose={() => setDaysKey(null)} footer={<Button onClick={() => setDaysKey(null)}>Pronto</Button>}>
+          <div className="flex flex-col gap-3">
+            <SaleDaysField value={daysRow.saleDays} onChange={(saleDays) => update(daysRow.key, { saleDays })} />
+            <p className="text-xs text-zinc-500">Depois clique em Salvar tabela para gravar.</p>
+          </div>
+        </Modal>
+      )}
+
       {pasting && (
         <PasteModal
           sizes={sizes}
@@ -511,7 +542,7 @@ export function PizzaEditor({
               for (const p of parsed) {
                 const existing = next.find((r) => r.name.trim().toLowerCase() === p.name.toLowerCase());
                 if (existing) Object.assign(existing, { prices: { ...existing.prices, ...p.prices } });
-                else next.push({ key: k(), name: p.name, description: p.description, imageUrl: '', isAvailable: true, prices: p.prices, promos: {} });
+                else next.push({ key: k(), name: p.name, description: p.description, imageUrl: '', isAvailable: true, saleDays: [], prices: p.prices, promos: {} });
               }
               return next.map((r) => ({ ...r }));
             });

@@ -7,6 +7,7 @@ import { normalizePhone, phoneKey } from '../common/phone';
 import { limiter } from '../common/rate-limit';
 import { DatabaseService, type Trx } from '../db/database.service';
 import { phoneVariants } from '../orders/orders.service';
+import { saleDaysText } from '../common/sale-days';
 import { paymentsText } from '../common/voucher';
 import { answersText, bestSellers, cleanAnswers, type Answers } from './robot-profile';
 import { AiError, aiReady, askAi, transcribe } from './ai.client';
@@ -160,7 +161,7 @@ function storeText({ store: s, categories, optionGroups, neighborhoods, coupons,
           : 'fromCents' in p && p.fromCents !== undefined
             ? 'preço conforme a escolha abaixo'
             : `${brl(p.promoPriceCents ?? p.priceCents)}${p.soldByWeight ? ' cada 100 g' : ''}`;
-      const line = `- ${p.name}${tag(p.id)}: ${price}${p.isAvailable ? '' : ' (EM FALTA)'}${p.description ? `. ${p.description.slice(0, 200)}` : ''}`;
+      const line = `- ${p.name}${tag(p.id)}: ${price}${p.saleDays ? ` (só à venda ${saleDaysText(p.saleDays)}${'offToday' in p && p.offToday ? '; HOJE NÃO TEM' : ''})` : ''}${p.isAvailable || ('offToday' in p && p.offToday) ? '' : ' (EM FALTA)'}${p.description ? `. ${p.description.slice(0, 200)}` : ''}`;
       return [line, ...p.optionGroupIds.map(group)].filter(Boolean).join('\n');
     });
     return [head, ...shared, ...items].filter(Boolean).join('\n');

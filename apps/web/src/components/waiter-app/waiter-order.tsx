@@ -17,6 +17,7 @@ import { fold, hasWords } from '@/lib/text';
 import { WAITER_APP_PATH } from '@/lib/waiter-app';
 import { qtyLabel } from '@/lib/weight';
 import { readDraft, writeDraft, type DraftLine } from './draft';
+import { saleDaysLabel, sellsNow } from '@/lib/sale-days';
 
 const settled = (o: BoardOrder) => o.isPaid || o.paymentMethod === 'tab';
 const STAGE: Record<string, string> = { placed: 'Enviado', preparing: 'Fazendo', dispatch: 'Servido' };
@@ -391,6 +392,7 @@ function Catalog({ menu, lines, onAdd }: { menu: Menu; lines: DraftLine[]; onAdd
 
   function pick(kind: string | undefined, categoryOf: string, p: Product) {
     if (!p.isAvailable) return notify.warning(`${p.name} está esgotado`);
+    if (p.offToday) return notify.warning(`${p.name}: ${saleDaysLabel(p.saleDays).toLowerCase()}`);
     if (kind === 'pizza') return setPizza({ categoryId: categoryOf, flavorId: p.id });
     if (p.openPrice) return setPrice({ product: p, value: '' });
     if (p.optionGroupIds.length || p.soldByWeight) return setPicking(p);
@@ -433,11 +435,11 @@ function Catalog({ menu, lines, onAdd }: { menu: Menu; lines: DraftLine[]; onAdd
               const from = c.kind === 'pizza' ? (prices.length ? Math.min(...prices) : null) : (p.promoPriceCents ?? p.priceCents);
               return (
                 <li key={p.id}>
-                  <button type="button" onClick={() => pick(c.kind, c.id, p)} className={`flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-zinc-100 ${p.isAvailable ? '' : 'opacity-60'}`}>
+                  <button type="button" onClick={() => pick(c.kind, c.id, p)} className={`flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-zinc-100 ${sellsNow(p) ? '' : 'opacity-60'}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
                       <span className="block text-sm text-zinc-600">
-                        {!p.isAvailable ? 'Esgotado' : p.openPrice ? 'Valor na hora' : from === null ? '' : `${c.kind === 'pizza' || p.optionGroupIds.length ? 'a partir de ' : ''}${formatBRL(from)}${p.soldByWeight ? ' / 100 g' : ''}`}
+                        {!sellsNow(p) ? (p.isAvailable ? saleDaysLabel(p.saleDays) : 'Esgotado') : p.openPrice ? 'Valor na hora' : from === null ? '' : `${c.kind === 'pizza' || p.optionGroupIds.length ? 'a partir de ' : ''}${formatBRL(from)}${p.soldByWeight ? ' / 100 g' : ''}`}
                       </span>
                     </span>
                     <span className={`flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full px-2 font-semibold ${n ? 'bg-brand text-brand-contrast' : 'bg-zinc-100 text-zinc-800'}`}>

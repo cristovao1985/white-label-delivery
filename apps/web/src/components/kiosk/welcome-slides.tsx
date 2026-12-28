@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { itemTags, popularItems, priceLabel, priceOf, promoItems, topSellers, type MenuItem } from '@/components/catalog/menu-highlights';
 import { formatBRL } from '@/lib/api';
 import type { PublicMenu } from '@/lib/catalog';
+import { sellsNow } from '@/lib/sale-days';
 
 /** tempo de cada produto na tela */
 const SLIDE_MS = 6_000;
@@ -21,7 +22,7 @@ export function slideItems(menu: PublicMenu): MenuItem[] {
   const push = (list: MenuItem[]) => {
     for (const i of list) {
       if (out.length >= MAX) return;
-      if (!i.p.isAvailable || !i.p.imageUrl || seen.has(i.p.id) || !Number.isFinite(priceOf(i).now)) continue;
+      if (!sellsNow(i.p) || !i.p.imageUrl || seen.has(i.p.id) || !Number.isFinite(priceOf(i).now)) continue;
       seen.add(i.p.id);
       out.push(i);
     }

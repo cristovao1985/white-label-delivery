@@ -10,6 +10,7 @@ import { pts } from '@/lib/points';
 import { KioskSheet, kioskList, kioskTile } from '@/components/kiosk/kiosk-sheet';
 import { TouchField } from '@/components/kiosk/touch-keyboard';
 import { Sheet } from './sheet';
+import { outLabel } from '@/lib/sale-days';
 
 /** Quantidade escolhida de cada opção: optionId -> qtd */
 type Picks = Record<string, number>;
@@ -219,7 +220,7 @@ export function ProductSheet({
         >
           <span className="min-w-0 truncate text-left">
             {!product.isAvailable && !allowUnavailable
-              ? 'Esgotado'
+              ? outLabel(product)
               : !canOrder
                 ? 'Loja fechada'
                 : missing.length

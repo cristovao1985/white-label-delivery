@@ -13,6 +13,8 @@ export interface PricingProduct {
   priceCents: number;
   promoPriceCents: number | null;
   isAvailable: boolean;
+  /** fora do dia de venda: os dias por extenso ("na quinta e na sexta"); null = pode vender */
+  offDay?: string | null;
   /** produto visível no catálogo e categoria ativa */
   isSellable: boolean;
   /** vendido a cada 100 g: preço de 100 g e quantidade em porções de 100 g */
@@ -47,7 +49,7 @@ export interface PricingPizzaCategory {
   choiceLabel?: string;
   isActive: boolean;
   sizes: Map<string, { id: string; name: string; maxFlavors: number }>;
-  flavors: Map<string, { id: string; name: string; isAvailable: boolean; showInCatalog: boolean; prices: Record<string, number> }>;
+  flavors: Map<string, { id: string; name: string; isAvailable: boolean; offDay?: string | null; showInCatalog: boolean; prices: Record<string, number> }>;
   /** bordas/adicionais da categoria inteira */
   groupIds: string[];
 }
@@ -117,6 +119,8 @@ export class CartError extends Error {
     public itemIndex?: number,
     /** acabou (produto, sabor ou opção existe, mas está em falta) */
     public soldOut = false,
+    /** fora do dia de venda */
+    public offDay = false,
   ) {
     super(message);
   }
@@ -204,6 +208,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
         const f = cat.flavors.get(fid);
         if (!f || (rules.enforceSellable && !f.showInCatalog)) throw new CartError('Uma escolha não está mais no cardápio', index);
         if (rules.enforceAvailability && !f.isAvailable) throw new CartError(`"${f.name}" está esgotado`, index, true);
+        if (rules.enforceAvailability && f.offDay) throw new CartError(`"${f.name}" só está à venda ${f.offDay}`, index, true, true);
         const price = f.prices[sizeId];
         if (price === undefined) throw new CartError(`"${f.name}" não é vendido no tamanho ${size.name}`, index);
         return { ...f, price };
@@ -241,6 +246,7 @@ export function priceCart(items: CartItemInput[], data: PricingData, rules: Pric
     const product = data.products.get(item.productId);
     if (!product || (rules.enforceSellable && !product.isSellable)) throw new CartError('Um produto do carrinho não está mais no cardápio', index);
     if (rules.enforceAvailability && !product.isAvailable) throw new CartError(`"${product.name}" está esgotado`, index, true);
+    if (rules.enforceAvailability && product.offDay) throw new CartError(`"${product.name}" só está à venda ${product.offDay}`, index, true, true);
 
     // valor na hora: só a loja lança, e o valor vem do item (ex.: self-service pela balança)
     if (product.openPrice && !rules.allowOpenPrice) throw new CartError('Um produto do carrinho não está mais no cardápio', index);

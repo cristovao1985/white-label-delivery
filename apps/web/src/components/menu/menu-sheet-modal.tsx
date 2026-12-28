@@ -190,6 +190,7 @@ export function MenuSheetModal({ storeId, storeName, onClose, onImported }: { st
             atualizado quando tem o mesmo código ou o mesmo nome na mesma categoria.
           </p>
           <ul className="list-disc pl-5 text-xs text-zinc-500">
+            <li>&ldquo;dias_de_venda&rdquo;: só para o que não sai todo dia, ex.: qui, sex, sáb. Vazio = todos os dias.</li>
             <li>Preço: 22,90 ou R$ 22,90. Pizza e açaí: deixe o preço vazio e preencha &ldquo;precos_por_tamanho&rdquo;, ex.: Média=39,90 | Grande=49,90.</li>
             <li>Complementos: nomes dos grupos que já existem em Complementos, separados por |.</li>
             <li>Foto: link que comece com https:// (opcional). Depois de importar, as fotos são copiadas para o sistema e não dependem mais do outro site.</li>

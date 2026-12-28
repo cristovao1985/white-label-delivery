@@ -5,6 +5,7 @@ import { Check, Plus, UtensilsCrossed } from 'lucide-react';
 import type { CartLine } from '@/lib/cart';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { priceLabel } from './menu-highlights';
+import { sellsNow } from '@/lib/sale-days';
 
 const MAX = 6;
 
@@ -21,7 +22,7 @@ export function pickSuggestions(menu: PublicMenu, lines: CartLine[]): PublicProd
 
   const candidates = menu.categories
     .filter((c) => c.kind !== 'pizza' && !usedCats.has(c.id))
-    .flatMap((c, ci) => c.products.filter((p) => p.isAvailable && !inCart.has(p.id)).map((p, pi) => ({ p, cat: c.id, order: ci * 1000 + pi })))
+    .flatMap((c, ci) => c.products.filter((p) => sellsNow(p) && !inCart.has(p.id)).map((p, pi) => ({ p, cat: c.id, order: ci * 1000 + pi })))
     .sort((a, b) => (rank.get(a.p.id) ?? 10_000 + a.order) - (rank.get(b.p.id) ?? 10_000 + b.order));
 
   // no máximo 2 de cada categoria, para variar

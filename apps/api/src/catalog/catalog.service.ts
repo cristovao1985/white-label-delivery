@@ -4,7 +4,8 @@ import { sql } from 'kysely';
 import { paymentsText } from '../common/voucher';
 import { customerByPhone, saveCustomer, houseNumber } from '../common/customers';
 import { DatabaseService, Trx } from '../db/database.service';
-import { isOpenAt, localParts } from '../stores/opening-hours';
+import { isOffDay } from '../common/sale-days';
+import { isOpenAt, localParts, saleWeekdayAt } from '../stores/opening-hours';
 import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
 import { activePoints, applyReward, pointsBalance, publicPoints } from '../points/points';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
@@ -182,7 +183,7 @@ export class CatalogService {
           .execute(),
         trx
           .selectFrom('products')
-          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable', 'soldByWeight'])
+          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable', 'saleDays', 'soldByWeight'])
           .where('storeId', '=', store.id)
           .where('showInCatalog', '=', true)
           .where('openPrice', '=', false)
@@ -274,6 +275,10 @@ export class CatalogService {
       const groupIdsOf = (productId: string) => links.filter((l) => l.productId === productId).map((l) => l.groupId);
       const groupsOf = (productId: string) => groups.filter((g) => groupIdsOf(productId).includes(g.id)).map((g) => ({ ...g, options: options.filter((o) => o.groupId === g.id) }));
 
+      // dias certos de venda: fora deles o produto não sai hoje (com agendamento, dá para pedir para o dia certo)
+      const today = saleWeekdayAt(new Date(), store.timezone, h.shifts);
+      const offToday = new Set(products.filter((p) => isOffDay(p.saleDays, today)).map((p) => p.id));
+
       const { id, ...publicStore } = store;
       return {
         tenantSlug: tenant.slug,
@@ -291,6 +296,7 @@ export class CatalogService {
               .filter((p) => p.categoryId === c.id)
               .map(({ categoryId: _c, ...p }) => ({
                 ...p,
+                ...(offToday.has(p.id) ? { offToday: true, isAvailable: p.isAvailable && store.acceptsScheduled } : {}),
                 optionGroupIds: groupIdsOf(p.id),
                 // preço só na escolha (tamanho...): o menor valor, para não aparecer R$ 0,00
                 ...(c.kind !== 'pizza' && !(p.promoPriceCents ?? p.priceCents) && groupIdsOf(p.id).length ? { fromCents: startingCents(groupsOf(p.id)) } : {}),
@@ -319,7 +325,7 @@ export class CatalogService {
         coupons: await this.publicCoupons(trx, id),
         popular: popular.map((p) => p.productId as string),
         loyalty: loyalty ? { ordersRequired: loyalty.ordersRequired, rewardCents: loyalty.rewardCents, minOrderCents: loyalty.minOrderCents } : null,
-        points,
+        points: points && { ...points, rewards: points.rewards.filter((r) => !r.productId || !offToday.has(r.productId) || store.acceptsScheduled) },
       };
     });
   }
@@ -475,12 +481,19 @@ export class CatalogService {
     if (!accepts) throw refuse('MODALIDADE_NAO_ACEITA', 'A loja não aceita esta modalidade de pedido');
 
     // 2. carrinho: preços e regras de complementos calculados aqui
-    const pricingData = await loadPricingData(trx, store.id, dto.items);
+    // agendado: vale o dia marcado (um minuto antes, para o horário exato de fechar ainda ser daquele turno)
+    const saleDay = saleWeekdayAt(scheduledFor ? new Date(scheduledFor.getTime() - 60_000) : new Date(), store.timezone, h.shifts);
+    const pricingData = await loadPricingData(trx, store.id, dto.items, saleDay);
     let cart: ReturnType<typeof priceCart>;
     try {
       cart = priceCart(dto.items, pricingData);
     } catch (e) {
-      if (e instanceof CartError) throw new UnprocessableEntityException({ code: e.soldOut ? 'PRODUTO_EM_FALTA' : 'ITEM_INVALIDO', message: e.message, itemIndex: e.itemIndex });
+      if (e instanceof CartError)
+        throw new UnprocessableEntityException({
+          code: e.soldOut ? 'PRODUTO_EM_FALTA' : 'ITEM_INVALIDO',
+          message: `${e.message}${e.offDay && store.acceptsScheduled ? '. Agende o pedido para um desses dias ou tire o item da sacola.' : ''}`,
+          itemIndex: e.itemIndex,
+        });
       throw e;
     }
 

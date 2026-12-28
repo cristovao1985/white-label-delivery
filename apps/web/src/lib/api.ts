@@ -258,6 +258,10 @@ export interface Product {
   serves: number | null;
   showInCatalog: boolean;
   isAvailable: boolean;
+  /** dias em que é vendido (0 = domingo … 6 = sábado); null = todos */
+  saleDays?: number[] | null;
+  /** tem dias certos de venda e hoje não é um deles */
+  offToday?: boolean;
   /** vendido a cada 100 g: o preço é o de 100 g */
   soldByWeight?: boolean;
   /** valor na hora (ex.: self-service por valor): o preço é informado ao lançar */

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { ImageField } from './image-field';
+import { SaleDaysField } from './sale-days-field';
 import { moveHint } from './move-modal';
 import { api, centsToInput, describeGroupRule, formatBRL, parseBRL, type Category, type OptionGroup, type Product } from '@/lib/api';
 import { kgPriceCents } from '@/lib/weight';
@@ -42,6 +43,7 @@ export function ProductModal({
     serves: product?.serves ? String(product.serves) : '',
     showInCatalog: product?.showInCatalog ?? true,
     isAvailable: product?.isAvailable ?? true,
+    saleDays: product?.saleDays ?? [],
     soldByWeight: product?.soldByWeight ?? false,
     openPrice: product?.openPrice ?? false,
   });
@@ -78,6 +80,7 @@ export function ProductModal({
         serves: form.serves ? Number(form.serves) : null,
         showInCatalog: form.showInCatalog,
         isAvailable: form.isAvailable,
+        saleDays: form.saleDays.length ? form.saleDays : null,
         soldByWeight: form.soldByWeight && !form.openPrice,
         openPrice: form.openPrice,
         optionGroupIds: groupIds,
@@ -215,6 +218,11 @@ export function ProductModal({
         <div className="flex flex-wrap gap-6">
           <Checkbox label="Mostrar no catálogo online" checked={form.showInCatalog} onChange={(e) => set('showInCatalog', e.target.checked)} />
           <Checkbox label="Disponível (desmarque se esgotou)" checked={form.isAvailable} onChange={(e) => set('isAvailable', e.target.checked)} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-zinc-700">Dias de venda</span>
+          <SaleDaysField value={form.saleDays} onChange={(v) => set('saleDays', v)} />
         </div>
 
         <section className="rounded-xl border border-zinc-200 p-4">

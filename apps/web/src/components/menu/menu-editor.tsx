@@ -13,6 +13,7 @@ import { hasWords } from '@/lib/text';
 import { ActionsMenu } from './actions-menu';
 import { STATION_LABEL, type CategoryStation } from '@/lib/kitchen';
 import { ProductModal } from './product-modal';
+import { saleDaysLabel } from '@/lib/sale-days';
 
 type ProductModalState = { product?: Product; categoryId: string } | null;
 type GroupModalState = { group?: OptionGroup } | null;
@@ -349,9 +350,10 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                             </div>
                             <button onClick={() => setProductModal({ product: p, categoryId: c.id })} className="min-w-0 flex-1 text-left">
                               <span className={`block truncate font-medium ${p.isAvailable ? '' : 'text-zinc-400'}`}>{p.name}</span>
-                              {(!p.isAvailable || !p.showInCatalog || p.optionGroupIds.length > 0 || p.badge || p.soldByWeight) && (
+                              {(!p.isAvailable || !!p.saleDays?.length || !p.showInCatalog || p.optionGroupIds.length > 0 || p.badge || p.soldByWeight) && (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                                   {!p.isAvailable && <Badge tone="red">Esgotado</Badge>}
+                                  {!!p.saleDays?.length && <Badge tone="amber">{saleDaysLabel(p.saleDays)}</Badge>}
                                   {!p.showInCatalog && <Badge>Fora do catálogo</Badge>}
                                   {p.soldByWeight && <Badge tone="brand">A cada 100 g</Badge>}
                                   {p.badge && <Badge tone="amber">{p.badge}</Badge>}

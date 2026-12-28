@@ -24,6 +24,7 @@ import { PeopleStepper } from './people-field';
 import { PointsOption } from './points-option';
 import { NewPersonRow, TabOff } from './tab-option';
 import { CHANNEL, PAYMENT_LABEL, cleanTab, formatPhone, openTabs, type BoardOrder, type OrderChannel, type OrderDetail } from '@/lib/orders';
+import { saleDaysLabel } from '@/lib/sale-days';
 
 type Mode = 'delivery' | 'pickup' | 'counter' | 'table';
 type Payment = 'cash' | 'pix' | 'credit_card' | 'debit_card' | 'voucher' | 'online' | 'marketplace' | 'tab';
@@ -685,6 +686,7 @@ export function OrderForm({
                               )}
                               {qtyOf(p.id) > 0 && <span className="absolute right-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-contrast shadow">{qtyOf(p.id)}</span>}
                               {!p.isAvailable && <span className="absolute left-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Esgotado</span>}
+                              {p.isAvailable && p.offToday && <span className="absolute left-1.5 top-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">{saleDaysLabel(p.saleDays)}</span>}
                             </span>
                             <span className="flex flex-1 flex-col gap-0.5 px-2.5 py-2">
                               <span className="line-clamp-2 font-medium leading-tight">{p.name}</span>

@@ -49,6 +49,13 @@ function inside(minutes: number, opensAt: string, closesAt: string, fromPrevious
   return fromPreviousDay ? minutes < close : minutes >= open;
 }
 
+/** Dia da semana da venda: de madrugada, o turno de ontem que atravessou a meia-noite ainda conta como ontem. */
+export function saleWeekdayAt(now: Date, timeZone: string, shifts: Shift[]): number {
+  const { weekday, minutes } = localParts(now, timeZone);
+  const yesterday = (weekday + 6) % 7;
+  return shifts.some((s) => s.weekday === yesterday && inside(minutes, s.opensAt, s.closesAt, true)) ? yesterday : weekday;
+}
+
 /** A loja está aberta neste instante? Considera turnos noturnos e exceções (feriados). */
 export function isOpenAt(now: Date, timeZone: string, shifts: Shift[], specialDays: SpecialDay[] = []): boolean {
   const { date, weekday, minutes } = localParts(now, timeZone);

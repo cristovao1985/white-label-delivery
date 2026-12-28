@@ -1,4 +1,5 @@
 import type { Menu } from './api';
+import { parseSaleDays, saleDaysLabel } from './sale-days';
 
 /**
  * Planilha do cardápio (CSV): exportar, baixar o modelo e ler a planilha para importar.
@@ -19,6 +20,7 @@ export const SHEET_COLUMNS = [
   'mostrar_no_catalogo',
   'complementos',
   'foto',
+  'dias_de_venda',
 ] as const;
 
 export interface SheetRow {
@@ -32,6 +34,8 @@ export interface SheetRow {
   serves?: number | null;
   isAvailable?: boolean;
   showInCatalog?: boolean;
+  /** dias em que é vendido (0 = domingo); null = todos */
+  saleDays?: number[] | null;
   imageUrl?: string;
   /** selo no card do catálogo (só vem de arquivo de outra plataforma) */
   badge?: string | null;
@@ -123,6 +127,8 @@ const norm = (h: string) =>
     .replace(/^_|_$/g, '');
 
 const ALIASES: Record<string, (typeof SHEET_COLUMNS)[number]> = {
+  dias_de_venda: 'dias_de_venda',
+  dias: 'dias_de_venda',
   categoria: 'categoria',
   category: 'categoria',
   grupo: 'categoria',
@@ -240,6 +246,12 @@ export function readSheet(text: string): ParsedSheet {
     }
     const groups = get('complementos');
     if (groups !== undefined) row.optionGroups = groups.split('|').map((g) => g.trim().slice(0, 80)).filter(Boolean);
+    const days = get('dias_de_venda');
+    if (days !== undefined) {
+      const list = parseSaleDays(days);
+      if (list === undefined) problems.push({ line, message: `Em "dias_de_venda", use os dias separados por vírgula (ex.: qui, sex, sáb)` });
+      else row.saleDays = list;
+    }
     const photo = get('foto');
     if (photo) row.imageUrl = photo.slice(0, 2000);
     rows.push(row);
@@ -275,6 +287,7 @@ export function menuToSheet(menu: Menu): string[][] {
         p.showInCatalog ? 'sim' : 'não',
         pizza ? '' : (p.optionGroupIds ?? []).map((id) => groupName.get(id) ?? '').filter(Boolean).join(' | '),
         p.imageUrl && /^https?:\/\//.test(p.imageUrl) ? p.imageUrl : '',
+        saleDaysLabel(p.saleDays).replace('Só ', '').replace(' e ', ', '),
       ]);
     }
   }
@@ -284,9 +297,10 @@ export function menuToSheet(menu: Menu): string[][] {
 /** Modelo com exemplos de produto comum e de pizza. */
 export const SHEET_TEMPLATE: string[][] = [
   [...SHEET_COLUMNS],
-  ['Lanches', 'X-Burguer', 'Pão, carne 150 g, queijo e salada', '22,90', '', '', 'XB01', '1', 'sim', 'sim', 'Adicionais', ''],
-  ['Lanches', 'X-Bacon', 'Pão, carne 150 g, queijo e bacon', '26,90', '24,90', '', 'XB02', '1', 'sim', 'sim', 'Adicionais', ''],
-  ['Bebidas', 'Refrigerante lata', '350 ml', '6,00', '', '', '', '', 'sim', 'sim', '', ''],
-  ['Pizzas', 'Calabresa', 'Molho, mussarela, calabresa e cebola', '', '', 'Média=39,90 | Grande=49,90', '', '', 'sim', 'sim', '', ''],
-  ['Pizzas', 'Frango com catupiry', 'Molho, frango desfiado e catupiry', '', '', 'Média=42,90 | Grande=54,90', '', '', 'sim', 'sim', '', ''],
+  ['Lanches', 'X-Burguer', 'Pão, carne 150 g, queijo e salada', '22,90', '', '', 'XB01', '1', 'sim', 'sim', 'Adicionais', '', ''],
+  ['Lanches', 'X-Bacon', 'Pão, carne 150 g, queijo e bacon', '26,90', '24,90', '', 'XB02', '1', 'sim', 'sim', 'Adicionais', '', ''],
+  ['Pratos', 'Feijoada', 'Servida na quinta, sexta e sábado', '32,00', '', '', '', '1', 'sim', 'sim', '', '', 'qui, sex, sáb'],
+  ['Bebidas', 'Refrigerante lata', '350 ml', '6,00', '', '', '', '', 'sim', 'sim', '', '', ''],
+  ['Pizzas', 'Calabresa', 'Molho, mussarela, calabresa e cebola', '', '', 'Média=39,90 | Grande=49,90', '', '', 'sim', 'sim', '', '', ''],
+  ['Pizzas', 'Frango com catupiry', 'Molho, frango desfiado e catupiry', '', '', 'Média=42,90 | Grande=54,90', '', '', 'sim', 'sim', '', '', ''],
 ];

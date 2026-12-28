@@ -37,6 +37,8 @@ const cents = (v: unknown) => {
   const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
 };
+/** dias de venda (0 = domingo … 6 = sábado): só nos cardápios que nós montamos, no campo "sale_days" */
+const saleDaysOf = (it: any) => (Array.isArray(it.sale_days) && it.sale_days.every((d: unknown) => Number.isInteger(d) && Number(d) >= 0 && Number(d) <= 6) ? { saleDays: it.sale_days as number[] } : {});
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
 /** Nome com a primeira letra maiúscula quando vem TUDO EM MAIÚSCULAS ("A BRASILEIRA" → "A Brasileira"). */
 const tidy = (v: unknown, max: number) => {
@@ -199,7 +201,7 @@ function fromAnotaAi(d: any): PlatformImport {
               if (!name || price == null) continue;
               let row = flavors.get(name.toLowerCase());
               if (!row) {
-                row = { line: ++line, category, name, description: text(f.description, 1000), imageUrl: httpsUrl(f.image), sizePrices: [], isAvailable: !f.out };
+                row = { line: ++line, category, name, description: text(f.description, 1000), imageUrl: httpsUrl(f.image), sizePrices: [], isAvailable: !f.out, ...saleDaysOf(f) };
                 flavors.set(name.toLowerCase(), row);
               }
               row.sizePrices!.push({ size, priceCents: price, ...(maxFlavors ? { maxFlavors } : {}) });
@@ -234,6 +236,7 @@ function fromAnotaAi(d: any): PlatformImport {
         promoPriceCents: base && base > price ? price : null,
         imageUrl: httpsUrl(it.image),
         isAvailable: !it.out,
+        ...saleDaysOf(it),
         ...(itemGroups.length ? { optionGroups: itemGroups } : {}),
       });
     }

@@ -21,6 +21,7 @@ import {
 import { formatBRL } from '@/lib/api';
 import { PUBLIC_API_URL, type PublicBranding, type PublicMenu } from '@/lib/catalog';
 import { Sheet } from './sheet';
+import { sellsNow } from '@/lib/sale-days';
 
 /**
  * Jogo da memória com o cardápio da própria loja, para passar o tempo enquanto o pedido fica pronto.
@@ -73,7 +74,7 @@ const iconFor = (name: string, pizza: boolean) => (pizza ? Pizza : (ICON_WORDS.f
 function facesFrom(menu: PublicMenu | null): Face[] {
   const products = (menu?.categories ?? []).flatMap((c) =>
     c.products
-      .filter((p) => p.isAvailable)
+      .filter(sellsNow)
       .map((p) => {
         const sizes = Object.values(p.sizePrices ?? {});
         const price = c.kind === 'pizza' ? (sizes.length ? `a partir de ${formatBRL(Math.min(...sizes))}` : null) : p.fromCents !== undefined ? (p.fromCents ? `a partir de ${formatBRL(p.fromCents)}` : null) : formatBRL(p.promoPriceCents ?? p.priceCents);

@@ -751,6 +751,8 @@ export interface Products {
   openPrice: Generated<boolean>;
   priceCents: number;
   promoPriceCents: number | null;
+  /** 0 = domingo … 6 = sábado; null = todos os dias */
+  saleDays: number[] | null;
   serves: number | null;
   showInCatalog: Generated<boolean>;
   sku: string | null;

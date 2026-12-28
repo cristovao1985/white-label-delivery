@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { formatBRL } from '@/lib/api';
 import type { PublicMenu, PublicProduct } from '@/lib/catalog';
 import { pts } from '@/lib/points';
+import { outLabel, sellsNow } from '@/lib/sale-days';
 
 type Category = PublicMenu['categories'][number];
 /** um produto (ou sabor) com a categoria dele */
@@ -17,7 +18,7 @@ export function promoItems(categories: Category[]): MenuItem[] {
   return categories.flatMap((c) =>
     c.products
       .filter((p) =>
-        p.isAvailable &&
+        sellsNow(p) &&
         (c.kind === 'pizza' ? Object.keys(p.sizeRegularPrices ?? {}).length > 0 : p.promoPriceCents != null || /promo/i.test(p.badge ?? '')),
       )
       .map((p) => ({ p, c })),
@@ -26,7 +27,7 @@ export function promoItems(categories: Category[]): MenuItem[] {
 
 /** Mais pedidos da loja (60 dias), na ordem de vendas; produtos e sabores de pizza disponíveis. */
 export function popularItems(categories: Category[], popular: string[] | undefined, max = 10): MenuItem[] {
-  const byId = new Map(categories.flatMap((c) => c.products.filter((p) => p.isAvailable && (c.kind !== 'pizza' || Object.keys(p.sizePrices ?? {}).length > 0)).map((p) => [p.id, { p, c }] as const)));
+  const byId = new Map(categories.flatMap((c) => c.products.filter((p) => sellsNow(p) && (c.kind !== 'pizza' || Object.keys(p.sizePrices ?? {}).length > 0)).map((p) => [p.id, { p, c }] as const)));
   return (popular ?? []).map((id) => byId.get(id)).filter((x): x is MenuItem => !!x).slice(0, max);
 }
 
@@ -129,7 +130,7 @@ export function FlavorCard({ item, onOpen, top = false }: { item: MenuItem; onOp
         {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}
         <span className="mt-auto pt-2 text-sm">
           {!p.isAvailable ? (
-            <span className="font-medium text-red-600">Esgotado</span>
+            <span className={`font-medium ${p.offToday ? 'text-amber-700' : 'text-red-600'}`}>{outLabel(p)}</span>
           ) : (
             Number.isFinite(now) && (
               <>

@@ -20,6 +20,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { IsImageRef } from '../common/image-ref';
+import { cleanSaleDays } from '../common/sale-days';
 
 // ------------------------------------------------------------- categorias
 
@@ -59,6 +60,8 @@ export class CreateProductDto {
   @IsOptional() @IsInt() @Min(1) @Max(100) serves?: number | null;
   @IsOptional() @IsBoolean() showInCatalog?: boolean;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
+  /** dias em que é vendido (0 = domingo … 6 = sábado); null ou vazio = todos */
+  @IsOptional() @Transform(cleanSaleDays) @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) saleDays?: number[] | null;
   /** vendido a cada 100 g: o preço é o de 100 g e o cliente escolhe de 100 em 100 g */
   @IsOptional() @IsBoolean() soldByWeight?: boolean;
   /** valor na hora (ex.: self-service por valor): o preço é informado ao lançar; fora do cardápio online */
@@ -116,6 +119,8 @@ export class FlavorDto {
   /** foto do sabor: link https:// ou base64 (vazio/null = sem foto) */
   @IsOptional() @IsString() imageUrl?: string | null;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
+  /** dias em que é vendido; ausente = mantém os salvos, null = todos */
+  @IsOptional() @Transform(cleanSaleDays) @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) saleDays?: number[] | null;
   /** { sizeId: centavos | null } — null ou ausente = não vende nesse tamanho */
   @IsObject() prices: Record<string, number | null>;
   /** { sizeId: centavos | null } — preço promocional por tamanho; ausente = mantém as promoções salvas */
@@ -162,6 +167,7 @@ export class ImportRowDto {
   @IsOptional() @IsInt() @Min(1) @Max(100) serves?: number | null;
   @IsOptional() @IsBoolean() isAvailable?: boolean;
   @IsOptional() @IsBoolean() showInCatalog?: boolean;
+  @IsOptional() @Transform(cleanSaleDays) @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) saleDays?: number[] | null;
   @IsOptional() @IsString() @MaxLength(2000) imageUrl?: string;
   @IsOptional() @Transform(badgeText) @IsString() @MaxLength(20) badge?: string | null;
   /** pizza/açaí: preço por tamanho */

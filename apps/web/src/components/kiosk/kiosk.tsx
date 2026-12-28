@@ -19,6 +19,7 @@ import { brandStyle, type PublicMenu, type PublicProduct } from '@/lib/catalog';
 import { DeviceBlocked, DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
 import { useWakeLock } from '@/lib/wake-lock';
 import { qtyLabel } from '@/lib/weight';
+import { sellsNow } from '@/lib/sale-days';
 
 type Phase = 'welcome' | 'type' | 'menu' | 'cart' | 'done';
 type OrderType = 'pickup' | 'dine_in';
@@ -211,7 +212,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
 
   const menu = data?.menu;
   const categories = useMemo(
-    () => (menu?.categories ?? []).map((c) => ({ ...c, products: c.products.filter((p) => p.isAvailable) })).filter((c) => c.products.length),
+    () => (menu?.categories ?? []).map((c) => ({ ...c, products: c.products.filter(sellsNow) })).filter((c) => c.products.length),
     [menu],
   );
   const top = useMemo(() => topSellers(menu?.popular), [menu]);

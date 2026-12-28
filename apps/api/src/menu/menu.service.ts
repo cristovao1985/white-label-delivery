@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { byName } from '../common/by-name';
+import { isOffDay, storeSaleDay } from '../common/sale-days';
 import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { isImageRef } from '../common/image-ref';
@@ -31,6 +32,7 @@ const PRODUCT_COLUMNS = [
   'openPrice',
   'showInCatalog',
   'isAvailable',
+  'saleDays',
   'sortOrder',
 ] as const;
 const OPTION_COLUMNS = ['id', 'groupId', 'name', 'description', 'priceCents', 'maxQuantity', 'isAvailable', 'sortOrder'] as const;
@@ -46,7 +48,7 @@ export class MenuService {
     return this.database.withTenant(user, async (trx) => {
       await this.assertStore(trx, storeId);
       const { pizzaPricing } = await trx.selectFrom('stores').select('pizzaPricing').where('id', '=', storeId).executeTakeFirstOrThrow();
-      const [categories, products, links, optionGroups] = await Promise.all([
+      const [categories, products, links, optionGroups, today] = await Promise.all([
         trx.selectFrom('categories').select(CATEGORY_COLUMNS).where('storeId', '=', storeId).orderBy('sortOrder').orderBy('name').execute(),
         trx.selectFrom('products').select(PRODUCT_COLUMNS).where('storeId', '=', storeId).orderBy('sortOrder').orderBy('name').execute(),
         trx
@@ -57,6 +59,7 @@ export class MenuService {
           .orderBy('pog.sortOrder')
           .execute(),
         this.loadGroups(trx, storeId),
+        storeSaleDay(trx, storeId),
       ]);
 
       const groupIdsByProduct = new Map<string, string[]>();
@@ -96,6 +99,8 @@ export class MenuService {
             .sort(byName)
             .map((p) => ({
               ...p,
+              /** tem dias certos de venda e hoje não é um deles */
+              offToday: isOffDay(p.saleDays, today),
               optionGroupIds: groupIdsByProduct.get(p.id) ?? [],
               sizePrices: Object.fromEntries(sizePrices.filter((s) => s.productId === p.id).map((s) => [s.sizeId, s.priceCents])),
               sizePromoPrices: Object.fromEntries(
@@ -407,6 +412,7 @@ export class MenuService {
               ...(f.description !== undefined ? { description: f.description?.trim() || null } : {}),
               ...(f.imageUrl !== undefined ? { imageUrl: f.imageUrl?.trim() || null } : {}),
               ...(f.isAvailable !== undefined ? { isAvailable: f.isAvailable } : {}),
+              ...(f.saleDays !== undefined ? { saleDays: f.saleDays } : {}),
               priceCents: base,
             })
             .where('id', '=', productId)
@@ -425,6 +431,7 @@ export class MenuService {
               imageUrl: f.imageUrl?.trim() || null,
               priceCents: base,
               isAvailable: f.isAvailable ?? true,
+              saleDays: f.saleDays ?? null,
               sortOrder: sortOrder++,
             })
             .returning('id')

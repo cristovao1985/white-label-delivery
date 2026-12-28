@@ -213,6 +213,7 @@ export class MenuImportService {
         ...(r.sku !== undefined ? { sku: r.sku.trim() || null } : {}),
         ...(r.serves !== undefined ? { serves: r.serves } : {}),
         ...(r.isAvailable !== undefined ? { isAvailable: r.isAvailable } : {}),
+        ...(r.saleDays !== undefined ? { saleDays: r.saleDays } : {}),
         ...(r.showInCatalog !== undefined ? { showInCatalog: r.showInCatalog } : {}),
         ...(r.badge !== undefined ? { badge: r.badge } : {}),
         ...(!isPizza && r.promoPriceCents !== undefined ? { promoPriceCents: r.promoPriceCents } : {}),

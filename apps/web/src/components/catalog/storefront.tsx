@@ -26,6 +26,7 @@ import { PointsBanner } from './points';
 import { pts, rewardPointsByProduct } from '@/lib/points';
 import { ActiveOrderBanner, MyOrdersButton, MyOrdersSheet } from './my-orders';
 import { repriceLines } from '@/lib/my-orders';
+import { outLabel, saleDaysLabel } from '@/lib/sale-days';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -183,7 +184,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
                       {p.description && <span className="block truncate text-sm text-zinc-500">{p.description}</span>}
-                      {!p.isAvailable && <span className="text-xs font-medium text-red-600">Esgotado</span>}
+                      {(!p.isAvailable || p.offToday) && <span className={`text-xs font-medium ${p.offToday ? 'text-amber-700' : 'text-red-600'}`}>{outLabel(p)}</span>}
                     </span>
                     <span className="shrink-0 text-right text-xs text-zinc-600">
                       {(c.sizes ?? [])
@@ -226,7 +227,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                     {p.description && <span className="mt-0.5 line-clamp-2 text-sm text-zinc-500">{p.description}</span>}
                     <span className="mt-auto pt-2 text-sm">
                       {!p.isAvailable ? (
-                        <span className="font-medium text-red-600">Esgotado</span>
+                        <span className={`font-medium ${p.offToday ? 'text-amber-700' : 'text-red-600'}`}>{outLabel(p)}</span>
                       ) : p.promoPriceCents != null ? (
                         <>
                           <span className="font-semibold text-emerald-700">{formatBRL(p.promoPriceCents)}</span>{' '}
@@ -241,6 +242,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                         </span>
                       )}
                     </span>
+                    {p.isAvailable && p.offToday && <span className="mt-0.5 text-xs font-medium text-amber-700">{saleDaysLabel(p.saleDays)}</span>}
                     {p.isAvailable && rewardPoints.has(p.id) && <span className="mt-0.5 text-xs font-medium text-zinc-600">ou troque por {pts(rewardPoints.get(p.id)!)}</span>}
                   </div>
                   {p.imageUrl && (
