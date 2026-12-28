@@ -8,7 +8,7 @@ import { instagramUser, menuLink, ownedChecker, plain, type StoreContact } from 
 const PAGE = 20; // resultados por busca no Google Maps
 const TIMEOUT_MS = 40_000;
 
-/** Um lugar devolvido pela SerpApi (só o que usamos). */
+/** Um lugar no formato da SerpApi (só o que usamos). */
 interface Place {
   title?: string;
   place_id?: string;
@@ -21,6 +21,33 @@ interface Place {
   gps_coordinates?: { latitude?: number; longitude?: number };
 }
 
+/** O mesmo lugar no formato do Serper, a busca reserva. */
+interface SerperPlace {
+  title?: string;
+  placeId?: string;
+  type?: string;
+  category?: string;
+  address?: string;
+  phoneNumber?: string;
+  website?: string;
+  rating?: number;
+  ratingCount?: number;
+  latitude?: number;
+  longitude?: number;
+}
+
+const fromSerper = (p: SerperPlace): Place => ({
+  title: p.title,
+  place_id: p.placeId,
+  type: p.type ?? p.category,
+  address: p.address,
+  phone: p.phoneNumber,
+  website: p.website,
+  rating: p.rating,
+  reviews: p.ratingCount,
+  gps_coordinates: { latitude: p.latitude, longitude: p.longitude },
+});
+
 const cut = (s: string | undefined, max: number) => s?.trim().slice(0, max) || null;
 const middle = (n: number[]) => [...n].sort((a, b) => a - b)[Math.floor(n.length / 2)];
 
@@ -31,6 +58,54 @@ export class ProspectsService {
 
   private get key() {
     return process.env.SERPAPI_KEY?.trim() || '';
+  }
+
+  /** reserva: entra quando a SerpApi falha ou as buscas do mês acabam */
+  private get serperKey() {
+    return process.env.SERPER_KEY?.trim() || '';
+  }
+
+  private async serper(path: string, payload?: Record<string, unknown>, timeout = TIMEOUT_MS): Promise<{ [k: string]: unknown }> {
+    const base = process.env.SERPER_URL?.trim() || 'https://google.serper.dev';
+    let res: Response;
+    try {
+      res = await fetch(`${base}${path}`, {
+        method: payload ? 'POST' : 'GET',
+        headers: { 'X-API-KEY': this.serperKey, 'Content-Type': 'application/json' },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+        signal: AbortSignal.timeout(timeout),
+      });
+    } catch (e) {
+      this.log.warn(`Serper sem resposta: ${(e as Error).name}`);
+      throw new BadGatewayException('O Serper não respondeu. Tente de novo em instantes.');
+    }
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    if (res.ok) return body;
+    const why = String(body.message ?? '').slice(0, 200);
+    this.log.warn(`Serper respondeu ${res.status}: ${why}`);
+    if (/credit/i.test(why)) throw new BadGatewayException('Os créditos do Serper acabaram.');
+    if (res.status === 401 || res.status === 403) throw new BadGatewayException('O Serper recusou a chave. Confira SERPER_KEY na API.');
+    throw new BadGatewayException('O Serper não conseguiu fazer esta busca.');
+  }
+
+  /** Uma página do Google Maps: pela SerpApi e, se ela falhar, pelo Serper. */
+  private async places(q: string, start: number, ll: string | null): Promise<{ places: Place[]; reserve: string | null }> {
+    let failed: string | null = null;
+    if (this.key) {
+      try {
+        const body = await this.serp('/search.json', { engine: 'google_maps', type: 'search', q, hl: 'pt-br', gl: 'br', ...(ll ? { start: String(start), ll } : {}) });
+        return { places: (body.local_results as Place[] | undefined) ?? [], reserve: null };
+      } catch (e) {
+        if (!this.serperKey) throw e;
+        failed = (e as Error).message;
+      }
+    }
+    try {
+      const body = await this.serper('/maps', { q, hl: 'pt-br', gl: 'br', ...(ll ? { ll, page: Math.floor(start / PAGE) + 1 } : {}) });
+      return { places: ((body.places as SerperPlace[] | undefined) ?? []).map(fromSerper), reserve: failed ?? '' };
+    } catch (e) {
+      throw failed ? new BadGatewayException(`${failed} A reserva também falhou: ${(e as Error).message}`) : e;
+    }
   }
 
   private async serp(path: string, params: Record<string, string>, timeout = TIMEOUT_MS): Promise<{ error?: string; [k: string]: unknown }> {
@@ -55,9 +130,16 @@ export class ProspectsService {
 
   /** Buscas que ainda restam no plano (consultar não gasta). */
   async account() {
-    if (!this.key) return { configured: false, searchesLeft: null };
-    const a = await this.serp('/account.json', {}, 10_000).catch(() => null);
-    return { configured: true, searchesLeft: typeof a?.total_searches_left === 'number' ? a.total_searches_left : null };
+    const [a, b] = await Promise.all([
+      this.key ? this.serp('/account.json', {}, 10_000).catch(() => null) : null,
+      this.serperKey ? this.serper('/account', undefined, 10_000).catch(() => null) : null,
+    ]);
+    return {
+      configured: !!(this.key || this.serperKey),
+      searchesLeft: typeof a?.total_searches_left === 'number' ? a.total_searches_left : null,
+      reserve: !!this.serperKey,
+      reserveCredits: typeof b?.balance === 'number' ? b.balance : null,
+    };
   }
 
   async list() {
@@ -72,18 +154,11 @@ export class ProspectsService {
 
   /** Uma página do Google Maps (20 lugares) = 1 busca do plano. Quem já está na lista é atualizado, sem perder situação e anotações. */
   async search(dto: SearchProspectsDto) {
-    if (!this.key) throw new ServiceUnavailableException('Falta a chave da SerpApi (SERPAPI_KEY) na API.');
+    if (!this.key && !this.serperKey) throw new ServiceUnavailableException('Falta a chave da SerpApi (SERPAPI_KEY) na API.');
     const start = dto.start ?? 0;
     if (start && (dto.latitude === undefined || dto.longitude === undefined)) throw new BadRequestException('Faça a primeira busca antes de pedir mais resultados');
-    const body = await this.serp('/search.json', {
-      engine: 'google_maps',
-      type: 'search',
-      q: `${dto.category} em ${dto.city}, ${dto.state}`,
-      hl: 'pt-br',
-      gl: 'br',
-      ...(start ? { start: String(start), ll: `@${dto.latitude},${dto.longitude},13z` } : {}),
-    });
-    const places = ((body.local_results as Place[] | undefined) ?? []).filter((p) => p.title && p.place_id);
+    const result = await this.places(`${dto.category} em ${dto.city}, ${dto.state}`, start, start ? `@${dto.latitude},${dto.longitude},13z` : null);
+    const places = result.places.filter((p) => p.title && p.place_id);
     // o Google completa a lista com lugares de cidades vizinhas
     const here = places.filter((p) => !p.address || plain(p.address).includes(plain(dto.city)));
 
@@ -125,7 +200,7 @@ export class ProspectsService {
       places.length >= PAGE && here.length > 0 && start < 100 && gps.length
         ? { start: start + PAGE, latitude: start ? dto.latitude! : middle(gps.map((g) => g[0])), longitude: start ? dto.longitude! : middle(gps.map((g) => g[1])) }
         : null;
-    return { found: here.length, added, otherCities: places.length - here.length, next };
+    return { found: here.length, added, otherCities: places.length - here.length, next, reserve: result.reserve };
   }
 
   async create(dto: CreateProspectDto) {

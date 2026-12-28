@@ -44,6 +44,8 @@ interface SearchResult {
   added: number;
   otherCities: number;
   next: SearchPage | null;
+  /** null = SerpApi; texto = veio do Serper, com o motivo */
+  reserve?: string | null;
 }
 
 const STATUS: Record<Status, string> = { new: 'A abordar', contacted: 'Já falei', interested: 'Tem interesse', client: 'Virou cliente', discarded: 'Descartada' };
@@ -76,10 +78,18 @@ function prefillOf(p: Prospect): ClientPrefill {
 
 const errorText = (e: unknown) => (e as Error).message;
 
+interface SearchAccount {
+  configured: boolean;
+  searchesLeft: number | null;
+  /** Serper: entra quando a SerpApi falha ou acaba */
+  reserve?: boolean;
+  reserveCredits?: number | null;
+}
+
 /** Lojas da cidade para oferecer a plataforma: busca no Google Maps e acompanhamento de quem já foi abordado. */
 export function ProspectsView({ onClientCreated }: { onClientCreated: () => void }) {
   const [list, setList] = useState<Prospect[] | null>(null);
-  const [account, setAccount] = useState<{ configured: boolean; searchesLeft: number | null } | null>(null);
+  const [account, setAccount] = useState<SearchAccount | null>(null);
   const [form, setForm] = useState({ city: 'Arcoverde', state: 'PE', category: 'Pizzaria' });
   const [result, setResult] = useState<(SearchResult & { query: typeof form }) | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,7 +103,7 @@ export function ProspectsView({ onClientCreated }: { onClientCreated: () => void
   const [q, setQ] = useState('');
 
   const load = () => platformApi<Prospect[]>('/platform/prospects').then(setList);
-  const loadAccount = () => platformApi<{ configured: boolean; searchesLeft: number | null }>('/platform/prospects/account').then(setAccount, () => undefined);
+  const loadAccount = () => platformApi<SearchAccount>('/platform/prospects/account').then(setAccount, () => undefined);
   useEffect(() => {
     load().catch((e) => setError(errorText(e)));
     void loadAccount();
@@ -159,12 +169,16 @@ export function ProspectsView({ onClientCreated }: { onClientCreated: () => void
         </form>
         <div className="mt-3 flex flex-col gap-2 text-sm text-zinc-600">
           {account?.configured === false ? (
-            <Alert kind="info">Para buscar, coloque a chave da SerpApi na variável SERPAPI_KEY da API e publique de novo. Enquanto isso, dá para adicionar lojas à mão.</Alert>
+            <Alert kind="info">Para buscar, coloque a chave da SerpApi (SERPAPI_KEY) ou do Serper (SERPER_KEY) na API e publique de novo. Enquanto isso, dá para adicionar lojas à mão.</Alert>
           ) : (
             <p>
               Cada busca traz até 20 lojas e gasta 1 busca da SerpApi.
               {typeof account?.searchesLeft === 'number' && ` Restam ${account.searchesLeft.toLocaleString('pt-BR')}.`}
+              {account?.reserve && ` Se ela falhar ou acabar, a busca passa para o Serper${typeof account.reserveCredits === 'number' ? ` (${account.reserveCredits.toLocaleString('pt-BR')} créditos, 3 por busca)` : ''}.`}
             </p>
+          )}
+          {result && !busy && result.reserve != null && (
+            <p className="text-amber-800">Busca feita pelo Serper, a reserva.{result.reserve && ` Motivo: ${result.reserve}`}</p>
           )}
           {result && !busy && (
             <div className="flex flex-wrap items-center gap-3">
