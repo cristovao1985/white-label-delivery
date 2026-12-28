@@ -6,7 +6,7 @@ import { qtyLabel } from '@/lib/weight';
 import { CalendarClock, Gift } from 'lucide-react';
 import { ChannelIcon } from './channel-icon';
 import { QuickActions } from './quick-actions';
-import { channelLabel, paymentName, TYPE_LABEL, stageOf, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
+import { billAsked, channelLabel, paymentName, TYPE_LABEL, stageOf, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -123,6 +123,7 @@ export function OrderCard({
         {order.status === 'preparing' && order.kitchenReadyAt && (
           <span className="w-fit rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800">Pronto na cozinha</span>
         )}
+        {billAsked(order) && <span className="w-fit rounded-md bg-red-700 px-1.5 py-0.5 text-xs font-semibold text-white">Pediu a conta</span>}
         {order.type === 'dine_in' && (tableLine || order.waiterName) && (
           <div className="text-xs text-zinc-500">
             {tableLine || 'Garçom'}

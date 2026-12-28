@@ -9,7 +9,7 @@ import { Notifications } from '@/components/notifications';
 import { Alert, Button, Field, Input, Modal, PasswordInput } from '@/components/ui';
 import { api, auth, formatBRL, type StoreSummary } from '@/lib/api';
 import { BrandProvider, useBrand } from '@/lib/brand';
-import { cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
+import { billAsked, cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
 import { can } from '@/lib/permissions';
 import { WAITER_APP_NAME, WAITER_APP_PATH } from '@/lib/waiter-app';
 import type { Waiter } from '@/lib/waiters';
@@ -421,6 +421,7 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
       </button>
     );
   const paid = list.every(settled);
+  const asked = list.some(billAsked);
   const m = Math.max(...list.map((o) => minutesSince(o.placedAt, now)));
   return (
     <button type="button" onClick={onClick} className={`${box} ${paid ? 'border-emerald-400 bg-emerald-50' : 'border-amber-400 bg-amber-50'}`}>
@@ -429,6 +430,7 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
         {m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`}
         {list.length > 1 && ` · ${list.length} pedidos`}
       </span>
+      {asked && <span className="mt-1 w-fit rounded bg-red-700 px-1.5 py-0.5 text-xs font-semibold text-white">Conta pedida</span>}
       <span className="mt-auto text-sm font-semibold">{paid ? 'Pago' : formatBRL(list.reduce((n, o) => n + owed(o), 0))}</span>
     </button>
   );

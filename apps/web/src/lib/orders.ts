@@ -42,6 +42,8 @@ export interface BoardOrder {
   tableLabel: string | null;
   /** pessoas na mesa (vazio = não informado) */
   people?: number | null;
+  /** quando o garçom pediu a conta da mesa */
+  billRequestedAt?: string | null;
   subtotalCents: number;
   deliveryFeeCents: number;
   discountCents: number;
@@ -372,7 +374,14 @@ export interface OrderEvent {
   number: number;
   status: OrderStatus;
   channel: OrderChannel;
+  /** a conta desta mesa acabou de ser pedida */
+  bill?: true;
+  tableLabel?: string | null;
 }
+
+/** Pediram a conta e ainda falta pagar. */
+export const billAsked = (o: Pick<BoardOrder, 'billRequestedAt' | 'isPaid' | 'paymentMethod' | 'status'>) =>
+  !!o.billRequestedAt && !o.isPaid && o.paymentMethod !== 'tab' && o.status !== 'completed' && o.status !== 'cancelled';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 

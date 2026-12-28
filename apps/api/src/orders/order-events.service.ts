@@ -11,6 +11,9 @@ export interface OrderEvent {
   number: number;
   status: string;
   channel: string;
+  /** a conta desta mesa acabou de ser pedida */
+  bill?: true;
+  tableLabel?: string | null;
 }
 
 /**

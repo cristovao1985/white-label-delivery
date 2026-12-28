@@ -110,6 +110,7 @@ const CARD_COLUMNS = [
   'o.deliveryAddress',
   'o.tableLabel',
   'o.people',
+  'o.billRequestedAt',
   'o.subtotalCents',
   'o.deliveryFeeCents',
   'o.discountCents',
@@ -432,6 +433,20 @@ export class OrdersService {
     return this.get(user, id);
   }
 
+  /** O cliente da mesa pediu a conta (ou desistiu). Repetir o pedido não avisa o caixa de novo. */
+  async requestBill(user: AuthUser, id: string, requested: boolean) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['type', 'status', 'isPaid', 'paymentMethod', 'billRequestedAt']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.type !== 'dine_in') throw new BadRequestException('Só conta de mesa ou comanda pode ser pedida');
+      if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Esta conta já foi encerrada');
+      if (requested && (o.isPaid || o.paymentMethod === 'tab')) throw new BadRequestException('Esta conta já foi paga ou está no fiado');
+      if (requested === !!o.billRequestedAt) return;
+      await trx.updateTable('orders').set({ billRequestedAt: requested ? new Date() : null }).where('id', '=', id).execute();
+    });
+    return this.get(user, id);
+  }
+
   /** Na hora de receber, o cliente pediu para pagar depois: o pedido vai para a conta dele. */
   async putOnTab(user: AuthUser, id: string, dto: { customerId?: string; courierId?: string; name: string }) {
     await this.database.withTenant(user, async (trx) => {
@@ -686,9 +701,10 @@ export class OrdersService {
 
       const prepared = await preparedBefore(trx, id, o);
       const launches = await launchesBefore(trx, id);
+      // pediu mais alguma coisa: a conta de antes já não vale
       await trx
         .updateTable('orders')
-        .set({ subtotalCents, serviceFeeCents, totalCents: o.totalCents + cart.subtotalCents + serviceFeeCents - o.serviceFeeCents, waiterId })
+        .set({ subtotalCents, serviceFeeCents, totalCents: o.totalCents + cart.subtotalCents + serviceFeeCents - o.serviceFeeCents, waiterId, billRequestedAt: null })
         .where('id', '=', id)
         .execute();
       await insertOrderItems(trx, user.tenantId, id, cart.items);

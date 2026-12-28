@@ -312,10 +312,11 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
         items: [
           'Cada mesa mostra há quanto tempo está aberta, quantas pessoas, o garçom e quanto falta pagar. A tela se atualiza sozinha.',
+          'Mesa **vermelha** pediu a conta: abra, confira e receba.',
           'Mesa **verde** já está paga: abra e conclua o pedido para ela voltar a ficar livre.',
           'Comanda com número acima da última mesa aparece em **Comandas e outras mesas**. Consumo no local sem número aparece em **Sem número de mesa**.',
           'Para mudar a quantidade, use **Quantas mesas**. Zero esconde as mesas e mostra só o que está aberto.',
-          'O perfil Balcão abre pedidos e soma itens por aqui; receber é com o caixa.',
+          'O perfil Garçom / Balcão abre pedidos e soma itens por aqui; receber é com o caixa.',
         ],
       },
       {
@@ -859,6 +860,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Mesa ocupada: **Adicionar itens** soma na mesma conta. Dois garçons podem lançar na mesma mesa ao mesmo tempo.',
           'Comanda ou mesa fora da lista: digite o número em **Nº da mesa ou comanda**.',
           'Itens escolhidos e não enviados ficam guardados naquele celular por 3 horas.',
+          '**Pedir a conta**: o cliente quer pagar? O garçom abre a mesa e toca no botão. O caixa ouve um som, vê o aviso em qualquer tela do painel e a mesa fica **vermelha** em **Mesas**. Se o cliente pedir mais alguma coisa, o aviso sai e é só pedir a conta de novo.',
           'O garçom vê a conta e troca o cliente de mesa. Receber, tirar item, dar desconto e cancelar continuam com o caixa.',
           'No menu do site, **Instalar app** deixa o ícone na tela do celular. Precisa de internet para enviar.',
         ],

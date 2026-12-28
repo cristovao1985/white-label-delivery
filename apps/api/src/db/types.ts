@@ -620,6 +620,8 @@ export interface Orders {
   paymentParts: Json | null;
   /** pessoas na mesa (vazio = não informado) */
   people: number | null;
+  /** quando o garçom pediu a conta da mesa (vazio = não pediu) */
+  billRequestedAt: Timestamp | null;
   placedAt: Generated<Timestamp>;
   preparingAt: Timestamp | null;
   scheduledFor: Timestamp | null;

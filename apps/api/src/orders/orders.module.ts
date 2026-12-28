@@ -44,6 +44,10 @@ class ChangeTableDto {
   @IsString() @MaxLength(20) tableLabel: string;
 }
 
+class RequestBillDto {
+  @IsBoolean() requested: boolean;
+}
+
 class SetPeopleDto {
   /** null apaga */
   @ValidateIf((d: SetPeopleDto) => d.people !== null) @IsInt() @Min(1) @Max(99) people: number | null;
@@ -210,6 +214,13 @@ export class OrdersController {
   @Roles('owner', 'manager', 'attendant', 'counter')
   setPeople(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetPeopleDto) {
     return this.orders.setPeople(user, id, dto.people);
+  }
+
+  /** O cliente pediu a conta (ou desistiu): o caixa vê a mesa em destaque */
+  @Put('orders/:id/bill')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  requestBill(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: RequestBillDto) {
+    return this.orders.requestBill(user, id, dto.requested);
   }
 
   @Put('orders/:id/tab')

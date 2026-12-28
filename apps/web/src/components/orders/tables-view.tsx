@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Users } from 'lucide-react';
+import { Receipt, Users } from 'lucide-react';
 import { WaiterPhoneModal } from '@/components/waiters/waiter-phone';
 import { OrderDetailModal } from '@/components/orders/order-detail';
 import { Alert, Button, Field, Input, Modal, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
-import { cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
+import { billAsked, cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 
 /** loja escolhida nesta tela (lembrada no aparelho) */
@@ -106,6 +106,7 @@ export function TablesView() {
   const unlabeled = open.filter((o) => !o.tableLabel);
   const busy = numbered.filter((l) => at.has(l)).length;
   const due = sum(open, owed);
+  const asking = open.filter(billAsked).length;
 
   const pick = (label: string) => {
     const list = at.get(label) ?? [];
@@ -168,6 +169,12 @@ export function TablesView() {
             </>
           )}
           <strong className="text-zinc-950">{formatBRL(due)}</strong> a receber no salão
+          {asking > 0 && (
+            <>
+              {' · '}
+              <strong className="text-red-800">{asking === 1 ? '1 conta pedida' : `${asking} contas pedidas`}</strong>
+            </>
+          )}
         </p>
       )}
 
@@ -283,17 +290,24 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
   }
   const people = sum(list, (o) => o.people ?? 0);
   const paid = list.every(settled);
+  const asked = list.find(billAsked);
   const received = sum(list, receivedCents);
   const oldest = list.reduce((a, b) => (a.placedAt < b.placedAt ? a : b));
   // o nome só ajuda quando não é o da própria mesa
   const name = small ? null : list.map((o) => o.customerName).find((n) => !/^(Mesa |Consumo no balcão)/.test(n));
   const waiter = list.find((o) => o.waiterName)?.waiterName;
   return (
-    <button type="button" onClick={onClick} className={`${box} ${paid ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-500' : 'border-amber-300 bg-amber-50 hover:border-amber-500'}`}>
+    <button type="button" onClick={onClick} className={`${box} ${asked ? 'border-red-600 bg-red-50 ring-2 ring-red-600 hover:bg-red-100' : paid ? 'border-emerald-300 bg-emerald-50 hover:border-emerald-500' : 'border-amber-300 bg-amber-50 hover:border-amber-500'}`}>
       <span className="flex w-full items-start justify-between gap-2">
         <span className={`min-w-0 break-words font-semibold text-zinc-950 ${small ? 'line-clamp-2 text-base' : 'text-2xl'}`}>{title}</span>
         <span className="shrink-0 pt-1 text-xs text-zinc-700">{since(oldest.placedAt, now)}</span>
       </span>
+      {asked && (
+        <span className="my-1 inline-flex w-fit items-center gap-1.5 rounded-md bg-red-700 px-2 py-1 text-sm font-semibold text-white">
+          <Receipt aria-hidden className="h-4 w-4" />
+          Pediu a conta
+        </span>
+      )}
       {name && <span className="line-clamp-1 w-full text-sm text-zinc-800">{name}</span>}
       <span className="flex w-full flex-wrap gap-x-2 text-xs text-zinc-700">
         <span className="font-medium">{list.some((o) => o.status !== 'dispatch') ? 'Fazendo' : 'Consumindo'}</span>
@@ -312,6 +326,7 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
         ) : (
           <>
             <span className="block font-semibold text-zinc-950">{formatBRL(sum(list, owed))}</span>
+            {asked && minutesSince(asked.billRequestedAt!, now) > 0 && <span className="block text-xs font-medium text-red-900">esperando a conta há {since(asked.billRequestedAt!, now)}</span>}
             {received > 0 && <span className="block text-xs text-zinc-700">já recebido {formatBRL(received)}</span>}
           </>
         )}

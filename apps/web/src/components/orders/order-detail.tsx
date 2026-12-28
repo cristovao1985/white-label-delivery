@@ -14,6 +14,7 @@ import {
   partsText,
   paymentName,
   STATUS_LABEL,
+  billAsked,
   stageLabel,
   TYPE_LABEL,
   channelLabel,
@@ -385,6 +386,9 @@ export function OrderDetailModal({
               </p>
             ) : (
               <p className="text-zinc-600">Cliente retira no balcão</p>
+            )}
+            {billAsked(order) && (
+              <p className="mt-2 w-fit rounded-md bg-red-700 px-2 py-1 text-sm font-semibold text-white">Pediu a conta às {clock(order.billRequestedAt!)}</p>
             )}
             {order.type === 'dine_in' && !readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
               <Button variant="ghost" className="mt-2 px-3 py-1.5 text-sm" onClick={() => setChangingTable(true)}>

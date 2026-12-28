@@ -2,10 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, X } from 'lucide-react';
+import { Bell, Receipt, X } from 'lucide-react';
 import { Notifications } from '@/components/notifications';
-import { api, type StoreSummary } from '@/lib/api';
+import { api, auth, type StoreSummary } from '@/lib/api';
 import { CHANNEL, getBoardStore, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
+import { can } from '@/lib/permissions';
 import { onAutoPrintChange, printDue } from '@/lib/auto-print';
 import { WHATS_PATH, WHATS_SHOW_STORE, isWhatsEmbed } from '@/lib/whats-embed';
 import { checkWhatsOrders, whatsOrderChanged, whatsReviewSoon } from '@/lib/whats-follow';
@@ -17,6 +18,8 @@ interface Toast {
   storeName: string;
   number: number;
   channel: OrderEvent['channel'];
+  /** pediram a conta: o que mostrar no lugar de pedido novo */
+  bill?: string;
 }
 
 /** Tempo que o aviso fica na tela (o título da aba continua marcado até voltar para ela). */
@@ -102,6 +105,14 @@ export function GlobalOrderAlerts() {
             whatsOrderChanged(e.orderId);
             if (e.status === 'completed') whatsReviewSoon(e.orderId, store.id, e.channel);
           }
+          // pediram a conta de uma mesa: avisa quem recebe
+          if (e.bill && can(auth.role, 'orders.manage') && !isWhatsEmbed()) {
+            playStoreSound(store.id);
+            const t: Toast = { key: `${e.orderId}-conta`, storeId: store.id, storeName: store.name, number: e.number, channel: e.channel, bill: e.tableLabel ? `Mesa ${e.tableLabel}` : `Pedido #${e.number}` };
+            setToasts((list) => [t, ...list.filter((x) => x.key !== t.key)].slice(0, 4));
+            setTimeout(() => setToasts((list) => list.filter((x) => x.key !== t.key)), TOAST_MS);
+            return;
+          }
           if (e.op !== 'INSERT') return;
           // o quadro aberto já avisa da própria loja
           if (getBoardStore() === store.id && ['/painel/pedidos', WHATS_PATH].some((p) => window.location.pathname.startsWith(p))) return;
@@ -151,22 +162,25 @@ export function GlobalOrderAlerts() {
       {toasts.map((t) => (
         <div key={t.key} role="alert" className="flex items-start gap-3 rounded-xl bg-zinc-900 p-3 text-white shadow-2xl ring-1 ring-white/10">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500">
-            <Bell aria-hidden className="h-4 w-4" strokeWidth={2} />
+            {t.bill ? <Receipt aria-hidden className="h-4 w-4" strokeWidth={2} /> : <Bell aria-hidden className="h-4 w-4" strokeWidth={2} />}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">Novo pedido #{t.number}</p>
+            <p className="font-semibold">{t.bill ? `${t.bill} pediu a conta` : `Novo pedido #${t.number}`}</p>
             <p className="truncate text-sm text-white/70">
-              {t.storeName} · {CHANNEL[t.channel]?.label ?? t.channel}
+              {t.bill ? t.storeName : `${t.storeName} · ${CHANNEL[t.channel]?.label ?? t.channel}`}
             </p>
             <button
               onClick={() => {
                 setToasts((list) => list.filter((x) => x.key !== t.key));
-                if (isWhatsEmbed()) window.dispatchEvent(new CustomEvent(WHATS_SHOW_STORE, { detail: t.storeId }));
+                if (t.bill) {
+                  localStorage.setItem('dwl.mesas.loja', t.storeId);
+                  router.push('/painel/mesas');
+                } else if (isWhatsEmbed()) window.dispatchEvent(new CustomEvent(WHATS_SHOW_STORE, { detail: t.storeId }));
                 else router.push(`/painel/pedidos?loja=${t.storeId}`);
               }}
               className="mt-2 rounded-lg bg-white px-3 py-1 text-sm font-medium text-zinc-900 hover:bg-zinc-100"
             >
-              Ver pedido
+              {t.bill ? 'Ver mesas' : 'Ver pedido'}
             </button>
           </div>
           <button onClick={() => setToasts((list) => list.filter((x) => x.key !== t.key))} aria-label="Fechar aviso" className="rounded p-1 text-white/60 hover:text-white">

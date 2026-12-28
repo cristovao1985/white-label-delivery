@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, ChevronLeft, Plus, Search, Send, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, Plus, Receipt, Search, Send, X } from 'lucide-react';
 import { ProductSheet, Stepper } from '@/components/catalog/product-sheet';
 import { ChangeTableModal } from '@/components/orders/change-table';
 import { GramsInput } from '@/components/orders/grams-input';
@@ -12,7 +12,7 @@ import { Alert, Button, Field, Input, Modal } from '@/components/ui';
 import { api, ApiError, formatBRL, optionLabel, parseBRL, type Menu, type Product, type StoreSummary } from '@/lib/api';
 import { lineTotal } from '@/lib/cart';
 import { notify } from '@/lib/notify';
-import { cleanTab, receivedCents, type BoardOrder, type OrderDetail } from '@/lib/orders';
+import { billAsked, cleanTab, receivedCents, type BoardOrder, type OrderDetail } from '@/lib/orders';
 import { fold, hasWords } from '@/lib/text';
 import { WAITER_APP_PATH } from '@/lib/waiter-app';
 import { qtyLabel } from '@/lib/weight';
@@ -51,6 +51,7 @@ export function WaiterOrder({
   const [menu, setMenu] = useState<Menu | null>(() => menus.get(store.id) ?? null);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [billing, setBilling] = useState(false);
   const [moving, setMoving] = useState<BoardOrder | null>(null);
 
   const setLines = (f: (ls: DraftLine[]) => DraftLine[]) => setLinesState(f);
@@ -123,6 +124,20 @@ export function WaiterOrder({
       // sem resposta da loja: pode ter chegado ou não
       setError(e instanceof ApiError ? e.message : 'A internet falhou no envio. Antes de tentar de novo, volte à mesa e veja se os itens já entraram.');
       setSending(false);
+    }
+  }
+
+  async function askBill(o: BoardOrder, requested: boolean) {
+    if (billing) return;
+    setBilling(true);
+    setError('');
+    try {
+      await api(`/orders/${o.id}/bill`, { method: 'PUT', json: { requested }, notify: requested ? 'Aviso enviado ao caixa' : 'Pedido de conta desfeito', ownError: true });
+      await reload().catch(() => {});
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'A internet falhou. Tente de novo.');
+    } finally {
+      setBilling(false);
     }
   }
 
@@ -286,8 +301,24 @@ export function WaiterOrder({
                 </span>
               )}
             </div>
+            {billAsked(o) && (
+              <div role="status" className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-3 py-2 ring-1 ring-red-600">
+                <span>
+                  <strong className="block text-red-900">Conta pedida</strong>
+                  <span className="text-sm text-zinc-800">Aviso enviado ao caixa às {new Date(o.billRequestedAt!).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                </span>
+                <button type="button" disabled={billing} onClick={() => askBill(o, false)} className="min-h-11 shrink-0 px-2 text-sm font-medium underline underline-offset-2">
+                  Desfazer
+                </button>
+              </div>
+            )}
             {!settled(o) && (
               <div className="flex flex-wrap gap-2">
+                {!billAsked(o) && (
+                  <Button variant="ghost" className="min-h-11 flex-1" disabled={billing || lines.length > 0} onClick={() => askBill(o, true)}>
+                    <Receipt aria-hidden className="h-4 w-4" /> Pedir a conta
+                  </Button>
+                )}
                 {several && (
                   <Button className="min-h-11 flex-1" onClick={() => router.push(url('cardapio', { pedido: o.id }))}>
                     <Plus aria-hidden className="h-4 w-4" /> Adicionar nesta
