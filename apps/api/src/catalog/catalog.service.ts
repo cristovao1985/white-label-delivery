@@ -171,8 +171,9 @@ export class CatalogService {
     const tenant = await this.resolveTenant(key);
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
       const store = await this.findStore(trx, storeSlug);
-      const [branding, h, categories, products, links, groups, options, neighborhoods] = await Promise.all([
+      const [branding, activeStores, h, categories, products, links, groups, options, neighborhoods] = await Promise.all([
         this.branding(trx, tenant.id),
+        trx.selectFrom('stores').select('id').where('isActive', '=', true).limit(2).execute(),
         this.hours(trx, [store.id]),
         trx
           .selectFrom('categories')
@@ -282,6 +283,8 @@ export class CatalogService {
       const { id, ...publicStore } = store;
       return {
         tenantSlug: tenant.slug,
+        // uma loja só: o link do cardápio dispensa o nome da unidade
+        onlyStore: activeStores.length === 1,
         branding,
         store: {
           ...publicStore,

@@ -54,9 +54,15 @@ export class MarketplaceService {
 
   async stores(city: string, state: string, q?: string) {
     const { rows } = await sql<MarketplaceRow>`SELECT * FROM marketplace_stores(${city}, ${state}, ${q?.trim() || null})`.execute(this.database.db);
+    const slugs = [...new Set(rows.map((r) => r.tenantSlug))];
+    const single = slugs.length
+      ? new Set((await sql<{ slug: string }>`SELECT slug FROM marketplace_single_store(${slugs}::text[])`.execute(this.database.db)).rows.map((r) => r.slug))
+      : new Set<string>();
     const now = new Date();
     const list = rows.map(({ hours, special, timezone, isPaused, ...s }) => ({
       ...s,
+      /** cliente com uma loja só: o link dispensa o nome da unidade */
+      onlyStore: single.has(s.tenantSlug),
       isPaused,
       isOpenNow: !isPaused && isOpenAt(now, timezone, hours, special),
     }));

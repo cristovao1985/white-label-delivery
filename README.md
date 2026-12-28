@@ -122,12 +122,14 @@ Endereços do catálogo de um cliente (o `proxy.ts` do Next reescreve para `/c/{
 
 | Endereço | Quando usar |
 |---|---|
-| `http://localhost:3000/c/pizzaria-teste` | Desenvolvimento, link direto |
+| `https://oxedelivery.com/pizzaria-teste` | Link curto no site da plataforma: o que não é página do site (`APP_ROUTES` em `lib/catalog-path.ts`) é cliente |
+| `https://oxedelivery.com/c/pizzaria-teste/centro` | Link antigo: continua abrindo |
 | `http://pizzaria-teste.localhost:3000` | Desenvolvimento, simulando subdomínio (funciona no Chrome/Edge) |
 | `https://pizzaria-teste.suaplataforma.com.br` | Produção: subdomínio (configure `ROOT_DOMAIN`) |
 | `https://pedidos.pizzariax.com.br` | Produção: domínio próprio cadastrado em `tenants.custom_domain` |
 
-Com uma loja só, o cliente cai direto no cardápio; com várias, escolhe a unidade.
+Com uma loja só, o cardápio abre nesse endereço, sem o nome da unidade; com várias, o cliente escolhe a unidade (`/pizzaria-teste/centro`).
+Página nova no site: ponha o nome em `APP_ROUTES` e em `reserved-slugs.ts` da API, para nenhum cliente ficar com ele.
 
 Fluxo: cardápio → produto (complementos obrigatórios/opcionais) → sacola → checkout
 (entrega por bairro, retirada ou consumo no local; Pix, dinheiro com troco ou cartão na entrega) →
@@ -210,7 +212,7 @@ Dois apps no domínio da plataforma, instaláveis no PC, Android e iPhone, sem l
 
 - O login fica em `/painel/entrar` (dentro do app do painel); `/entrar` redireciona para lá no `proxy.ts` (308, mantendo os parâmetros).
 - Só a página inicial do marketplace aponta para o app do cliente; o link próprio de cada loja (subdomínio ou domínio)
-  e as páginas `/c/…` não oferecem instalar. Lojas abertas pelo marketplace usam `/c/loja/unidade` e ficam dentro do app;
+  e os cardápios não oferecem instalar. Lojas abertas pelo marketplace usam `/loja` (ou `/loja/unidade`) e ficam dentro do app;
   no app (tela cheia, sem "voltar" do navegador) o catálogo e o acompanhamento mostram **← Lojas**.
 - Convite **Instale o app** no marketplace: some ao instalar ou ao fechar (30 dias, `oxe.installBanner.dismissed`);
   no iPhone mostra o passo a passo (Safari → Compartilhar → Adicionar à Tela de Início).

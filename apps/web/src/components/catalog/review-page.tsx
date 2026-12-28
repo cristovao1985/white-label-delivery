@@ -8,7 +8,7 @@ import { ReviewCard } from './review-card';
 const SHOWN = 6;
 
 /** Avaliação de um pedido: só o que ajuda a lembrar dele, sem nome, endereço nem valores. */
-export function ReviewPage({ initial, tenantKey, branding, base }: { initial: ReviewableOrder; tenantKey: string; branding: PublicBranding; base: string }) {
+export function ReviewPage({ initial, tenantKey, branding, menuHref }: { initial: ReviewableOrder; tenantKey: string; branding: PublicBranding; menuHref: string }) {
   const [order, setOrder] = useState(initial);
   const rest = order.items.length - SHOWN;
   return (
@@ -53,7 +53,7 @@ export function ReviewPage({ initial, tenantKey, branding, base }: { initial: Re
         </p>
       )}
 
-      <a href={`${base}/${order.storeSlug}`} className="py-2 text-center text-sm font-medium text-zinc-600 hover:underline">
+      <a href={menuHref} className="py-2 text-center text-sm font-medium text-zinc-600 hover:underline">
         {order.review ? 'Pedir de novo' : 'Ver o cardápio'}
       </a>
     </main>

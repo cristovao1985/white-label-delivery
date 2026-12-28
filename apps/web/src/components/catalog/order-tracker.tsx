@@ -38,11 +38,14 @@ export function OrderTracker({
   tenantKey,
   branding,
   base,
+  menuHref,
 }: {
   initial: PublicOrder;
   tenantKey: string;
   branding: PublicBranding;
   base: string;
+  /** cardápio da loja do pedido */
+  menuHref: string;
 }) {
   const [order, setOrder] = useState(initial);
   const [playing, setPlaying] = useState(false);
@@ -110,7 +113,7 @@ export function OrderTracker({
       <div className="flex flex-wrap items-center gap-2">
         <AppBackLink base={base} className="w-fit" />
         <a
-          href={`${base}/${order.storeSlug}`}
+          href={menuHref}
           className="inline-flex w-fit items-center gap-0.5 rounded-full bg-white py-1.5 pl-2 pr-3 text-sm font-medium text-zinc-800 shadow-sm ring-1 ring-zinc-200 hover:ring-zinc-400"
         >
           <ChevronLeft aria-hidden className="h-4 w-4" />
@@ -296,7 +299,7 @@ export function OrderTracker({
           </a>
         )}
         {/* link comum (recarrega): sempre abre o cardápio do zero, no topo, com preços e horários atualizados */}
-        <a href={`${base}/${order.storeSlug}`} className="flex-1 rounded-xl bg-brand py-3 text-center text-sm font-medium text-brand-contrast">
+        <a href={menuHref} className="flex-1 rounded-xl bg-brand py-3 text-center text-sm font-medium text-brand-contrast">
           Fazer outro pedido
         </a>
       </div>

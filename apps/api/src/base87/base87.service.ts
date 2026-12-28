@@ -250,7 +250,7 @@ export class Base87Service {
       id: s.storeId,
       name: t.name,
       phone: t.phone,
-      menuUrl: menuUrl(s),
+      menuUrl: menuUrl({ ...s, onlyStore: m.onlyStore }),
       address: { street: t.street, number: t.number, neighborhood: t.neighborhood, city: t.city, state: t.state },
       timezone: t.timezone,
       isOpenNow: t.isOpenNow,

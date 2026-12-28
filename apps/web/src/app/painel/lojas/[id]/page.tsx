@@ -13,7 +13,7 @@ import { StoreForm } from '@/components/store-form';
 import { Alert, Button } from '@/components/ui';
 import { api, type Store } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
-import { catalogUrl } from '@/lib/catalog-link';
+import { shortCatalogUrl } from '@/lib/catalog-link';
 
 const TABS = [
   { id: 'dados', label: 'Dados e endereço' },
@@ -28,7 +28,12 @@ function StoreDetail() {
   const tab = useSearchParams().get('aba') ?? 'dados';
   const [store, setStore] = useState<Store | null>(null);
   const [error, setError] = useState('');
+  const [storeCount, setStoreCount] = useState(0);
   const { branding } = useBrand();
+  // uma loja só: o link do cardápio dispensa o nome da unidade
+  useEffect(() => {
+    api<unknown[]>('/stores').then((l) => setStoreCount(l.length), () => {});
+  }, []);
 
   const load = useCallback(() => api<Store>(`/stores/${id}`).then(setStore).catch((e) => setError(e.message)), [id]);
   useEffect(() => {
@@ -60,7 +65,7 @@ function StoreDetail() {
           </span>
           {branding?.slug && (
             <a
-              href={catalogUrl(branding, store.slug)}
+              href={shortCatalogUrl(branding, store.slug, storeCount)}
               target="_blank"
               rel="noreferrer"
               className="ml-auto text-sm font-medium text-brand hover:underline"

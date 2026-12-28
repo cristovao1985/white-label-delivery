@@ -1,6 +1,7 @@
 import { cacheLife } from 'next/cache';
 import { COMPANY } from './company';
 import { SERVER_API_URL } from './catalog';
+import { storePath, tenantPath } from './catalog-path';
 import { PLATFORM_LOGO_TEXT, PLATFORM_NAME } from './platform';
 import { PRESENTATIONS } from './presentations';
 
@@ -56,13 +57,13 @@ export async function listedStores(): Promise<ListedStore[]> {
   try {
     const cities = await publicJson<{ city: string; state: string }[]>('/cities');
     const lists = await Promise.all(
-      cities.map((c) => publicJson<{ tenantSlug: string; storeSlug: string; brandName: string; storeName: string; neighborhood: string; city: string; state: string }[]>(`/stores?${new URLSearchParams({ city: c.city, state: c.state })}`)),
+      cities.map((c) => publicJson<{ tenantSlug: string; storeSlug: string; onlyStore?: boolean; brandName: string; storeName: string; neighborhood: string; city: string; state: string }[]>(`/stores?${new URLSearchParams({ city: c.city, state: c.state })}`)),
     );
     cacheLife('hours');
     const stores = lists.flat().filter((s) => !isDemoStore(s.tenantSlug, s.storeSlug));
     // marca com mais de uma loja: o bairro diferencia
     const repeated = (s: (typeof stores)[number]) => stores.filter((o) => o.tenantSlug === s.tenantSlug).length > 1;
-    return stores.map((s) => ({ name: repeated(s) ? `${s.brandName} · ${s.neighborhood || s.storeName}` : s.brandName, path: `/c/${s.tenantSlug}/${s.storeSlug}`, city: s.city, state: s.state }));
+    return stores.map((s) => ({ name: repeated(s) ? `${s.brandName} · ${s.neighborhood || s.storeName}` : s.brandName, path: storePath(tenantPath(s.tenantSlug), s.storeSlug, s.onlyStore), city: s.city, state: s.state }));
   } catch (e) {
     console.warn('Lojas para os buscadores:', e);
     cacheLife('minutes');

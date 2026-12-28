@@ -7,7 +7,7 @@ import { MenuSheetModal } from '@/components/menu/menu-sheet-modal';
 import { Alert, Button, Select } from '@/components/ui';
 import { api, type StoreSummary } from '@/lib/api';
 import { useBrand } from '@/lib/brand';
-import { catalogUrl } from '@/lib/catalog-link';
+import { shortCatalogUrl } from '@/lib/catalog-link';
 
 export default function MenuPage() {
   const { branding } = useBrand();
@@ -56,7 +56,7 @@ export default function MenuPage() {
           <span className="text-zinc-500">{store?.name}</span>
         )}
         {branding?.slug && store && (
-          <a href={catalogUrl(branding, store.slug)} target="_blank" rel="noreferrer" className="ml-auto text-sm font-medium text-brand hover:underline">
+          <a href={shortCatalogUrl(branding, store.slug, stores.length)} target="_blank" rel="noreferrer" className="ml-auto text-sm font-medium text-brand hover:underline">
             Ver catálogo ↗
           </a>
         )}

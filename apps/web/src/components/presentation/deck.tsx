@@ -4,6 +4,7 @@ import { Bike, ChartNoAxesColumn, Check, ChevronLeft, ChevronRight, LayoutGrid, 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { SalesWhatsApp } from '@/components/site/sales';
+import { tenantPath } from '@/lib/catalog-path';
 import { PLATFORM_NAME } from '@/lib/platform';
 import type { Presentation } from '@/lib/presentations';
 
@@ -72,7 +73,7 @@ export function Deck({ p }: { p: Presentation }) {
   const [perDay, setPerDay] = useState(20);
   /** a taxa que o cliente já paga: fica com a loja (mesmo total) ou vira preço menor */
   const [keep, setKeep] = useState(true);
-  const demo = `/c/${p.demo.tenant}/${p.demo.store}`;
+  const demo = `${tenantPath(p.demo.tenant)}/${p.demo.store}`;
   /** a loja abre dentro do celular desenhado: sem a barra de rolagem do computador */
   const tidyDemo = (e: SyntheticEvent<HTMLIFrameElement>) => {
     // folha de estilo à parte: mexer no HTML antes de o React montar a página causa erro de hidratação

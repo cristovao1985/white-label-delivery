@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { auth } from '@/lib/api';
+import { tenantPath } from '@/lib/catalog-path';
 import { formatPhone } from '@/lib/orders';
 import { isStandalone } from '@/lib/pwa';
 import { brl, useClients } from '@/lib/reseller';
@@ -258,7 +259,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
         <Field label="Nome do negócio">
           <Input value={form.businessName} onChange={set('businessName')} />
         </Field>
-        <Field label="Endereço do cardápio" hint={`Só para o link do cardápio online: ${form.slug || '…'}.suaplataforma.com.br`}>
+        <Field label="Endereço do cardápio" hint={`É o link do cardápio: ${typeof window === 'undefined' ? '' : window.location.host}/${form.slug || '…'}. Quanto mais curto, melhor.`}>
           <Input value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: slugify(e.target.value) }))} autoCapitalize="none" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -348,7 +349,7 @@ function DomainModal({ tenant, onClose, onSaved }: { tenant: PlatformTenant; onC
       footer={
         <>
           {tenant.customDomain && (
-            <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => confirm('Voltar aos links /c/…? O endereço curto deixa de ser usado nos links do painel.') && save(null)}>
+            <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => confirm('Voltar ao link da plataforma? O endereço curto deixa de ser usado nos links do painel.') && save(null)}>
               Remover
             </Button>
           )}
@@ -859,12 +860,12 @@ Motivo (opcional, fica registrado):`);
                 <td className="md:px-4 md:py-2.5">
                   <span className="font-medium">{t.name}</span>
                   <a
-                    href={t.customDomain ? `https://${t.customDomain}` : `/c/${t.slug}`}
+                    href={t.customDomain ? `https://${t.customDomain}` : tenantPath(t.slug)}
                     target="_blank"
                     rel="noreferrer"
                     className="block text-xs text-amber-700 hover:underline"
                   >
-                    {t.customDomain ?? `/c/${t.slug}`}
+                    {t.customDomain ?? tenantPath(t.slug)}
                   </a>
                   <span className="block text-xs text-zinc-500">
                     {t.stores === 0 ? 'Sem loja ativa' : t.stores === 1 ? '1 loja' : `${t.stores} lojas`}

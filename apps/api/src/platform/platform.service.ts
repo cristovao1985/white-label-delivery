@@ -6,12 +6,10 @@ import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { sql } from 'kysely';
 import { normalizePhone } from '../common/phone';
+import { RESERVED_SLUGS } from '../common/reserved-slugs';
 import { ApproveRequestDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
 import { Actor, billing, ResellersService, temporaryPassword } from './resellers.service';
 import { TwoFactorService } from './two-factor.service';
-
-/** Endereços que não podem virar cliente (subdomínios da própria plataforma). */
-const RESERVED_SLUGS = new Set(['www', 'app', 'api', 'admin', 'painel', 'plataforma', 'revenda', 'para-empresas', 'entrar', 'c', 'static', 'cdn', 'mail', 'suporte', 'ajuda', 'blog']);
 
 /** Colunas de quem agiu no histórico de acessos: administrador ou revendedor. */
 const who = (actor: Actor) => ('adminId' in actor ? { adminId: actor.adminId } : { resellerId: actor.resellerId });

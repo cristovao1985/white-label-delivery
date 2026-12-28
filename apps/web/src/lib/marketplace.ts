@@ -1,3 +1,5 @@
+import { storePath, tenantPath } from './catalog-path';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 const CITY_KEY = 'dwl.marketplace.city';
 
@@ -31,6 +33,8 @@ export interface MarketplaceStore {
   isOpenNow: boolean;
   minFeeCents: number | null;
   nameMatch: boolean;
+  /** cliente com uma loja só: o link dispensa o nome da unidade */
+  onlyStore?: boolean;
   products: { id: string; name: string; description: string | null; imageUrl: string | null; priceCents: number; fromPrice: boolean }[];
 }
 
@@ -48,7 +52,7 @@ export const fetchStores = (c: { city: string; state: string }, q?: string) =>
   );
 
 /** Link do cardápio da loja (funciona no domínio da plataforma). */
-export const storeHref = (s: Pick<MarketplaceStore, 'tenantSlug' | 'storeSlug'>) => `/c/${s.tenantSlug}/${s.storeSlug}`;
+export const storeHref = (s: Pick<MarketplaceStore, 'tenantSlug' | 'storeSlug' | 'onlyStore'>) => storePath(tenantPath(s.tenantSlug), s.storeSlug, s.onlyStore);
 
 /** Cidade escolhida fica salva no navegador. */
 export const savedCity = {

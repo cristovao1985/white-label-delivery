@@ -101,7 +101,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Dados e endereço',
         items: [
-          'Nome, identificador do link (ex.: centro), telefone/WhatsApp e endereço. O CEP preenche a rua, o bairro e a cidade.',
+          'Nome, identificador do link (ex.: centro), telefone/WhatsApp e endereço. Com uma loja só, o link do cardápio é curto, só com o nome do negócio; o identificador aparece quando há mais de uma loja. Os links e QR Codes antigos continuam abrindo. O CEP preenche a rua, o bairro e a cidade.',
           '**Localização**: use **Buscar pelo endereço**, cole o link do Google Maps da loja ou toque em **Usar minha localização** estando na loja. É o ponto de partida das rotas de entrega.',
           '**Operação**: entrega, retirada e consumo no local, tempos de preparo e entrega, pedido mínimo e a regra do meio a meio (pelo sabor mais caro ou pela média).',
           '**Formas de pagamento**: marque o que a loja aceita (Pix, dinheiro, crédito, débito, vale-refeição). O cliente vê no topo do cardápio e, ao finalizar, só aparecem as marcadas. No **vale-refeição**, marque as bandeiras da sua maquininha (Alelo, Pluxee, Ticket, VR…): o cliente escolhe a dele, e ela sai no pedido, na comanda e na tela do entregador. No pedido que você lança no painel, todas as formas continuam disponíveis.',

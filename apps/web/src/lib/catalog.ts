@@ -99,6 +99,8 @@ export interface PublicNeighborhood {
 
 export interface PublicMenu {
   tenantSlug: string;
+  /** cliente com uma loja só: o link dispensa o nome da unidade */
+  onlyStore?: boolean;
   branding: PublicBranding;
   store: PublicStoreSummary & { timezone: string; openingHours: OpeningHour[]; pizzaPricing: 'highest' | 'average' };
   categories: {

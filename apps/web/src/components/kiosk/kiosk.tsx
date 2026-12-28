@@ -16,6 +16,7 @@ import { pts, rewardPointsByProduct } from '@/lib/points';
 import { lineTotal, type CartLine } from '@/lib/cart';
 import { clearDraft, loadDraft, saveDraft, touchDraft } from '@/lib/kiosk-draft';
 import { brandStyle, type PublicMenu, type PublicProduct } from '@/lib/catalog';
+import { tenantPath } from '@/lib/catalog-path';
 import { DeviceBlocked, DeviceUnauthorized, kioskMenu, kioskOrder, type KioskInfo } from '@/lib/kitchen';
 import { useWakeLock } from '@/lib/wake-lock';
 import { qtyLabel } from '@/lib/weight';
@@ -293,7 +294,7 @@ export function Kiosk({ token, onDisconnected }: { token: string; onDisconnected
         })),
         expectedTotalCents: subtotal,
       });
-      const url = `${window.location.origin}/c/${data.device.tenant}/pedido/${r.id}`;
+      const url = `${window.location.origin}${tenantPath(data.device.tenant)}/pedido/${r.id}`;
       const qr = await QRCode.toDataURL(url, { margin: 1, width: 360 });
       setResult({ ...r, qr, points: digits ? willEarn : 0 });
       setDoneLeft(DONE_S);

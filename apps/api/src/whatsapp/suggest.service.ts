@@ -265,7 +265,7 @@ export class SuggestService {
       RULES,
       ORDER_AUTO,
       `# Jeito de atender que a loja pediu (vale desde que não contrarie as regras acima)\n${say.style}${taught?.style ? `\nEscrito pela loja; se divergir das linhas acima, vale isto:\n${taught.style}` : ''}`,
-      storeText(menu, menuUrl(store), codes),
+      storeText(menu, menuUrl({ ...store, onlyStore: menu.onlyStore }), codes),
       ...(say.store || taught?.knowledge ? [`# O que a loja ensinou\n${[say.store, taught?.knowledge].filter(Boolean).join('\n')}`] : []),
     ].join('\n\n');
     const question = [

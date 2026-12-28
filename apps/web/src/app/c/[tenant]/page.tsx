@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ActiveOrderBanner } from '@/components/catalog/my-orders';
 import { OxeLoading } from '@/components/catalog/oxe-loading';
+import { StoreMenu, storeMenuMetadata } from '@/components/catalog/store-menu';
 import { brandStyle, fetchPublic, type PublicTenant } from '@/lib/catalog';
 import { catalogBase } from '@/lib/catalog-server';
 import { cleanSource, withSource } from '@/lib/order-source';
@@ -11,6 +12,7 @@ import { cleanSource, withSource } from '@/lib/order-source';
 export async function generateMetadata({ params }: PageProps<'/c/[tenant]'>): Promise<Metadata> {
   const { tenant } = await params;
   const data = await fetchPublic<PublicTenant>(`/${tenant}`);
+  if (data?.stores.length === 1) return storeMenuMetadata(tenant, data.stores[0].slug);
   return data
     ? { title: data.branding.displayName, icons: data.branding.faviconUrl ? [data.branding.faviconUrl] : undefined }
     : { title: 'Loja não encontrada' };
@@ -23,10 +25,9 @@ async function StoreList({ params, searchParams }: { params: PageProps<'/c/[tena
   const origem = cleanSource(sp.origem ?? sp.utm_source);
   const data = await fetchPublic<PublicTenant>(`/${tenant}`);
   if (!data) notFound();
+  // uma loja só: o cardápio abre aqui mesmo, sem redirecionar
+  if (data.stores.length === 1) return <StoreMenu tenant={tenant} store={data.stores[0].slug} />;
   const base = await catalogBase(tenant);
-
-  // uma loja só: vai direto para o cardápio
-  if (data.stores.length === 1) redirect(withSource(`${base}/${data.stores[0].slug}`, origem));
 
   const { branding } = data;
   return (
@@ -70,7 +71,7 @@ async function StoreList({ params, searchParams }: { params: PageProps<'/c/[tena
 
 export default function TenantPage({ params, searchParams }: PageProps<'/c/[tenant]'>) {
   return (
-    <Suspense fallback={<OxeLoading text="Carregando…" />}>
+    <Suspense fallback={<OxeLoading text="Carregando cardápio…" />}>
       <StoreList params={params} searchParams={searchParams} />
     </Suspense>
   );

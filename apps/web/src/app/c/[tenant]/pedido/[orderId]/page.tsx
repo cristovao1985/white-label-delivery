@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { OxeLoading } from '@/components/catalog/oxe-loading';
 import { OrderTracker } from '@/components/catalog/order-tracker';
 import { brandStyle, fetchPublic, type PublicOrder, type PublicTenant } from '@/lib/catalog';
+import { storePath } from '@/lib/catalog-path';
 import { catalogBase } from '@/lib/catalog-server';
 
 type Props = PageProps<'/c/[tenant]/pedido/[orderId]'>;
@@ -21,7 +22,7 @@ async function Tracker({ params }: { params: Props['params'] }) {
   const base = await catalogBase(tenant);
   return (
     <div style={brandStyle(t.branding)} className="min-h-screen bg-zinc-50">
-      <OrderTracker initial={order} tenantKey={tenant} branding={t.branding} base={base} />
+      <OrderTracker initial={order} tenantKey={tenant} branding={t.branding} base={base} menuHref={storePath(base, order.storeSlug, t.stores.length === 1)} />
     </div>
   );
 }

@@ -7,11 +7,11 @@ import { useStandalone } from '@/components/install-app';
 /**
  * "← Lojas": volta para o marketplace quando a loja foi aberta pelo app instalado
  * (em tela cheia não existe o botão "voltar" do navegador).
- * Só no endereço da plataforma (/c/…); no link próprio da loja nunca aparece.
+ * Só no endereço da plataforma; no link próprio da loja nunca aparece.
  */
 export function AppBackLink({ base, className = '' }: { base: string; className?: string }) {
   const standalone = useStandalone();
-  if (!standalone || !base.startsWith('/c/')) return null;
+  if (!standalone || !base) return null;
   return (
     <Link
       href="/"

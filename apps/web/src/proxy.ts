@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { APP_ROUTES } from '@/lib/catalog-path';
 
 /**
  * Catálogo white label por endereço:
+ *   suaplataforma.com.br/pizzaria         -> /c/pizzaria                 (link curto: o que não é página do site é cliente)
  *   pizzaria.suaplataforma.com.br/centro  -> /c/pizzaria/centro          (subdomínio = slug do cliente)
  *   pedidos.pizzariax.com.br/centro       -> /c/pedidos.pizzariax.com.br/centro (domínio próprio; a API resolve)
  *   pizzaria.localhost:3000/centro        -> /c/pizzaria/centro          (desenvolvimento)
@@ -36,6 +38,17 @@ export function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = '/painel/entrar';
     return NextResponse.redirect(url, 308);
+  }
+
+  // link curto no site da plataforma: /pizzaria, /pizzaria/centro, /pizzaria/pedido/…
+  if (!key) {
+    const slug = pathname.split('/')[1].toLowerCase();
+    if (/^[a-z0-9-]+$/.test(slug) && !APP_ROUTES.has(slug)) {
+      headers.set('x-catalog-base', `/${slug}`);
+      const url = request.nextUrl.clone();
+      url.pathname = `/c/${slug}${pathname.slice(slug.length + 1)}`;
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
   }
 
   if (!key || PANEL_PATHS.some((p) => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`))) {
