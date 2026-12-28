@@ -131,6 +131,9 @@ Endereços do catálogo de um cliente (o `proxy.ts` do Next reescreve para `/c/{
 Com uma loja só, o cardápio abre nesse endereço, sem o nome da unidade; com várias, o cliente escolhe a unidade (`/pizzaria-teste/centro`).
 Página nova no site: ponha o nome em `APP_ROUTES` e em `reserved-slugs.ts` da API, para nenhum cliente ficar com ele.
 
+Fotos: o banco guarda em base64 (ou link https), e o cardápio público leva só o endereço `/fotos/{tipo}/{id}/{versão}.webp`. O site busca na API (`/public/photos`),
+reduz com o sharp e manda o navegador guardar; trocar a foto muda a versão. O painel continua recebendo a imagem inteira.
+
 Fluxo: cardápio → produto (complementos obrigatórios/opcionais) → sacola → checkout
 (entrega por bairro, retirada ou consumo no local; Pix, dinheiro com troco ou cartão na entrega) →
 página de acompanhamento, que atualiza sozinha a cada 15 s.

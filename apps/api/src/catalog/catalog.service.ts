@@ -7,6 +7,7 @@ import { DatabaseService, Trx } from '../db/database.service';
 import { isOffDay } from '../common/sale-days';
 import { isOpenAt, localParts, saleWeekdayAt } from '../stores/opening-hours';
 import { activeProgram, loyaltyStatus } from '../loyalty/loyalty.module';
+import { brandPhotos, photoPath } from '../photos/photo-path';
 import { activePoints, applyReward, pointsBalance, publicPoints } from '../points/points';
 import { routeDepartedAt, routeStarted } from '../deliveries/route-state';
 import type { OrderChannel } from '../db/types';
@@ -98,12 +99,15 @@ export class CatalogService {
     return tenant;
   }
 
-  private branding(trx: Trx, tenantId: string) {
-    return trx
+  /** Fotos em base64 viram endereço (/fotos/…): a página não carrega a imagem junto. */
+  private async branding(trx: Trx, tenantId: string, slug: string) {
+    const b = await trx
       .selectFrom('tenantBranding')
-      .select(['displayName', 'tagline', 'logoUrl', 'faviconUrl', 'coverUrl', 'primaryColor', 'secondaryColor', 'fontFamily', 'menuLayout', 'showPromos', 'showPopular'])
+      .select(['displayName', 'tagline', 'faviconUrl', 'primaryColor', 'secondaryColor', 'fontFamily', 'menuLayout', 'showPromos', 'showPopular'])
+      .select([sql<string | null>`image_ref(logo_url)`.as('logoUrl'), sql<string | null>`image_ref(cover_url)`.as('coverUrl')])
       .where('tenantId', '=', tenantId)
       .executeTakeFirstOrThrow();
+    return brandPhotos(slug, b);
   }
 
   private async hours(trx: Trx, storeIds: string[]) {
@@ -153,7 +157,7 @@ export class CatalogService {
     const tenant = await this.resolveTenant(key);
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
       const [branding, stores] = await Promise.all([
-        this.branding(trx, tenant.id),
+        this.branding(trx, tenant.id, tenant.slug),
         trx.selectFrom('stores').select(PUBLIC_STORE_COLUMNS).where('isActive', '=', true).orderBy('name').execute(),
       ]);
       const h = await this.hours(trx, stores.map((s) => s.id));
@@ -172,19 +176,19 @@ export class CatalogService {
     return this.database.withTenant({ tenantId: tenant.id }, async (trx) => {
       const store = await this.findStore(trx, storeSlug);
       const [branding, activeStores, h, categories, products, links, groups, options, neighborhoods] = await Promise.all([
-        this.branding(trx, tenant.id),
+        this.branding(trx, tenant.id, tenant.slug),
         trx.selectFrom('stores').select('id').where('isActive', '=', true).limit(2).execute(),
         this.hours(trx, [store.id]),
         trx
           .selectFrom('categories')
-          .select(['id', 'name', 'description', 'kind', 'itemLabel', 'choiceLabel', 'imageUrl'])
+          .select(['id', 'name', 'description', 'kind', 'itemLabel', 'choiceLabel', sql<string | null>`image_ref(image_url)`.as('imageUrl')])
           .where('storeId', '=', store.id)
           .where('isActive', '=', true)
           .orderBy('sortOrder')
           .execute(),
         trx
           .selectFrom('products')
-          .select(['id', 'categoryId', 'name', 'description', 'imageUrl', 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable', 'saleDays', 'soldByWeight'])
+          .select(['id', 'categoryId', 'name', 'description', sql<string | null>`image_ref(image_url)`.as('imageUrl'), 'priceCents', 'promoPriceCents', 'badge', 'serves', 'isAvailable', 'saleDays', 'soldByWeight'])
           .where('storeId', '=', store.id)
           .where('showInCatalog', '=', true)
           .where('openPrice', '=', false)
@@ -294,11 +298,13 @@ export class CatalogService {
         categories: categories
           .map((c) => ({
             ...c,
+            imageUrl: photoPath('categoria', c.id, c.imageUrl),
             products: [...products]
               .sort(byName)
               .filter((p) => p.categoryId === c.id)
               .map(({ categoryId: _c, ...p }) => ({
                 ...p,
+                imageUrl: photoPath('produto', p.id, p.imageUrl),
                 ...(offToday.has(p.id) ? { offToday: true, isAvailable: p.isAvailable && store.acceptsScheduled } : {}),
                 optionGroupIds: groupIdsOf(p.id),
                 // nenhuma opção paga (só escolher a carne...): o preço é fixo, sem "a partir de"

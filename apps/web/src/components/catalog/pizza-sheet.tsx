@@ -327,7 +327,7 @@ export function PizzaSheet({
                   </span>
                   {p.imageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                    <img src={p.imageUrl} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm">{p.name}</span>

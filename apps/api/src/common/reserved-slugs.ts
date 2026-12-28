@@ -4,7 +4,7 @@
  */
 export const RESERVED_SLUGS = new Set([
   // páginas do site
-  'api', 'app-icons', 'apresentacao', 'c', 'cadastro', 'entrar', 'entrega', 'entregador', 'esqueci-senha', 'fonts', 'garcom', 'monitor', 'painel',
+  'api', 'app-icons', 'apresentacao', 'c', 'cadastro', 'entrar', 'entrega', 'entregador', 'esqueci-senha', 'fonts', 'fotos', 'garcom', 'monitor', 'painel',
   'para-empresas', 'plataforma', 'plugin', 'privacidade-whatsapp', 'redefinir-senha', 'revenda', 'rota', 'totem', 'tv',
   // subdomínios
   'www', 'app', 'admin', 'static', 'cdn', 'mail',

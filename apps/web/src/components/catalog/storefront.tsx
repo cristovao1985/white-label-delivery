@@ -179,7 +179,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                   >
                     {p.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                      <img src={p.imageUrl} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
@@ -247,7 +247,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
                   </div>
                   {p.imageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.imageUrl} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+                    <img src={p.imageUrl} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
                   )}
                 </button>
               </li>

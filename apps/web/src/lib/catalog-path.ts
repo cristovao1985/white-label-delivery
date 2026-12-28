@@ -6,7 +6,7 @@
 
 /** Primeira parte do endereço das páginas do site (pastas de src/app e de public): nunca é um cliente. Página nova entra aqui e em reserved-slugs.ts da API. */
 export const APP_ROUTES = new Set([
-  'api', 'app-icons', 'apresentacao', 'c', 'cadastro', 'entrar', 'entrega', 'entregador', 'esqueci-senha', 'fonts', 'garcom', 'monitor', 'painel',
+  'api', 'app-icons', 'apresentacao', 'c', 'cadastro', 'entrar', 'entrega', 'entregador', 'esqueci-senha', 'fonts', 'fotos', 'garcom', 'monitor', 'painel',
   'para-empresas', 'plataforma', 'plugin', 'privacidade-whatsapp', 'redefinir-senha', 'revenda', 'rota', 'totem', 'tv',
 ]);
 

@@ -162,7 +162,7 @@ function StoreCard({ s }: { s: MarketplaceStore }) {
       <div className="relative h-24 w-full" style={{ backgroundColor: s.primaryColor }}>
         {s.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={s.coverUrl} alt="" className="h-full w-full object-cover" />
+          <img src={s.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
         )}
         {closed && <span className="absolute right-2 top-2 rounded-full bg-zinc-900/80 px-2 py-0.5 text-xs font-medium text-white">{s.isPaused ? 'Pausada' : 'Fechada'}</span>}
       </div>
@@ -170,7 +170,7 @@ function StoreCard({ s }: { s: MarketplaceStore }) {
         <span className="relative z-10 -mt-7 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white text-lg font-bold shadow ring-1 ring-zinc-200" style={{ color: s.primaryColor }}>
           {s.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={s.logoUrl} alt="" className="h-full w-full object-cover" />
+            <img src={s.logoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
             s.brandName.charAt(0)
           )}
@@ -216,7 +216,7 @@ function SearchResult({ s }: { s: MarketplaceStore }) {
         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white font-bold ring-1 ring-zinc-200" style={{ color: s.primaryColor }}>
           {s.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={s.logoUrl} alt="" className="h-full w-full object-cover" />
+            <img src={s.logoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (
             s.brandName.charAt(0)
           )}
@@ -236,7 +236,7 @@ function SearchResult({ s }: { s: MarketplaceStore }) {
               <Link href={storeHref(s)} className="flex items-center gap-3 p-3 hover:bg-zinc-50">
                 {p.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.imageUrl} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                  <img src={p.imageUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
                 ) : (
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400">
                     <Store aria-hidden className="h-5 w-5" />

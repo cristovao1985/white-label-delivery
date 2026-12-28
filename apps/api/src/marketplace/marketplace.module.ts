@@ -2,6 +2,7 @@ import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import { sql } from 'kysely';
 import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { DatabaseService } from '../db/database.service';
+import { brandPhotos, photoPath } from '../photos/photo-path';
 import { isOpenAt, type Shift, type SpecialDay } from '../stores/opening-hours';
 
 class StoresQueryDto {
@@ -60,7 +61,8 @@ export class MarketplaceService {
       : new Set<string>();
     const now = new Date();
     const list = rows.map(({ hours, special, timezone, isPaused, ...s }) => ({
-      ...s,
+      ...brandPhotos(s.tenantSlug, s),
+      products: s.products?.map((p) => ({ ...p, imageUrl: photoPath('produto', p.id, p.imageUrl) })) ?? s.products,
       /** cliente com uma loja só: o link dispensa o nome da unidade */
       onlyStore: single.has(s.tenantSlug),
       isPaused,

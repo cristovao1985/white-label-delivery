@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // monorepo: rastreia arquivos a partir da raiz do repositório
   outputFileTracingRoot: path.join(__dirname, "../.."),
+  // /fotos usa o sharp: as bibliotecas dele (libvips) são carregadas pelo sistema, e o Next não as acha sozinho
+  outputFileTracingIncludes: { "/fotos/**": ["../../node_modules/.pnpm/@img+sharp-*/**/*"] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

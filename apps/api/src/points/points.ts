@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { customerByPhone } from '../common/customers';
 import type { PricedItem, PricingData } from '../catalog/pricing';
 import type { Trx } from '../db/database.service';
+import { photoPath } from '../photos/photo-path';
 
 /**
  * Programa de pontos da marca. O extrato (points_entries) é mantido pelo banco a partir do pedido
@@ -66,7 +67,7 @@ export async function storeRewards(trx: Trx, storeId: string) {
 /** O que o cardápio mostra (null = a marca não usa pontos). */
 export async function publicPoints(trx: Trx, storeId: string) {
   const p = await activePoints(trx);
-  return p && { pointsPerReal: p.pointsPerReal, welcomePoints: p.welcomePoints, validDays: p.validDays, rewards: await storeRewards(trx, storeId) };
+  return p && { pointsPerReal: p.pointsPerReal, welcomePoints: p.welcomePoints, validDays: p.validDays, rewards: (await storeRewards(trx, storeId)).map((r) => ({ ...r, imageUrl: r.productId ? photoPath('produto', r.productId, r.imageUrl) : null })) };
 }
 
 export interface AppliedReward {
