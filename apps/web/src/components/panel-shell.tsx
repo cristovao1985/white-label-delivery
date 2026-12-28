@@ -10,6 +10,7 @@ import { BrandProvider, useBrand } from '@/lib/brand';
 import { ChangePasswordModal } from './change-password-modal';
 import { InstallAppButton, PwaSetup } from './install-app';
 import { LOGIN_PATH } from '@/lib/pwa';
+import { leaveStaffPush } from '@/lib/push';
 import { PLATFORM_LOGO_TEXT } from '@/lib/platform';
 import { OXE_STORE, OXE_STORE_PATH } from '@/lib/oxe-store';
 import { tellWhatsAlive, useWhatsEmbed } from '@/lib/whats-embed';
@@ -283,6 +284,7 @@ function Shell({ children }: { children: ReactNode }) {
       </button>
       <button
         onClick={() => {
+          void leaveStaffPush();
           auth.clear();
           router.replace(LOGIN_PATH);
         }}

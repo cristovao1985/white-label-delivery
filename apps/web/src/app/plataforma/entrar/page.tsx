@@ -3,9 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Card, Field, Input, PasswordInput } from '@/components/ui';
+import { InstallAppButton } from '@/components/install-app';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { ApiError } from '@/lib/api';
 import { platformApi, platformAuth, platformStyle } from '@/lib/platform';
+import { PLATFORM_APP_NAME } from '@/lib/platform-app';
 
 type Entered = { accessToken: string; challenge?: undefined };
 
@@ -119,7 +121,8 @@ export default function PlatformLoginPage() {
           </form>
         )}
       </Card>
-      <p className="text-center text-xs text-zinc-500">Acesso só para a equipe da plataforma. Lojistas entram em /entrar.</p>
+      <InstallAppButton appName={PLATFORM_APP_NAME} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-800" />
+      <p className="text-center text-xs text-zinc-500">Acesso só para a equipe da plataforma. Lojistas entram em /painel/entrar.</p>
     </main>
   );
 }

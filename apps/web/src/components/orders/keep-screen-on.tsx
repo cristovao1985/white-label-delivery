@@ -74,7 +74,7 @@ export function KeepScreenOnRow() {
     <SwitchRow
       icon={<Smartphone aria-hidden strokeWidth={1.75} className="h-4 w-4" />}
       label="Manter tela ligada"
-      note={!wanted ? 'Com a tela bloqueada, o som de pedido novo não toca.' : on ? undefined : 'Toque na tela para ativar.'}
+      note={!wanted ? 'Com a tela bloqueada, o som do painel não toca.' : on ? undefined : 'Toque na tela para ativar.'}
       checked={wanted}
       onChange={toggle}
     />

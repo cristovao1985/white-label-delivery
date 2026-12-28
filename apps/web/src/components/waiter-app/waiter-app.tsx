@@ -8,6 +8,7 @@ import { InstallAppButton, PwaSetup } from '@/components/install-app';
 import { Notifications } from '@/components/notifications';
 import { Alert, Button, Field, Input, Modal, PasswordInput } from '@/components/ui';
 import { api, auth, formatBRL, type StoreSummary } from '@/lib/api';
+import { leaveStaffPush } from '@/lib/push';
 import { BrandProvider, useBrand } from '@/lib/brand';
 import { billAsked, cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
 import { can } from '@/lib/permissions';
@@ -46,7 +47,8 @@ export function WaiterApp() {
   );
 }
 
-function signOut() {
+async function signOut() {
+  await leaveStaffPush();
   auth.clear();
   // recarrega limpo: outra pessoa pode entrar neste aparelho
   window.location.href = WAITER_APP_PATH;

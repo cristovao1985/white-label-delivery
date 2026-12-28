@@ -33,7 +33,7 @@ import { OrdersModule } from '../orders/orders.module';
  * Sem custo de envio: usa o serviço de push do próprio navegador (Google, Apple, Mozilla, Microsoft).
  */
 
-class PushKeysDto {
+export class PushKeysDto {
   @IsString() @MaxLength(200) p256dh: string;
   @IsString() @MaxLength(100) auth: string;
 }
@@ -45,13 +45,25 @@ export class SubscribePushDto {
   @IsString() @MaxLength(300) @Matches(/^\/[^/\\]/) url: string;
 }
 
+/** O que o service worker (sw.js) entende. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+  /** chamada do entregador: fica na tela até tocar e vibra */
+  call?: boolean;
+  /** pedido novo para a equipe: vibra (sem som se o painel já está à vista, que toca o dele) */
+  order?: boolean;
+}
+
 export class UnsubscribePushDto {
   @IsString() @MaxLength(1000) endpoint: string;
 }
 
 /** Só os serviços de push dos navegadores (a API não faz requisição para endereço qualquer). */
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
-const allowedEndpoint = (endpoint: string) => {
+export const allowedEndpoint = (endpoint: string) => {
   try {
     const u = new URL(endpoint);
     return u.protocol === 'https:' && PUSH_HOSTS.some((h) => h.test(u.hostname));
@@ -318,10 +330,18 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Manda um aviso para os celulares do entregador. Devolve em quantos aparelhos foi entregue ao serviço de push. */
-  async sendToCourier(accountId: string, data: { title: string; body: string; tag: string; url: string; call?: boolean }) {
+  async sendToCourier(accountId: string, data: PushMessage) {
     const db = this.database.db;
     const subs = await db.selectFrom('courierPushSubscriptions').select(['id', 'endpoint', 'p256dh', 'auth']).where('accountId', '=', accountId).execute();
     if (!subs.length) return 0;
+    // chamada vale por 1 minuto: aviso atrasado não serve
+    const { sent, gone } = await this.send(subs, data, 90);
+    if (gone.length) await db.deleteFrom('courierPushSubscriptions').where('id', 'in', gone).execute();
+    return sent;
+  }
+
+  /** Manda o mesmo aviso para vários aparelhos. `gone`: inscrições que não valem mais (quem chamou apaga). */
+  async send(subs: { id: string; endpoint: string; p256dh: string; auth: string }[], data: PushMessage, ttlSeconds = 90) {
     const { publicKey, privateKey } = await this.vapid();
     const vapidDetails = { subject: this.subject(), publicKey, privateKey };
     const gone: string[] = [];
@@ -329,18 +349,16 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     await Promise.all(
       subs.map(async (s) => {
         try {
-          // chamada vale por 1 minuto: aviso atrasado não serve
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(data), { vapidDetails, TTL: 90, urgency: 'high' });
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(data), { vapidDetails, TTL: ttlSeconds, urgency: 'high' });
           sent++;
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode;
           if (status === 404 || status === 410) gone.push(s.id);
-          else this.logger.warn(`Falha ao avisar entregador (${status ?? 'sem resposta'}): ${(e as Error).message}`);
+          else this.logger.warn(`Falha ao enviar aviso (${status ?? 'sem resposta'}): ${(e as Error).message}`);
         }
       }),
     );
-    if (gone.length) await db.deleteFrom('courierPushSubscriptions').where('id', 'in', gone).execute();
-    return sent;
+    return { sent, gone };
   }
 
   /** Contato exigido pelos serviços de push (site https ou e-mail). */

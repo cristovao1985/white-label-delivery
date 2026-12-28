@@ -907,6 +907,24 @@ export interface Base87Orders {
   tenantId: string;
 }
 
+export interface StaffPushSent {
+  createdAt: Generated<Timestamp>;
+  orderId: string;
+  storeId: string;
+  tenantId: string;
+}
+
+export interface StaffPushSubscriptions {
+  auth: string;
+  createdAt: Generated<Timestamp>;
+  endpoint: string;
+  id: Generated<string>;
+  p256dh: string;
+  storeId: string;
+  tenantId: string;
+  userId: string;
+}
+
 export interface StoreIntegrationAccess {
   base87: Generated<boolean>;
   ifood: Generated<boolean>;
@@ -1303,6 +1321,8 @@ export interface DB {
   queroOrders: QueroOrders;
   schemaMigrations: SchemaMigrations;
   signupRequests: SignupRequests;
+  staffPushSent: StaffPushSent;
+  staffPushSubscriptions: StaffPushSubscriptions;
   storeIntegrationAccess: StoreIntegrationAccess;
   storeIntegrations: StoreIntegrations;
   storeOpeningHours: StoreOpeningHours;

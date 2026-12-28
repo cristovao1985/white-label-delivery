@@ -1,5 +1,6 @@
 'use client';
 
+import { api, auth } from './api';
 import { PUBLIC_API_URL } from './catalog';
 import { isIos, isStandalone } from './pwa';
 
@@ -122,6 +123,71 @@ export async function enableCourierPush(save: (sub: { endpoint: string; keys: { 
   await save(json);
   localStorage.setItem(COURIER_FLAG, '1');
   return 'on';
+}
+
+// ---------------------------------------------------------------- equipe da loja
+
+const STAFF_FLAG = 'dwl.push.loja.';
+type DeviceSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+const currentSub = async () => (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
+
+/** Pedido novo desta loja avisa neste aparelho, mesmo com a tela bloqueada? */
+export function staffPushState(storeId: string): PushState {
+  if (typeof window === 'undefined') return 'unsupported';
+  if (!pushSupported()) return isIos() && !isStandalone() ? 'ios-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return Notification.permission === 'granted' && localStorage.getItem(STAFF_FLAG + storeId) ? 'on' : 'off';
+}
+
+/** Liga (precisa vir de um toque) e manda um aviso de exemplo. */
+export async function enableStaffPush(storeId: string): Promise<PushState> {
+  if (!pushSupported()) return staffPushState(storeId);
+  const json = await deviceSubscription();
+  if ('state' in json) return json.state;
+  await api(`/stores/${storeId}/push`, { method: 'POST', json: { endpoint: json.endpoint, keys: json.keys, test: true }, notify: false, ownError: true });
+  localStorage.setItem(STAFF_FLAG + storeId, '1');
+  return 'on';
+}
+
+/** Ao abrir o painel: confirma a inscrição (o navegador às vezes troca o endereço do aparelho). */
+export async function refreshStaffPush(storeId: string) {
+  if (staffPushState(storeId) !== 'on') return;
+  try {
+    const json = (await deviceSubscription()) as DeviceSub;
+    if (json.endpoint) await api(`/stores/${storeId}/push`, { method: 'POST', json: { endpoint: json.endpoint, keys: json.keys }, notify: false, ownError: true });
+  } catch {
+    // sem internet: tenta na próxima vez que abrir
+  }
+}
+
+export async function disableStaffPush(storeId: string): Promise<PushState> {
+  const sub = await currentSub();
+  if (sub) await api(`/stores/${storeId}/push`, { method: 'DELETE', json: { endpoint: sub.endpoint }, notify: false, ownError: true });
+  localStorage.removeItem(STAFF_FLAG + storeId);
+  return 'off';
+}
+
+/** Vai sair da conta: o aparelho para de receber os pedidos. Chame antes de limpar a sessão. */
+export async function leaveStaffPush() {
+  const token = auth.token;
+  const flags = Object.keys(localStorage).filter((k) => k.startsWith(STAFF_FLAG));
+  if (!token || !flags.length) return;
+  flags.forEach((k) => localStorage.removeItem(k));
+  try {
+    const sub = await currentSub();
+    if (!sub) return;
+    await fetch(`${PUBLIC_API_URL}/push`, {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ endpoint: sub.endpoint }),
+      keepalive: true,
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // sem internet: sem o servidor, cancela a inscrição do próprio navegador
+    await (await currentSub())?.unsubscribe().catch(() => false);
+  }
 }
 
 /** Para de avisar sobre este pedido (o aparelho continua inscrito para os outros). */

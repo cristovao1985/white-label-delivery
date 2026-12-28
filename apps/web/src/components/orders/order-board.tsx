@@ -34,6 +34,7 @@ import { OrderList, SwitchRow } from './order-list';
 import { ReceivePaymentModal } from './receive-payment';
 import { PauseOrders } from './pause-orders';
 import { KeepScreenOnRow } from './keep-screen-on';
+import { OrderPushRow } from './order-push-row';
 import { OrderDetailModal } from './order-detail';
 import { autoPrintSince as readAutoPrint, onAutoPrintChange, setAutoPrint } from '@/lib/auto-print';
 
@@ -584,6 +585,7 @@ export function OrderBoard({
                   checked={soundOn}
                   onChange={toggleSound}
                 />
+                {!readOnly && <OrderPushRow key={storeId} storeId={storeId} />}
                 <KeepScreenOnRow />
                 <SwitchRow
                   icon={<Printer aria-hidden strokeWidth={1.75} className="h-4 w-4" />}

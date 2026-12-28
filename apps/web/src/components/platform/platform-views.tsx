@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { auth } from '@/lib/api';
 import { formatPhone } from '@/lib/orders';
+import { isStandalone } from '@/lib/pwa';
 import { brl, useClients } from '@/lib/reseller';
 import { loginLines } from '@/lib/whatsapp';
 import { BillingModal } from './billing-modal';
@@ -758,7 +759,11 @@ Motivo (opcional, fica registrado):`);
         json: { reason: reason.trim() || undefined },
       });
       auth.setSupport(r.accessToken, r.tenantName);
-      window.open('/painel', '_blank');
+      // no app instalado não há abas: abre na mesma janela ("Sair do modo suporte" traz de volta)
+      // recarrega limpo, como na aba nova
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      if (isStandalone()) window.location.assign('/painel');
+      else window.open('/painel', '_blank');
     } catch (e) {
       setError((e as Error).message);
     }

@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { InstallAppButton } from '@/components/install-app';
 import { MailTestModal } from '@/components/platform/mail-test-modal';
+import { PlatformMobileNav } from '@/components/platform/mobile-nav';
 import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
 import { ProspectsView } from '@/components/platform/prospects-view';
@@ -13,6 +15,7 @@ import { VisitsView } from '@/components/platform/visits-view';
 import { Alert, Button } from '@/components/ui';
 import { OxeLogo } from '@/components/site/oxe-logo';
 import { platformApi, platformAuth, platformStyle, type PlatformTenant, type RequestStatus, type SignupRequest } from '@/lib/platform';
+import { PLATFORM_APP_NAME } from '@/lib/platform-app';
 import { ClientsProvider, type ClientsScope, type PlatformSettings, type Reseller } from '@/lib/reseller';
 
 const TABS = [
@@ -39,6 +42,16 @@ export default function PlatformPage() {
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
+
+  function openTab(id: (typeof TABS)[number]['id']) {
+    setResellerFilter('');
+    setTab(id);
+    window.scrollTo(0, 0);
+  }
+  function signOut() {
+    platformAuth.clear();
+    router.replace('/plataforma/entrar');
+  }
 
   useEffect(() => {
     if (!platformAuth.token) {
@@ -73,17 +86,16 @@ export default function PlatformPage() {
     <ClientsProvider value={scope}>
     <div className="min-h-dvh bg-zinc-50" style={platformStyle}>
       <header className="border-b border-zinc-200 bg-zinc-900 text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 md:h-14 md:flex-nowrap md:py-0">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-x-4 px-4">
           <OxeLogo size="sm" />
-          <span className="rounded bg-white/10 px-2 py-0.5 text-xs">Plataforma</span>
-          <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto whitespace-nowrap md:order-none md:mx-0 md:ml-4 md:w-auto">
+          <span className="hidden rounded bg-white/10 px-2 py-0.5 text-xs lg:block">Plataforma</span>
+          {/* celular: o menu fica na barra de baixo */}
+          <h1 className="text-lg font-semibold lg:hidden">{TABS.find((t) => t.id === tab)!.label}</h1>
+          <nav className="ml-4 hidden gap-1 whitespace-nowrap lg:flex">
             {TABS.map((t) => (
               <button
                 key={t.id}
-                onClick={() => {
-                  setResellerFilter('');
-                  setTab(t.id);
-                }}
+                onClick={() => openTab(t.id)}
                 className={`rounded-lg px-3 py-1.5 text-sm ${tab === t.id ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'}`}
               >
                 {t.label}
@@ -93,27 +105,25 @@ export default function PlatformPage() {
             <Link href="/plataforma/vendas" className="rounded-lg px-3 py-1.5 text-sm text-white/70 hover:bg-white/10">
               Kit de vendas
             </Link>
+            <InstallAppButton appName={PLATFORM_APP_NAME} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-white/70 hover:bg-white/10" />
           </nav>
-          <span className="ml-auto hidden text-sm text-white/60 sm:block">{admin?.name}</span>
-          <button onClick={() => setMailTest(true)} className="ml-auto text-sm text-white/70 hover:text-white sm:ml-0">
+          <span className="ml-auto hidden text-sm text-white/60 xl:block">{admin?.name}</span>
+          <button onClick={() => setMailTest(true)} className="ml-auto hidden text-sm text-white/70 hover:text-white lg:block xl:ml-0">
             E-mail
           </button>
-          <button onClick={() => setSecurity(true)} className="text-sm text-white/70 hover:text-white">
+          <button onClick={() => setSecurity(true)} className="hidden text-sm text-white/70 hover:text-white lg:block">
             Segurança
           </button>
           <button
-            onClick={() => {
-              platformAuth.clear();
-              router.replace('/plataforma/entrar');
-            }}
-            className="text-sm text-white/70 hover:text-white"
+            onClick={signOut}
+            className="hidden text-sm text-white/70 hover:text-white lg:block"
           >
             Sair
           </button>
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6">
+      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:py-6">
         {error && <Alert>{error}</Alert>}
         {tab === 'requests' ? (
           <RequestList
@@ -151,6 +161,8 @@ export default function PlatformPage() {
           </>
         )}
       </main>
+
+      <PlatformMobileNav tab={tab} newRequests={data?.counts.new ?? 0} onTab={openTab} onMail={() => setMailTest(true)} onSecurity={() => setSecurity(true)} onSignOut={signOut} />
 
       {mailTest && <MailTestModal onClose={() => setMailTest(false)} />}
       {security && <TwoFactorModal onClose={() => setSecurity(false)} />}

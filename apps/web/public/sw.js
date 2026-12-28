@@ -2,7 +2,7 @@
  * Service worker do site (painel e cardápio).
  * Não guarda pedidos nem dados em cache (o painel precisa estar sempre atualizado):
  * só mostra uma página amigável quando a internet cai, em vez da tela de erro do navegador,
- * e recebe os avisos do pedido no celular do cliente.
+ * e recebe os avisos no celular (cliente, entregador e equipe da loja).
  */
 const OFFLINE = '/offline.html';
 const CACHE = 'painel-offline-v2';
@@ -22,7 +22,8 @@ self.addEventListener('activate', (event) => {
 });
 
 // Aviso do pedido no celular do cliente ("Seu pedido saiu para entrega")
-// e chamada da loja no app do entregador (call: fica na tela até tocar, vibra)
+// chamada da loja no app do entregador (call: fica na tela até tocar, vibra)
+// e pedido novo para a equipe (order: vibra; sem som se o painel está à vista, que já toca o dele)
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -30,16 +31,23 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : '' };
   }
-  event.waitUntil(
+  const show = (silent) =>
     self.registration.showNotification(data.title || 'Seu pedido', {
       body: data.body || '',
       icon: data.icon || undefined,
       tag: data.tag || undefined,
       renotify: !!data.tag,
       requireInteraction: !!data.call,
-      vibrate: data.call ? [400, 200, 400, 200, 400] : undefined,
+      vibrate: (data.call || data.order) && !silent ? [400, 200, 400, 200, 400] : undefined,
+      silent: silent || undefined,
       data: { url: data.url || '/' },
-    }),
+    });
+  event.waitUntil(
+    data.order
+      ? self.clients
+          .matchAll({ type: 'window', includeUncontrolled: true })
+          .then((list) => show(list.some((c) => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/painel'))))
+      : show(false),
   );
 });
 
