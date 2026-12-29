@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AllowPendingPassword, AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { IsImageRef } from '../common/image-ref';
 import { isStoreRestricted } from '../common/store-scope';
+import { byTenantKey } from '../common/tenant-key';
 import { DatabaseService } from '../db/database.service';
 
 export class UpdateBrandingDto {
@@ -79,7 +80,7 @@ export class BrandingService {
     const tenant = await this.database.db
       .selectFrom('tenants')
       .select(['id', 'slug'])
-      .where((eb) => eb.or([eb('slug', '=', slugOrDomain), eb('customDomain', '=', slugOrDomain)]))
+      .where(byTenantKey(slugOrDomain))
       .where('isActive', '=', true)
       .executeTakeFirst();
     if (!tenant) throw new NotFoundException();

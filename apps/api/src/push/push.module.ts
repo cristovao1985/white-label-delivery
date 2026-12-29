@@ -23,6 +23,7 @@ import { sql } from 'kysely';
 import type { Subscription } from 'rxjs';
 import * as webpush from 'web-push';
 import { limiter } from '../common/rate-limit';
+import { byTenantKey } from '../common/tenant-key';
 import { DatabaseService, Trx } from '../db/database.service';
 import { routeStarted } from '../deliveries/route-state';
 import { OrderEventsService } from '../orders/order-events.service';
@@ -178,7 +179,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     const t = await this.database.db
       .selectFrom('tenants')
       .select('id')
-      .where((eb) => eb.or([eb('slug', '=', key.toLowerCase()), eb('customDomain', '=', key.toLowerCase())]))
+      .where(byTenantKey(key))
       .where('isActive', '=', true)
       .executeTakeFirst();
     if (!t) throw new NotFoundException('Loja não encontrada');

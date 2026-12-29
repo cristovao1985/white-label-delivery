@@ -29,6 +29,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- links do site abrem no app; sem isto o Chrome não acha o app e os avisos saem em nome do Chrome -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${esquema}" android:host="${servidor}" />
+            </intent-filter>
         </activity>
 
         <!-- os avisos do site aparecem com o nome e o ícone do app -->

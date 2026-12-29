@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql, type Kysely } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
+import { byTenantKey } from '../common/tenant-key';
 import { DatabaseService } from '../db/database.service';
 import type { DB } from '../db/types';
 import { addDays, daysBetween, MAX_DAYS, ReportsService } from '../reports/reports.service';
@@ -28,11 +29,10 @@ export class VisitsService {
   ) {}
 
   async countStore(tenantKey: string, storeSlug: string) {
-    const key = tenantKey.toLowerCase();
     const tenant = await this.database.db
       .selectFrom('tenants')
       .select('id')
-      .where((eb) => eb.or([eb('slug', '=', key), eb('customDomain', '=', key)]))
+      .where(byTenantKey(tenantKey))
       .where('isActive', '=', true)
       .executeTakeFirst();
     if (!tenant) throw new NotFoundException('Loja não encontrada');

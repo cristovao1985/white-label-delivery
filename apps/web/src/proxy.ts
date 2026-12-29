@@ -4,7 +4,7 @@ import { APP_ROUTES } from '@/lib/catalog-path';
 /**
  * Catálogo white label por endereço:
  *   suaplataforma.com.br/pizzaria         -> /c/pizzaria                 (link curto: o que não é página do site é cliente)
- *   pizzaria.suaplataforma.com.br/centro  -> /c/pizzaria/centro          (subdomínio = slug do cliente)
+ *   pizzaria.suaplataforma.com.br/centro  -> /c/pizzaria/centro          (subdomínio = slug do cliente ou o nome curto salvo no endereço dele)
  *   pedidos.pizzariax.com.br/centro       -> /c/pedidos.pizzariax.com.br/centro (domínio próprio; a API resolve)
  *   pizzaria.localhost:3000/centro        -> /c/pizzaria/centro          (desenvolvimento)
  *

@@ -370,7 +370,7 @@ function DomainModal({ tenant, onClose, onSaved }: { tenant: PlatformTenant; onC
       }
     >
       <div className="flex flex-col gap-4 text-sm">
-        <Field label="Endereço" hint={suggestion ? `Subdomínio da plataforma: ${suggestion} · ou o domínio do cliente (ex.: pedidos.sualoja.com.br)` : 'ex.: pedidos.sualoja.com.br'}>
+        <Field label="Endereço" hint={suggestion ? `Subdomínio da plataforma: ${suggestion}, ou um nome mais curto · ou o domínio do cliente (ex.: pedidos.sualoja.com.br)` : 'ex.: pedidos.sualoja.com.br'}>
           <Input value={domain} onChange={(e) => setDomain(e.target.value)} autoCapitalize="none" placeholder={suggestion || 'pedidos.sualoja.com.br'} />
         </Field>
         <ol className="list-decimal space-y-1 pl-5 text-zinc-600">

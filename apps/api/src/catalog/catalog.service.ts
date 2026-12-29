@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { byName } from '../common/by-name';
+import { byTenantKey } from '../common/tenant-key';
 import { sql } from 'kysely';
 import { paymentsText } from '../common/voucher';
 import { customerByPhone, saveCustomer, houseNumber } from '../common/customers';
@@ -92,7 +93,7 @@ export class CatalogService {
     const tenant = await this.database.db
       .selectFrom('tenants')
       .select(['id', 'slug'])
-      .where((eb) => eb.or([eb('slug', '=', key.toLowerCase()), eb('customDomain', '=', key.toLowerCase())]))
+      .where(byTenantKey(key))
       .where('isActive', '=', true)
       .executeTakeFirst();
     if (!tenant) throw new NotFoundException('Loja não encontrada');

@@ -8,6 +8,7 @@ import { sql } from 'kysely';
 import { insertNeighborhoods } from '../stores/neighborhoods';
 import { normalizePhone } from '../common/phone';
 import { RESERVED_SLUGS } from '../common/reserved-slugs';
+import { byTenantKey, rootDomain } from '../common/tenant-key';
 import { ApproveRequestDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
 import { Actor, billing, ResellersService, temporaryPassword } from './resellers.service';
 import { TwoFactorService } from './two-factor.service';
@@ -164,7 +165,7 @@ export class PlatformService {
     const resellerId = 'resellerId' in actor ? actor.resellerId : (dto.resellerId ?? null);
     const monthlyPriceCents = resellerId ? await this.resellers.checkedPrice(resellerId, dto.monthlyPriceCents) : (dto.monthlyPriceCents ?? null);
     if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
-    const taken = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', dto.slug).executeTakeFirst();
+    const taken = await this.database.db.selectFrom('tenants').select('id').where(byTenantKey(dto.slug)).executeTakeFirst();
     if (taken) throw new ConflictException('Este endereço já está em uso');
 
     const ownerPhone = normalizePhone(dto.phone);
@@ -225,7 +226,7 @@ export class PlatformService {
     if (!request) throw new NotFoundException('Solicitação não encontrada');
     if (request.status === 'approved') throw new ConflictException('Esta solicitação já virou cliente');
     if (RESERVED_SLUGS.has(dto.slug)) throw new BadRequestException('Este endereço é reservado da plataforma');
-    const taken = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', dto.slug).executeTakeFirst();
+    const taken = await this.database.db.selectFrom('tenants').select('id').where(byTenantKey(dto.slug)).executeTakeFirst();
     if (taken) throw new ConflictException('Este endereço já está em uso');
 
     const tenantId = randomUUID();
@@ -385,12 +386,14 @@ export class PlatformService {
 
   async setTenantDomain(id: string, domain: string | null) {
     if (domain) {
-      const root = (process.env.ROOT_DOMAIN ?? '').toLowerCase();
-      // subdomínio da plataforma: o nome antes do domínio tem que ser o endereço do cliente (é assim que o site acha a loja)
+      const root = rootDomain();
+      if (root && domain === root) throw new BadRequestException('Este é o endereço da própria plataforma');
+      // subdomínio da plataforma: pode ser mais curto que o endereço da loja, mas não uma página nossa nem o nome de outra loja
       if (root && domain.endsWith(`.${root}`)) {
-        const t = await this.database.db.selectFrom('tenants').select('slug').where('id', '=', id).executeTakeFirst();
-        if (!t) throw new NotFoundException('Cliente não encontrado');
-        if (domain !== `${t.slug}.${root}`) throw new BadRequestException(`No domínio da plataforma, o endereço tem que ser ${t.slug}.${root}`);
+        const name = domain.slice(0, -root.length - 1);
+        if (RESERVED_SLUGS.has(name)) throw new BadRequestException('Este endereço é reservado da plataforma');
+        const other = await this.database.db.selectFrom('tenants').select('id').where('slug', '=', name).where('id', '<>', id).executeTakeFirst();
+        if (other) throw new ConflictException('Este endereço já é de outro cliente');
       }
       const taken = await this.database.db.selectFrom('tenants').select('id').where('customDomain', '=', domain).where('id', '<>', id).executeTakeFirst();
       if (taken) throw new ConflictException('Este endereço já é de outro cliente');
