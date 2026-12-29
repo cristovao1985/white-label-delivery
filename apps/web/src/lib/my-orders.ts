@@ -20,12 +20,17 @@ export interface MyOrder {
   placedAt: string;
   totalCents: number;
   status: OrderStatus;
+  /** previsão de entrega ou retirada, quando a loja já informou */
+  dueAt?: string | null;
   type: 'delivery' | 'pickup' | 'dine_in';
   /** resumo para a lista: "2x X-Burguer, 1x Coca-Cola" */
   summary: string;
   /** itens como estavam na sacola (para "Pedir de novo"); vazio se o pedido foi aberto só pelo link */
   lines: CartLine[];
 }
+
+/** cardápio aberto com ?repetir={pedido}: põe na sacola os itens daquele pedido */
+export const REORDER_PARAM = 'repetir';
 
 const MAX = 20;
 const KEEP_DAYS = 90;
@@ -118,6 +123,7 @@ export function useMyOrders(tenant: string) {
 }
 
 export const myOrders = {
+  find: (tenant: string, id: string) => read(tenant).find((o) => o.id === id),
   /** grava ou atualiza (mantém os itens da sacola já guardados quando a atualização não traz) */
   save(tenant: string, order: Omit<MyOrder, 'lines'> & { lines?: CartLine[] }) {
     const current = read(tenant);
@@ -131,10 +137,10 @@ export const myOrders = {
     if (prev && JSON.stringify(prev) === JSON.stringify(next)) return;
     write(tenant, [next, ...current.filter((o) => o.id !== order.id)]);
   },
-  setStatus(tenant: string, id: string, status: OrderStatus) {
+  setStatus(tenant: string, id: string, status: OrderStatus, dueAt: string | null = null) {
     const current = read(tenant);
-    if (!current.some((o) => o.id === id && o.status !== status)) return;
-    write(tenant, current.map((o) => (o.id === id ? { ...o, status } : o)));
+    if (!current.some((o) => o.id === id && (o.status !== status || (o.dueAt ?? null) !== dueAt))) return;
+    write(tenant, current.map((o) => (o.id === id ? { ...o, status, dueAt } : o)));
   },
 };
 

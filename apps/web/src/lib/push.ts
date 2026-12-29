@@ -13,27 +13,46 @@ export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on';
 const flagKey = (orderId: string) => `dwl.push.${orderId}`;
 /** O cliente desligou os avisos neste aparelho: vale para os próximos pedidos, até ligar de novo. */
 const OPT_OUT = 'dwl.pushOff';
-/** Já perguntamos uma vez ao enviar um pedido: não insiste (o botão "Ligar avisos" continua lá). */
-const ASKED = 'dwl.pushAsked';
+/** Onde já perguntamos (ao abrir o app, ou em cada pedido), para não repetir a pergunta no mesmo lugar. */
+const askedKey = (where: string) => `dwl.pushAsked.${where}`;
+/** pergunta feita desde que a página abriu */
 let asking: Promise<unknown> | null = null;
 
+const canAsk = () => pushSupported() && Notification.permission === 'default' && !localStorage.getItem(OPT_OUT);
+const ask = () => (asking = Notification.requestPermission().catch(() => null));
+
 /**
- * Avisos ligados por padrão: ao tocar em enviar o pedido, pede a permissão do celular (uma vez só).
+ * Avisos ligados por padrão: ao tocar em enviar o pedido, pede a permissão do celular.
+ * Quem fechou a pergunta sem responder é perguntado de novo no próximo pedido; quem negou, não.
  * Não espera a resposta: o pedido segue normalmente.
  */
-export function askPushOnce() {
+export function askPushOnOrder() {
   try {
-    if (!pushSupported() || Notification.permission !== 'default' || localStorage.getItem(OPT_OUT) || localStorage.getItem(ASKED)) return;
-    localStorage.setItem(ASKED, '1');
-    asking = Notification.requestPermission().catch(() => null);
+    if (canAsk()) ask();
   } catch {
     // navegador antigo ou sem armazenamento: fica o botão no acompanhamento
+  }
+}
+
+/** App instalado: pergunta na primeira abertura, como os outros apps. Permitiu, todo pedido já nasce com aviso. */
+export function askPushInApp() {
+  try {
+    if (!canAsk() || asking || localStorage.getItem(askedKey('app'))) return;
+    localStorage.setItem(askedKey('app'), '1');
+    ask();
+  } catch {
+    // iPhone só aceita a pergunta depois de um toque: fica para o envio do pedido
   }
 }
 
 /** Ao abrir o pedido: liga sozinho se o celular já permite e o cliente não desligou. null = nada a fazer. */
 export async function autoPush(tenantKey: string, orderId: string): Promise<PushState | null> {
   if (!pushSupported()) return null;
+  // a pergunta passou sem resposta: ao voltar ao pedido, pergunta mais uma vez
+  if (canAsk() && !asking && !localStorage.getItem(askedKey(orderId))) {
+    localStorage.setItem(askedKey(orderId), '1');
+    ask();
+  }
   await asking;
   if (Notification.permission !== 'granted') return pushState(orderId);
   if (localStorage.getItem(OPT_OUT)) return null;

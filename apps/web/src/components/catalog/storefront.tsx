@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, CreditCard, LayoutGrid, Search, TicketPercent, X } from 'lucide-react';
 import { Motorbike, Clock, MapPin, MessageCircle, Phone, ShoppingBag } from '@/components/icons';
 import { Sheet } from './sheet';
@@ -25,7 +25,7 @@ import { LoyaltyBanner } from './loyalty';
 import { PointsBanner } from './points';
 import { pts, rewardPointsByProduct } from '@/lib/points';
 import { ActiveOrderBanner, MyOrdersButton, MyOrdersSheet } from './my-orders';
-import { repriceLines } from '@/lib/my-orders';
+import { myOrders, REORDER_PARAM, repriceLines, type MyOrder } from '@/lib/my-orders';
 import { outLabel, saleDaysLabel } from '@/lib/sale-days';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -73,6 +73,41 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
     const onPop = (e: PopStateEvent) => setView((e.state as { dwlView?: typeof view } | null)?.dwlView ?? { kind: 'home' });
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const reorder = (order: MyOrder) => {
+    const { lines, dropped } = repriceLines(order.lines, menu);
+    const hadItems = cart.count > 0;
+    lines.forEach((l) => cart.add(l));
+    setOrdersOpen(false);
+    if (lines.length) setCartOpen(true);
+    const msg = !lines.length
+      ? 'Os itens desse pedido não estão disponíveis hoje'
+      : dropped.length
+        ? `Indisponível hoje: ${dropped.join(', ')}`
+        : hadItems
+          ? 'Itens somados aos que já estavam na sacola'
+          : `${lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0)} item(ns) na sacola, com os preços de hoje`;
+    setToast(msg);
+    setTimeout(() => setToast(''), dropped.length || !lines.length || hadItems ? 4500 : 2500);
+  };
+
+  // "Peça de novo" na tela inicial do app (?repetir={pedido}): uma vez só, por isso sai do endereço
+  const repeatFromLink = useEffectEvent(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get(REORDER_PARAM);
+    if (!id) return;
+    url.searchParams.delete(REORDER_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+    const order = myOrders.find(tenantKey, id);
+    if (!order?.lines?.length) return;
+    if (canOrder) return reorder(order);
+    setToast('A loja está fechada agora. Você pode repetir o pedido quando ela abrir.');
+    setTimeout(() => setToast(''), 4500);
+  });
+  useEffect(() => {
+    const t = setTimeout(() => repeatFromLink(), 0);
+    return () => clearTimeout(t);
   }, []);
 
   // veio de um link marcado (?origem=instagram): guarda para o pedido
@@ -670,19 +705,7 @@ export function Storefront({ menu, tenantKey, base }: { menu: PublicMenu; tenant
           storeSlug={store.slug}
           canOrder={canOrder}
           onClose={() => setOrdersOpen(false)}
-          onReorder={(order) => {
-            const { lines, dropped } = repriceLines(order.lines, menu);
-            lines.forEach((l) => cart.add(l));
-            setOrdersOpen(false);
-            if (lines.length) setCartOpen(true);
-            const msg = !lines.length
-              ? 'Os itens desse pedido não estão disponíveis hoje'
-              : dropped.length
-                ? `Indisponível hoje: ${dropped.join(', ')}`
-                : `${lines.reduce((n, l) => n + (l.soldByWeight ? 1 : l.quantity), 0)} item(ns) na sacola, com os preços de hoje`;
-            setToast(msg);
-            setTimeout(() => setToast(''), dropped.length || !lines.length ? 4500 : 2500);
-          }}
+          onReorder={reorder}
         />
       )}
 

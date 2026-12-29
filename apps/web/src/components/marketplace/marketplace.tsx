@@ -21,9 +21,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatBRL } from '@/lib/api';
-import { InstallBanner, InstallInvite } from '@/components/install-app';
-import { fetchCities, fetchStores, savedCity, storeHref, type MarketplaceCity, type MarketplaceStore } from '@/lib/marketplace';
+import { InstallBanner, InstallInvite, useStandalone } from '@/components/install-app';
+import { AppStores, AppTop, LiveOrder, OrderAgain } from './app-home';
+import { SEARCH_INPUT_ID } from './app-tabs';
+import { fetchCities, fetchStores, opensText, savedCity, storeHref, type MarketplaceCity, type MarketplaceStore } from '@/lib/marketplace';
 import { PLATFORM_NAME } from '@/lib/platform';
+import { askPushInApp } from '@/lib/push';
 
 /** atalhos da busca: o texto vai para a busca; o ícone ajuda a achar sem ler */
 const SUGGESTIONS: { label: string; icon: LucideIcon }[] = [
@@ -35,6 +38,9 @@ const SUGGESTIONS: { label: string; icon: LucideIcon }[] = [
   { label: 'Marmita', icon: CookingPot },
   { label: 'Bebidas', icon: CupSoda },
 ];
+
+/** a pessoa tocou no campo de busca do Início: a tela Buscar abre com o teclado (pela aba, não: ele cobriria o menu) */
+let openKeyboard = false;
 
 type City = { city: string; state: string };
 
@@ -224,13 +230,13 @@ function SearchResult({ s }: { s: MarketplaceStore }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{s.brandName}</span>
           <span className="block truncate text-xs text-zinc-500">
-            {s.neighborhood} · {s.isOpenNow ? `${s.deliveryTimeMin}–${s.deliveryTimeMax} min` : s.isPaused ? 'Pausada agora' : 'Fechada agora'}
+            {s.neighborhood} · {s.isOpenNow ? `${s.deliveryTimeMin}–${s.deliveryTimeMax} min` : s.isPaused ? 'Pausada agora' : s.nextOpen ? opensText(s) : 'Fechada agora'}
           </span>
         </span>
         <span className="text-sm font-medium text-amber-700">Ver loja →</span>
       </Link>
       {s.products.length > 0 && (
-        <ul className="grid gap-px border-t border-zinc-100 bg-zinc-100 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-px border-t border-zinc-100 bg-zinc-100 sm:grid-cols-2">
           {s.products.map((p) => (
             <li key={p.id} className="bg-white">
               <Link href={storeHref(s)} className="flex items-center gap-3 p-3 hover:bg-zinc-50">
@@ -259,13 +265,31 @@ function SearchResult({ s }: { s: MarketplaceStore }) {
   );
 }
 
-export function Marketplace() {
-  const [cities, setCities] = useState<MarketplaceCity[] | null>(null);
-  const [city, setCity] = useState<City | null>(null);
+/** Última vitrine vista: ao trocar de aba no app, a tela volta na hora e atualiza em seguida. */
+const memory: { cities: MarketplaceCity[] | null; city: City | null; stores: MarketplaceStore[] | null } = { cities: null, city: null, stores: null };
+const remember = (part: Partial<typeof memory>) => void Object.assign(memory, part);
+
+const settled = (q: string) => (q.trim().length >= 2 ? q.trim() : '');
+
+/** view "search": a aba Buscar do app (no navegador, a mesma vitrine de sempre). */
+export function Marketplace({ view = 'home', initialQuery = '' }: { view?: 'home' | 'search'; initialQuery?: string }) {
+  const app = useStandalone();
+  const [cities, setCities] = useState<MarketplaceCity[] | null>(memory.cities);
+  const [city, setCity] = useState<City | null>(memory.city);
   const [picking, setPicking] = useState(false);
-  const [query, setQuery] = useState('');
-  const [term, setTerm] = useState(''); // termo já "assentado" (debounce)
-  const [stores, setStores] = useState<MarketplaceStore[] | null>(null);
+  const [query, setQuery] = useState(initialQuery);
+  const [term, setTerm] = useState(settled(initialQuery)); // termo já "assentado" (debounce)
+  // o Next guarda a tela ao trocar de aba: se ela volta com outra busca no endereço, vale a do endereço
+  const [urlQuery, setUrlQuery] = useState(initialQuery);
+  if (urlQuery !== initialQuery) {
+    setUrlQuery(initialQuery);
+    if (settled(initialQuery) !== term) {
+      setQuery(initialQuery);
+      setTerm(settled(initialQuery));
+    }
+  }
+  const [stores, setStores] = useState<MarketplaceStore[] | null>(settled(initialQuery) ? null : memory.stores);
+  const [loadedTerm, setLoadedTerm] = useState(''); // termo a que a lista de lojas responde
   const [error, setError] = useState('');
 
   useEffect(() => countMarketplaceVisit(), []);
@@ -275,6 +299,7 @@ export function Marketplace() {
     fetchCities()
       .then((list) => {
         setCities(list);
+        remember({ cities: list });
         const saved = savedCity.get();
         // cidade salva vale mesmo sem loja (o cliente escolheu a dele); com loja, usa a grafia do cadastro
         if (saved) setCity(list.find((c) => sameCity(c, saved)) ?? saved);
@@ -285,9 +310,26 @@ export function Marketplace() {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => setTerm(query.trim().length >= 2 ? query.trim() : ''), 300);
+    const t = setTimeout(() => {
+      const next = settled(query);
+      setTerm(next);
+      // o endereço guarda a busca: ao voltar da loja, os resultados continuam lá
+      if (view === 'search' && next !== settled(initialQuery)) window.history.replaceState(null, '', next ? `/buscar?q=${encodeURIComponent(next)}` : '/buscar');
+    }, 300);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, view, initialQuery]);
+
+  // avisos do pedido ligados por padrão: o app pede a permissão assim que a pessoa escolhe a cidade
+  useEffect(() => {
+    if (app && city) askPushInApp();
+  }, [app, city]);
+
+  // veio do campo de busca do Início: já abre pronta para escrever
+  useEffect(() => {
+    if (!app || view !== 'search' || !openKeyboard) return;
+    openKeyboard = false;
+    document.getElementById(SEARCH_INPUT_ID)?.focus({ preventScroll: true });
+  });
 
   useEffect(() => {
     if (!city) return;
@@ -296,6 +338,8 @@ export function Marketplace() {
       .then((list) => {
         if (!alive) return;
         setStores(list);
+        setLoadedTerm(term);
+        if (!term) remember({ city, stores: list });
         setError('');
       })
       .catch((e) => alive && setError(e.message));
@@ -305,18 +349,75 @@ export function Marketplace() {
   }, [city, term]);
 
   function pick(c: City) {
+    setPicking(false);
+    // a mesma cidade de novo: a lista já está na tela (apagar deixaria “Carregando” para sempre)
+    if (city && sameCity(c, city)) return;
     savedCity.set(c);
     setCity(c);
     setStores(null);
-    setPicking(false);
   }
 
+  // no app, a lista antiga não aparece como se fosse o resultado da busca nova
+  const searching = app && !!city && !!term && loadedTerm !== term;
+  const cityName = city ? `${city.city} / ${city.state}` : null;
   const open = stores?.filter((s) => s.isOpenNow) ?? [];
   const closed = stores?.filter((s) => !s.isOpenNow) ?? [];
 
   return (
     <>
-      <section className="bg-gradient-to-b from-yellow-50 to-white">
+      <AppTop city={cityName} onCity={() => setPicking(true)}>
+        {view === 'home' ? (
+          <Link href="/buscar" onClick={() => (openKeyboard = true)} className="flex h-13 items-center gap-3 rounded-2xl bg-white px-4 text-zinc-600 shadow-md ring-1 ring-zinc-200">
+            <Search aria-hidden className="h-5 w-5 shrink-0" />
+            Buscar loja ou produto
+          </Link>
+        ) : (
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-500" />
+            <input
+              id={SEARCH_INPUT_ID}
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              maxLength={60}
+              placeholder="Buscar loja ou produto"
+              aria-label="Buscar loja ou produto"
+              className="h-13 w-full rounded-2xl bg-white pl-12 pr-14 text-base shadow-md outline-none ring-1 ring-zinc-200 placeholder:text-zinc-600 focus:ring-2 focus:ring-zinc-900 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Limpar a busca"
+                onClick={() => {
+                  setQuery('');
+                  document.getElementById(SEARCH_INPUT_ID)?.focus();
+                }}
+                className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-zinc-600"
+              >
+                <X aria-hidden className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        )}
+        {view === 'home' && (
+          <nav aria-label="Categorias" className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+            {SUGGESTIONS.map(({ label, icon: Icon }) => (
+              <Link
+                key={label}
+                href={`/buscar?q=${encodeURIComponent(label)}`}
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white pl-3 pr-4 text-sm ring-1 ring-zinc-200 active:bg-zinc-50"
+              >
+                <Icon aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-600" />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </AppTop>
+
+      <section className="bg-gradient-to-b from-yellow-50 to-white app:hidden">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 pb-8 pt-10 sm:pt-14">
           <button onClick={() => setPicking(true)} className="flex w-fit items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-zinc-200 hover:bg-zinc-50">
             <MapPin aria-hidden className="h-4 w-4 text-amber-600" />
@@ -379,7 +480,8 @@ export function Marketplace() {
         </div>
       </section>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pb-16 pt-4">
+      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-4 pb-16 pt-4 app:gap-6 app:pb-6">
+        {app && view === 'home' && <LiveOrder />}
         {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
         {cities && cities.length === 0 && !city && (
@@ -392,9 +494,26 @@ export function Marketplace() {
           </div>
         )}
 
-        {city && !stores && !error && <p className="text-zinc-500">Carregando lojas…</p>}
+        {app && view === 'search' && !term && (
+          <section>
+            <h2 className="mb-3 text-lg font-semibold">O que você quer pedir?</h2>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {SUGGESTIONS.map(({ label, icon: Icon }) => (
+                <li key={label}>
+                  <button onClick={() => setQuery(label)} disabled={!city} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-zinc-50 px-4 text-left font-medium ring-1 ring-zinc-200 active:bg-zinc-100">
+                    <Icon aria-hidden strokeWidth={1.75} className="h-5 w-5 shrink-0 text-zinc-600" />
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-        {stores && term && (
+        {searching && !error && <p className="text-zinc-600">Buscando…</p>}
+        {city && !stores && !error && !(app && view === 'search') && <p className="text-zinc-500">Carregando lojas…</p>}
+
+        {stores && term && !searching && (
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">
               {stores.length ? `Resultados para “${term}”` : `Nada encontrado para “${term}” em ${city?.city}`}
@@ -405,9 +524,22 @@ export function Marketplace() {
           </section>
         )}
 
-        {stores && !term && (
+        {stores && !term && app && view === 'home' && (
           <>
-            {open.length > 0 && (
+            {stores.length > 0 && !open.length && (
+              <div className="rounded-2xl bg-yellow-50 px-4 py-3 ring-1 ring-yellow-200">
+                <h2 className="font-semibold">Nenhuma loja aberta agora</h2>
+                <p className="text-sm text-zinc-700">Você já pode ver os cardápios.</p>
+              </div>
+            )}
+            <OrderAgain stores={stores} />
+            <AppStores stores={stores} />
+          </>
+        )}
+
+        {stores && !term && !(app && view === 'search') && (
+          <>
+            {!app && open.length > 0 && (
               <section>
                 <h2 className="mb-3 text-lg font-semibold">Abertas agora</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -417,7 +549,7 @@ export function Marketplace() {
                 </div>
               </section>
             )}
-            {closed.length > 0 && (
+            {!app && closed.length > 0 && (
               <section>
                 <h2 className="mb-3 text-lg font-semibold text-zinc-600">Fechadas no momento</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

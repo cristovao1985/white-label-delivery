@@ -31,6 +31,8 @@ export interface MarketplaceStore {
   minOrderCents: number;
   isPaused: boolean;
   isOpenNow: boolean;
+  /** fechada: quando abre (null = aberta, pausada ou sem horário) */
+  nextOpen?: { inDays: number; weekday: number; time: string } | null;
   minFeeCents: number | null;
   nameMatch: boolean;
   /** cliente com uma loja só: o link dispensa o nome da unidade */
@@ -50,6 +52,16 @@ export const fetchStores = (c: { city: string; state: string }, q?: string) =>
   get<MarketplaceStore[]>(
     `/public/marketplace/stores?${new URLSearchParams({ city: c.city, state: c.state, ...(q?.trim() ? { q: q.trim() } : {}) })}`,
   );
+
+const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+/** Loja fechada: "Abre 18:00", "Abre amanhã 11:00", "Abre quinta 11:00". */
+export function opensText(s: Pick<MarketplaceStore, 'isPaused' | 'nextOpen'>) {
+  if (s.isPaused) return 'Pausada';
+  if (!s.nextOpen) return 'Fechada';
+  const { inDays, weekday, time } = s.nextOpen;
+  return `Abre ${inDays === 0 ? '' : inDays === 1 ? 'amanhã ' : `${WEEKDAYS[weekday]} `}${time}`;
+}
 
 /** Link do cardápio da loja (funciona no domínio da plataforma). */
 export const storeHref = (s: Pick<MarketplaceStore, 'tenantSlug' | 'storeSlug' | 'onlyStore'>) => storePath(tenantPath(s.tenantSlug), s.storeSlug, s.onlyStore);

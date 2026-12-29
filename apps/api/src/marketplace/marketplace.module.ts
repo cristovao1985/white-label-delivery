@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { DatabaseService } from '../db/database.service';
 import { brandPhotos, photoPath } from '../photos/photo-path';
-import { isOpenAt, type Shift, type SpecialDay } from '../stores/opening-hours';
+import { isOpenAt, nextOpening, type Shift, type SpecialDay } from '../stores/opening-hours';
 
 class StoresQueryDto {
   @IsString() @Length(2, 80) city: string;
@@ -60,14 +60,19 @@ export class MarketplaceService {
       ? new Set((await sql<{ slug: string }>`SELECT slug FROM marketplace_single_store(${slugs}::text[])`.execute(this.database.db)).rows.map((r) => r.slug))
       : new Set<string>();
     const now = new Date();
-    const list = rows.map(({ hours, special, timezone, isPaused, ...s }) => ({
+    const list = rows.map(({ hours, special, timezone, isPaused, ...s }) => {
+      const isOpenNow = !isPaused && isOpenAt(now, timezone, hours, special);
+      return {
       ...brandPhotos(s.tenantSlug, s),
       products: s.products?.map((p) => ({ ...p, imageUrl: photoPath('produto', p.id, p.imageUrl) })) ?? s.products,
       /** cliente com uma loja só: o link dispensa o nome da unidade */
       onlyStore: single.has(s.tenantSlug),
       isPaused,
-      isOpenNow: !isPaused && isOpenAt(now, timezone, hours, special),
-    }));
+      isOpenNow,
+      /** fechada: quando abre (pausada não tem hora para voltar) */
+      nextOpen: isOpenNow || isPaused ? null : nextOpening(now, timezone, hours, special),
+      };
+    });
     // abertas primeiro; na busca, quem bate no nome vem antes de quem só tem o produto
     return list.sort((a, b) => Number(b.isOpenNow) - Number(a.isOpenNow) || Number(b.nameMatch) - Number(a.nameMatch) || a.brandName.localeCompare(b.brandName, 'pt-BR'));
   }

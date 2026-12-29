@@ -20,7 +20,7 @@ export async function refreshOrder(tenantKey: string, id: string) {
   const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${id}`).catch(() => null);
   if (!res?.ok) return;
   const o: PublicOrder = await res.json();
-  myOrders.setStatus(tenantKey, id, o.status);
+  myOrders.setStatus(tenantKey, id, o.status, o.estimatedDeliveryAt);
 }
 
 /** Atualiza o status dos pedidos em andamento (a cada 30 s enquanto a página está aberta). */

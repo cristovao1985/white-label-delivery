@@ -9,5 +9,5 @@ export const RESERVED_SLUGS = new Set([
   // subdomínios
   'www', 'app', 'admin', 'static', 'cdn', 'mail',
   // páginas que ainda podem existir
-  'ajuda', 'blog', 'cardapio', 'cidades', 'contato', 'cozinha', 'login', 'lojas', 'marketplace', 'pedido', 'pedidos', 'planos', 'precos', 'privacidade', 'sobre', 'suporte', 'termos', 'vitrine',
+  'ajuda', 'blog', 'buscar', 'cardapio', 'cidades', 'contato', 'cozinha', 'login', 'lojas', 'marketplace', 'pedido', 'pedidos', 'planos', 'precos', 'privacidade', 'sobre', 'suporte', 'termos', 'vitrine',
 ]);

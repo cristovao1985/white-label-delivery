@@ -17,7 +17,7 @@ export const viewport = marketplaceViewport;
 /** Página inicial do domínio da plataforma: marketplace (busca de lojas e produtos por cidade). */
 export default function Home() {
   return (
-    <SiteShell>
+    <SiteShell appTab="inicio">
       <JsonLd data={organizationData} />
       <Marketplace />
     </SiteShell>

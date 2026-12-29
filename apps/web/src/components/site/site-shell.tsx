@@ -4,6 +4,7 @@ import { COMPANY } from '@/lib/company';
 import { LANDINGS } from '@/lib/landings';
 import { platformStyle } from '@/lib/platform';
 import { OxeLogo } from './oxe-logo';
+import { AppTabs, type AppTab } from '@/components/marketplace/app-tabs';
 import { OrdersLink } from '@/components/marketplace/orders-link';
 import { StoreAreaLink } from './store-area-link';
 
@@ -15,11 +16,14 @@ export function Logo({ className = '' }: { className?: string }) {
   );
 }
 
-/** Cabeçalho e rodapé do site público (marketplace e página para empresas). */
-export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactNode }) {
+/**
+ * Cabeçalho e rodapé do site público (marketplace e página para empresas).
+ * appTab: tela do app do cliente. Aberta como app, o menu de baixo entra no lugar do cabeçalho e do rodapé.
+ */
+export function SiteShell({ children, nav, appTab }: { children: ReactNode; nav?: ReactNode; appTab?: AppTab }) {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-zinc-900" style={platformStyle as CSSProperties}>
-      <header className="sticky top-0 z-30 border-b border-zinc-100 bg-white/90 backdrop-blur">
+      <header className={`sticky top-0 z-30 border-b border-zinc-100 bg-white/90 backdrop-blur ${appTab ? 'app:hidden' : ''}`}>
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
           <Logo />
           <div className="ml-auto flex items-center gap-1 text-sm sm:gap-2">
@@ -33,7 +37,17 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
         </div>
       </header>
       <div className="flex-1">{children}</div>
-      <footer className="border-t border-zinc-100 bg-zinc-50">
+      {appTab && (
+        <>
+          <p className="hidden pb-24 text-center text-sm app:block">
+            <Link href="/privacidade" className="inline-flex min-h-11 items-center px-3 text-zinc-600">
+              Privacidade
+            </Link>
+          </p>
+          <AppTabs current={appTab} />
+        </>
+      )}
+      <footer className={`border-t border-zinc-100 bg-zinc-50 ${appTab ? 'app:hidden' : ''}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:items-center">
           <Logo className="text-zinc-800" />
           <nav className="flex flex-wrap gap-x-5 gap-y-2 sm:ml-auto">

@@ -8,7 +8,7 @@ export const viewport = marketplaceViewport;
 
 export default function OrdersPage() {
   return (
-    <SiteShell>
+    <SiteShell appTab="pedidos">
       <AllOrders />
     </SiteShell>
   );

@@ -56,6 +56,30 @@ export function saleWeekdayAt(now: Date, timeZone: string, shifts: Shift[]): num
   return shifts.some((s) => s.weekday === yesterday && inside(minutes, s.opensAt, s.closesAt, true)) ? yesterday : weekday;
 }
 
+export interface NextOpening {
+  /** 0 = hoje, 1 = amanhã… (no fuso da loja) */
+  inDays: number;
+  weekday: number;
+  time: string; // 'HH:MM'
+}
+
+/** Próxima abertura nos próximos 7 dias, contando os dias especiais (null = sem horário marcado). */
+export function nextOpening(now: Date, timeZone: string, shifts: Shift[], specialDays: SpecialDay[] = []): NextOpening | null {
+  const today = localParts(now, timeZone);
+  const [y, m, d] = today.date.split('-').map(Number);
+  for (let inDays = 0; inDays <= 7; inDays++) {
+    const weekday = (today.weekday + inDays) % 7;
+    const date = new Date(Date.UTC(y, m - 1, d + inDays)).toISOString().slice(0, 10);
+    const special = specialDays.find((s) => s.date === date);
+    const opens = special ? (special.isClosed || !special.opensAt || !special.closesAt ? [] : [special.opensAt]) : shifts.filter((s) => s.weekday === weekday).map((s) => s.opensAt);
+    const time = opens
+      .filter((t) => inDays > 0 || toMinutes(t) > today.minutes)
+      .sort((a, b) => toMinutes(a) - toMinutes(b))[0];
+    if (time) return { inDays, weekday, time: time.slice(0, 5) };
+  }
+  return null;
+}
+
 /** A loja está aberta neste instante? Considera turnos noturnos e exceções (feriados). */
 export function isOpenAt(now: Date, timeZone: string, shifts: Shift[], specialDays: SpecialDay[] = []): boolean {
   const { date, weekday, minutes } = localParts(now, timeZone);

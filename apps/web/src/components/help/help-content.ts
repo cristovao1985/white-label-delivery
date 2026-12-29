@@ -105,7 +105,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           '**Localização**: use **Buscar pelo endereço**, cole o link do Google Maps da loja ou toque em **Usar minha localização** estando na loja. É o ponto de partida das rotas de entrega.',
           '**Operação**: entrega, retirada e consumo no local, tempos de preparo e entrega, pedido mínimo e a regra do meio a meio (pelo sabor mais caro ou pela média).',
           '**Formas de pagamento**: marque o que a loja aceita (Pix, dinheiro, crédito, débito, vale-refeição). O cliente vê no topo do cardápio e, ao finalizar, só aparecem as marcadas. No **vale-refeição**, marque as bandeiras da sua maquininha (Alelo, Pluxee, Ticket, VR…): o cliente escolhe a dele, e ela sai no pedido, na comanda e na tela do entregador. No pedido que você lança no painel, todas as formas continuam disponíveis.',
-          '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo.',
+          '**Aparecer no marketplace**: sua loja entra na busca da cidade na página inicial da plataforma. O pedido continua no seu catálogo. No app do cliente, a loja fechada mostra a hora em que abre: mantenha os **horários de funcionamento** e os dias especiais em dia.',
           '**Ao receber o pedido**: marque **Pedido do cardápio (app) vai direto para preparo** para o pedido entrar em Em preparo sem o atendente aceitar (o agendado sempre espera). Para o que o atendente lança no painel, **Pedido lançado pelo atendente vai direto para preparo** define o padrão do Novo pedido.',
           '**Som de pedido novo**: escolha o som que toca nesta loja (do suave Plim-plim à Campainha de hotel, ao Alarme e à Buzina, mais fortes) e toque em **Ouvir** para testar. Marque **Repetir o som até o pedido ser aceito** para o som tocar de novo a cada poucos segundos enquanto houver pedido em Novos.',
           '**Finalizar pedidos automaticamente após 24 horas** (em **Lojas → Dados**): o pedido esquecido em aberto é concluído sozinho. Nada é apagado. O que não foi pago continua **a receber**: abra o pedido no **Histórico** para marcar como pago ou colocar no fiado. Agendado conta a partir da data marcada; pedido reaberto ganha mais 24 horas.',
@@ -940,7 +940,7 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   { q: 'O motoboy marcou "Entreguei" por engano.', a: 'No quadro, volte o pedido de Concluído para Entrega. A parada volta a ficar pendente na rota.' },
   {
     q: 'O cliente não recebe o aviso no celular.',
-    a: 'O cliente precisa permitir os avisos quando o celular perguntar, ao enviar o pedido. Se não permitiu na hora, toca em "Ligar avisos" no acompanhamento. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
+    a: 'Os avisos já vêm ligados, mas o celular exige que o cliente toque em "Permitir" uma vez: a pergunta aparece ao abrir o app Oxe Delivery ou ao enviar o pedido. Depois disso, todo pedido avisa sozinho. Quem fechou a pergunta é perguntado de novo no pedido seguinte; quem tocou em "Não permitir" precisa liberar nas configurações do celular. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
   },
   {
     q: 'O entregador aparece como "sem sinal" no mapa.',

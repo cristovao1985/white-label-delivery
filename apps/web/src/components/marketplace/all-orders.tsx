@@ -11,7 +11,7 @@ import { refreshOrder, when } from '@/components/catalog/my-orders';
 const REFRESH_MS = 30_000;
 
 /** Atualiza os pedidos em andamento enquanto a página está aberta. */
-function useRefresh(orders: TenantOrder[]) {
+export function useRefreshOrders(orders: TenantOrder[]) {
   const active = orders.filter(isActive).map((o) => `${o.tenant}/${o.id}`).join(',');
   useEffect(() => {
     if (!active) return;
@@ -35,7 +35,7 @@ function useRefresh(orders: TenantOrder[]) {
 /** Pedidos feitos neste aparelho, em todas as lojas. */
 export function AllOrders() {
   const orders = useAllOrders();
-  useRefresh(orders);
+  useRefreshOrders(orders);
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pb-16 pt-6">

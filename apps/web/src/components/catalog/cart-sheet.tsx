@@ -24,7 +24,7 @@ import { SchedulePicker } from './schedule-picker';
 import { Upsell, pickSuggestions } from './upsell';
 import { currentSource } from '@/lib/order-source';
 import { whatsappNumber } from '@/lib/whatsapp';
-import { askPushOnce } from '@/lib/push';
+import { askPushOnOrder } from '@/lib/push';
 
 type OrderType = 'delivery' | 'pickup' | 'dine_in';
 type Step = 'cart' | 'dados' | 'entrega' | 'pagamento';
@@ -281,7 +281,7 @@ export function CartSheet({
     if (when === 'later' && !slot.at) return setError('Escolha o dia e o horário do agendamento');
 
     // aproveita o toque em enviar para pedir a permissão dos avisos do pedido
-    askPushOnce();
+    askPushOnOrder();
     busy.current = true;
     setSending(true);
     try {
