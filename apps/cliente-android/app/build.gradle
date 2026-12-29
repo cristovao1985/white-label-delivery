@@ -1,0 +1,52 @@
+plugins { id 'com.android.application' }
+
+// Fora do OneDrive: a sincronização trava os arquivos no meio da montagem.
+layout.buildDirectory = new File(System.getProperty('java.io.tmpdir'), 'oxe-cliente-build')
+
+// -PsiteUrl=http://localhost:3000 só para teste
+def site = new URI((findProperty('siteUrl') ?: 'https://oxedelivery.com').toString())
+def origem = "${site.scheme}://${site.authority}"
+def chave = new File((System.getenv('CLIENTE_CHAVE') ?: "${rootDir}/../../../oxe-cliente-chave").toString())
+
+android {
+    namespace 'com.oxedelivery.app'
+    compileSdk 36
+    defaultConfig {
+        // Depois de publicado na Play Store, o applicationId nunca mais muda.
+        applicationId 'com.oxedelivery.app'
+        minSdk 23
+        targetSdk 36
+        // Suba os dois a cada envio para a Play Store.
+        versionCode 1
+        versionName '1.0'
+        resValue 'string', 'origem', origem
+        resValue 'string', 'asset_statements', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"${origem}\\\"}}]"
+        manifestPlaceholders = [esquema: site.scheme, servidor: site.host, origem: origem]
+    }
+    signingConfigs {
+        envio {
+            storeFile new File(chave, 'oxe-cliente.keystore')
+            def senha = new File(chave, 'senha.txt')
+            storePassword senha.exists() ? senha.text.trim() : ''
+            keyAlias 'oxe-cliente'
+            keyPassword senha.exists() ? senha.text.trim() : ''
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.envio
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    // traz junto o androidx.browser; a 2.6 em diante exige o plugin do Android 8.9.1+
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

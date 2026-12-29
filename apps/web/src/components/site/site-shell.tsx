@@ -4,6 +4,7 @@ import { COMPANY } from '@/lib/company';
 import { LANDINGS } from '@/lib/landings';
 import { platformStyle } from '@/lib/platform';
 import { OxeLogo } from './oxe-logo';
+import { OrdersLink } from '@/components/marketplace/orders-link';
 import { StoreAreaLink } from './store-area-link';
 
 export function Logo({ className = '' }: { className?: string }) {
@@ -23,7 +24,8 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
           <Logo />
           <div className="ml-auto flex items-center gap-1 text-sm sm:gap-2">
             {nav}
-            <Link href="/para-empresas" className="hidden rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100 sm:block">
+            <OrdersLink />
+            <Link href="/para-empresas" className="hidden rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100 sm:block app:hidden">
               Para empresas
             </Link>
             <StoreAreaLink className="rounded-lg px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-100" />
@@ -38,19 +40,22 @@ export function SiteShell({ children, nav }: { children: ReactNode; nav?: ReactN
             <Link href="/" className="hover:text-zinc-800">
               Pedir delivery
             </Link>
-            <Link href="/para-empresas" className="hover:text-zinc-800">
+            <Link href="/para-empresas" className="hover:text-zinc-800 app:hidden">
               Para empresas
             </Link>
-            <Link href="/para-empresas#solicitar" className="hover:text-zinc-800">
+            <Link href="/para-empresas#solicitar" className="hover:text-zinc-800 app:hidden">
               Solicitar acesso
             </Link>
-            <Link href="/privacidade-whatsapp" className="hover:text-zinc-800">
+            <Link href="/privacidade" className="hover:text-zinc-800">
+              Privacidade
+            </Link>
+            <Link href="/privacidade-whatsapp" className="hover:text-zinc-800 app:hidden">
               Privacidade do plugin
             </Link>
             <StoreAreaLink className="hover:text-zinc-800" />
           </nav>
         </div>
-        <nav aria-label="Para o seu negócio" className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 pb-8 text-sm text-zinc-600">
+        <nav aria-label="Para o seu negócio" className="app:hidden mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 pb-8 text-sm text-zinc-600">
           {Object.entries(LANDINGS).map(([slug, l]) => (
             <Link key={slug} href={`/para-empresas/${slug}`} className="py-1 hover:text-zinc-900">
               {l.label}

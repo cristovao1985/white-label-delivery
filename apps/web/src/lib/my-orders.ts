@@ -15,6 +15,8 @@ export interface MyOrder {
   number: number;
   storeSlug: string;
   storeName: string;
+  /** nome da marca (a unidade pode se chamar só "Matriz"); vazio em pedido antigo */
+  brandName?: string;
   placedAt: string;
   totalCents: number;
   status: OrderStatus;
@@ -83,6 +85,28 @@ function subscribe(cb: () => void) {
     listeners.delete(cb);
     window.removeEventListener('storage', cb);
   };
+}
+
+export type TenantOrder = MyOrder & { tenant: string };
+const NONE: TenantOrder[] = [];
+let all: { sig: string; value: TenantOrder[] } = { sig: '', value: NONE };
+
+/** Todos os pedidos deste aparelho, em qualquer loja (mais novos primeiro). */
+function readAll(): TenantOrder[] {
+  const prefix = storageKey('');
+  const keys = Object.keys(localStorage)
+    .filter((k) => k.startsWith(prefix))
+    .sort();
+  const sig = keys.map((k) => `${k}=${localStorage.getItem(k)}`).join('\n');
+  if (sig !== all.sig) {
+    const value = keys.flatMap((k) => read(k.slice(prefix.length)).map((o) => ({ ...o, tenant: k.slice(prefix.length) })));
+    all = { sig, value: value.sort((a, b) => b.placedAt.localeCompare(a.placedAt)) };
+  }
+  return all.value;
+}
+
+export function useAllOrders() {
+  return useSyncExternalStore(subscribe, readAll, () => NONE);
 }
 
 export function useMyOrders(tenant: string) {

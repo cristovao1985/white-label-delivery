@@ -8,12 +8,20 @@ import { PUBLIC_API_URL, type PublicOrder } from '@/lib/catalog';
 import { isActive, myOrders, statusText, useMyOrders, type MyOrder } from '@/lib/my-orders';
 import { Sheet } from './sheet';
 
-const when = (iso: string) => {
+export const when = (iso: string) => {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
   const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   return today ? `hoje, ${hm}` : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${hm}`;
 };
+
+/** Busca a situação de um pedido e guarda neste aparelho. */
+export async function refreshOrder(tenantKey: string, id: string) {
+  const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${id}`).catch(() => null);
+  if (!res?.ok) return;
+  const o: PublicOrder = await res.json();
+  myOrders.setStatus(tenantKey, id, o.status);
+}
 
 /** Atualiza o status dos pedidos em andamento (a cada 30 s enquanto a página está aberta). */
 function useRefreshActive(tenantKey: string, orders: MyOrder[]) {
@@ -21,12 +29,7 @@ function useRefreshActive(tenantKey: string, orders: MyOrder[]) {
   useEffect(() => {
     if (!ids) return;
     const refresh = () =>
-      ids.split(',').forEach(async (id) => {
-        const res = await fetch(`${PUBLIC_API_URL}/public/catalog/${tenantKey}/orders/${id}`).catch(() => null);
-        if (!res?.ok) return;
-        const o: PublicOrder = await res.json();
-        myOrders.setStatus(tenantKey, id, o.status);
-      });
+      ids.split(',').forEach((id) => void refreshOrder(tenantKey, id));
     refresh();
     const t = setInterval(refresh, 30_000);
     return () => clearInterval(t);

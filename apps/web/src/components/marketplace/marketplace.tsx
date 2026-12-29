@@ -432,13 +432,13 @@ export function Marketplace() {
                 <Store aria-hidden className="mx-auto h-10 w-10 text-zinc-400" strokeWidth={1.5} />
                 <h2 className="mt-3 text-xl font-semibold">Ainda não temos lojas em {city.city}</h2>
                 <p className="mx-auto mt-2 max-w-md text-zinc-600">
-                  Estamos chegando! Conhece uma loja boa por aí? Indique o {PLATFORM_NAME}: ela vende com a própria marca e aparece aqui para você.
+                  Estamos chegando! <span className="app:hidden">Conhece uma loja boa por aí? Indique o {PLATFORM_NAME}: ela vende com a própria marca e aparece aqui para você.</span>
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button onClick={() => setPicking(true)} className="rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
                     Trocar cidade
                   </button>
-                  <Link href="/para-empresas" className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-contrast hover:brightness-95">
+                  <Link href="/para-empresas" className="app:hidden rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-contrast hover:brightness-95">
                     Indicar uma loja
                   </Link>
                 </div>
@@ -447,7 +447,7 @@ export function Marketplace() {
           </>
         )}
 
-        <section className="flex flex-col items-start gap-3 rounded-2xl bg-zinc-900 p-6 text-white sm:flex-row sm:items-center sm:p-8">
+        <section className="app:hidden flex flex-col items-start gap-3 rounded-2xl bg-zinc-900 p-6 text-white sm:flex-row sm:items-center sm:p-8">
           <div className="flex-1">
             <h2 className="text-xl font-semibold">Tem um restaurante, pizzaria ou mercado?</h2>
             <p className="mt-1 text-white/70">Tenha seu delivery com a sua marca e apareça aqui para os clientes da sua cidade.</p>

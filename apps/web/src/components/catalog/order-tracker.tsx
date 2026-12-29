@@ -79,6 +79,7 @@ export function OrderTracker({
       number: order.number,
       storeSlug: order.storeSlug,
       storeName: order.storeName,
+      brandName: branding.displayName,
       placedAt: order.placedAt,
       totalCents: order.totalCents,
       status: order.status,

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Oxe Delivery</string>
+    <color name="amarelo">#FFCC00</color>
+    <color name="branco">#FFFFFF</color>
+    <style name="Tela" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>
