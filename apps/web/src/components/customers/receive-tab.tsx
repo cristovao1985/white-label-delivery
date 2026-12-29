@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Field, Input, Modal, Select } from '@/components/ui';
 import { api, centsToInput, formatBRL, parseBRL } from '@/lib/api';
+import { notify } from '@/lib/notify';
 import { when, type CurrentCash } from '@/lib/cash';
 import { TAB_METHOD_LABEL, TAB_MONEY, chargeLabel, type CustomerKind, type TabMethod, type TabOrder, type TabPayment } from '@/lib/customers';
 
@@ -20,7 +21,7 @@ export function ReceiveTabModal({
   person: { customerId: string; name: string; kind: CustomerKind };
   orders: TabOrder[];
   onClose: () => void;
-  onDone: (msg: string) => void;
+  onDone: () => void;
 }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(orders.map((o) => o.id)));
   const [method, setMethod] = useState<TabMethod>(person.kind === 'employee' ? 'payroll' : 'cash');
@@ -57,6 +58,7 @@ export function ReceiveTabModal({
     try {
       await api(`/stores/${storeId}/tabs/receive`, {
         method: 'POST',
+        notify: false,
         json: {
           customerId: person.customerId,
           amountCents: cents,
@@ -66,9 +68,8 @@ export function ReceiveTabModal({
         },
       });
       const left = orders.reduce((n, o) => n + o.openCents, 0) - cents;
-      onDone(
-        `${person.name}: ${formatBRL(cents)} ${TAB_MONEY.includes(method) ? 'recebido' : 'descontado do salário'}. ${left > 0 ? `Ainda deve ${formatBRL(left)}.` : 'Conta quitada.'}`,
-      );
+      notify.success(`${person.name}: ${formatBRL(cents)} ${TAB_MONEY.includes(method) ? 'recebido' : 'descontado do salário'}`, left > 0 ? `Ainda deve ${formatBRL(left)}.` : 'Conta quitada.');
+      onDone();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

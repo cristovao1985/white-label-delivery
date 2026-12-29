@@ -14,6 +14,7 @@ import {
   type DeviceStation,
   type KitchenDeviceRow,
 } from '@/lib/kitchen';
+import { notify } from '@/lib/notify';
 import { ROTATION_LABEL } from '@/lib/tv';
 
 const OPTIONS: DeviceStation[] = ['kitchen', 'kitchen2', 'bar', 'all'];
@@ -35,7 +36,6 @@ export default function ScreensPage() {
   const [storeId, setStoreId] = useState('');
   const [list, setList] = useState<KitchenDeviceRow[] | null>(null);
   const [error, setError] = useState('');
-  const [ok, setOk] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [station, setStation] = useState<DeviceStation>('kitchen');
@@ -81,11 +81,10 @@ export default function ScreensPage() {
     e.preventDefault();
     setSaving(true);
     setError('');
-    setOk('');
     try {
       const fallback = kindNow === 'totem' ? 'Totem' : kindNow === 'tv' ? 'TV do salão' : DEVICE_STATION_LABEL[station];
       const d = await approveDevice(storeId, { code: code.replace(/\D/g, ''), name: name.trim() || fallback, kind: kindNow, ...(kindNow === 'kitchen' ? { station } : {}), ...(kindNow === 'tv' ? { rotation } : {}) });
-      setOk(`"${d.name}" conectado. A tela abre sozinha em alguns segundos.`);
+      notify.success(`${d.name}: tela conectada`, 'Ela abre sozinha em alguns segundos.');
       setCode('');
       setName('');
       load();
@@ -215,7 +214,6 @@ export default function ScreensPage() {
       </Card>
 
       <Alert>{error}</Alert>
-      <Alert kind="success">{ok}</Alert>
 
       <Card title="Telas conectadas">
         {!list ? (

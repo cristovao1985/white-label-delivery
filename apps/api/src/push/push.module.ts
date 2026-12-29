@@ -297,12 +297,18 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         }
       }),
     );
-    // pedido encerrado: não há mais o que avisar
-    const finished = [...new Set(sends.filter((s) => s.final).map((s) => s.orderId))];
-    if (gone.length || finished.length) {
+    // pedido encerrado: guarda a inscrição por 2 dias (a loja pode reabrir) e limpa as antigas
+    const finished = sends.some((s) => s.final);
+    if (gone.length || finished) {
       await this.database.withTenant({ tenantId }, async (trx) => {
         if (gone.length) await trx.deleteFrom('pushSubscriptions').where('id', 'in', gone).execute();
-        if (finished.length) await trx.deleteFrom('pushSubscriptions').where('orderId', 'in', finished).execute();
+        if (finished) {
+          await trx
+            .deleteFrom('pushSubscriptions as p')
+            .where('p.createdAt', '<', sql<Date>`now() - interval '2 days'`)
+            .where((eb) => eb.exists(eb.selectFrom('orders as o').select('o.id').whereRef('o.id', '=', 'p.orderId').where('o.status', 'in', ['completed', 'cancelled'])))
+            .execute();
+        }
       });
     }
   }

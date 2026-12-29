@@ -11,6 +11,34 @@ import { isIos, isStandalone } from './pwa';
 export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on';
 
 const flagKey = (orderId: string) => `dwl.push.${orderId}`;
+/** O cliente desligou os avisos neste aparelho: vale para os próximos pedidos, até ligar de novo. */
+const OPT_OUT = 'dwl.pushOff';
+/** Já perguntamos uma vez ao enviar um pedido: não insiste (o botão "Ligar avisos" continua lá). */
+const ASKED = 'dwl.pushAsked';
+let asking: Promise<unknown> | null = null;
+
+/**
+ * Avisos ligados por padrão: ao tocar em enviar o pedido, pede a permissão do celular (uma vez só).
+ * Não espera a resposta: o pedido segue normalmente.
+ */
+export function askPushOnce() {
+  try {
+    if (!pushSupported() || Notification.permission !== 'default' || localStorage.getItem(OPT_OUT) || localStorage.getItem(ASKED)) return;
+    localStorage.setItem(ASKED, '1');
+    asking = Notification.requestPermission().catch(() => null);
+  } catch {
+    // navegador antigo ou sem armazenamento: fica o botão no acompanhamento
+  }
+}
+
+/** Ao abrir o pedido: liga sozinho se o celular já permite e o cliente não desligou. null = nada a fazer. */
+export async function autoPush(tenantKey: string, orderId: string): Promise<PushState | null> {
+  if (!pushSupported()) return null;
+  await asking;
+  if (Notification.permission !== 'granted') return pushState(orderId);
+  if (localStorage.getItem(OPT_OUT)) return null;
+  return enablePush(tenantKey, orderId);
+}
 
 export function pushSupported() {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -100,6 +128,7 @@ export async function enablePush(tenantKey: string, orderId: string): Promise<Pu
     throw new Error(body.message ?? 'Não foi possível ligar os avisos agora');
   }
   localStorage.setItem(flagKey(orderId), '1');
+  localStorage.removeItem(OPT_OUT);
   return 'on';
 }
 
@@ -190,9 +219,10 @@ export async function leaveStaffPush() {
   }
 }
 
-/** Para de avisar sobre este pedido (o aparelho continua inscrito para os outros). */
+/** Para de avisar sobre este pedido e não liga sozinho nos próximos. */
 export async function disablePush(tenantKey: string, orderId: string): Promise<PushState> {
   localStorage.removeItem(flagKey(orderId));
+  localStorage.setItem(OPT_OUT, '1');
   try {
     const sub = await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
     if (sub) {

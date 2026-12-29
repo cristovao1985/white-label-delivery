@@ -20,7 +20,6 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 export function CustomerModal({ storeId, storeName, id, onClose, onChanged }: { storeId: string; storeName: string; id: string; onClose: () => void; onChanged: () => void }) {
   const [c, setC] = useState<CustomerAccount | null>(null);
   const [error, setError] = useState('');
-  const [done, setDone] = useState('');
   const [editing, setEditing] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const [charging, setCharging] = useState(false);
@@ -75,9 +74,8 @@ export function CustomerModal({ storeId, storeName, id, onClose, onChanged }: { 
         person={{ customerId: c.id, name: c.name, kind: c.kind }}
         orders={c.tab.orders}
         onClose={() => setReceiving(false)}
-        onDone={(msg) => {
+        onDone={() => {
           setReceiving(false);
-          setDone(msg);
           changed();
         }}
       />
@@ -88,9 +86,8 @@ export function CustomerModal({ storeId, storeName, id, onClose, onChanged }: { 
         storeId={storeId}
         person={{ id: c.id, name: c.name, tabLimitCents: c.tabLimitCents, openCents: c.tab.openCents }}
         onClose={() => setCharging(false)}
-        onDone={(msg) => {
+        onDone={() => {
           setCharging(false);
-          setDone(msg);
           changed();
         }}
       />
@@ -119,7 +116,6 @@ export function CustomerModal({ storeId, storeName, id, onClose, onChanged }: { 
     >
       <div className="flex flex-col gap-5 text-sm">
         <Alert>{error}</Alert>
-        {done && <Alert kind="success">{done}</Alert>}
         {!c && !error && <p className="text-zinc-500">Carregando…</p>}
         {c && (
           <>

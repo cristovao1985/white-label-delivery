@@ -17,6 +17,7 @@ import {
   type MovementKind,
 } from '@/lib/cash';
 import type { Courier } from '@/lib/deliveries';
+import { notify } from '@/lib/notify';
 import { CHANNEL, PAYMENT_LABEL, type OrderChannel } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 import { CashHistory } from './cash-history';
@@ -242,7 +243,6 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
   const [openingNotes, setOpeningNotes] = useState('');
   const [movement, setMovement] = useState<MovementKind | null>(null);
   const [closing, setClosing] = useState(false);
-  const [done, setDone] = useState('');
 
   const load = useCallback(
     () =>
@@ -266,10 +266,9 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
   async function openRegister() {
     setBusy(true);
     try {
-      await api(`/stores/${storeId}/cash/open`, { method: 'POST', json: { openingCents: opening ? parseBRL(opening) : 0, notes: openingNotes || undefined } });
+      await api(`/stores/${storeId}/cash/open`, { method: 'POST', json: { openingCents: opening ? parseBRL(opening) : 0, notes: openingNotes || undefined }, notify: 'Caixa aberto' });
       setOpening('');
       setOpeningNotes('');
-      setDone('Caixa aberto.');
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -324,7 +323,6 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
       </header>
 
       {error && <Alert>{error}</Alert>}
-      {done && <Alert kind="success">{done}</Alert>}
 
       {tab === 'history' && manager ? (
         <CashHistory storeId={storeId} storeName={stores.find((x) => x.id === storeId)?.name ?? ''} />
@@ -411,9 +409,8 @@ export function CashView({ stores, initialStoreId }: { stores: StoreSummary[]; i
           storeId={storeId}
           summary={cash.summary}
           onClose={() => setClosing(false)}
-          onClosed={(msg) => {
+          onClosed={() => {
             setClosing(false);
-            setDone(msg);
             load();
           }}
         />
@@ -530,7 +527,7 @@ function MovementModal({ storeId, kind, onClose, onSaved }: { storeId: string; k
   );
 }
 
-function CloseModal({ storeId, summary, onClose, onClosed }: { storeId: string; summary: CashSummary; onClose: () => void; onClosed: (msg: string) => void }) {
+function CloseModal({ storeId, summary, onClose, onClosed }: { storeId: string; summary: CashSummary; onClose: () => void; onClosed: () => void }) {
   const [counted, setCounted] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -542,9 +539,10 @@ function CloseModal({ storeId, summary, onClose, onClosed }: { storeId: string; 
     if (countedCents == null) return setError('Informe quanto de dinheiro tem na gaveta');
     setBusy(true);
     try {
-      const r = await api<{ differenceCents: number }>(`/stores/${storeId}/cash/close`, { method: 'POST', json: { countedCashCents: countedCents, notes: notes || undefined } });
+      const r = await api<{ differenceCents: number }>(`/stores/${storeId}/cash/close`, { method: 'POST', json: { countedCashCents: countedCents, notes: notes || undefined }, notify: false });
       const d = r.differenceCents;
-      onClosed(`Caixa fechado. ${d === 0 ? 'O dinheiro bateu.' : d > 0 ? `Sobrou ${formatBRL(d)}.` : `Faltou ${formatBRL(-d)}.`}`);
+      notify(d < 0 ? 'warning' : 'success', 'Caixa fechado', d === 0 ? 'O dinheiro bateu.' : d > 0 ? `Sobrou ${formatBRL(d)}.` : `Faltou ${formatBRL(-d)}.`);
+      onClosed();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

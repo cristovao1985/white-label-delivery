@@ -7,6 +7,7 @@ import { ImageField } from '@/components/menu/image-field';
 import { Alert, Button, Card, Checkbox, Field, Input } from '@/components/ui';
 import { api, type Branding } from '@/lib/api';
 import { applyBrandColors, useBrand } from '@/lib/brand';
+import { notify } from '@/lib/notify';
 
 type Form = {
   displayName: string;
@@ -38,7 +39,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
     showPromos: branding.showPromos ?? true,
     showPopular: branding.showPopular ?? true,
   });
-  const [msg, setMsg] = useState({ error: '', ok: '' });
+  const [error, setError] = useState('');
   const [makingCover, setMakingCover] = useState(false);
 
   // pré-visualização ao vivo no próprio painel
@@ -55,16 +56,16 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setMsg({ error: '', ok: '' });
+    setError('');
     try {
       await api<Branding>('/branding', {
         method: 'PUT',
+        notify: 'Identidade visual salva',
         json: { ...form, tagline: form.tagline.trim() || null, logoUrl: form.logoUrl || null, coverUrl: form.coverUrl || null },
       });
       await reload();
-      setMsg({ error: '', ok: 'Identidade visual salva!' });
     } catch (err) {
-      setMsg({ error: (err as Error).message, ok: '' });
+      setError((err as Error).message);
     }
   }
 
@@ -157,8 +158,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
           </div>
           <p className="mt-3 text-xs text-zinc-500">O menu do painel fica sempre escuro. Se a cor for clara demais, os links e as letras se ajustam para dar leitura.</p>
         </Card>
-        <Alert>{msg.error}</Alert>
-        <Alert kind="success">{msg.ok}</Alert>
+        <Alert>{error}</Alert>
         <div>
           <Button>Salvar</Button>
         </div>
@@ -204,7 +204,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
           onUse={(url) => {
             setForm((f) => ({ ...f, coverUrl: url }));
             setMakingCover(false);
-            setMsg({ error: '', ok: 'Capa criada. Clique em Salvar para publicar.' });
+            notify.info('Capa criada', 'Clique em Salvar para publicar.');
           }}
         />
       )}

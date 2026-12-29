@@ -17,7 +17,7 @@ export function OpeningHoursEditor({
 }) {
   const [hours, setHours] = useState<OpeningHour[]>(initialHours);
   const [special, setSpecial] = useState<SpecialHour[]>(initialSpecial);
-  const [msg, setMsg] = useState({ error: '', ok: '' });
+  const [error, setError] = useState('');
   const [newSpecial, setNewSpecial] = useState({ date: '', isClosed: true, opensAt: '', closesAt: '', note: '' });
 
   const update = (i: number, patch: Partial<OpeningHour>) => setHours((h) => h.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -28,18 +28,17 @@ export function OpeningHoursEditor({
   }
 
   async function save() {
-    setMsg({ error: '', ok: '' });
+    setError('');
     try {
-      const saved = await api<OpeningHour[]>(`/stores/${storeId}/opening-hours`, { method: 'PUT', json: { hours } });
+      const saved = await api<OpeningHour[]>(`/stores/${storeId}/opening-hours`, { method: 'PUT', json: { hours }, notify: 'Horários salvos' });
       setHours(saved);
-      setMsg({ error: '', ok: 'Horários salvos!' });
     } catch (e) {
-      setMsg({ error: (e as Error).message, ok: '' });
+      setError((e as Error).message);
     }
   }
 
   async function addSpecial() {
-    setMsg({ error: '', ok: '' });
+    setError('');
     try {
       const body = {
         date: newSpecial.date,
@@ -50,7 +49,7 @@ export function OpeningHoursEditor({
       setSpecial(await api<SpecialHour[]>(`/stores/${storeId}/special-hours`, { method: 'PUT', json: body }));
       setNewSpecial({ date: '', isClosed: true, opensAt: '', closesAt: '', note: '' });
     } catch (e) {
-      setMsg({ error: (e as Error).message, ok: '' });
+      setError((e as Error).message);
     }
   }
 
@@ -104,8 +103,7 @@ export function OpeningHoursEditor({
         </div>
       </Card>
 
-      <Alert>{msg.error}</Alert>
-      <Alert kind="success">{msg.ok}</Alert>
+      <Alert>{error}</Alert>
 
       <Card title="Feriados e horários especiais">
         <div className="mb-4 grid items-end gap-3 sm:grid-cols-6">

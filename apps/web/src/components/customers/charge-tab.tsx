@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { localToday } from '@/components/date-range';
 import { Alert, Badge, Button, Field, Input, Modal } from '@/components/ui';
 import { api, formatBRL, parseBRL } from '@/lib/api';
+import { notify } from '@/lib/notify';
 import type { CurrentCash } from '@/lib/cash';
 import { KIND_LABEL, type CustomerList, type CustomerRow } from '@/lib/customers';
 import { formatPhone } from '@/lib/orders';
@@ -11,7 +12,7 @@ import { formatPhone } from '@/lib/orders';
 type Person = Pick<CustomerRow, 'id' | 'name' | 'tabLimitCents' | 'openCents'>;
 
 /** Soma na conta sem pedido: dívida do caderno, cobrança avulsa ou vale. Sem pessoa, começa pela busca. */
-export function ChargeTabModal({ storeId, person: given, onClose, onDone }: { storeId: string; person?: Person; onClose: () => void; onDone: (msg: string) => void }) {
+export function ChargeTabModal({ storeId, person: given, onClose, onDone }: { storeId: string; person?: Person; onClose: () => void; onDone: () => void }) {
   const [person, setPerson] = useState<Person | null>(given ?? null);
   const [kind, setKind] = useState<'debt' | 'advance'>('debt');
   const [amount, setAmount] = useState('');
@@ -38,6 +39,7 @@ export function ChargeTabModal({ storeId, person: given, onClose, onDone }: { st
     try {
       const r = await api<{ openCents: number }>(`/stores/${storeId}/tabs/charges`, {
         method: 'POST',
+        notify: false,
         json: {
           customerId: person.id,
           kind,
@@ -46,7 +48,8 @@ export function ChargeTabModal({ storeId, person: given, onClose, onDone }: { st
           ...(kind === 'debt' ? { date } : { paidWith }),
         },
       });
-      onDone(`${formatBRL(cents)} ${kind === 'advance' ? 'de vale na conta' : 'na conta'} de ${person.name}. Agora deve ${formatBRL(r.openCents)}.`);
+      notify.success(`${formatBRL(cents)} ${kind === 'advance' ? 'de vale na conta' : 'na conta'} de ${person.name}`, `Agora deve ${formatBRL(r.openCents)}.`);
+      onDone();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

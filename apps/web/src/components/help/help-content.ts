@@ -917,7 +917,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Na entrega, pode tocar em **Estou no endereço de entrega**: o celular manda a localização exata, e o pedido aparece com **Localização enviada pelo cliente**. A rota e o QR do entregador vão direto ao ponto.',
           'Escolhe entrega (pelo bairro), retirada ou consumo no local, e paga na entrega com uma das formas que a loja aceita: Pix, dinheiro (com troco), cartão ou vale-refeição, dizendo a bandeira.',
           'Se a loja aceita, escolhe **O quanto antes** ou agenda um dia e horário.',
-          'Acompanha o pedido numa página que atualiza sozinha. Tocando em **Ligar avisos**, recebe um aviso no celular a cada etapa. Enquanto espera, tem um jogo da memória com o seu cardápio.',
+          'Acompanha o pedido numa página que atualiza sozinha. Recebe também um **aviso no celular a cada etapa**: no primeiro pedido o celular pergunta se pode avisar, e nos próximos já vem ligado. Para parar, é só tocar em **Desligar** no acompanhamento. Enquanto espera, tem um jogo da memória com o seu cardápio.',
           'Com o pedido concluído, a mesma página pede a **avaliação** (estrelas e comentário).',
           'Na página do pedido, o cliente pode tocar em **Enviar no WhatsApp**: abre a conversa com a sua loja com o resumo do pedido pronto. Para isso, cadastre o telefone/WhatsApp em Lojas → Dados.',
         ],
@@ -940,7 +940,7 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   { q: 'O motoboy marcou "Entreguei" por engano.', a: 'No quadro, volte o pedido de Concluído para Entrega. A parada volta a ficar pendente na rota.' },
   {
     q: 'O cliente não recebe o aviso no celular.',
-    a: 'O cliente precisa tocar em "Ligar avisos" no acompanhamento do pedido e permitir. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
+    a: 'O cliente precisa permitir os avisos quando o celular perguntar, ao enviar o pedido. Se não permitiu na hora, toca em "Ligar avisos" no acompanhamento. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
   },
   {
     q: 'O entregador aparece como "sem sinal" no mapa.',

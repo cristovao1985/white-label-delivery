@@ -18,7 +18,6 @@ export function LoyaltySettings() {
   const [form, setForm] = useState({ isActive: true, ordersRequired: '10', reward: '', minOrder: '' });
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
   // vale para todas as lojas: quem cuida só de algumas só vê
   const readOnly = !!useStoreScope();
@@ -47,18 +46,17 @@ export function LoyaltySettings() {
   async function save(e: FormEvent) {
     e.preventDefault();
     setError('');
-    setSaved('');
     const rewardCents = parseBRL(form.reward);
     if (!rewardCents || rewardCents < 100) return setError('Informe o valor do prêmio (a partir de R$ 1,00)');
     setSaving(true);
     try {
       const d = await api<LoyaltyData>('/loyalty', {
         method: 'PUT',
+        notify: form.isActive ? 'Cartão fidelidade ativo: o cliente já vê no cardápio' : 'Cartão fidelidade desligado',
         json: { isActive: form.isActive, ordersRequired: Number(form.ordersRequired), rewardCents, minOrderCents: parseBRL(form.minOrder) || 0 },
       });
       fill(d);
       setEditing(false);
-      setSaved(form.isActive ? 'Cartão fidelidade ativo: o cliente já vê no cardápio.' : 'Cartão fidelidade desligado.');
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -130,7 +128,6 @@ export function LoyaltySettings() {
           </form>
         )}
         <Alert>{error}</Alert>
-        <Alert kind="success">{saved}</Alert>
       </div>
     </Card>
   );

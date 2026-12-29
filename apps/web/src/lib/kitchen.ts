@@ -141,7 +141,7 @@ export interface KitchenDeviceRow {
 
 export const listDevices = (storeId: string) => api<KitchenDeviceRow[]>(`/stores/${storeId}/kitchen-devices`);
 export const approveDevice = (storeId: string, body: { code: string; name: string; station?: DeviceStation; kind?: DeviceKind; rotation?: number }) =>
-  api<KitchenDeviceRow>(`/stores/${storeId}/kitchen-devices`, { method: 'POST', json: body });
+  api<KitchenDeviceRow>(`/stores/${storeId}/kitchen-devices`, { method: 'POST', json: body, notify: false });
 export const updateDevice = (id: string, body: { name?: string; station?: DeviceStation; rotation?: number; showReady?: boolean }) =>
   api<KitchenDeviceRow>(`/kitchen-devices/${id}`, { method: 'PATCH', json: body });
 export const revokeDevice = (id: string) => api<{ ok: true }>(`/kitchen-devices/${id}`, { method: 'DELETE' });

@@ -114,7 +114,6 @@ export function StoreForm({
   const [staffOn, setStaffOn] = useState(initial?.staffCommissionPercent != null);
   const [staffPct, setStaffPct] = useState(String(initial?.staffCommissionPercent ?? 5).replace('.', ','));
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locInfo, setLocInfo] = useState('');
@@ -180,7 +179,6 @@ export function StoreForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    setSaved('');
     if (!form.latitude && !form.longitude) {
       setError('Informe a localização da loja (latitude e longitude)');
       return;
@@ -210,7 +208,6 @@ export function StoreForm({
         minOrderCents: parseBRL(minOrder),
       } as StorePayload;
       await onSubmit(payload);
-      setSaved('Salvo!');
       // o menu Garçons aparece/some conforme as lojas
       window.dispatchEvent(new Event('dwl:stores-changed'));
     } catch (err) {
@@ -500,7 +497,6 @@ export function StoreForm({
 
       {typeof after === 'function' ? after(form) : after}
       <Alert>{error}</Alert>
-      <Alert kind="success">{saved}</Alert>
       <div>
         <Button disabled={saving}>{saving ? 'Salvando…' : submitLabel}</Button>
       </div>

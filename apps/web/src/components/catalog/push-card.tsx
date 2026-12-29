@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { BellRing } from 'lucide-react';
-import { disablePush, enablePush, pushState, type PushState } from '@/lib/push';
+import { autoPush, disablePush, enablePush, pushState, type PushState } from '@/lib/push';
 
 const noop = () => () => {};
 
@@ -14,6 +14,18 @@ export function PushCard({ tenantKey, orderId, highlight }: { tenantKey: string;
   const state = changed ?? initial;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // ligado por padrão: com a permissão do celular, este pedido já avisa sem o cliente tocar em nada.
+  // Refaz a inscrição a cada abertura (o pedido pode ter sido finalizado e reaberto pela loja)
+  useEffect(() => {
+    let alive = true;
+    autoPush(tenantKey, orderId)
+      .then((s) => alive && s && setState(s))
+      .catch(() => {}); // sem internet ou celular que bloqueia: fica o botão
+    return () => {
+      alive = false;
+    };
+  }, [tenantKey, orderId]);
 
   if (!state || state === 'unsupported') return null;
 

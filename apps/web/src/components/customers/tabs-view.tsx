@@ -20,7 +20,6 @@ export function TabsView({ storeId, acceptsTab, onOpenCustomer }: { storeId: str
   const [range, setRange] = useState<[string, string]>([addDays(today, -29), today]);
   const [data, setData] = useState<OpenTabs | Received | null>(null);
   const [error, setError] = useState('');
-  const [done, setDone] = useState('');
   const [paying, setPaying] = useState<TabPerson | null>(null);
   const [charging, setCharging] = useState(false);
 
@@ -75,7 +74,6 @@ export function TabsView({ storeId, acceptsTab, onOpenCustomer }: { storeId: str
       </div>
 
       <Alert>{error}</Alert>
-      {done && <Alert kind="success">{done}</Alert>}
       {!data && !error && <p className="text-zinc-500">Carregando…</p>}
 
       {data?.status === 'open' && (
@@ -142,9 +140,8 @@ export function TabsView({ storeId, acceptsTab, onOpenCustomer }: { storeId: str
         <ChargeTabModal
           storeId={storeId}
           onClose={() => setCharging(false)}
-          onDone={(msg) => {
+          onDone={() => {
             setCharging(false);
-            setDone(msg);
             load();
           }}
         />
@@ -155,9 +152,8 @@ export function TabsView({ storeId, acceptsTab, onOpenCustomer }: { storeId: str
           person={paying}
           orders={data.orders.filter((o) => o.customerId === paying.customerId)}
           onClose={() => setPaying(null)}
-          onDone={(msg) => {
+          onDone={() => {
             setPaying(null);
-            setDone(msg);
             load();
           }}
         />

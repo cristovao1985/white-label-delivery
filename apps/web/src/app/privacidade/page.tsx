@@ -46,7 +46,7 @@ export default function PrivacyPage() {
               <strong>Localização:</strong> só se você tocar para usar e permitir. Serve para preencher o endereço e para avisar quando a entrega parece ser em outro lugar.
             </li>
             <li>
-              <strong>Avisos no celular:</strong> só se você ligar. Guardamos o código que o seu navegador cria para receber os avisos daquele pedido.
+              <strong>Avisos no celular:</strong> só se você permitir quando o celular perguntar. Você pode desligar no acompanhamento do pedido. Guardamos o código que o seu navegador cria para receber os avisos daquele pedido.
             </li>
             <li>
               <strong>Avaliação e pontos:</strong> a nota e o comentário que você escrever, e os pontos ou selos nas lojas que têm fidelidade, ligados ao seu telefone.

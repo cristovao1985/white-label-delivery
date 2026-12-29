@@ -22,7 +22,7 @@ export function Notifications() {
       onNotify((n) => {
         // mesmo aviso repetido em seguida: troca pelo novo em vez de empilhar
         setList((cur) => [...cur.filter((x) => x.title !== n.title || x.message !== n.message), n].slice(-4));
-        setTimeout(() => setList((cur) => cur.filter((x) => x.id !== n.id)), DURATION[n.kind]);
+        setTimeout(() => setList((cur) => cur.filter((x) => x.id !== n.id)), Math.max(DURATION[n.kind], `${n.title}${n.message ?? ''}`.length * 90)); // texto maior fica mais tempo
       }),
     [],
   );
