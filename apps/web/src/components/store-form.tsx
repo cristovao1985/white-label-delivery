@@ -520,7 +520,7 @@ function Chips<T extends string>({ options, value, onChange }: { options: (reado
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== id) : [...value, id])}
-            className={`rounded-full border px-3 py-1.5 text-sm ${on ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 text-zinc-600 hover:bg-zinc-100'}`}
+            className={`rounded-full border px-3 py-1.5 text-sm ${on ? 'border-selected bg-selected text-selected-contrast' : 'border-zinc-300 text-zinc-600 hover:bg-zinc-100'}`}
           >
             {label}
           </button>

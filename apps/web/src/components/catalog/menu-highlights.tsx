@@ -198,7 +198,7 @@ export function CategoryGrid({ categories, onOpen }: { categories: Category[]; o
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={img} alt="" loading="lazy" className="h-full w-full object-cover" />
                   ) : (
-                    <span className="flex h-full w-full items-center justify-center bg-brand-secondary px-3 text-center text-lg font-bold text-white">{c.name}</span>
+                    <span className="flex h-full w-full items-center justify-center bg-brand-secondary px-3 text-center text-lg font-bold text-brand-secondary-contrast">{c.name}</span>
                   )}
                 </span>
                 <span className="flex flex-1 flex-col p-3">

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { StreetSearch, type FoundStreet } from '@/components/street-search';
+import { neighborhoodFromOrders, savedNeighborhood } from '@/lib/saved-neighborhood';
 import { fold } from '@/lib/text';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, ChevronLeft, MapPin } from 'lucide-react';
@@ -110,7 +111,7 @@ export function CartSheet({
     number: saved.number ?? '',
     complement: saved.complement ?? '',
     reference: saved.reference ?? '',
-    neighborhoodId: neighborhoods.some((n) => n.id === saved.neighborhoodId) ? saved.neighborhoodId! : '',
+    neighborhoodId: savedNeighborhood(saved, neighborhoods)?.id ?? '',
     tableLabel: '',
     notes: '',
   });
@@ -182,6 +183,17 @@ export function CartSheet({
       clearTimeout(t);
     };
   }, [phoneDigits, tenantKey, store.slug, neighborhoods]);
+  // endereço lembrado sem o nome do bairro (salvo antes desta versão): completa pelos últimos pedidos do aparelho
+  useEffect(() => {
+    if (savedNeighborhood(saved, neighborhoods)) return;
+    let alive = true;
+    neighborhoodFromOrders(saved, neighborhoods).then((n) => {
+      if (alive && n) setForm((f) => (f.neighborhoodId || f.street !== saved.street ? f : { ...f, neighborhoodId: n.id }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [saved, neighborhoods]);
   const found = lookup?.phone === phoneDigits ? lookup : null;
   const loyaltyStatus = found?.loyalty ?? null;
   const rewardOn = useReward && !!loyaltyStatus?.available && !coupon;
@@ -334,7 +346,7 @@ export function CartSheet({
         name: form.name,
         phone: form.phone,
         ...(type === 'delivery'
-          ? { zipCode: form.zipCode, street: form.street, number: form.number, complement: form.complement, reference: form.reference, neighborhoodId: form.neighborhoodId }
+          ? { zipCode: form.zipCode, street: form.street, number: form.number, complement: form.complement, reference: form.reference, neighborhoodId: form.neighborhoodId, neighborhoodName: hood?.name, neighborhoodCity: hood?.city }
           : {}),
       });
       // lembra o pedido neste aparelho: dá para voltar ao acompanhamento e pedir de novo

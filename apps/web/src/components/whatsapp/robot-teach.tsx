@@ -186,7 +186,7 @@ function Ask({ question: q, answer, onChange }: { question: Question; answer: An
           <label
             key={o.value}
             className={`cursor-pointer rounded-full px-4 py-2 text-sm ring-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${
-              o === chosen ? 'bg-zinc-900 font-medium text-white ring-zinc-900' : 'bg-white text-zinc-700 ring-zinc-300 hover:bg-zinc-50'
+              o === chosen ? 'bg-selected font-medium text-selected-contrast ring-selected' : 'bg-white text-zinc-700 ring-zinc-300 hover:bg-zinc-50'
             }`}
           >
             <input type="radio" name={`robo-${q.key}`} className="sr-only" checked={o === chosen} onChange={() => onChange({ v: o.value })} />

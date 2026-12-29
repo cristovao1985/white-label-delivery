@@ -190,7 +190,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
           <button
             key={id}
             onClick={() => setView(id)}
-            className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm ${view === id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50'}`}
+            className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm ${view === id ? 'bg-selected text-selected-contrast' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50'}`}
           >
             {label} <span className="opacity-70">{n}</span>
           </button>

@@ -15,12 +15,26 @@
   --brand-primary: #e53935;
   --brand-secondary: #212121;
   --brand-contrast: #ffffff;
+  --brand-secondary-contrast: #ffffff;
+  --brand-on-dark: #ffffff;
+  --brand-selected: #18181b;
+  --brand-selected-contrast: #ffffff;
 }
 
 @theme inline {
   --color-brand: var(--brand-primary);
   --color-brand-secondary: var(--brand-secondary);
   --color-brand-contrast: var(--brand-contrast);
+  --color-brand-secondary-contrast: var(--brand-secondary-contrast);
+  /* tela aberta no menu do painel */
+  --color-brand-on-dark: var(--brand-on-dark);
+  /* aba ou filtro selecionado (cor secundária) */
+  --color-selected: var(--brand-selected);
+  --color-selected-contrast: var(--brand-selected-contrast);
+  /* menu do painel: fixo, não acompanha a cor da loja */
+  --color-panel-menu: #18181b;
+  /* text-brand: a cor principal, escurecida só se for clara demais para ler no branco */
+  --text-color-brand: var(--brand-ink, var(--brand-primary));
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 

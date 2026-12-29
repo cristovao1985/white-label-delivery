@@ -56,7 +56,7 @@ export default function CouriersPage() {
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-full px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+                className={`rounded-full px-3 py-1 text-sm ${tab === t.id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
               >
                 {t.label}
               </button>

@@ -62,7 +62,7 @@ export function TabsView({ storeId, acceptsTab, onOpenCustomer }: { storeId: str
                 setStatus(id);
                 setData(null);
               }}
-              className={`rounded-full px-3 py-1 text-sm ${status === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              className={`rounded-full px-3 py-1 text-sm ${status === id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
             >
               {label}
             </button>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Check, MapPin, MessageCircle, Navigation, Phone, Route as RouteIcon, StickyNote } from '@/components/icons';
 import { formatBRL, optionLabel } from '@/lib/api';
 import { qtyLabel } from '@/lib/weight';
-import { contrastColor } from '@/lib/brand';
+import { brandVars } from '@/lib/brand-colors';
 import { PAYMENT_LABEL, RECEIVE_METHODS, formatPhone, paymentName, type ReceiveMethod } from '@/lib/orders';
 import { addressLine, googleMapsUrl, googleRouteUrl, stopPoint, wazeUrl, type PublicStop, type PublicStore } from '@/lib/routes';
 
@@ -27,7 +27,7 @@ const waLink = (phone: string) => `https://wa.me/${digits(phone).length <= 11 ? 
 /** Moldura com a marca da loja. */
 export function CourierFrame({ store, title, children }: { store: PublicStore | null; title: string; children: ReactNode }) {
   const color = store?.primaryColor || '#18181b';
-  const style = { '--brand-primary': color, '--brand-contrast': contrastColor(color) } as CSSProperties;
+  const style = brandVars({ primaryColor: color, secondaryColor: '#18181b' }) as CSSProperties;
   return (
     <div className="min-h-dvh bg-zinc-100" style={style}>
       <header className="bg-brand px-4 py-3 text-brand-contrast">

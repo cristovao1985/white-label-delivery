@@ -141,7 +141,7 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
         <Card title="Cores">
           <div className="grid gap-4 sm:grid-cols-2">
             {(['primaryColor', 'secondaryColor'] as const).map((k) => (
-              <Field key={k} label={k === 'primaryColor' ? 'Cor principal (botões, destaques)' : 'Cor secundária (menu, rodapé)'}>
+              <Field key={k} label={k === 'primaryColor' ? 'Cor principal' : 'Cor secundária'} hint={k === 'primaryColor' ? 'Botões, links e chaves ligadas, no cardápio e no painel.' : 'Topo do cardápio sem capa, categoria sem foto e aba selecionada no painel.'}>
                 <div className="flex items-center gap-2">
                   <input type="color" value={form[k]} onChange={set(k)} className="h-10 w-14 cursor-pointer rounded border border-zinc-300" />
                   <Input value={form[k]} onChange={set(k)} pattern="#[0-9A-Fa-f]{6}" className="w-32 font-mono" />
@@ -149,6 +149,13 @@ function BrandingForm({ branding, reload }: { branding: Branding; reload: () => 
               </Field>
             ))}
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-4 text-sm" aria-hidden>
+            <span className="mr-1 text-zinc-600">Como fica:</span>
+            <span className="rounded-lg bg-brand px-3 py-1.5 font-medium text-brand-contrast">Botão</span>
+            <span className="rounded-full bg-selected px-3 py-1 text-selected-contrast">Aba selecionada</span>
+            <span className="px-1 font-medium text-brand">Link</span>
+          </div>
+          <p className="mt-3 text-xs text-zinc-500">O menu do painel fica sempre escuro. Se a cor for clara demais, os links e as letras se ajustam para dar leitura.</p>
         </Card>
         <Alert>{msg.error}</Alert>
         <Alert kind="success">{msg.ok}</Alert>

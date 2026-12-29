@@ -1,3 +1,4 @@
+import { brandVars } from './brand-colors';
 import type { PublicCoupon } from './coupons';
 import type { PointsRules } from './points';
 import type { StorePayment } from './payments';
@@ -210,12 +211,5 @@ export async function fetchPublic<T>(path: string): Promise<T | null> {
 
 /** Variáveis CSS da marca para aplicar no servidor, sem "piscar" a cor padrão. */
 export function brandStyle(b: Pick<PublicBranding, 'primaryColor' | 'secondaryColor'>) {
-  const n = parseInt(b.primaryColor.slice(1), 16);
-  const [r, g, bl] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  const contrast = (r * 299 + g * 587 + bl * 114) / 1000 > 150 ? '#111111' : '#ffffff';
-  return {
-    '--brand-primary': b.primaryColor,
-    '--brand-secondary': b.secondaryColor,
-    '--brand-contrast': contrast,
-  } as React.CSSProperties;
+  return brandVars(b) as React.CSSProperties;
 }

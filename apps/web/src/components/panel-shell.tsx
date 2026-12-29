@@ -164,6 +164,9 @@ function useStoreFlags() {
   return flags;
 }
 
+/** Tela aberta no menu: fundo claro e a marca na cor principal da loja. */
+const ACTIVE = "bg-white/15 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand-on-dark before:content-['']";
+
 let closedGroups: ReadonlySet<string> | null = null;
 const NONE_CLOSED: ReadonlySet<string> = new Set();
 const groupListeners = new Set<() => void>();
@@ -222,8 +225,8 @@ function Shell({ children }: { children: ReactNode }) {
       href={item.href}
       onClick={() => setMenuOpen(false)}
       aria-current={isActive(item.href) ? 'page' : undefined}
-      className={`rounded-lg px-3 text-sm ${main ? 'mb-2 flex items-center gap-2 py-2.5 font-semibold' : 'py-2'} ${
-        isActive(item.href) ? `bg-white/15 ${main ? '' : 'font-medium'}` : main ? 'bg-white/5 text-white hover:bg-white/10' : 'text-white/80 hover:bg-white/10'
+      className={`relative rounded-lg px-3 text-sm ${main ? 'mb-2 flex items-center gap-2 py-2.5 font-semibold' : 'py-2'} ${
+        isActive(item.href) ? `${ACTIVE} text-white ${main ? '' : 'font-medium'}` : main ? 'bg-white/5 text-white hover:bg-white/10' : 'text-white/80 hover:bg-white/10'
       }`}
     >
       {main && <ClipboardList aria-hidden className="h-4 w-4" strokeWidth={1.75} />}
@@ -268,7 +271,7 @@ function Shell({ children }: { children: ReactNode }) {
         <Link
           href="/painel/ajuda"
           onClick={() => setMenuOpen(false)}
-          className={`rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 ${pathname.startsWith('/painel/ajuda') ? 'bg-white/15 font-medium text-white' : 'text-white/70'}`}
+          className={`rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 ${pathname.startsWith('/painel/ajuda') ? `relative ${ACTIVE} font-medium text-white` : 'text-white/70'}`}
         >
           Ajuda
         </Link>
@@ -314,7 +317,7 @@ function Shell({ children }: { children: ReactNode }) {
       <SupportBanner />
       <div className="flex min-h-[calc(100dvh-var(--faixa,0px))] flex-col md:flex-row">
         {/* celular: barra no topo + menu deslizante */}
-        <header className="sticky top-[var(--faixa,0px)] z-30 flex items-center gap-3 bg-brand-secondary px-4 py-3 text-white md:hidden">
+        <header className="sticky top-[var(--faixa,0px)] z-30 flex items-center gap-3 bg-panel-menu px-4 py-3 text-white md:hidden">
           <button onClick={() => setMenuOpen(true)} aria-label="Abrir menu" className="-ml-1 rounded-lg p-1.5 text-2xl leading-none hover:bg-white/10">
             ☰
           </button>
@@ -325,7 +328,7 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 z-40 md:hidden" onClick={() => setMenuOpen(false)}>
             <div className="absolute inset-0 bg-black/40" />
             <aside
-              className="absolute inset-y-0 left-0 flex w-64 flex-col bg-brand-secondary p-4 text-white shadow-xl"
+              className="absolute inset-y-0 left-0 flex w-64 flex-col bg-panel-menu p-4 text-white shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-6 flex items-center gap-3">
@@ -341,7 +344,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
 
         {/* computador: menu fixo à esquerda */}
-        <aside className="sticky top-[var(--faixa,0px)] hidden h-[calc(100dvh-var(--faixa,0px))] w-60 shrink-0 flex-col bg-brand-secondary p-4 text-white md:flex">
+        <aside className="sticky top-[var(--faixa,0px)] hidden h-[calc(100dvh-var(--faixa,0px))] w-60 shrink-0 flex-col bg-panel-menu p-4 text-white md:flex">
           <div className="mb-5 flex items-center gap-3">
             <Logo />
             <span className="font-semibold leading-tight">{branding?.displayName ?? ''}</span>

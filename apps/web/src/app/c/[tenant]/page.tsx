@@ -32,7 +32,7 @@ async function StoreList({ params, searchParams }: { params: PageProps<'/c/[tena
   const { branding } = data;
   return (
     <div style={brandStyle(branding)} className="min-h-screen bg-zinc-50">
-      <header className="bg-brand-secondary px-4 pb-10 pt-12 text-center text-white">
+      <header className="bg-brand-secondary px-4 pb-10 pt-12 text-center text-brand-secondary-contrast">
         {branding.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={branding.logoUrl} alt="" className="mx-auto mb-3 h-20 w-20 rounded-2xl bg-white object-contain" />
@@ -42,7 +42,7 @@ async function StoreList({ params, searchParams }: { params: PageProps<'/c/[tena
           </div>
         )}
         <h1 className="text-2xl font-semibold">{branding.displayName}</h1>
-        <p className="mt-1 text-white/70">Escolha a unidade mais perto de você</p>
+        <p className="mt-1 opacity-80">Escolha a unidade mais perto de você</p>
       </header>
       <ul className="mx-auto -mt-6 flex max-w-xl flex-col gap-3 px-4 pb-10">
         <li className="empty:hidden">

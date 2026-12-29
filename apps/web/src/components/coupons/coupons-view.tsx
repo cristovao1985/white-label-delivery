@@ -114,7 +114,7 @@ export function CouponsView() {
             key={id}
             aria-pressed={tab === id}
             onClick={() => setTab(id)}
-            className={`rounded-full px-4 py-1 text-sm ${tab === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+            className={`rounded-full px-4 py-1 text-sm ${tab === id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
           >
             {label}
           </button>

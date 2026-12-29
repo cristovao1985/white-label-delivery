@@ -51,6 +51,17 @@ function read(tenant: string): MyOrder[] {
   return value;
 }
 
+/** Últimas entregas pedidas neste aparelho, em qualquer loja (mais novas primeiro). */
+export function recentDeliveries(max: number) {
+  const prefix = storageKey('');
+  return Object.keys(localStorage)
+    .filter((k) => k.startsWith(prefix))
+    .flatMap((k) => read(k.slice(prefix.length)).map((o) => ({ tenant: k.slice(prefix.length), id: o.id, type: o.type, placedAt: o.placedAt })))
+    .filter((o) => o.type === 'delivery')
+    .sort((a, b) => b.placedAt.localeCompare(a.placedAt))
+    .slice(0, max);
+}
+
 function write(tenant: string, orders: MyOrder[]) {
   const cutoff = Date.now() - KEEP_DAYS * 86_400_000;
   const kept = orders

@@ -98,7 +98,7 @@ export function ReportView({ stores }: { stores: StoreSummary[] }) {
                   setFrom(p.from);
                   setTo(p.to);
                 }}
-                className={`rounded-full px-3 py-1 text-sm ${from === p.from && to === p.to ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'}`}
+                className={`rounded-full px-3 py-1 text-sm ${from === p.from && to === p.to ? 'bg-selected text-selected-contrast' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'}`}
               >
                 {p.label}
               </button>

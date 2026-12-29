@@ -121,7 +121,7 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
             <button
               key={p.id}
               onClick={() => setPeriod(p.id)}
-              className={`rounded-full px-3 py-1 text-sm ${period === p.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              className={`rounded-full px-3 py-1 text-sm ${period === p.id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
             >
               {p.label}
             </button>
@@ -185,7 +185,7 @@ export function SalesReportView({ stores, initialStoreId }: { stores: StoreSumma
                   <button
                     key={m}
                     onClick={() => setMetric(m)}
-                    className={`rounded-full px-3 py-1 ${metric === m ? 'bg-brand text-brand-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
+                    className={`rounded-full px-3 py-1 ${metric === m ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
                   >
                     {label}
                   </button>

@@ -676,7 +676,7 @@ export function OrderBoard({
             key={c.status}
             onClick={() => setMobileColumn(c.status)}
             className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${
-              mobileColumn === c.status ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
+              mobileColumn === c.status ? 'bg-selected text-selected-contrast' : 'bg-white text-zinc-600 ring-1 ring-zinc-200'
             }`}
           >
             {c.title}

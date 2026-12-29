@@ -614,7 +614,7 @@ export function OrderForm({
                     }}
                     aria-current={active ? 'true' : undefined}
                     className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-left text-xs transition sm:rounded-xl sm:px-2 sm:py-2 sm:text-sm ${
-                      active ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50'
+                      active ? 'bg-selected text-selected-contrast' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50'
                     }`}
                   >
                     {img ? (
@@ -626,7 +626,7 @@ export function OrderForm({
                       </span>
                     )}
                     <span className="min-w-0 flex-1 sm:line-clamp-2">{c.name}</span>
-                    <span className={`hidden text-xs sm:inline ${active ? 'text-white/70' : 'text-zinc-400'}`}>{c.products.length}</span>
+                    <span className={`hidden text-xs sm:inline ${active ? 'opacity-80' : 'text-zinc-400'}`}>{c.products.length}</span>
                   </button>
                 );
               })}
@@ -880,14 +880,14 @@ export function OrderForm({
             type="button"
             onClick={() => goTo(x.id)}
             aria-current={step === x.id ? 'step' : undefined}
-            className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors sm:px-3 ${step === x.id ? 'bg-zinc-900 text-white' : 'text-zinc-800 hover:bg-zinc-100'}`}
+            className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors sm:px-3 ${step === x.id ? 'bg-selected text-selected-contrast' : 'text-zinc-800 hover:bg-zinc-100'}`}
           >
             <span aria-hidden className={`hidden h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:flex ${step === x.id ? 'bg-white text-zinc-900' : 'bg-zinc-200 text-zinc-800'}`}>
               {x.id}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{x.label}</span>
-              <span className={`block truncate text-xs ${step === x.id ? 'text-white/80' : 'text-zinc-600'}`}>{x.now}</span>
+              <span className={`block truncate text-xs ${step === x.id ? 'opacity-80' : 'text-zinc-600'}`}>{x.now}</span>
             </span>
           </button>
         ))}

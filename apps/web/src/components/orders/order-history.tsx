@@ -172,7 +172,7 @@ export function OrderHistoryView({ stores, initialStoreId }: { stores: StoreSumm
               key={p.id}
               onClick={() => pick(p.id)}
               aria-pressed={preset === p.id}
-              className={`rounded-full px-3 py-1 text-sm ${preset === p.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              className={`rounded-full px-3 py-1 text-sm ${preset === p.id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
             >
               {p.label}
             </button>

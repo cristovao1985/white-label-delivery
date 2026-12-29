@@ -133,6 +133,9 @@ export interface SavedCustomer {
   complement: string;
   reference: string;
   neighborhoodId: string;
+  /** o código do bairro só vale na loja do pedido; o nome e a cidade acham o mesmo bairro em outra loja */
+  neighborhoodName?: string;
+  neighborhoodCity?: string;
 }
 export const savedCustomer = {
   load(): Partial<SavedCustomer> {
@@ -142,8 +145,9 @@ export const savedCustomer = {
       return {};
     }
   },
+  /** Troca só o que veio: um pedido de retirada não apaga o endereço lembrado. */
   save(c: Partial<SavedCustomer>) {
-    localStorage.setItem(CUSTOMER_KEY, JSON.stringify(c));
+    localStorage.setItem(CUSTOMER_KEY, JSON.stringify({ ...savedCustomer.load(), ...c }));
   },
 };
 

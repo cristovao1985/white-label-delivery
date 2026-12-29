@@ -86,7 +86,7 @@ function StoreDetail() {
             type="button"
             aria-current={tab === t.id ? 'page' : undefined}
             onClick={() => router.replace(`/painel/lojas/${id}?aba=${t.id}`)}
-            className={`whitespace-nowrap rounded-full px-3 py-1 text-sm ${tab === t.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-sm ${tab === t.id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
           >
             {t.label}
           </button>

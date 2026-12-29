@@ -17,7 +17,7 @@ export function normalizeColor(value: string | undefined, fallback: string) {
 export const PLATFORM_COLOR = normalizeColor(process.env.NEXT_PUBLIC_PLATFORM_COLOR, '#FFCC00');
 export const PLATFORM_INK = '#111111';
 /** Variáveis CSS da marca da plataforma (as lojas continuam com as cores de cada cliente). */
-export const platformStyle = { '--brand-primary': PLATFORM_COLOR, '--brand-contrast': PLATFORM_INK } as Record<string, string>;
+export const platformStyle = { '--brand-primary': PLATFORM_COLOR, '--brand-contrast': PLATFORM_INK, '--brand-ink': PLATFORM_COLOR } as Record<string, string>;
 
 /** Sugestões de segmento (o campo aceita qualquer texto). */
 export const SEGMENTS = [

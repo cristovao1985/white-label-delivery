@@ -417,7 +417,7 @@ function Overview() {
               type="button"
               aria-pressed={days === id}
               onClick={() => setDays(id)}
-              className={`rounded-full px-3 py-1 text-sm ${days === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              className={`rounded-full px-3 py-1 text-sm ${days === id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
             >
               {label}
             </button>

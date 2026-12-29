@@ -64,7 +64,7 @@ export function WaitersView({ stores }: { stores: StoreSummary[] }) {
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`rounded-full px-3 py-1 text-sm ${tab === id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              className={`rounded-full px-3 py-1 text-sm ${tab === id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
             >
               {label}
             </button>
@@ -118,7 +118,7 @@ function Settlement({ storeId }: { storeId: string }) {
             <button
               key={p.id}
               onClick={() => pick(p.id)}
-              className={`rounded-full px-3 py-1 text-sm ${preset === p.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'}`}
+              className={`rounded-full px-3 py-1 text-sm ${preset === p.id ? 'bg-selected text-selected-contrast' : 'text-zinc-600 hover:bg-zinc-100'}`}
             >
               {p.label}
             </button>
