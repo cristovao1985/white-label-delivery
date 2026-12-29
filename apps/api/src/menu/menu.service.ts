@@ -6,6 +6,7 @@ import type { AuthUser } from '../common/auth-user';
 import { isImageRef } from '../common/image-ref';
 import { DatabaseService, Trx } from '../db/database.service';
 import {
+  CategoryProductsGroupDto,
   CreateCategoryDto,
   CreateProductDto,
   SaveFlavorsDto,
@@ -475,6 +476,40 @@ export class MenuService {
           .execute();
       }
       return { groupIds: unique };
+    });
+  }
+
+  /**
+   * Categoria sem tamanhos: liga (ou tira) um grupo de todos os produtos dela de uma vez.
+   * Os outros grupos de cada produto ficam como estão.
+   */
+  setGroupOnCategoryProducts(user: AuthUser, categoryId: string, dto: CategoryProductsGroupDto) {
+    return this.database.withTenant(user, async (trx) => {
+      const cat = await trx.selectFrom('categories').select(['id', 'storeId', 'kind']).where('id', '=', categoryId).executeTakeFirst();
+      if (!cat) throw new NotFoundException('Categoria não encontrada');
+      if (cat.kind === 'pizza') throw new BadRequestException('Nesta categoria os complementos são da categoria inteira');
+      const group = await trx.selectFrom('optionGroups').select('id').where('id', '=', dto.groupId).where('storeId', '=', cat.storeId).executeTakeFirst();
+      if (!group) throw new BadRequestException('Grupo de complementos inválido para esta loja');
+
+      const ids = (await trx.selectFrom('products').select('id').where('categoryId', '=', categoryId).execute()).map((p) => p.id);
+      if (!ids.length) return { products: 0 };
+      const links = await trx.selectFrom('productOptionGroups').select(['productId', 'groupId', 'sortOrder']).where('productId', 'in', ids).orderBy('sortOrder').execute();
+      const byProduct = new Map<string, string[]>(ids.map((id) => [id, []]));
+      for (const l of links) byProduct.get(l.productId)!.push(l.groupId);
+
+      const rows: { tenantId: string; productId: string; groupId: string; sortOrder: number }[] = [];
+      const changed: string[] = [];
+      for (const [productId, current] of byProduct) {
+        if (!dto.linked && !current.includes(group.id)) continue;
+        if (dto.linked && !dto.first && current.includes(group.id)) continue;
+        const others = current.filter((g) => g !== group.id);
+        const next = !dto.linked ? others : dto.first ? [group.id, ...others] : [...others, group.id];
+        changed.push(productId);
+        next.forEach((groupId, i) => rows.push({ tenantId: user.tenantId, productId, groupId, sortOrder: i }));
+      }
+      if (changed.length) await trx.deleteFrom('productOptionGroups').where('productId', 'in', changed).execute();
+      if (rows.length) await trx.insertInto('productOptionGroups').values(rows).execute();
+      return { products: changed.length };
     });
   }
 

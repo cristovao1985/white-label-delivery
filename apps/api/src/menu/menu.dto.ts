@@ -131,6 +131,14 @@ export class SaveFlavorsDto {
   @IsArray() @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => FlavorDto) flavors: FlavorDto[];
 }
 
+/** Liga ou tira um grupo de todos os produtos da categoria. */
+export class CategoryProductsGroupDto {
+  @IsUUID() groupId: string;
+  @IsBoolean() linked: boolean;
+  /** ao ligar: aparece antes dos outros grupos do produto */
+  @IsOptional() @IsBoolean() first?: boolean;
+}
+
 export class CategoryGroupsDto {
   @IsArray() @IsUUID('all', { each: true }) @ArrayMaxSize(20) groupIds: string[];
 }

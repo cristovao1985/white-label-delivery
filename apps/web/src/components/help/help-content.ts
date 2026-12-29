@@ -219,6 +219,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
         tip: 'Quer obrigar uma escolha (massa fina, média ou grossa; ponto da carne)? Crie o grupo com a regra **Obrigatório: escolher exatamente 1**. No catálogo ele aparece como OBRIGATÓRIO, e o botão do produto leva o cliente até a escolha que falta.',
         items: [
+          '**Complementos em todos os produtos da categoria**: no menu **⋯** da categoria, toque em **Complementos de todos** e depois em **Ligar em todos** no grupo desejado. Vale para os produtos que já estão na categoria; um produto novo precisa ser ligado depois. **Tirar** desfaz. Em categoria com tamanhos, use a seção **Complementos da categoria**.',
+          '**Incluídos e extras pagos** (ex.: 3 acompanhamentos no prato e o 4º cobrado): crie dois grupos. O primeiro com as opções a preço zero e **máximo 3**; o segundo, opcional, com as mesmas opções e o preço de cada uma.',
           '**Buscar**: no alto da lista de produtos, digite parte do nome do produto, do sabor ou da categoria. Não precisa de acento. Esc limpa.',
           '**Selo no cardápio**: Promoção, Mais vendido, Novo, Especial da casa ou um texto seu (até 20 letras). Aparece em destaque no card do produto.',
           '**Marcar como esgotado** tira o produto da venda até você liberar de novo. A cozinha e o atendente também podem fazer isso.',

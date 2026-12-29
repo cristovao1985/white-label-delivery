@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Input, Modal, Switch } from '@/components/u
 import { ImageField } from './image-field';
 import { api, describeGroupRule, formatBRL, type Category, type Menu, type OptionGroup, type Product } from '@/lib/api';
 import { OptionGroupModal } from './option-group-modal';
+import { CategoryGroupsModal } from './category-groups-modal';
 import { MoveModal } from './move-modal';
 import { PizzaEditor } from './pizza-editor';
 import { sizedLabels } from '@/lib/sized';
@@ -35,6 +36,8 @@ export function MenuEditor({ storeId }: { storeId: string }) {
   const [groupModal, setGroupModal] = useState<GroupModalState>(null);
   /** categoria com a janela de foto aberta */
   const [photoOf, setPhotoOf] = useState<Category | null>(null);
+  /** categoria com a janela de complementos aberta */
+  const [groupsOf, setGroupsOf] = useState<string | null>(null);
   /** busca de produtos (e sabores) na aba Produtos */
   const [search, setSearch] = useState('');
   const [newCategory, setNewCategory] = useState('');
@@ -320,6 +323,7 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                         !term && ci > 0 && { label: 'Subir', onClick: () => moveCategory(ci, -1) },
                         !term && ci < menu.categories.length - 1 && { label: 'Descer', onClick: () => moveCategory(ci, 1) },
                         { label: 'Renomear', onClick: () => renameCategory(c) },
+                        c.kind !== 'pizza' && { label: 'Complementos de todos', onClick: () => setGroupsOf(c.id) },
                         { label: c.imageUrl ? 'Trocar foto da categoria' : 'Foto da categoria', onClick: () => setPhotoOf(c) },
                         { label: 'Excluir', onClick: () => deleteCategory(c), danger: true },
                       ]}
@@ -450,6 +454,14 @@ export function MenuEditor({ storeId }: { storeId: string }) {
         </div>
       )}
 
+      {groupsOf && menu.categories.some((c) => c.id === groupsOf) && (
+        <CategoryGroupsModal
+          category={menu.categories.find((c) => c.id === groupsOf)!}
+          optionGroups={menu.optionGroups}
+          onClose={() => setGroupsOf(null)}
+          onChanged={reload}
+        />
+      )}
       {photoOf && (
         <CategoryPhotoModal
           category={photoOf}

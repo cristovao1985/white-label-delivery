@@ -4,6 +4,7 @@ import { AuthUser, CurrentUser, Roles } from '../common/auth-user';
 import {
   CreateCategoryDto,
   CategoryGroupsDto,
+  CategoryProductsGroupDto,
   CreateProductDto,
   ImportMenuDto,
   ReorderDto,
@@ -93,6 +94,12 @@ export class MenuController {
   @Roles('owner', 'manager')
   setCategoryGroups(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: CategoryGroupsDto) {
     return this.menu.setCategoryGroups(user, id, dto.groupIds);
+  }
+
+  @Put('categories/:id/products/option-group')
+  @Roles('owner', 'manager')
+  setGroupOnCategoryProducts(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: CategoryProductsGroupDto) {
+    return this.menu.setGroupOnCategoryProducts(user, id, dto);
   }
 
   @Put('categories/:id/option-prices')
