@@ -1,5 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { Type } from 'class-transformer';
+import { applyDecorators } from '@nestjs/common';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -14,6 +15,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   Max,
@@ -126,6 +128,29 @@ export class CreateNeighborhoodDto {
   @IsOptional() @IsInt() @Min(0) minOrderCents?: number | null;
   @IsOptional() @IsInt() @Min(0) @Max(300) extraTimeMin?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+/** Nome de bairro em lista (busca pela cidade, formulário de cadastro). */
+export const NeighborhoodNames = () =>
+  applyDecorators(
+    Transform(({ value }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : v)) : value)),
+    IsArray(),
+    ArrayMinSize(1, { message: 'Marque pelo menos um bairro' }),
+    ArrayMaxSize(200, { message: 'No máximo 200 bairros por vez' }),
+    Length(2, 80, { each: true, message: 'Bairro: de 2 a 80 letras' }),
+  );
+
+/** Vários bairros de uma vez, com a mesma taxa. Sem taxa, entram desativados até a loja definir. */
+export class AddNeighborhoodsDto {
+  @IsString() @Length(2, 80) city: string;
+  @NeighborhoodNames() names: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_00) feeCents?: number | null;
+}
+
+/** Mesma taxa em vários bairros já cadastrados (e liga os que estavam desativados). */
+export class SetNeighborhoodsFeeDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsUUID(undefined, { each: true }) ids: string[];
+  @IsInt() @Min(0) @Max(1_000_00) feeCents: number;
 }
 
 export class UpdateNeighborhoodDto extends PartialType(CreateNeighborhoodDto) {}

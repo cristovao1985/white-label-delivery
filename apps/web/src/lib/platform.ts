@@ -125,6 +125,8 @@ export interface SignupRequest {
   hasLogo?: boolean;
   menuUrl?: string | null;
   menuPlatform?: MenuPlatform | null;
+  /** bairros onde disse que entrega */
+  neighborhoods?: string[] | null;
 }
 
 /** De onde vem o cardápio que o cliente já usa (formulário de cadastro). */

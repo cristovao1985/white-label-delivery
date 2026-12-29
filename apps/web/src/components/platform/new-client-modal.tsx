@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CityNeighborhoods } from '@/components/city-neighborhoods';
 import { StoreForm, type StorePayload } from '@/components/store-form';
 import { Alert, Button, Card, Checkbox, Field, Input, Modal, PasswordInput, Textarea } from '@/components/ui';
 import { importMenuAs, readMenuFile, type MenuFile } from '@/lib/menu-file';
@@ -42,6 +43,9 @@ function readablePassword() {
   return Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => chars[b % chars.length]).join('');
 }
 
+/** cidade e UF da loja, para saber de onde são os bairros marcados */
+const place = (s: Pick<StorePayload, 'city' | 'state'>) => `${s.city.trim()}/${s.state}`;
+
 const whatsapp = (phone: string, text: string) => {
   const d = phone.replace(/\D/g, '');
   return `https://wa.me/${d.length <= 11 ? `55${d}` : d}?text=${encodeURIComponent(text)}`;
@@ -72,6 +76,8 @@ export function NewClientModal({ prefill, onCreated, onClose, onDone }: { prefil
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState<{ fileName: string; data: MenuFile } | null>(null);
   const [menuError, setMenuError] = useState('');
+  const [neighborhoods, setNeighborhoods] = useState<{ place: string; names: string[] }>({ place: '', names: [] });
+  const [fee, setFee] = useState('');
   /** o cadastro já valeu; o cardápio entra em seguida e pode falhar sem desfazer o cliente */
   const [imported, setImported] = useState<{ state: 'busy' } | { state: 'done'; products: number; neighborhoods: number } | { state: 'error'; message: string } | null>(null);
 
@@ -110,6 +116,10 @@ export function NewClientModal({ prefill, onCreated, onClose, onDone }: { prefil
     if (client.password.length < 8) throw new Error('A senha de primeiro acesso precisa de pelo menos 8 caracteres');
     const price = parseMoney(client.price);
     if (price === null) throw new Error('Mensalidade inválida. Exemplo: 149,90');
+    const feeCents = parseMoney(fee);
+    if (feeCents === null) throw new Error('Taxa de entrega inválida. Exemplo: 5,00');
+    // trocou a cidade depois de marcar: os bairros da outra não valem
+    const names = neighborhoods.place === place(store) ? neighborhoods.names : [];
     const { pizzaPricing, showInMarketplace, ...rest } = store;
     const r = await api<Result>(`${base}/tenants`, {
       method: 'POST',
@@ -127,6 +137,7 @@ export function NewClientModal({ prefill, onCreated, onClose, onDone }: { prefil
         resellerId: client.resellerId || undefined,
         store: { ...rest, pizzaPricing, showInMarketplace, phone: store.phone || client.phone || undefined },
         hours: hours.flatMap((d, weekday) => (d.open ? [{ weekday, opensAt: d.opensAt, closesAt: d.closesAt }] : [])),
+        neighborhoods: names.length ? { names, feeCents: feeCents ?? null } : undefined,
       },
     });
     setResult({ ...r, password: client.password, businessName: client.businessName, ownerName: client.ownerName, phone: client.phone || store.phone || '' });
@@ -255,8 +266,21 @@ No primeiro acesso, o sistema pede para você criar uma senha só sua. ${importe
     </>
   );
 
-  const after = (
+  const after = (store: StorePayload) => (
     <>
+      <Card title="Bairros de entrega (opcional)">
+        <div className="flex flex-col gap-4">
+          <CityNeighborhoods
+            city={store.city}
+            state={store.state}
+            value={neighborhoods.place === place(store) ? neighborhoods.names : []}
+            onChange={(names) => setNeighborhoods({ place: place(store), names })}
+          />
+          <Field label="Taxa para os marcados (R$)" hint="Sem taxa, os bairros entram desativados até a loja definir o valor." className="sm:max-w-sm">
+            <Input inputMode="decimal" placeholder="ex.: 5,00" value={fee} onChange={(e) => setFee(e.target.value)} />
+          </Field>
+        </div>
+      </Card>
       <Card title="Horário de funcionamento">
         <div className="flex flex-col gap-2">
           {hours.map((d, i) => (

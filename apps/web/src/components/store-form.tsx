@@ -98,7 +98,7 @@ export function StoreForm({
   onSubmit: (data: StorePayload) => Promise<void>;
   /** blocos extras antes/depois dos dados da loja (ex.: cadastro de cliente pela plataforma) */
   before?: ReactNode;
-  after?: ReactNode;
+  after?: ReactNode | ((store: StorePayload) => ReactNode);
 }) {
   // só os campos que a API aceita (o GET da loja traz campos extras como id e horários)
   const [form, setForm] = useState<StorePayload>(() => {
@@ -498,7 +498,7 @@ export function StoreForm({
         </div>
       </Card>
 
-      {after}
+      {typeof after === 'function' ? after(form) : after}
       <Alert>{error}</Alert>
       <Alert kind="success">{saved}</Alert>
       <div>

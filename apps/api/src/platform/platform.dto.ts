@@ -2,7 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min, MinLength, IsUUID, ValidateIf, ValidateNested } from 'class-validator';
 import { IsImageRef } from '../common/image-ref';
 import { SLUG_REGEX } from '../auth/auth.dto';
-import { CreateStoreDto, OpeningHourDto } from '../stores/stores.dto';
+import { CreateStoreDto, NeighborhoodNames, OpeningHourDto } from '../stores/stores.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -38,6 +38,8 @@ export class SignupRequestDto {
   @MaxLength(500)
   menuUrl?: string;
   @IsOptional() @IsIn(MENU_PLATFORMS) menuPlatform?: (typeof MENU_PLATFORMS)[number];
+  /** bairros onde entrega, marcados na lista da cidade */
+  @IsOptional() @NeighborhoodNames() neighborhoods?: string[];
   /** armadilha para robôs: campo escondido que pessoas não preenchem */
   @IsOptional() @IsString() website?: string;
 }
@@ -157,6 +159,12 @@ export class OwnerLoginDto {
   @Transform(trimOrUndefined) @IsOptional() @Matches(/^[\d\s()+-]{10,20}$/, { message: 'Informe o WhatsApp com DDD' }) phone?: string;
 }
 
+/** Bairros da primeira loja; sem taxa, entram desativados. */
+export class ClientNeighborhoodsDto {
+  @NeighborhoodNames() names: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_00) feeCents?: number | null;
+}
+
 /** "Novo cliente" pela plataforma: empresa + dono (com senha de primeiro acesso) + primeira loja, de uma vez. */
 export class CreateClientDto {
   // empresa
@@ -176,6 +184,7 @@ export class CreateClientDto {
   // primeira loja
   @ValidateNested() @Type(() => CreateStoreDto) store: CreateStoreDto;
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OpeningHourDto) @ArrayMaxSize(50) hours?: OpeningHourDto[];
+  @IsOptional() @ValidateNested() @Type(() => ClientNeighborhoodsDto) neighborhoods?: ClientNeighborhoodsDto;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) notes?: string;
 
   /** mensalidade por loja; vazio = valor padrão (ou o mínimo da revenda) */

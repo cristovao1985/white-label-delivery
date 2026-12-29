@@ -15,9 +15,11 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import {
+  AddNeighborhoodsDto,
   CreateNeighborhoodDto,
   CreateStoreDto,
   PauseDto,
+  SetNeighborhoodsFeeDto,
   SetOpeningHoursDto,
   SpecialHourDto,
   UpdateNeighborhoodDto,
@@ -92,6 +94,18 @@ export class StoresController {
   @Roles('owner', 'manager')
   createNeighborhood(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: CreateNeighborhoodDto) {
     return this.stores.createNeighborhood(user, id, dto);
+  }
+
+  @Post(':id/neighborhoods/batch')
+  @Roles('owner', 'manager')
+  addNeighborhoods(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: AddNeighborhoodsDto) {
+    return this.stores.addNeighborhoods(user, id, dto);
+  }
+
+  @Put(':id/neighborhoods/batch')
+  @Roles('owner', 'manager')
+  setNeighborhoodsFee(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string, @Body() dto: SetNeighborhoodsFeeDto) {
+    return this.stores.setNeighborhoodsFee(user, id, dto);
   }
 
   @Patch(':id/neighborhoods/:nid')

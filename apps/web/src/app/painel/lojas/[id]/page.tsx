@@ -105,7 +105,7 @@ function StoreDetail() {
       {tab === 'horarios' && (
         <OpeningHoursEditor storeId={id} initialHours={store.openingHours} initialSpecial={store.specialHours} />
       )}
-      {tab === 'bairros' && <NeighborhoodsEditor storeId={id} defaultCity={store.city} />}
+      {tab === 'bairros' && <NeighborhoodsEditor storeId={id} defaultCity={store.city} state={store.state} />}
       {tab === 'integracoes' && (
         <div className="flex flex-col gap-4">
           <IfoodIntegration storeId={id} />

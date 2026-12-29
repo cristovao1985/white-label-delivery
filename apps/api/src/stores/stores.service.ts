@@ -4,10 +4,14 @@ import { sql } from 'kysely';
 import type { AuthUser } from '../common/auth-user';
 import { DatabaseService, Trx } from '../db/database.service';
 import { isOpenAt } from './opening-hours';
+import { fold } from '../common/fold';
+import { insertNeighborhoods } from './neighborhoods';
 import {
+  AddNeighborhoodsDto,
   CreateNeighborhoodDto,
   CreateStoreDto,
   OpeningHourDto,
+  SetNeighborhoodsFeeDto,
   SpecialHourDto,
   UpdateNeighborhoodDto,
   UpdateStoreDto,
@@ -110,13 +114,23 @@ export class StoresService {
     // quem cuida só de algumas lojas não cria loja nova (ela ficaria fora do acesso dele)
     if (user.storeIds) throw new ForbiddenException('Só quem tem acesso a todas as lojas pode criar uma loja nova');
     const { latitude, longitude, ...rest } = dto;
-    return this.database.withTenant(user, (trx) =>
-      trx
+    return this.database.withTenant(user, async (trx) => {
+      const first = !(await trx.selectFrom('stores').select('id').limit(1).executeTakeFirst());
+      const store = await trx
         .insertInto('stores')
         .values({ ...rest, tenantId: user.tenantId, location: point(latitude, longitude) })
         .returning(['id'])
-        .executeTakeFirstOrThrow(),
-    );
+        .executeTakeFirstOrThrow();
+      if (first) {
+        // bairros marcados no formulário de cadastro: entram desativados, a loja só define a taxa
+        const request = await trx.selectFrom('signupRequests').select(['city', 'neighborhoods']).where('tenantId', '=', user.tenantId).where('neighborhoods', 'is not', null).executeTakeFirst();
+        if (request?.neighborhoods) {
+          const city = fold(request.city) === fold(rest.city) ? rest.city : request.city;
+          await insertNeighborhoods(trx, { tenantId: user.tenantId, storeId: store.id, city, names: request.neighborhoods });
+        }
+      }
+      return store;
+    });
   }
 
   async update(user: AuthUser, id: string, dto: UpdateStoreDto) {
@@ -210,6 +224,27 @@ export class StoresService {
         .returning(NEIGHBORHOOD_COLUMNS)
         .executeTakeFirstOrThrow();
     });
+  }
+
+  /** Vários de uma vez; os que a loja já tem ficam como estão. */
+  addNeighborhoods(user: AuthUser, storeId: string, dto: AddNeighborhoodsDto) {
+    return this.database.withTenant(user, async (trx) => {
+      await this.assertStore(trx, storeId);
+      return { added: await insertNeighborhoods(trx, { tenantId: user.tenantId, storeId, ...dto }) };
+    });
+  }
+
+  async setNeighborhoodsFee(user: AuthUser, storeId: string, dto: SetNeighborhoodsFeeDto) {
+    const r = await this.database.withTenant(user, (trx) =>
+      trx
+        .updateTable('deliveryNeighborhoods')
+        .set({ feeCents: dto.feeCents, isActive: true })
+        .where('storeId', '=', storeId)
+        .where('id', 'in', dto.ids)
+        .executeTakeFirst(),
+    );
+    if (!r.numUpdatedRows) throw new NotFoundException('Bairro não encontrado');
+    return { updated: Number(r.numUpdatedRows) };
   }
 
   async updateNeighborhood(user: AuthUser, storeId: string, id: string, dto: UpdateNeighborhoodDto) {

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { DatabaseService } from '../db/database.service';
 import { sql } from 'kysely';
+import { insertNeighborhoods } from '../stores/neighborhoods';
 import { normalizePhone } from '../common/phone';
 import { RESERVED_SLUGS } from '../common/reserved-slugs';
 import { ApproveRequestDto, CreateClientDto, LoginCodeDto, OwnerLoginDto, PlatformLoginDto, SignupRequestDto, UpdateRequestDto } from './platform.dto';
@@ -36,6 +37,7 @@ const REQUEST_COLUMNS = [
   'updatedAt',
   'menuUrl',
   'menuPlatform',
+  'neighborhoods',
 ] as const;
 
 @Injectable()
@@ -70,6 +72,7 @@ export class PlatformService {
       logoUrl: data.logoUrl || null,
       menuUrl: data.menuUrl || null,
       menuPlatform: data.menuPlatform || null,
+      neighborhoods: data.neighborhoods ?? null,
     };
     if (open) await this.database.db.updateTable('signupRequests').set(values).where('id', '=', open.id).execute();
     else {
@@ -190,6 +193,7 @@ export class PlatformService {
           .values(dto.hours.map((h) => ({ tenantId, storeId: created.id, weekday: h.weekday, opensAt: h.opensAt, closesAt: h.closesAt })))
           .execute();
       }
+      if (dto.neighborhoods) await insertNeighborhoods(trx, { tenantId, storeId: created.id, city: store.city, ...dto.neighborhoods });
       // fica registrado junto das solicitações (contato, cidade, segmento) como já aprovado
       await trx
         .insertInto('signupRequests')

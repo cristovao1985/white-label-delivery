@@ -876,6 +876,7 @@ export interface SignupRequests {
   menuPlatform: string | null;
   menuUrl: string | null;
   message: string | null;
+  neighborhoods: string[] | null;
   notes: string | null;
   phone: string;
   segment: string;

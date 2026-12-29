@@ -5,6 +5,7 @@ import { Alert, Button, Field, Input, Select, Textarea } from '@/components/ui';
 import { CircleCheck } from 'lucide-react';
 import { MENU_PLATFORMS, SEGMENTS, UFS } from '@/lib/platform';
 import { SalesWhatsApp } from '@/components/site/sales';
+import { CityNeighborhoods } from '@/components/city-neighborhoods';
 import { ImageField } from '@/components/menu/image-field';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
@@ -28,6 +29,7 @@ const EMPTY = {
 /** Formulário "Solicitar acesso": não cria conta, só avisa a plataforma. */
 export function SignupRequestForm() {
   const [form, setForm] = useState(EMPTY);
+  const [neighborhoods, setNeighborhoods] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
@@ -44,6 +46,7 @@ export function SignupRequestForm() {
         body: JSON.stringify({
           ...form,
           storesCount: Number(form.storesCount) || 1,
+          neighborhoods: neighborhoods.length ? neighborhoods : undefined,
           logoUrl: form.logoUrl || undefined,
           menuPlatform: form.menuPlatform || undefined,
           // sem cardápio online: não manda link
@@ -92,10 +95,16 @@ export function SignupRequestForm() {
       </Field>
       <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
         <Field label="Cidade">
-          <Input required minLength={2} maxLength={80} value={form.city} onChange={set('city')} autoComplete="address-level2" />
+          <Input required minLength={2} maxLength={80} value={form.city} onChange={(e) => {
+            set('city')(e);
+            setNeighborhoods([]);
+          }} autoComplete="address-level2" />
         </Field>
         <Field label="UF">
-          <Select value={form.state} onChange={set('state')}>
+          <Select value={form.state} onChange={(e) => {
+            set('state')(e);
+            setNeighborhoods([]);
+          }}>
             {UFS.map((u) => (
               <option key={u}>{u}</option>
             ))}
@@ -145,6 +154,16 @@ export function SignupRequestForm() {
           <Field label="Quer contar mais alguma coisa? (opcional)" className="sm:col-span-2">
             <Textarea maxLength={1000} value={form.message} onChange={set('message')} placeholder="Ex.: já vendo pelo iFood e quero meu próprio site de pedidos" />
           </Field>
+        </div>
+      </details>
+      <details className="group rounded-xl ring-1 ring-zinc-200 sm:col-span-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium">
+          {neighborhoods.length ? `Bairros onde você entrega: ${neighborhoods.length}` : 'Marcar os bairros onde você entrega (opcional)'}
+          <span aria-hidden className="text-xl leading-none text-zinc-400 transition group-open:rotate-45">+</span>
+        </summary>
+        <div className="flex flex-col gap-3 p-4 pt-0">
+          <p className="text-sm text-zinc-600">Eles já entram na sua loja. A taxa de cada um você define depois.</p>
+          <CityNeighborhoods city={form.city} state={form.state} value={neighborhoods} onChange={setNeighborhoods} />
         </div>
       </details>
       {/* armadilha para robôs: escondido de pessoas */}

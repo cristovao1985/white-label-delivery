@@ -124,6 +124,12 @@ function RequestCard({ request: r, onChanged, onApprove }: { request: SignupRequ
           )}
         </p>
       )}
+      {!!r.neighborhoods?.length && (
+        <details className="mt-3 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
+          <summary className="cursor-pointer font-medium">Entrega em {r.neighborhoods.length === 1 ? '1 bairro' : `${r.neighborhoods.length} bairros`}</summary>
+          <p className="mt-1">{r.neighborhoods.join(', ')}</p>
+        </details>
+      )}
       {r.message && <p className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">&ldquo;{r.message}&rdquo;</p>}
       <div className="mt-3 flex flex-col gap-2">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anotações internas (ex.: liguei, vai mandar o cardápio)" className="min-h-14 text-sm" />
@@ -273,6 +279,7 @@ export function ApproveModal({ request: r, onClose, onDone }: { request: SignupR
         <p className="text-xs text-zinc-500">
           Uma senha provisória é gerada. O cliente cadastra as lojas e o cardápio no painel.
           {r.hasLogo && ' A logo enviada no formulário já vai para a Identidade visual.'}
+          {!!r.neighborhoods?.length && ' Os bairros marcados entram na primeira loja, desativados até ele definir a taxa.'}
         </p>
         {error && <Alert>{error}</Alert>}
       </div>

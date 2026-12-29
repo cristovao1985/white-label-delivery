@@ -134,6 +134,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Bairros, taxas de entrega e pausar a loja',
         items: [
           'Cada bairro tem taxa de entrega, pedido mínimo e tempo extra próprios. O cliente só consegue pedir entrega nos bairros ativos.',
+          'Para cadastrar vários, toque em **Buscar bairros da cidade**, marque onde você entrega e ponha uma taxa para todos. A lista não tem todos: condomínios e loteamentos você escreve no campo **Outro bairro**.',
+          'Parou de entregar em um bairro? Desligue a chave **Ativo**. Ele sai da lista do cliente e a taxa fica guardada para quando você ligar de novo.',
+          'Para mudar a taxa de vários, marque os bairros na lista, escreva o valor e toque em **Aplicar e ativar**. Bairro **sem taxa** fica desativado até você definir o valor.',
           'Cozinha cheia? Na tela de **Pedidos**, toque em **Pausar** e escolha 15 minutos, 30 minutos, 1 hora ou até você retomar. Com tempo marcado, a loja volta sozinha; para voltar antes, toque em **Retomar**.',
           'A pausa vale para o cardápio online e o totem. No iFood, na 99Food e na Quero, pause no aplicativo deles.',
         ],

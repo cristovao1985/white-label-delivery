@@ -20,6 +20,7 @@ import { NinetyNineModule } from './ninety-nine/ninety-nine.module';
 import { MenuModule } from './menu/menu.module';
 import { OrdersModule } from './orders/orders.module';
 import { MailModule } from './mail/mail.service';
+import { CitiesModule } from './cities/cities.module';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { PhotosModule } from './photos/photos.module';
 import { PlatformModule } from './platform/platform.module';
@@ -37,7 +38,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, CourierAppModule, CourierCallsModule, QueroModule, IfoodModule,
-    NinetyNineModule, Base87Module, ReportsModule, VisitsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, ProspectsModule, MarketplaceModule, PhotosModule, CouponsModule, RoutingModule, TeamModule, PushModule, StaffPushModule, LoyaltyModule, PointsModule, WhatsappModule],
+    NinetyNineModule, Base87Module, ReportsModule, VisitsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, ProspectsModule, CitiesModule, MarketplaceModule, PhotosModule, CouponsModule, RoutingModule, TeamModule, PushModule, StaffPushModule, LoyaltyModule, PointsModule, WhatsappModule],
   controllers: [HealthController],
 })
 export class AppModule {}
