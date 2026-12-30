@@ -16,11 +16,32 @@ interface BillingData {
   payer: Payer;
 }
 
+/** De quanto em quanto tempo conferir, e por quanto tempo, enquanto a página de pagamento está em outra aba. */
+const WATCH_EVERY_MS = 12_000;
+const WATCH_FOR_MS = 20 * 60_000;
+
+/**
+ * No computador, o pagamento abre em outra aba e o painel continua à vista; no celular e no tablet, na mesma tela.
+ * Precisa rodar no próprio clique: depois de esperar a resposta da API, o navegador bloqueia a aba nova.
+ */
+function openPaymentTab(): Window | null {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return null;
+  const tab = window.open('', '_blank');
+  if (!tab) return null; // aba bloqueada: segue na mesma tela
+  tab.opener = null;
+  tab.document.title = 'Abrindo o pagamento…';
+  tab.document.body.textContent = 'Abrindo a página de pagamento…';
+  tab.document.body.style.cssText = 'font: 16px system-ui, sans-serif; padding: 32px; color: #3f3f46';
+  return tab;
+}
+
 /** Mensalidade da plataforma, para o dono: pagar e ver o histórico. */
 export function BillingView() {
   const [data, setData] = useState<BillingData | null>(null);
   const [error, setError] = useState('');
   const [paying, setPaying] = useState('');
+  /** fatura com a página de pagamento aberta em outra aba */
+  const [watching, setWatching] = useState('');
   /** formulário aberto; com fatura, segue para o pagamento ao salvar */
   const [form, setForm] = useState<{ invoiceId?: string } | null>(null);
 
@@ -50,14 +71,36 @@ export function BillingView() {
     };
   }, [load]);
 
-  async function pay(id: string) {
+  const waiting = !!watching && !!data?.invoices.some((i) => i.id === watching && i.status === 'open');
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void load().catch(() => {}), WATCH_EVERY_MS);
+    const stop = setTimeout(() => setWatching(''), WATCH_FOR_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [waiting, load]);
+
+  async function pay(id: string, tab: Window | null) {
     setPaying(id);
     setError('');
     try {
       const r = await api<PaymentLink>(`/billing/invoices/${id}/link`, { method: 'POST', notify: false, ownError: true });
-      if ('url' in r) return void window.location.assign(r.url);
-      await load();
+      if ('url' in r) {
+        if (!tab) return void window.location.assign(r.url);
+        // fechou a aba antes de o link chegar: nada a abrir
+        if (!tab.closed) {
+          tab.location.href = r.url;
+          setWatching(id);
+          void load().catch(() => {}); // os dados de cobrança podem ter acabado de ser salvos
+        }
+      } else {
+        tab?.close();
+        await load();
+      }
     } catch (e) {
+      tab?.close();
       setError((e as Error).message);
     }
     setPaying('');
@@ -101,13 +144,18 @@ export function BillingView() {
                     </p>
                   </div>
                   {data.canPay ? (
-                    <Button className="w-full sm:w-auto" disabled={!!paying} onClick={() => (data.ready ? pay(i.id) : setForm({ invoiceId: i.id }))}>
+                    <Button className="w-full sm:w-auto" disabled={!!paying} onClick={() => (data.ready ? pay(i.id, openPaymentTab()) : setForm({ invoiceId: i.id }))}>
                       {paying === i.id ? 'Abrindo…' : i.chargeMethod === 'boleto' && i.chargeStatus === 'pending' ? 'Ver boleto' : 'Pagar com Pix ou boleto'}
                     </Button>
                   ) : (
                     <p className="text-sm text-zinc-600">Fale com a nossa equipe para pagar.</p>
                   )}
                 </div>
+                {waiting && watching === i.id && (
+                  <p role="status" className="mt-3 text-sm text-zinc-600">
+                    O pagamento abriu em outra aba. Quando ele for confirmado, esta tela se atualiza sozinha.
+                  </p>
+                )}
               </Card>
             );
           })}
@@ -162,9 +210,15 @@ export function BillingView() {
           submitLabel={form.invoiceId ? 'Salvar e pagar' : 'Salvar'}
           onClose={() => setForm(null)}
           onSave={async (payer) => {
-            await api('/billing/payer', { method: 'PUT', json: payer, ownError: true, ...(form.invoiceId ? { notify: false } : {}) });
+            const tab = form.invoiceId ? openPaymentTab() : null;
+            try {
+              await api('/billing/payer', { method: 'PUT', json: payer, ownError: true, ...(form.invoiceId ? { notify: false } : {}) });
+            } catch (e) {
+              tab?.close();
+              throw e;
+            }
             setForm(null);
-            if (form.invoiceId) await pay(form.invoiceId);
+            if (form.invoiceId) await pay(form.invoiceId, tab);
             else await load();
           }}
         />

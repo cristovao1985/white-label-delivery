@@ -852,7 +852,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'A fatura aparece em **Mensalidade** 5 dias antes de vencer, com um aviso no alto do painel. Dá para fechar o aviso, e ele volta no dia seguinte.',
           'Toque em **Pagar com Pix ou boleto**. Na primeira vez, confira os **dados de cobrança**: nome, CPF ou CNPJ, e-mail, telefone e endereço.',
-          'Na página de pagamento, escolha Pix ou boleto. Pagou? A fatura muda para **Paga** sozinha: o Pix em instantes e o boleto em até 3 dias úteis.',
+          'Na página de pagamento, escolha Pix ou boleto. No computador ela abre em outra aba, e o painel continua aberto. Pagou? A fatura muda para **Paga** sozinha: o Pix em instantes e o boleto em até 3 dias úteis.',
         ],
         tip: 'O link do Pix vale por até 24 horas. Se vencer, toque em pagar de novo.',
       },
