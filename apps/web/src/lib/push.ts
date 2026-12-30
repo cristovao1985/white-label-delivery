@@ -83,32 +83,44 @@ async function registration() {
   return reg;
 }
 
+/** esperas entre as tentativas: a falha do serviço de avisos costuma ser passageira */
+const RETRY_MS = [1000, 3000];
+/** inscrição em andamento: a automática e o toque no botão usam a mesma, para uma não desfazer a outra */
+let subscribing: Promise<PushSubscription> | null = null;
+
 /**
  * "Registration failed - push service error": o navegador não conseguiu falar com o serviço de avisos
  * (inscrição antiga presa, Brave sem os serviços do Google, aparelho sem Google Play...).
- * Limpa a inscrição antiga e tenta mais uma vez antes de desistir.
+ * Limpa a inscrição antiga e tenta de novo antes de desistir.
  */
-async function subscribeWithRetry(reg: ServiceWorkerRegistration, key: Uint8Array<ArrayBuffer>) {
-  const opts = { userVisibleOnly: true, applicationServerKey: key };
-  try {
-    return await reg.pushManager.subscribe(opts);
-  } catch {
-    await (await reg.pushManager.getSubscription())?.unsubscribe().catch(() => false);
-    await new Promise((r) => setTimeout(r, 1000));
+function subscribeWithRetry(reg: ServiceWorkerRegistration, key: Uint8Array<ArrayBuffer>) {
+  subscribing ??= trySubscribe(reg, key).finally(() => (subscribing = null));
+  return subscribing;
+}
+
+async function trySubscribe(reg: ServiceWorkerRegistration, key: Uint8Array<ArrayBuffer>) {
+  for (let attempt = 0; ; attempt++) {
     try {
-      return await reg.pushManager.subscribe(opts);
+      return await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     } catch (e) {
-      throw new Error(friendlyError(e));
+      // sem permissão, insistir não adianta
+      if (attempt >= RETRY_MS.length || isNotAllowed(e)) throw new Error(friendlyError(e));
+      await (await reg.pushManager.getSubscription())?.unsubscribe().catch(() => false);
+      await new Promise((r) => setTimeout(r, RETRY_MS[attempt]));
     }
   }
 }
 
+const isNotAllowed = (e: unknown) => e instanceof Error && (e.name === 'NotAllowedError' || /permission/i.test(e.message));
+
+/** O código no fim da frase diz a causa quando o cliente manda um print (não dá para ler o erro do celular dele). */
 function friendlyError(e: unknown) {
   const brave = !!(navigator as Navigator & { brave?: unknown }).brave;
   if (brave) return 'No Brave, ative os serviços do Google para mensagens push e tente de novo.';
+  if (isNotAllowed(e)) return 'As notificações estão desligadas nas configurações do celular. (código A1)';
   const msg = e instanceof Error ? e.message : '';
-  if (/push service|registration/i.test(msg)) return 'Seu celular não permitiu os avisos.';
-  return 'Não foi possível ligar os avisos agora.';
+  if (/push service|registration/i.test(msg)) return 'O serviço de avisos do Google não respondeu neste celular. (código A2)';
+  return `Não foi possível ligar os avisos agora. (código A3${e instanceof Error ? ` ${e.name}` : ''})`;
 }
 
 /** Pede a permissão (precisa vir de um toque) e devolve a inscrição deste aparelho (null = não permitiu). */

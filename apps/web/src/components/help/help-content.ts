@@ -940,7 +940,7 @@ export const HELP_FAQ: { q: string; a: string }[] = [
   { q: 'O motoboy marcou "Entreguei" por engano.', a: 'No quadro, volte o pedido de Concluído para Entrega. A parada volta a ficar pendente na rota.' },
   {
     q: 'O cliente não recebe o aviso no celular.',
-    a: 'Os avisos já vêm ligados, mas o celular exige que o cliente toque em "Permitir" uma vez: a pergunta aparece ao abrir o app Oxe Delivery ou ao enviar o pedido. Depois disso, todo pedido avisa sozinho. Quem fechou a pergunta é perguntado de novo no pedido seguinte; quem tocou em "Não permitir" precisa liberar nas configurações do celular. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Alguns celulares bloqueiam para economizar bateria; a página do pedido continua atualizando sozinha.',
+    a: 'Os avisos já vêm ligados, mas o celular exige que o cliente toque em "Permitir" uma vez: a pergunta aparece ao abrir o app Oxe Delivery ou ao enviar o pedido. Depois disso, todo pedido avisa sozinho. Quem fechou a pergunta é perguntado de novo no pedido seguinte; quem tocou em "Não permitir" precisa liberar nas configurações do celular. No iPhone, só funciona com o cardápio adicionado à Tela de Início. Se aparecer um código na mensagem: A1, as notificações estão desligadas nas configurações do celular; A2, o serviço de avisos do Google não respondeu (peça para reiniciar o celular e desligar a economia de bateria e de dados); A3, outro erro: mande o print para o suporte. Enquanto isso, a página do pedido continua atualizando sozinha.',
   },
   {
     q: 'O entregador aparece como "sem sinal" no mapa.',
