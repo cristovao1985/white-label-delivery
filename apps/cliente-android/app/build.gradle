@@ -14,10 +14,11 @@ android {
     defaultConfig {
         // Depois de publicado na Play Store, o applicationId nunca mais muda.
         applicationId 'com.oxedelivery.app'
-        minSdk 23
+        // a proteção automática da Play Store exige 24 (Android 7) ou mais
+        minSdk 24
         targetSdk 36
         // Suba os dois a cada envio para a Play Store.
-        versionCode 1
+        versionCode 2
         versionName '1.0'
         resValue 'string', 'origem', origem
         resValue 'string', 'asset_statements', "[{\\\"relation\\\":[\\\"delegate_permission/common.handle_all_urls\\\"],\\\"target\\\":{\\\"namespace\\\":\\\"web\\\",\\\"site\\\":\\\"${origem}\\\"}}]"
