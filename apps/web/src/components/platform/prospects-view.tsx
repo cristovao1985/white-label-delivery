@@ -31,6 +31,9 @@ interface Prospect {
   lastContactAt: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** indicações de clientes no site, e a última */
+  suggestions: number;
+  suggestedAt: string | null;
   kind: LinkKind;
   platform: string | null;
 }
@@ -55,10 +58,11 @@ const LEVEL: Record<Level, { label: string; tone: 'emerald' | 'amber' | 'zinc' }
   low: { label: 'Oportunidade baixa', tone: 'zinc' },
 };
 const GROUPS = [
-  { id: 'needs', label: 'Sem cardápio próprio', has: (k: LinkKind) => NEEDS.includes(k) },
-  { id: 'platform', label: 'Usam outro sistema', has: (k: LinkKind) => k === 'platform' },
-  { id: 'site', label: 'Têm site', has: (k: LinkKind) => k === 'site' },
-  { id: 'ours', label: 'Já têm loja na Oxe', has: (k: LinkKind) => k === 'ours' },
+  { id: 'needs', label: 'Sem cardápio próprio', has: (p: Prospect) => NEEDS.includes(p.kind) },
+  { id: 'suggested', label: 'Indicadas por clientes', has: (p: Prospect) => p.suggestions > 0 },
+  { id: 'platform', label: 'Usam outro sistema', has: (p: Prospect) => p.kind === 'platform' },
+  { id: 'site', label: 'Têm site', has: (p: Prospect) => p.kind === 'site' },
+  { id: 'ours', label: 'Já têm loja na Oxe', has: (p: Prospect) => p.kind === 'ours' },
   { id: 'all', label: 'Todas', has: () => true },
 ] as const;
 
@@ -133,7 +137,7 @@ export function ProspectsView({ onClientCreated }: { onClientCreated: () => void
   const terms = [...new Set((list ?? []).flatMap((p) => p.terms))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   // os números de cada filtro respeitam os outros filtros escolhidos
   const base = (list ?? []).filter((p) => (!status || p.status === status) && (!city || cityOf(p) === city) && (!term || p.terms.includes(term)) && matches(q, [p.name, p.category, p.address, p.phone, p.instagram, p.notes]));
-  const shown = base.filter((p) => GROUPS.find((g) => g.id === group)!.has(p.kind)).sort(byOpportunity);
+  const shown = base.filter((p) => GROUPS.find((g) => g.id === group)!.has(p)).sort(byOpportunity);
 
   return (
     <>
@@ -206,7 +210,7 @@ export function ProspectsView({ onClientCreated }: { onClientCreated: () => void
             aria-pressed={group === g.id}
             className={`rounded-full px-3 py-1.5 text-sm ${group === g.id ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100'}`}
           >
-            {g.label} <span className="ml-0.5 opacity-70">{base.filter((p) => g.has(p.kind)).length}</span>
+            {g.label} <span className="ml-0.5 opacity-70">{base.filter((p) => g.has(p)).length}</span>
           </button>
         ))}
       </div>
@@ -247,7 +251,7 @@ export function ProspectsView({ onClientCreated }: { onClientCreated: () => void
       {list && shown.length === 0 && (
         <p className="rounded-xl bg-white p-8 text-center text-zinc-500 ring-1 ring-zinc-200">{list.length ? 'Nenhuma loja com estes filtros.' : 'A lista está vazia. Faça uma busca ou adicione uma loja.'}</p>
       )}
-      {shown.length > 0 && <p className="text-sm text-zinc-600">Primeiro quem você conhece, depois a maior oportunidade: movimento e nota no Google, o que a loja usa hoje e se tem WhatsApp.</p>}
+      {shown.length > 0 && <p className="text-sm text-zinc-600">Primeiro quem você conhece, depois a maior oportunidade: movimento e nota no Google, o que a loja usa hoje, indicações de clientes e se tem WhatsApp.</p>}
       <div className="flex flex-col gap-3">
         {shown.map((p) => (
           <ProspectCard key={p.id} prospect={p} onCreate={() => setCreating(p)} onSaved={(change) => setList((l) => l?.map((x) => (x.id === p.id ? { ...x, ...change } : x)) ?? null)} />
@@ -360,6 +364,7 @@ function ProspectCard({ prospect: p, onCreate, onSaved }: { prospect: Prospect; 
         <a href={p.instagram ? `https://www.instagram.com/${p.instagram}/` : `https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.city} instagram`)}`} target="_blank" rel="noreferrer" className={link}>
           {p.instagram ? `@${p.instagram}` : 'Procurar o Instagram'}
         </a>
+        {p.suggestedAt && <span className="text-zinc-500">Última indicação em {new Date(p.suggestedAt).toLocaleDateString('pt-BR')}</span>}
         {p.lastContactAt && <span className="text-zinc-500">Falei em {new Date(p.lastContactAt).toLocaleDateString('pt-BR')}</span>}
       </div>
       <div className="mt-3 grid items-start gap-2 sm:grid-cols-[14rem_1fr_auto]">

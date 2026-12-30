@@ -521,6 +521,14 @@ export function Marketplace({ view = 'home', initialQuery = '' }: { view?: 'home
             {stores.map((s) => (
               <SearchResult key={s.storeId} s={s} />
             ))}
+            {stores.length === 0 && (
+              <p className="text-zinc-600">
+                Procurava uma loja que não está aqui?{' '}
+                <Link href="/indicar" className="inline-block py-2 font-medium text-zinc-900 underline">
+                  Indique para a gente
+                </Link>
+              </p>
+            )}
           </section>
         )}
 
@@ -564,13 +572,13 @@ export function Marketplace({ view = 'home', initialQuery = '' }: { view?: 'home
                 <Store aria-hidden className="mx-auto h-10 w-10 text-zinc-400" strokeWidth={1.5} />
                 <h2 className="mt-3 text-xl font-semibold">Ainda não temos lojas em {city.city}</h2>
                 <p className="mx-auto mt-2 max-w-md text-zinc-600">
-                  Estamos chegando! <span className="app:hidden">Conhece uma loja boa por aí? Indique o {PLATFORM_NAME}: ela vende com a própria marca e aparece aqui para você.</span>
+                  Estamos chegando! Conhece uma loja boa por aí? Indique para a gente, e vamos tentar trazer.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button onClick={() => setPicking(true)} className="rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-50">
                     Trocar cidade
                   </button>
-                  <Link href="/para-empresas" className="app:hidden rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-contrast hover:brightness-95">
+                  <Link href="/indicar" className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-contrast hover:brightness-95">
                     Indicar uma loja
                   </Link>
                 </div>

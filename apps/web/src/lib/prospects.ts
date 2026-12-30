@@ -14,6 +14,8 @@ interface Signals {
   rating: number | null;
   reviews: number;
   whatsapp: string | null;
+  /** quantas vezes clientes indicaram a loja no site */
+  suggestions: number;
 }
 
 export function linkLabel(p: Pick<Signals, 'kind' | 'platform'>) {
@@ -35,8 +37,9 @@ const FEW = 20;
 export function opportunity(p: Signals): { points: number; level: Level; reason: string } {
   const measured = !!p.placeId;
   const crowd = !measured ? 1 : p.reviews >= 300 ? 3 : p.reviews >= 100 ? 2 : p.reviews >= FEW ? 1 : -2;
-  const points = crowd + (measured && p.reviews >= FEW && (p.rating ?? 0) >= 4.3 ? 1 : 0) + (NEEDS.includes(p.kind) ? 3 : p.kind === 'site' ? 1 : 0) + (p.whatsapp ? 1 : 0);
+  const points = crowd + (measured && p.reviews >= FEW && (p.rating ?? 0) >= 4.3 ? 1 : 0) + (NEEDS.includes(p.kind) ? 3 : p.kind === 'site' ? 1 : 0) + (p.whatsapp ? 1 : 0) + Math.min(2, p.suggestions);
   const reason = [
+    p.suggestions ? (p.suggestions === 1 ? 'indicada por um cliente' : `indicada ${p.suggestions} vezes por clientes`) : null,
     !measured ? 'sem dados do Google' : p.reviews === 0 ? 'nenhuma avaliação' : `${p.reviews.toLocaleString('pt-BR')} ${p.reviews === 1 ? 'avaliação' : 'avaliações'}`,
     measured && p.reviews > 0 && p.rating ? `nota ${p.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : null,
     // cadastrada à mão: não sabemos o que ela usa

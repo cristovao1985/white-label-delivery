@@ -1,12 +1,13 @@
-import { BadGatewayException, BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { sql } from 'kysely';
 import { normalizePhone, phoneVariants } from '../common/phone';
 import { DatabaseService } from '../db/database.service';
-import type { CreateProspectDto, SearchProspectsDto, UpdateProspectDto } from './prospects.dto';
+import type { CreateProspectDto, SearchProspectsDto, SuggestStoreDto, UpdateProspectDto } from './prospects.dto';
 import { instagramUser, menuLink, ownedChecker, plain, type StoreContact } from './menu-link';
 
 const PAGE = 20; // resultados por busca no Google Maps
 const TIMEOUT_MS = 40_000;
+const SUGGESTIONS_A_DAY = 300; // lojas indicadas por dia, somando todo mundo: segura um robô enchendo a lista
 
 /** Um lugar no formato da SerpApi (só o que usamos). */
 interface Place {
@@ -178,6 +179,8 @@ export class ProspectsService {
             eb('placeId', '=', p.place_id!),
             // cadastrada à mão antes: junta pelo telefone
             ...(phoneNorm ? [eb.and([eb('placeId', 'is', null), eb('phoneNorm', 'in', phoneVariants(phoneNorm))])] : []),
+            // indicada por cliente sem o número: junta pelo nome
+            eb.and([eb('placeId', 'is', null), eb('phoneNorm', 'is', null), eb('suggestions', '>', 0), this.sameStore(p.title!, dto.city, dto.state)]),
           ]),
         )
         .orderBy('placeId')
@@ -201,6 +204,38 @@ export class ProspectsService {
         ? { start: start + PAGE, latitude: start ? dto.latitude! : middle(gps.map((g) => g[0])), longitude: start ? dto.longitude! : middle(gps.map((g) => g[1])) }
         : null;
     return { found: here.length, added, otherCities: places.length - here.length, next, reserve: result.reserve };
+  }
+
+  /** mesmo nome na mesma cidade, sem diferenciar acento e maiúscula */
+  private sameStore(name: string, city: string, state: string) {
+    return sql<boolean>`(search_norm(name) = search_norm(${name.trim()}) AND search_norm(city) = search_norm(${city}) AND state = ${state})`;
+  }
+
+  /** Loja indicada no site. Quem já está na lista só ganha mais uma indicação; robôs recebem "ok" e nada é gravado. */
+  async suggest(dto: SuggestStoreDto) {
+    if (dto.website) return { ok: true };
+    const { db } = this.database;
+    const today = await db.selectFrom('prospects').select((eb) => eb.fn.countAll<string>().as('n')).where('suggestedAt', '>', sql<Date>`now() - interval '1 day'`).executeTakeFirstOrThrow();
+    if (Number(today.n) >= SUGGESTIONS_A_DAY) throw new HttpException('Recebemos muitas indicações hoje. Tente de novo amanhã.', HttpStatus.TOO_MANY_REQUESTS);
+
+    const phoneNorm = normalizePhone(dto.phone);
+    if (dto.phone && !phoneNorm) throw new BadRequestException('Informe o WhatsApp da loja com DDD, ou deixe em branco');
+    const known = await db
+      .selectFrom('prospects')
+      .select(['id', 'phone'])
+      .where((eb) => eb.or([...(phoneNorm ? [eb('phoneNorm', 'in', phoneVariants(phoneNorm))] : []), this.sameStore(dto.name, dto.city, dto.state)]))
+      .orderBy('createdAt')
+      .executeTakeFirst();
+    if (known) {
+      await db
+        .updateTable('prospects')
+        .set((eb) => ({ suggestions: eb('suggestions', '+', 1), suggestedAt: new Date(), ...(!known.phone && phoneNorm ? { phone: dto.phone!, phoneNorm } : {}) }))
+        .where('id', '=', known.id)
+        .execute();
+    } else {
+      await db.insertInto('prospects').values({ name: dto.name, city: dto.city, state: dto.state, phone: dto.phone || null, phoneNorm, suggestions: 1, suggestedAt: new Date() }).execute();
+    }
+    return { ok: true };
   }
 
   async create(dto: CreateProspectDto) {

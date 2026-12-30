@@ -859,6 +859,8 @@ export interface Prospects {
   reviews: Generated<number>;
   state: string;
   status: Generated<string>;
+  suggestedAt: Timestamp | null;
+  suggestions: Generated<number>;
   terms: Generated<string[]>;
   updatedAt: Generated<Timestamp>;
   website: string | null;

@@ -1,7 +1,23 @@
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Module, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { limiter } from '../common/rate-limit';
 import { PlatformAuthGuard } from '../platform/platform-auth.guard';
-import { CreateProspectDto, SearchProspectsDto, UpdateProspectDto } from './prospects.dto';
+import { CreateProspectDto, SearchProspectsDto, SuggestStoreDto, UpdateProspectDto } from './prospects.dto';
 import { ProspectsService } from './prospects.service';
+
+const suggestLimit = limiter(20, 60 * 60 * 1000); // 20 indicações por hora por IP
+
+/** Página "Indicar uma loja" do site (sem login). */
+@Controller('public/store-suggestions')
+export class PublicSuggestionsController {
+  constructor(private readonly prospects: ProspectsService) {}
+
+  @Post()
+  @HttpCode(201)
+  suggest(@Body() dto: SuggestStoreDto, @Ip() ip: string) {
+    suggestLimit(ip);
+    return this.prospects.suggest(dto);
+  }
+}
 
 /** Prospecção: lojas da cidade para oferecer a plataforma (só o super admin). */
 @Controller('platform/prospects')
@@ -36,5 +52,5 @@ export class ProspectsController {
   }
 }
 
-@Module({ controllers: [ProspectsController], providers: [ProspectsService] })
+@Module({ controllers: [PublicSuggestionsController, ProspectsController], providers: [ProspectsService] })
 export class ProspectsModule {}

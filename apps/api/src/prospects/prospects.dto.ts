@@ -27,6 +27,14 @@ export class CreateProspectDto extends CityDto {
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
 }
 
+/** Página "Indicar uma loja" do site. */
+export class SuggestStoreDto extends CityDto {
+  @Transform(trim) @IsString() @Length(2, 120, { message: 'Informe o nome da loja' }) name: string;
+  @IsOptional() @Transform(trim) @Matches(/^$|^[\d\s()+-]{10,20}$/, { message: 'Informe o WhatsApp da loja com DDD, ou deixe em branco' }) phone?: string;
+  /** armadilha para robôs: campo escondido que pessoas não preenchem */
+  @IsOptional() @IsString() website?: string;
+}
+
 export class UpdateProspectDto {
   /** o vendedor conhece o dono: a loja vai para o topo */
   @IsOptional() @IsBoolean() knowsOwner?: boolean;

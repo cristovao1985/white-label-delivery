@@ -7,6 +7,6 @@ import { listedStores, SITE_URL } from '@/lib/seo';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // na hora do pedido, não na geração do site: as lojas mudam sem publicar de novo
   await connection();
-  const paths = ['', '/para-empresas', '/privacidade', ...Object.keys(LANDINGS).map((slug) => `/para-empresas/${slug}`), ...(await listedStores()).map((s) => s.path)];
+  const paths = ['', '/para-empresas', '/indicar', '/privacidade', ...Object.keys(LANDINGS).map((slug) => `/para-empresas/${slug}`), ...(await listedStores()).map((s) => s.path)];
   return paths.map((p) => ({ url: `${SITE_URL}${p}` }));
 }
