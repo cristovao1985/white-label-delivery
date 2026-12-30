@@ -16,6 +16,7 @@ import { OXE_STORE, OXE_STORE_PATH } from '@/lib/oxe-store';
 import { tellWhatsAlive, useWhatsEmbed } from '@/lib/whats-embed';
 import { platformAuth } from '@/lib/platform';
 import { resellerAuth } from '@/lib/reseller';
+import { BillingNotice, useBillingStatus } from './billing/billing-notice';
 import { GlobalOrderAlerts } from './orders/global-order-alerts';
 import { WhatsAttendance } from './whatsapp/whats-attendance';
 
@@ -26,6 +27,8 @@ interface NavItem {
   perm: Permission;
   waitersOnly?: boolean;
   modules?: StoreModule[];
+  /** só aparece se a mensalidade deste cliente é cobrada pelo sistema */
+  billing?: boolean;
 }
 /** fora dos grupos, sempre no topo: a tela mais usada */
 const ORDERS: NavItem = { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' };
@@ -45,6 +48,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: '/painel/caixa', label: 'Caixa', perm: 'cash' },
       { href: '/painel/clientes', label: 'Clientes e fiado', perm: 'customers' },
       { href: '/painel/relatorios', label: 'Relatórios', perm: 'reports' },
+      { href: '/painel/mensalidade', label: 'Mensalidade', perm: 'billing', billing: true },
     ],
   },
   {
@@ -99,21 +103,10 @@ function SupportBanner() {
     () => 'null',
   );
   const info = JSON.parse(support) as { tenantName: string; expiresAt: number } | null;
-  // a altura da faixa sai da altura do menu e do quadro: sem isso a página sobra e ganha barra de rolagem
-  const measure = useCallback((el: HTMLDivElement | null) => {
-    if (!el) return;
-    const root = document.documentElement;
-    const ro = new ResizeObserver(() => root.style.setProperty('--faixa', `${el.offsetHeight}px`));
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      root.style.removeProperty('--faixa');
-    };
-  }, []);
   if (!info) return null;
   const until = new Date(info.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   return (
-    <div ref={measure} className="sticky top-0 z-50 flex flex-wrap items-center gap-x-3 gap-y-1 bg-amber-400 px-4 py-2 text-sm text-amber-950">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-amber-400 px-4 py-2 text-sm text-amber-950">
       <strong>Modo suporte</strong>
       <span>
         Você está no painel de <strong>{info.tenantName}</strong> como equipe da plataforma, até {until}. Tudo o que salvar vale para o cliente.
@@ -128,6 +121,25 @@ function SupportBanner() {
       >
         Sair do modo suporte
       </button>
+    </div>
+  );
+}
+
+/** Faixas no alto do painel (modo suporte e mensalidade). A altura delas sai da altura do menu e do quadro: sem isso a página sobra e ganha barra de rolagem. */
+function TopBars({ children }: { children: ReactNode }) {
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty('--faixa', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--faixa');
+    };
+  }, []);
+  return (
+    <div ref={measure} className="sticky top-0 z-40">
+      {children}
     </div>
   );
 }
@@ -211,12 +223,13 @@ function Shell({ children }: { children: ReactNode }) {
   const restricted = !!useStoreScope();
   const embedded = useWhatsEmbed();
   const flags = useStoreFlags();
+  const billing = useBillingStatus(role === 'owner');
   const usesWaiters = can(role, 'waiters', restricted) && flags.waiters;
   const closed = useClosedGroups();
   const isActive = (href: string) => (href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(href));
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((item) => can(role, item.perm, restricted) && (!item.waitersOnly || usesWaiters) && (!item.modules || item.modules.some((m) => flags[m]))),
+    items: g.items.filter((item) => can(role, item.perm, restricted) && (!item.waitersOnly || usesWaiters) && (!item.billing || billing?.visible) && (!item.modules || item.modules.some((m) => flags[m]))),
   })).filter((g) => g.items.length);
 
   const navLink = (item: NavItem, main = false) => (
@@ -305,7 +318,9 @@ function Shell({ children }: { children: ReactNode }) {
   if (embedded)
     return (
       <>
-        <SupportBanner />
+        <TopBars>
+          <SupportBanner />
+        </TopBars>
         <main className="min-w-0 overflow-x-clip p-3">{children}</main>
         <GlobalOrderAlerts />
         <WhatsAttendance />
@@ -314,7 +329,10 @@ function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <SupportBanner />
+      <TopBars>
+        <SupportBanner />
+        <BillingNotice status={pathname.startsWith('/painel/mensalidade') ? null : billing} />
+      </TopBars>
       <div className="flex min-h-[calc(100dvh-var(--faixa,0px))] flex-col md:flex-row">
         {/* celular: barra no topo + menu deslizante */}
         <header className="sticky top-[var(--faixa,0px)] z-30 flex items-center gap-3 bg-panel-menu px-4 py-3 text-white md:hidden">

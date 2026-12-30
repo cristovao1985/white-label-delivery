@@ -1,4 +1,4 @@
-import { BarChart3, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, MessageCircle, Palette, Plug, Route, ShoppingBag, Store, TicketPercent, Tv, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BarChart3, Banknote, ConciergeBell, Wallet, ImageIcon, KeyRound, LayoutDashboard, MessageCircle, Palette, Plug, Route, ShoppingBag, Store, TicketPercent, Tv, Users, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 /**
  * Conteúdo da central de ajuda do painel. Texto simples para a busca funcionar;
@@ -835,6 +835,33 @@ export const HELP_SECTIONS: HelpSection[] = [
         items: [
           'Em **Caixa → Consultar caixas**, escolha Hoje, 7 dias, 30 dias, Este mês ou **Período** (datas De e Até).',
           'Aparecem os caixas do período, com quem abriu e fechou, vendas, sangrias e a diferença na gaveta, e o **total do período** por forma de pagamento e por plataforma. Toque em um caixa para ver o detalhe.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mensalidade',
+    icon: Banknote,
+    title: 'Mensalidade do sistema',
+    where: 'Menu → Mensalidade',
+    href: '/painel/mensalidade',
+    intro: 'O que você paga pelo uso do sistema. A tela aparece só para o dono, e só quando a sua mensalidade é cobrada por aqui.',
+    topics: [
+      {
+        title: 'Pagar a mensalidade',
+        steps: [
+          'A fatura aparece em **Mensalidade** 5 dias antes de vencer, com um aviso no alto do painel. Dá para fechar o aviso, e ele volta no dia seguinte.',
+          'Toque em **Pagar com Pix ou boleto**. Na primeira vez, confira os **dados de cobrança**: nome, CPF ou CNPJ, e-mail, telefone e endereço.',
+          'Na página de pagamento, escolha Pix ou boleto. Pagou? A fatura muda para **Paga** sozinha: o Pix em instantes e o boleto em até 3 dias úteis.',
+        ],
+        tip: 'O link do Pix vale por até 24 horas. Se vencer, toque em pagar de novo.',
+      },
+      {
+        title: 'Atraso, histórico e dados',
+        items: [
+          'Fatura vencida continua disponível para pagar no mesmo botão. Se você já gerou o boleto, o botão vira **Ver boleto**: ele pode ser pago por alguns dias depois do vencimento.',
+          'Em **Histórico** ficam as faturas pagas, com a data e a forma.',
+          'Mudou o CNPJ ou o endereço? Toque em **Alterar**, em **Dados de cobrança**. Vale para os próximos pagamentos.',
         ],
       },
     ],

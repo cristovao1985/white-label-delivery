@@ -23,7 +23,8 @@ export type Permission =
   | 'customers'
   | 'stores'
   | 'branding'
-  | 'team';
+  | 'team'
+  | 'billing';
 
 const ALL: Role[] = ['owner', 'manager', 'attendant', 'counter', 'kitchen'];
 const STAFF: Role[] = ['owner', 'manager', 'attendant'];
@@ -48,6 +49,8 @@ const RULES: Record<Permission, Role[]> = {
   stores: MANAGERS,
   branding: MANAGERS,
   team: ['owner'],
+  // mensalidade da plataforma
+  billing: ['owner'],
 };
 
 /** O que vale para a marca inteira: só quem acessa todas as lojas mexe. */
@@ -120,6 +123,7 @@ export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
   ['/painel/lojas', 'stores'],
   ['/painel/marca', 'branding'],
   ['/painel/equipe', 'team'],
+  ['/painel/mensalidade', 'billing'],
 ];
 
 export function pagePermission(pathname: string): Permission | null {

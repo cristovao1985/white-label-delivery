@@ -54,7 +54,7 @@ export function BillingFields({ price, resellerId, onPrice, onReseller }: { pric
           </Select>
         </Field>
       )}
-      <Field label="Mensalidade por loja (R$)" hint={`Vazio: ${brl(standard)}${terms ? ', o mínimo da revenda' : ', o valor padrão'}. É só o registro: o sistema ainda não gera cobrança.`}>
+      <Field label="Mensalidade por loja (R$)" hint={`Vazio: ${brl(standard)}${terms ? ', o mínimo da revenda' : ', o valor padrão'}.${terms ? ' É só o registro: cliente de revenda ainda não é cobrado pelo sistema.' : ' Para cobrar pelo sistema, ligue o cliente em Cobranças.'}`}>
         <Input value={price} onChange={(e) => onPrice(e.target.value)} inputMode="decimal" placeholder={toInput(standard) || '0'} />
       </Field>
       {cents === null ? <p className="text-sm text-red-600">Valor inválido. Exemplo: 149,90</p> : terms && <SplitPreview priceCents={cents ?? standard} terms={terms} mine={scope.kind} />}

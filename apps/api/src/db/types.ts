@@ -685,6 +685,52 @@ export interface PlatformAccessLog {
   tenantId: string;
 }
 
+export interface BillingAccounts {
+  city: string | null;
+  complement: string | null;
+  createdAt: Generated<Timestamp>;
+  district: string | null;
+  document: string | null;
+  dueDay: Generated<number>;
+  email: string | null;
+  enabled: Generated<boolean>;
+  legalName: string | null;
+  nextDueDate: Timestamp | null;
+  number: string | null;
+  phone: string | null;
+  state: string | null;
+  street: string | null;
+  tenantId: string;
+  updatedAt: Generated<Timestamp>;
+  zipCode: string | null;
+}
+
+export interface BillingInvoices {
+  amountCents: number;
+  attempt: Generated<number>;
+  chargeMethod: string | null;
+  chargeStatus: string | null;
+  checkoutId: string | null;
+  checkoutUntil: Timestamp | null;
+  checkoutUrl: string | null;
+  createdAt: Generated<Timestamp>;
+  description: string;
+  documentUrl: string | null;
+  dueDate: Timestamp;
+  id: Generated<string>;
+  kind: Generated<string>;
+  livemode: boolean | null;
+  note: string | null;
+  number: Generated<number>;
+  paidAt: Timestamp | null;
+  paidWith: string | null;
+  status: Generated<string>;
+  syncedAt: Timestamp | null;
+  tenantId: string;
+  transactionId: string | null;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface PlatformSettings {
   directPriceCents: Generated<number>;
   id: Generated<boolean>;
@@ -1314,6 +1360,8 @@ export interface DB {
   passwordResetTokens: PasswordResetTokens;
   platformAccessLog: PlatformAccessLog;
   platformAdminOtp: PlatformAdminOtp;
+  billingAccounts: BillingAccounts;
+  billingInvoices: BillingInvoices;
   platformSettings: PlatformSettings;
   resellers: Resellers;
   platformAdmins: PlatformAdmins;

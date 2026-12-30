@@ -1,6 +1,7 @@
 ﻿import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { BrandingModule } from './branding/branding.module';
 import { CashModule } from './cash/cash.module';
 import { WaitersModule } from './waiters/waiters.module';
@@ -38,7 +39,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule, MailModule, AuthModule, BrandingModule, StoresModule, MenuModule, CatalogModule, OrdersModule, DeliveriesModule, CourierAppModule, CourierCallsModule, QueroModule, IfoodModule,
-    NinetyNineModule, Base87Module, ReportsModule, VisitsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, ProspectsModule, CitiesModule, MarketplaceModule, PhotosModule, CouponsModule, RoutingModule, TeamModule, PushModule, StaffPushModule, LoyaltyModule, PointsModule, WhatsappModule],
+    NinetyNineModule, Base87Module, ReportsModule, VisitsModule, CashModule, WaitersModule, TabsModule, CustomersModule, PlatformModule, BillingModule, ProspectsModule, CitiesModule, MarketplaceModule, PhotosModule, CouponsModule, RoutingModule, TeamModule, PushModule, StaffPushModule, LoyaltyModule, PointsModule, WhatsappModule],
   controllers: [HealthController],
 })
 export class AppModule {}

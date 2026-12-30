@@ -8,6 +8,7 @@ import { MailTestModal } from '@/components/platform/mail-test-modal';
 import { PlatformMobileNav } from '@/components/platform/mobile-nav';
 import { NewClientModal } from '@/components/platform/new-client-modal';
 import { ApproveModal, RequestList, TenantList } from '@/components/platform/platform-views';
+import { PlatformBillingView } from '@/components/platform/platform-billing-view';
 import { ProspectsView } from '@/components/platform/prospects-view';
 import { ResellersView } from '@/components/platform/resellers-view';
 import { TwoFactorModal } from '@/components/platform/two-factor-modal';
@@ -21,6 +22,7 @@ import { ClientsProvider, type ClientsScope, type PlatformSettings, type Reselle
 const TABS = [
   { id: 'requests', label: 'Solicitações' },
   { id: 'tenants', label: 'Clientes' },
+  { id: 'billing', label: 'Cobranças' },
   { id: 'resellers', label: 'Revendas' },
   { id: 'visits', label: 'Visitas' },
   { id: 'prospects', label: 'Prospecção' },
@@ -62,7 +64,7 @@ export default function PlatformPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!platformAuth.token || tab === 'visits' || tab === 'prospects') return; // estas abas buscam os próprios dados
+    if (!platformAuth.token || tab === 'visits' || tab === 'prospects' || tab === 'billing') return; // estas abas buscam os próprios dados
     let alive = true;
     const load =
       tab === 'requests'
@@ -88,27 +90,27 @@ export default function PlatformPage() {
       <header className="border-b border-zinc-200 bg-zinc-900 text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-x-4 px-4">
           <OxeLogo size="sm" />
-          <span className="hidden rounded bg-white/10 px-2 py-0.5 text-xs lg:block">Plataforma</span>
+          <span className="hidden rounded bg-white/10 px-2 py-0.5 text-xs xl:block">Plataforma</span>
           {/* celular: o menu fica na barra de baixo */}
           <h1 className="text-lg font-semibold lg:hidden">{TABS.find((t) => t.id === tab)!.label}</h1>
-          <nav className="ml-4 hidden gap-1 whitespace-nowrap lg:flex">
+          <nav className="hidden gap-1 xl:ml-4 whitespace-nowrap lg:flex">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 onClick={() => openTab(t.id)}
-                className={`rounded-lg px-3 py-1.5 text-sm ${tab === t.id ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'}`}
+                className={`rounded-lg px-2 py-1.5 text-sm xl:px-3 ${tab === t.id ? 'bg-white/15 font-medium' : 'text-white/70 hover:bg-white/10'}`}
               >
                 {t.label}
                 {t.id === 'requests' && (data?.counts.new ?? 0) > 0 && <span className="ml-1.5 rounded-full bg-brand px-1.5 text-xs text-brand-contrast">{data?.counts.new}</span>}
               </button>
             ))}
-            <Link href="/plataforma/vendas" className="rounded-lg px-3 py-1.5 text-sm text-white/70 hover:bg-white/10">
+            <Link href="/plataforma/vendas" className="rounded-lg px-2 py-1.5 text-sm xl:px-3 text-white/70 hover:bg-white/10">
               Kit de vendas
             </Link>
-            <InstallAppButton appName={PLATFORM_APP_NAME} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-white/70 hover:bg-white/10" />
+            <InstallAppButton appName={PLATFORM_APP_NAME} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm xl:px-3 text-white/70 hover:bg-white/10" />
           </nav>
           <span className="ml-auto hidden text-sm text-white/60 xl:block">{admin?.name}</span>
-          <button onClick={() => setMailTest(true)} className="ml-auto hidden text-sm text-white/70 hover:text-white lg:block xl:ml-0">
+          <button onClick={() => setMailTest(true)} className="ml-auto hidden whitespace-nowrap text-sm text-white/70 hover:text-white lg:block xl:ml-0">
             E-mail
           </button>
           <button onClick={() => setSecurity(true)} className="hidden text-sm text-white/70 hover:text-white lg:block">
@@ -138,6 +140,8 @@ export default function PlatformPage() {
           />
         ) : tab === 'visits' ? (
           <VisitsView />
+        ) : tab === 'billing' ? (
+          <PlatformBillingView />
         ) : tab === 'prospects' ? (
           <ProspectsView onClientCreated={reload} />
         ) : tab === 'resellers' ? (

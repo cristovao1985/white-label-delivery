@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ChartLine, Ellipsis, Handshake, Inbox, LogOut, Mail, MapPinned, Presentation, ShieldCheck, Store } from 'lucide-react';
+import { Banknote, ChartLine, Ellipsis, Handshake, Inbox, LogOut, Mail, MapPinned, Presentation, ShieldCheck, Store } from 'lucide-react';
 import { InstallAppButton } from '@/components/install-app';
 import { PLATFORM_APP_NAME } from '@/lib/platform-app';
 
-export type PlatformTab = 'requests' | 'tenants' | 'resellers' | 'visits' | 'prospects';
+export type PlatformTab = 'requests' | 'tenants' | 'billing' | 'resellers' | 'visits' | 'prospects';
 
 const MAIN: { id: PlatformTab; label: string; icon: typeof Inbox }[] = [
   { id: 'requests', label: 'Solicitações', icon: Inbox },
@@ -50,7 +50,7 @@ export function PlatformMobileNav({ tab, newRequests, onTab, onMail, onSecurity,
             {t.label}
           </button>
         ))}
-        <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more} className={`${ITEM} ${tab === 'resellers' ? 'font-medium text-brand' : 'text-white/70'}`}>
+        <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more} className={`${ITEM} ${tab === 'resellers' || tab === 'billing' ? 'font-medium text-brand' : 'text-white/70'}`}>
           <Ellipsis aria-hidden strokeWidth={1.75} className="h-6 w-6" />
           Mais
         </button>
@@ -59,7 +59,10 @@ export function PlatformMobileNav({ tab, newRequests, onTab, onMail, onSecurity,
       {more && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/40" onClick={(e) => e.target === e.currentTarget && setMore(false)}>
           <div role="dialog" aria-modal="true" aria-label="Mais opções" className="w-full rounded-t-2xl bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-xl">
-            <button autoFocus className={`${ROW} ${tab === 'resellers' ? 'bg-zinc-100 font-medium' : ''}`} onClick={run(() => onTab('resellers'))}>
+            <button autoFocus className={`${ROW} ${tab === 'billing' ? 'bg-zinc-100 font-medium' : ''}`} onClick={run(() => onTab('billing'))}>
+              <Banknote aria-hidden strokeWidth={1.75} className="h-5 w-5 text-zinc-500" /> Cobranças
+            </button>
+            <button className={`${ROW} ${tab === 'resellers' ? 'bg-zinc-100 font-medium' : ''}`} onClick={run(() => onTab('resellers'))}>
               <Handshake aria-hidden strokeWidth={1.75} className="h-5 w-5 text-zinc-500" /> Revendas
             </button>
             <Link href="/plataforma/vendas" className={ROW}>
