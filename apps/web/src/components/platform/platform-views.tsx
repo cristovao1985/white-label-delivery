@@ -491,7 +491,7 @@ function IntegrationsModal({ tenant, onClose }: { tenant: PlatformTenant; onClos
     base87: 'O atendente de IA deixa de ver o cardápio e de lançar pedidos nesta loja.',
     kds: 'As TVs da cozinha conectadas param de abrir e o menu Monitor da cozinha some do painel.',
     totem: 'Os totens conectados param de abrir e não dá para conectar outros.',
-    paperTab: 'O menu Comanda de papel some e a leitura pela câmera deixa de lançar pedidos.',
+    paperTab: 'A comanda para marcar à mão some da página Comandas e a leitura pela câmera deixa de lançar pedidos.',
     tv: 'As TVs do salão conectadas saem do ar e o menu Oxe TV some do painel.',
   };
   const [stores, setStores] = useState<Row[] | null>(null);

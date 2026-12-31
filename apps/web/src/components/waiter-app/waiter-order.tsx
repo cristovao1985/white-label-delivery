@@ -12,7 +12,7 @@ import { Alert, Button, Field, Input, Modal } from '@/components/ui';
 import { api, ApiError, formatBRL, optionLabel, paidGroupIds, parseBRL, type Menu, type Product, type StoreSummary } from '@/lib/api';
 import { lineTotal } from '@/lib/cart';
 import { notify } from '@/lib/notify';
-import { billAsked, cleanTab, receivedCents, type BoardOrder, type OrderDetail } from '@/lib/orders';
+import { billAsked, cleanTab, isEmptyTable, receivedCents, type BoardOrder, type OrderDetail } from '@/lib/orders';
 import { fold, hasWords } from '@/lib/text';
 import { WAITER_APP_PATH } from '@/lib/waiter-app';
 import { qtyLabel } from '@/lib/weight';
@@ -128,6 +128,35 @@ export function WaiterOrder({
     }
   }
 
+  /** o cliente sentou e ainda vai escolher: abre a conta para a comanda sair */
+  async function openTable() {
+    if (sending) return;
+    setSending(true);
+    setError('');
+    try {
+      await api(`/stores/${store.id}/tables/open`, { method: 'POST', json: { tableLabel: table, ...(waiterId ? { waiterId } : {}) }, notify: `${title} aberta`, ownError: true });
+      void reload().catch(() => {});
+      toTables();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'A internet falhou. Volte às mesas e veja se ela já abriu.');
+      setSending(false);
+    }
+  }
+
+  async function freeTable(o: BoardOrder) {
+    if (billing) return;
+    setBilling(true);
+    setError('');
+    try {
+      await api(`/orders/${o.id}/free-table`, { method: 'POST', notify: `${title} liberada`, ownError: true });
+      void reload().catch(() => {});
+      toTables();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'A internet falhou. Tente de novo.');
+      setBilling(false);
+    }
+  }
+
   async function askBill(o: BoardOrder, requested: boolean) {
     if (billing) return;
     setBilling(true);
@@ -161,10 +190,19 @@ export function WaiterOrder({
         {header(title, 'Escolha os itens')}
         {menu ? <Catalog menu={menu} lines={lines} onAdd={(l) => setLines((ls) => merge(ls, l))} /> : <p className="p-4 text-zinc-600">{error || 'Carregando o cardápio…'}</p>}
         <Bar>
-          <Button className="min-h-13 flex-1 justify-between! text-base" disabled={!lines.length} onClick={() => router.push(url('enviar'))}>
-            <span>{lines.length ? `Conferir ${count} ${count === 1 ? 'item' : 'itens'}` : 'Toque nos itens para adicionar'}</span>
-            {lines.length > 0 && <span>{formatBRL(total)}</span>}
-          </Button>
+          {!lines.length && table && orders && !here.some((o) => !settled(o)) ? (
+            <div className="flex w-full flex-col gap-2">
+              <Alert>{menu ? error : ''}</Alert>
+              <Button variant="ghost" className="min-h-13 w-full text-base" disabled={sending} onClick={openTable}>
+                {sending ? 'Abrindo…' : 'Só abrir a mesa, sem itens'}
+              </Button>
+            </div>
+          ) : (
+            <Button className="min-h-13 flex-1 justify-between! text-base" disabled={!lines.length} onClick={() => router.push(url('enviar'))}>
+              <span>{lines.length ? `Conferir ${count} ${count === 1 ? 'item' : 'itens'}` : 'Toque nos itens para adicionar'}</span>
+              {lines.length > 0 && <span>{formatBRL(total)}</span>}
+            </Button>
+          )}
         </Bar>
       </>
     );
@@ -258,8 +296,9 @@ export function WaiterOrder({
                 Pedido #{o.number}
                 {!/^Mesa /.test(o.customerName) && ` · ${o.customerName}`}
               </h2>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${settled(o) ? 'bg-emerald-100 text-emerald-900' : 'bg-zinc-100 text-zinc-800'}`}>{o.isPaid ? 'Pago' : o.paymentMethod === 'tab' ? 'No fiado' : (STAGE[o.status] ?? '')}</span>
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${settled(o) ? 'bg-emerald-100 text-emerald-900' : 'bg-zinc-100 text-zinc-800'}`}>{o.isPaid ? 'Pago' : o.paymentMethod === 'tab' ? 'No fiado' : isEmptyTable(o) ? 'Mesa aberta' : (STAGE[o.status] ?? '')}</span>
             </div>
+            {isEmptyTable(o) && <p className="text-zinc-700">O cliente ainda não pediu.</p>}
             <ul className="flex flex-col gap-2">
               {o.items.map((i) => (
                 <li key={i.id} className="flex items-start justify-between gap-3">
@@ -279,7 +318,7 @@ export function WaiterOrder({
                 </li>
               ))}
             </ul>
-            <div className="flex flex-col gap-1 border-t border-zinc-200 pt-3 text-sm">
+            <div className={`flex flex-col gap-1 border-t border-zinc-200 pt-3 text-sm ${isEmptyTable(o) ? 'hidden' : ''}`}>
               {!!o.serviceFeeCents && (
                 <span className="flex justify-between">
                   <span>Taxa de serviço</span>
@@ -315,7 +354,12 @@ export function WaiterOrder({
             )}
             {!settled(o) && (
               <div className="flex flex-wrap gap-2">
-                {!billAsked(o) && (
+                {isEmptyTable(o) && (
+                  <Button variant="ghost" className="min-h-11 flex-1" disabled={billing} onClick={() => freeTable(o)}>
+                    <X aria-hidden className="h-4 w-4" /> Liberar mesa
+                  </Button>
+                )}
+                {!billAsked(o) && !isEmptyTable(o) && (
                   <Button variant="ghost" className="min-h-11 flex-1" disabled={billing || lines.length > 0} onClick={() => askBill(o, true)}>
                     <Receipt aria-hidden className="h-4 w-4" /> Pedir a conta
                   </Button>

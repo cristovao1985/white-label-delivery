@@ -468,10 +468,30 @@ export const cleanTab = (s: string) => {
   return /^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, '') : t;
 };
 
+/**
+ * Código de barras da comanda impressa: 990 + o número do pedido, em 10 dígitos. Aponta para a conta, e não para a
+ * mesa; o começo 990 não se confunde com a comanda numerada que a loja já usa.
+ */
+export const accountCode = (orderNumber: number) => `990${String(orderNumber).padStart(7, '0')}`;
+export const accountNumber = (code: string) => {
+  const m = /^990(\d{7})$/.exec(code.trim());
+  return m ? Number(m[1]) : null;
+};
+/** como chamar o que foi lido: "Comanda 12" ou "Comanda do pedido #345" */
+export const tabName = (code: string) => {
+  const n = accountNumber(code);
+  return n ? `Comanda do pedido #${n}` : `Comanda ${cleanTab(code)}`;
+};
+
+/** Mesa aberta pela equipe, com o cliente ainda sem pedir nada. */
+export const isEmptyTable = (o: Pick<BoardOrder, 'type' | 'status' | 'items'>) => o.type === 'dine_in' && o.status === 'dispatch' && !o.items.length;
+
 /** Pedidos de mesa ainda abertos com esta mesa/comanda. A comanda já paga fica livre para o próximo cliente. */
 export function openTabs(orders: BoardOrder[], code: string) {
   const tab = cleanTab(code).toLowerCase();
   if (!tab) return [];
+  const number = accountNumber(tab);
+  if (number) return orders.filter((o) => o.type === 'dine_in' && o.status !== 'completed' && o.status !== 'cancelled' && o.number === number);
   return orders.filter((o) => o.type === 'dine_in' && o.status !== 'completed' && o.status !== 'cancelled' && !!o.tableLabel && cleanTab(o.tableLabel).toLowerCase() === tab);
 }
 

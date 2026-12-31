@@ -6,7 +6,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthUser, CurrentUser, Roles, ForKitchen } from '../common/auth-user';
 import { isCounter } from './counter-role';
 import type { OrderStatus } from '../db/types';
-import { AddItemsDto, CorrectOrderDto, ManualOrderDto, ReopenOrderDto } from './manual-order.dto';
+import { AddItemsDto, CorrectOrderDto, ManualOrderDto, OpenTableDto, ReopenOrderDto } from './manual-order.dto';
 import { PaperTabsController, PaperTabsService } from './paper-tabs';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, RECEIVE_METHODS } from './orders.service';
@@ -121,6 +121,20 @@ export class OrdersController {
   @Roles('owner', 'manager', 'attendant', 'counter')
   create(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: ManualOrderDto) {
     return this.orders.createManual(user, storeId, dto);
+  }
+
+  /** O cliente sentou: abre a mesa sem itens */
+  @Post('stores/:storeId/tables/open')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  openTable(@CurrentUser() user: AuthUser, @Param('storeId', Uuid) storeId: string, @Body() dto: OpenTableDto) {
+    return this.orders.openTable(user, storeId, dto);
+  }
+
+  /** Mesa aberta sem nenhum item volta a ficar livre */
+  @Post('orders/:id/free-table')
+  @Roles('owner', 'manager', 'attendant', 'counter')
+  freeTable(@CurrentUser() user: AuthUser, @Param('id', Uuid) id: string) {
+    return this.orders.freeTable(user, id);
   }
 
   /** Novo pedido: busca o cliente pelo WhatsApp (nome, pedidos feitos, últimos endereços) */

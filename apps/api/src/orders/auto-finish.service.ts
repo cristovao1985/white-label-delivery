@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { sql } from 'kysely';
 import { DatabaseService } from '../db/database.service';
 import { syncDeliveryOnStatus } from '../deliveries/delivery-sync';
+import { hasItems, NO_ITEMS_REASON } from './open-table';
 
 const EVERY_MS = 10 * 60_000;
 const FIRST_MS = 20_000;
@@ -61,6 +62,12 @@ export class AutoFinishService implements OnModuleInit, OnModuleDestroy {
         .skipLocked()
         .executeTakeFirst();
       if (!o) return false;
+      // mesa aberta e esquecida sem nenhum item: não vira venda de R$ 0,00
+      if (!(await hasItems(trx, orderId))) {
+        await trx.updateTable('orders').set({ status: 'cancelled', cancelReason: NO_ITEMS_REASON }).where('id', '=', orderId).execute();
+        await syncDeliveryOnStatus(trx, orderId, o.status, 'cancelled');
+        return true;
+      }
       await sql`SELECT set_config('app.finish_reason', 'Finalizado automaticamente após 24 horas', true)`.execute(trx);
       await trx.updateTable('orders').set({ status: 'completed' }).where('id', '=', orderId).execute();
       await syncDeliveryOnStatus(trx, orderId, o.status, 'completed');

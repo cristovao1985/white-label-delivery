@@ -1,13 +1,16 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Bell, Receipt, X } from 'lucide-react';
 import { Notifications } from '@/components/notifications';
 import { api, auth, type StoreSummary } from '@/lib/api';
-import { CHANNEL, getBoardStore, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
+import { notify } from '@/lib/notify';
+import { useScanner } from '@/lib/use-scanner';
+import { CHANNEL, accountNumber, getBoardStore, openTabs, tabName, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
 import { can } from '@/lib/permissions';
 import { onAutoPrintChange, printDue } from '@/lib/auto-print';
+import { printDueSlips } from '@/lib/table-slip';
 import { WHATS_PATH, WHATS_SHOW_STORE, isWhatsEmbed } from '@/lib/whats-embed';
 import { checkWhatsOrders, whatsOrderChanged, whatsReviewSoon } from '@/lib/whats-follow';
 import { markWaiting, playStoreSound, setStoreSounds, setWaitingOrders, unlockSound } from '@/lib/order-sound';
@@ -39,6 +42,8 @@ export function GlobalOrderAlerts() {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
   );
+  /** mesas abertas sem itens enquanto o painel estava aberto */
+  const emptyTables = useRef(new Set<string>());
   const unseen = useRef(0);
   const baseTitle = useRef('');
 
@@ -93,6 +98,7 @@ export function GlobalOrderAlerts() {
         onStatus: (ok) => {
           if (!ok) return;
           printDue(store.id, store.name);
+          printDueSlips(store.id, store.name);
           if (isWhatsEmbed()) checkWhatsOrders(store.id);
         },
         onEvent: (e) => {
@@ -113,7 +119,14 @@ export function GlobalOrderAlerts() {
             setTimeout(() => setToasts((list) => list.filter((x) => x.key !== t.key)), TOAST_MS);
             return;
           }
-          if (e.op !== 'INSERT') return;
+          if (e.op === 'INSERT') printDueSlips(store.id, store.name);
+          // mesa aberta sem itens não é pedido novo; o primeiro item dela é
+          if (e.op === 'INSERT' && e.status === 'dispatch') {
+            emptyTables.current.add(e.orderId);
+            return;
+          }
+          const first = e.op === 'UPDATE' && (e.status === 'placed' || e.status === 'preparing') && emptyTables.current.delete(e.orderId);
+          if (e.op !== 'INSERT' && !first) return;
           // o quadro aberto já avisa da própria loja
           if (getBoardStore() === store.id && ['/painel/pedidos', WHATS_PATH].some((p) => window.location.pathname.startsWith(p))) return;
           // barra lateral do WhatsApp: o pedido do WhatsApp foi lançado ali mesmo
@@ -150,6 +163,23 @@ export function GlobalOrderAlerts() {
       offPrint();
     };
   }, [stores, router]);
+
+  // comanda lida no caixa ou em qualquer outra tela: acha a conta e abre em Mesas (Pedidos e Mesas têm a própria leitura)
+  const pathname = usePathname();
+  const ownReader = pathname.startsWith('/painel/pedidos') || pathname === '/painel/mesas' || isWhatsEmbed() || !can(auth.role, 'orders.create');
+  useScanner(async (code) => {
+    if (!accountNumber(code)) return;
+    try {
+      const boards = await Promise.all(stores.map((s) => api<BoardOrder[]>(`/stores/${s.id}/orders/board`).then((list) => ({ id: s.id, order: openTabs(list, code)[0] }))));
+      const found = boards.filter((b) => b.order);
+      if (!found.length) return notify.warning(`${tabName(code)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+      if (found.length > 1) return notify.warning('Há contas com este número em mais de uma loja', 'Abra Mesas, escolha a loja e leia de novo.');
+      localStorage.setItem('dwl.mesas.loja', found[0].id);
+      router.push(`/painel/mesas?abrir=${found[0].order.id}`);
+    } catch (e) {
+      notify.warning('Não foi possível abrir a comanda', (e as Error).message);
+    }
+  }, !ownReader);
 
   async function askPermission() {
     if (!('Notification' in window)) return;

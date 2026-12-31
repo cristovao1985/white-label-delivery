@@ -6,7 +6,7 @@ import { qtyLabel } from '@/lib/weight';
 import { CalendarClock, Gift } from 'lucide-react';
 import { ChannelIcon } from './channel-icon';
 import { QuickActions } from './quick-actions';
-import { billAsked, channelLabel, paymentName, TYPE_LABEL, stageOf, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
+import { billAsked, channelLabel, isEmptyTable, paymentName, TYPE_LABEL, stageOf, namedByTable, clock, minutesSince, scheduleLabel, type BoardOrder } from '@/lib/orders';
 
 export function OrderCard({
   order,
@@ -40,6 +40,7 @@ export function OrderCard({
   onDragEnd: () => void;
 }) {
   const elapsed = minutesSince(order.placedAt, now);
+  const empty = isEmptyTable(order);
   const active = order.status === 'placed' || order.status === 'preparing' || order.status === 'dispatch';
   const late = active && stageOf(order) !== 'consuming' && order.estimatedDeliveryAt && now > new Date(order.estimatedDeliveryAt).getTime();
   const itemCount = order.items.reduce((n, i) => n + (i.soldByWeight ? 1 : i.quantity), 0);
@@ -156,7 +157,7 @@ export function OrderCard({
           </div>}
         <footer className="flex items-center justify-between text-xs">
           <span className="text-zinc-500">
-            {itemCount} item(ns) · {paymentName(order) || '—'}
+            {empty ? 'Aguardando o primeiro pedido' : <>{itemCount} item(ns) · {paymentName(order) || '—'}</>}
             {order.isPaid && <span className="ml-1 font-medium text-emerald-700">· pago</span>}
             {!!order.pointsUsed && order.discountCents > 0 && (
               <span className="ml-1 inline-flex items-center gap-0.5 font-medium text-zinc-700" title={`Trocou ${order.pointsUsed} pontos por ${order.pointsReward}`}>
@@ -169,7 +170,7 @@ export function OrderCard({
               </span>
             )}
           </span>
-          <span className="font-semibold">{formatBRL(order.totalCents)}</span>
+          {!empty && <span className="font-semibold">{formatBRL(order.totalCents)}</span>}
         </footer>
       </button>
       {!readOnly && <QuickActions order={order} busy={busy} onAdd={onAdd} onAdvance={onAdvance} onFinish={onFinish} />}

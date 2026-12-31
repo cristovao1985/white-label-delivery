@@ -23,7 +23,7 @@ import { rewardValue, type PointsReward } from '@/lib/points';
 import { PeopleStepper } from './people-field';
 import { PointsOption } from './points-option';
 import { NewPersonRow, TabOff } from './tab-option';
-import { CHANNEL, PAYMENT_LABEL, cleanTab, formatPhone, openTabs, type BoardOrder, type OrderChannel, type OrderDetail } from '@/lib/orders';
+import { CHANNEL, PAYMENT_LABEL, accountNumber, cleanTab, tabName, formatPhone, openTabs, type BoardOrder, type OrderChannel, type OrderDetail } from '@/lib/orders';
 import { saleDaysLabel } from '@/lib/sale-days';
 
 type Mode = 'delivery' | 'pickup' | 'counter' | 'table';
@@ -221,7 +221,7 @@ export function OrderForm({
   const [waiterId, setWaiterId] = useState(order?.waiterId ?? '');
   /** loja que usa o caixa, com o caixa fechado agora */
   const [cashClosed, setCashClosed] = useState(false);
-  const [serviceFee, setServiceFee] = useState(order ? (order.serviceFeeCents ?? 0) > 0 : true);
+  const [serviceFee, setServiceFee] = useState(order?.items.length ? (order.serviceFeeCents ?? 0) > 0 : true);
   /** janela de escolha dos produtos */
   // pedido novo já começa pelos produtos (na janela do WhatsApp não: lá os itens podem vir da conversa);
   // e também quem veio da comanda aberta sem nenhum item escolhido
@@ -511,6 +511,7 @@ export function OrderForm({
       askTabOwner();
       return fail(name.trim() ? `No fiado, escolha o cliente: toque em ${name.trim()} na lista ou em Cadastrar` : 'No fiado, escolha o cliente que vai pagar', 2);
     }
+    if (mode === 'table' && accountNumber(table)) return fail(`${tabName(table)}: a conta já foi encerrada. Informe o número da mesa.`, 2);
     if (mode === 'table' && !table.trim() && !name.trim()) return fail('Informe a mesa/comanda ou o nome do cliente', 2);
     if (mode === 'delivery' && addr.street.trim().length < 2) return fail('Informe a rua da entrega', 2);
     if (mode === 'delivery' && !addr.neighborhoodId) return fail('Escolha o bairro', 2);
@@ -566,12 +567,26 @@ export function OrderForm({
     }
   }
 
+  /** o cliente sentou e ainda não pediu: a conta abre vazia e a comanda dele pode sair */
+  const canOpenEmpty = !editing && !onClose && mode === 'table' && !!table.trim() && !accountNumber(table) && !lines.length && !tabOrder;
+  async function openEmpty() {
+    setSaving(true);
+    setError('');
+    try {
+      await api(`/stores/${storeId}/tables/open`, { method: 'POST', json: { tableLabel: cleanTab(table), ...(people ? { people } : {}), ...(waiterId ? { waiterId } : {}) }, notify: `Mesa ${cleanTab(table)} aberta` });
+      leave();
+    } catch (e) {
+      setError((e as Error).message);
+      setSaving(false);
+    }
+  }
+
   if (!menu) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando cardápio…</p>;
 
   const tabNotice = tabOrder && (
     <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 sm:order-last sm:col-span-2">
       <span>
-        A comanda <strong>{tabCode}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.{editing && ' Use outro número.'}
+        <strong>{tabName(tabCode)}</strong> já está aberta: pedido #{tabOrder.number}, {formatBRL(tabOrder.totalCents)}.{editing && ' Use outro número.'}
       </span>
       {!editing && <Button
         type="button"
@@ -641,7 +656,13 @@ export function OrderForm({
                   autoFocus={hasMouse() && (!wide || !order || startAdding)}
                   placeholder="Buscar em todo o cardápio…"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    const code = e.target.value.trim();
+                    // comanda impressa lida aqui: avisa que a conta já está aberta, sem esperar o Enter
+                    if (editing || onClose || mode !== 'table' || !accountNumber(code)) return setSearch(e.target.value);
+                    setTable(code);
+                    setSearch('');
+                  }}
                   onKeyDown={(e) => {
                     // leitor de código de barras com o cursor na busca: o número é da comanda
                     if (e.key !== 'Enter' || editing || onClose || mode !== 'table' || !/^\d{2,}$/.test(term) || products.length) return;
@@ -858,6 +879,11 @@ export function OrderForm({
         <Button variant="ghost" className="whitespace-nowrap px-3" onClick={leave}>
           Cancelar
         </Button>
+        {canOpenEmpty && (
+          <Button variant="ghost" disabled={saving} onClick={openEmpty} className="whitespace-nowrap px-3">
+            Abrir mesa sem itens
+          </Button>
+        )}
         {canFinish ? (
           <Button disabled={saving} onClick={save} className="whitespace-nowrap px-5">
             {saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Lançar pedido'}
@@ -1224,6 +1250,11 @@ export function OrderForm({
               <span className="mr-auto truncate text-sm text-zinc-600">
                 {itemCount ? <><strong className="text-zinc-900">{itemCount} {itemCount === 1 ? 'item' : 'itens'}</strong> · {formatBRL(subtotal)}</> : 'Toque nos produtos para adicionar.'}
               </span>
+              {canOpenEmpty && (
+                <Button type="button" variant="ghost" disabled={saving} onClick={openEmpty}>
+                  Abrir mesa sem itens
+                </Button>
+              )}
               <Button type="button" onClick={closeCatalog}>{!editing && lines.length ? 'Continuar' : 'Concluir'}</Button>
             </div>
           }

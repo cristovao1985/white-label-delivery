@@ -3,12 +3,15 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Receipt, Users } from 'lucide-react';
+import { Receipt, Search, Users, X } from 'lucide-react';
 import { WaiterPhoneModal } from '@/components/waiters/waiter-phone';
 import { OrderDetailModal } from '@/components/orders/order-detail';
 import { Alert, Button, Field, Input, Modal, Select } from '@/components/ui';
 import { api, formatBRL, type StoreSummary } from '@/lib/api';
-import { billAsked, cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
+import { notify } from '@/lib/notify';
+import { useReturnFocus } from '@/lib/use-return-focus';
+import { markRead, useScanner } from '@/lib/use-scanner';
+import { accountNumber, billAsked, cleanTab, isEmptyTable, matchesSearch, minutesSince, openTabs, receivedCents, subscribeOrders, tabName, type BoardOrder } from '@/lib/orders';
 import { useCan } from '@/lib/permissions';
 
 /** loja escolhida nesta tela (lembrada no aparelho) */
@@ -46,6 +49,12 @@ export function TablesView() {
       .then((list) => {
         const active = list.filter((s) => s.isActive);
         const saved = localStorage.getItem(STORE_KEY);
+        // comanda lida em outra tela do painel
+        const id = new URLSearchParams(window.location.search).get('abrir');
+        if (id) {
+          setDetailId(id);
+          window.history.replaceState(null, '', window.location.pathname);
+        }
         setStores(active);
         setStoreId(active.find((s) => s.id === saved)?.id ?? active[0]?.id ?? '');
       })
@@ -89,6 +98,26 @@ export function TablesView() {
     };
   }, [storeId, load]);
 
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  useReturnFocus(searchRef);
+
+  /** comanda lida ou número digitado: abre a conta; devolve false se não há conta aberta */
+  function openCode(code: string) {
+    const found = openTabs(orders ?? [], code);
+    if (!found.length) return false;
+    setQuery('');
+    setChoosing(null);
+    if (found.length === 1) setDetailId(found[0].id);
+    else setChoosing(cleanTab(code));
+    return true;
+  }
+  const notOpen = (code: string) => notify.warning(`${tabName(code)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+  // comanda lida no leitor USB: abre a conta sem clicar em nada
+  useScanner((code) => {
+    if (!openCode(code)) notOpen(code);
+  }, !!orders && !detailId && !counting && !phone);
+
   if (!stores) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando…</p>;
   const store = stores.find((s) => s.id === storeId);
   if (!store) return <p className="text-zinc-600">Cadastre uma loja para usar as mesas.</p>;
@@ -114,6 +143,38 @@ export function TablesView() {
     else if (list.length === 1) setDetailId(list[0].id);
     else setChoosing(label);
   };
+  // busca: número mostra as mesas que começam com ele (ou o pedido); texto procura cliente, garçom, item…
+  const term = query.trim();
+  const digits = /^\d+$/.test(term);
+  const hit = (o: BoardOrder) => (digits ? String(o.number) === term : matchesSearch(o, term) || (o.waiterName ?? '').toLowerCase().includes(term.toLowerCase()));
+  const show = (label: string) => !term || (digits && label.startsWith(cleanTab(term))) || (at.get(label) ?? []).some(hit);
+  const shownTables = numbered.filter(show);
+  const shownOthers = others.filter(show);
+  const shownLoose = unlabeled.filter((o) => !term || hit(o));
+
+  /** Enter: abre o que foi digitado, ou o único resultado */
+  function submitSearch() {
+    if (!term || !orders) return;
+    if (openCode(term)) return;
+    const only = [...shownTables, ...shownOthers];
+    const label = digits ? numbered.find((l) => l === cleanTab(term)) : only.length === 1 && !shownLoose.length ? only[0] : undefined;
+    if (label) {
+      setQuery('');
+      return pick(label);
+    }
+    if (shownLoose.length === 1 && !only.length) {
+      setQuery('');
+      return setDetailId(shownLoose[0].id);
+    }
+    if (digits && only.length + shownLoose.length === 1) {
+      setQuery('');
+      return shownLoose.length ? setDetailId(shownLoose[0].id) : pick(only[0]);
+    }
+    if (digits) {
+      notOpen(term);
+      setQuery('');
+    }
+  }
   const detail = open.find((o) => o.id === detailId);
   const replace = (o: BoardOrder) => setOrders((list) => (list ?? []).map((x) => (x.id === o.id ? { ...x, ...o } : x)).filter(isOpen));
 
@@ -178,6 +239,40 @@ export function TablesView() {
         </p>
       )}
 
+      {(count > 0 || open.length > 0) && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-40 max-w-md flex-1">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => {
+                const code = e.target.value.trim();
+                if (!accountNumber(code)) return setQuery(e.target.value);
+                // comanda impressa: abre sem esperar o Enter do leitor
+                markRead();
+                setQuery('');
+                if (!openCode(code)) notOpen(code);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setQuery('');
+                if (e.key === 'Enter') submitSearch();
+              }}
+              placeholder="Buscar: mesa, cliente, garçom, item…"
+              aria-label="Buscar mesas"
+              className="h-10 w-full rounded-xl bg-white pl-9 pr-9 text-sm shadow-sm ring-1 ring-zinc-200 outline-none focus:ring-2 focus:ring-brand [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca" className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800">
+                <X aria-hidden className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {term && !shownTables.length && !shownOthers.length && !shownLoose.length && <span role="status" className="text-sm text-zinc-700">Nenhuma mesa encontrada</span>}
+        </div>
+      )}
+
       {!orders && !error && <p className="text-zinc-500">Carregando…</p>}
 
       {orders && count === 0 && (
@@ -193,20 +288,20 @@ export function TablesView() {
         </div>
       )}
 
-      {orders && count > 0 && <Grid labels={numbered} at={at} now={now} onPick={pick} />}
+      {orders && shownTables.length > 0 && <Grid labels={shownTables} at={at} now={now} onPick={pick} />}
 
-      {others.length > 0 && (
+      {shownOthers.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">{count > 0 ? 'Comandas e outras mesas' : 'Mesas e comandas abertas'}</h2>
-          <Grid labels={others} at={at} now={now} onPick={pick} />
+          <Grid labels={shownOthers} at={at} now={now} onPick={pick} />
         </section>
       )}
 
-      {unlabeled.length > 0 && (
+      {shownLoose.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">Sem número de mesa</h2>
           <div className={GRID}>
-            {unlabeled.map((o) => (
+            {shownLoose.map((o) => (
               <Tile key={o.id} title={o.customerName} small list={[o]} now={now} onClick={() => setDetailId(o.id)} />
             ))}
           </div>
@@ -310,7 +405,7 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
       )}
       {name && <span className="line-clamp-1 w-full text-sm text-zinc-800">{name}</span>}
       <span className="flex w-full flex-wrap gap-x-2 text-xs text-zinc-700">
-        <span className="font-medium">{list.some((o) => o.status !== 'dispatch') ? 'Fazendo' : 'Consumindo'}</span>
+        <span className="font-medium">{list.some((o) => o.status !== 'dispatch') ? 'Fazendo' : list.every(isEmptyTable) ? 'Aguardando pedido' : 'Consumindo'}</span>
         {people > 0 && (
           <span className="inline-flex items-center gap-1">
             <Users aria-hidden className="h-3.5 w-3.5" />
@@ -321,7 +416,9 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
         {list.length > 1 && <span>{list.length} pedidos</span>}
       </span>
       <span className="mt-auto w-full pt-2">
-        {paid ? (
+        {list.every(isEmptyTable) ? (
+          <span className="text-sm font-medium text-zinc-700">Sem itens</span>
+        ) : paid ? (
           <span className="text-sm font-semibold text-emerald-900">{list.some((o) => !o.isPaid) ? 'No fiado: concluir' : 'Pago: concluir'}</span>
         ) : (
           <>

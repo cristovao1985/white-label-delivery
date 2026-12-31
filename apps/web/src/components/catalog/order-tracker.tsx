@@ -11,6 +11,7 @@ import { ChevronLeft, Gamepad2 } from 'lucide-react';
 import { AppBackLink } from './app-back-link';
 import { MemoryGame } from './memory-game';
 import { PushCard } from './push-card';
+import { TableBill } from './table-bill';
 import { ReviewCard } from './review-card';
 import { Stamps } from './loyalty';
 import { pts } from '@/lib/points';
@@ -74,6 +75,7 @@ export function OrderTracker({
 
   // guarda/atualiza em "Meus pedidos" (também quando o pedido é aberto pelo link)
   useEffect(() => {
+    if (order.tableBill) return; // a conta da mesa é de quem está com o papel
     myOrders.save(tenantKey, {
       id: order.id,
       number: order.number,
@@ -107,6 +109,9 @@ export function OrderTracker({
   const whatsapp = waNumber ? `https://wa.me/${waNumber}` : null;
   // acabou de finalizar (o carrinho manda ?novo=1): o convite do WhatsApp vem em destaque
   const justPlaced = useSyncExternalStore(noop, () => new URLSearchParams(window.location.search).has('novo'), () => false);
+
+  if (order.tableBill)
+    return <TableBill order={order} tenantKey={tenantKey} branding={branding} menuHref={menuHref} onReviewed={(review) => setOrder((o) => ({ ...o, review, canReview: false }))} />;
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-8">

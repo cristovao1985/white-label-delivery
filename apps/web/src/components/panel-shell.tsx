@@ -36,7 +36,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: '/painel/mesas', label: 'Mesas', perm: 'orders.create' },
       { href: '/painel/historico', label: 'Histórico de pedidos', perm: 'orders.manage' },
       { href: '/painel/cozinha', label: 'Monitor da cozinha', perm: 'orders.view', modules: ['kds'] },
-      { href: '/painel/comanda-papel', label: 'Comanda de papel', perm: 'orders.manage', modules: ['paperTab'] },
+      { href: '/painel/comanda-papel', label: 'Comandas', perm: 'orders.manage' },
     ],
   },
   {

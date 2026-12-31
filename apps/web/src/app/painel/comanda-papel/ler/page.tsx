@@ -139,7 +139,7 @@ export default function ReadPaperTabPage() {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
       <header className="flex items-center gap-2">
-        <Link href="/painel/comanda-papel" className="rounded-lg p-2 hover:bg-zinc-100" aria-label="Voltar">
+        <Link href="/painel/comanda-papel?tipo=mao" className="rounded-lg p-2 hover:bg-zinc-100" aria-label="Voltar">
           <ChevronLeft aria-hidden className="h-5 w-5" />
         </Link>
         <h1 className="flex-1 text-xl font-semibold">Ler comanda</h1>
@@ -156,7 +156,7 @@ export default function ReadPaperTabPage() {
 
       {setup && !config && (
         <Alert kind="info">
-          Monte o modelo da comanda primeiro em <Link href="/painel/comanda-papel" className="underline">Comanda de papel</Link>.
+          Monte o modelo da comanda primeiro em <Link href="/painel/comanda-papel?tipo=mao" className="underline">Comandas</Link>.
         </Alert>
       )}
       {error && <Alert>{error}</Alert>}

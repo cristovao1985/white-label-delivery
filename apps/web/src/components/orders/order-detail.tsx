@@ -21,6 +21,7 @@ import {
   clock,
   discountLabel,
   formatPhone,
+  isEmptyTable,
   mayAddItems,
   needsPayment,
   scheduleLabel,
@@ -29,6 +30,8 @@ import {
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
+import { printHtml } from '@/lib/print-frame';
+import { printSlip } from '@/lib/table-slip';
 import { useCan, useMayMove } from '@/lib/permissions';
 import { ChannelIcon } from './channel-icon';
 import { ChangeText, CorrectOrderModal, ReopenOrderModal } from './correct-order';
@@ -41,7 +44,7 @@ import { ReceivePaymentModal } from './receive-payment';
 import { whatsappLink } from '@/lib/whatsapp';
 import { useBrand } from '@/lib/brand';
 import { ASKS_ELSEWHERE, reviewInvite } from '@/lib/review-link';
-import { ArrowLeftRight, CalendarClock, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, QrCode, UtensilsCrossed } from 'lucide-react';
 
 const CANCEL_REASONS = ['Cliente desistiu', 'Produto em falta', 'Endereço fora da área de entrega', 'Loja sem condições de atender', 'Pedido duplicado'];
 
@@ -150,6 +153,18 @@ export function OrderDetailModal({
     }
   }
 
+  async function freeTable() {
+    setBusy(true);
+    setError('');
+    try {
+      onChanged(await api<Detail>(`/orders/${orderId}/free-table`, { method: 'POST', notify: 'Mesa liberada' }));
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
   function fixed(o: Detail) {
     setOrder(o);
     onChanged(o);
@@ -175,11 +190,13 @@ export function OrderDetailModal({
     );
   }
 
-  const step = readOnly ? undefined : NEXT[order.status];
+  /** mesa aberta sem itens: só lançar o primeiro pedido ou liberar a mesa */
+  const empty = isEmptyTable(order);
+  const step = readOnly || empty ? undefined : NEXT[order.status];
   const next = step && mayMove(order, step.to) ? step : undefined;
   // etapa anterior (para corrigir clique errado)
   const PREV: Partial<Record<OrderStatus, OrderStatus>> = { preparing: 'placed', dispatch: 'preparing', completed: 'dispatch' };
-  const prev = readOnly || (fromHistory && order.status === 'completed') ? undefined : PREV[order.status];
+  const prev = readOnly || empty || (fromHistory && order.status === 'completed') ? undefined : PREV[order.status];
   const back = prev && mayMove(order, prev) ? prev : undefined;
   // balcão: só soma itens em conta aberta da loja (entrega, pedido pago e fiado são do caixa)
   function openEdit(adding: boolean) {
@@ -190,7 +207,7 @@ export function OrderDetailModal({
   }
   const canEdit = cashier || (!readOnly && order.type !== 'delivery' && !order.isPaid && order.paymentMethod !== 'tab' && !order.fromPlatform);
   const canReopen = manager && (order.status === 'cancelled' ? !order.fromPlatform : order.status === 'completed' && fromHistory);
-  const canCancel = cashier && ALLOWED[order.status].includes('cancelled');
+  const canCancel = cashier && !empty && ALLOWED[order.status].includes('cancelled');
   const phone = order.customerPhone?.replace(/\D/g, '');
   // avaliação vale por 7 dias depois de concluído
   const askReview =
@@ -211,10 +228,18 @@ export function OrderDetailModal({
                 Cancelar pedido
               </Button>
             )}
-            <Button variant={readOnly ? 'primary' : 'ghost'} onClick={() => printOrder(order, storeName, { courierQr: cashier })}>
-              Imprimir
-            </Button>
-            {canEdit && order.status !== 'completed' && order.status !== 'cancelled' && (
+            {empty && !readOnly && (
+              <Button variant="danger" className="mr-auto" disabled={busy} onClick={freeTable}>
+                Liberar mesa
+              </Button>
+            )}
+            {!empty && (
+              <Button variant={readOnly ? 'primary' : 'ghost'} onClick={() => printOrder(order, storeName, { courierQr: cashier })}>
+                Imprimir
+              </Button>
+            )}
+            {empty && canEdit && <Button onClick={() => openEdit(true)}>Lançar itens</Button>}
+            {canEdit && !empty && order.status !== 'completed' && order.status !== 'cancelled' && (
               <Button variant="ghost" onClick={() => openEdit(false)}>
                 {cashier ? 'Editar' : 'Somar itens'}
               </Button>
@@ -396,6 +421,12 @@ export function OrderDetailModal({
                 {order.tableLabel ? 'Trocar mesa ou comanda' : 'Informar mesa ou comanda'}
               </Button>
             )}
+            {order.type === 'dine_in' && order.tableLabel && order.channel === 'counter' && !readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
+              <Button variant="ghost" className="mt-2 px-3 py-1.5 text-sm" onClick={() => void printSlip(order, storeName)}>
+                <QrCode aria-hidden strokeWidth={1.75} className="h-4 w-4" />
+                Imprimir comanda do cliente
+              </Button>
+            )}
             {order.type === 'dine_in' && !readOnly && order.status !== 'completed' && order.status !== 'cancelled' && (
               <OrderPeople
                 order={order}
@@ -437,7 +468,8 @@ export function OrderDetailModal({
               </Button>
             )}
           </div>
-          <ul className="divide-y divide-zinc-100 rounded-xl ring-1 ring-zinc-200">
+          {!order.items.length && <p className="rounded-xl px-3 py-2 text-zinc-600 ring-1 ring-zinc-200">{empty ? 'Mesa aberta. O cliente ainda não pediu.' : 'Nenhum item.'}</p>}
+          <ul className={`divide-y divide-zinc-100 rounded-xl ring-1 ring-zinc-200 ${order.items.length ? '' : 'hidden'}`}>
             {order.items.map((i) => (
               <li key={i.id} className="flex justify-between gap-3 px-3 py-2">
                 <div>
@@ -474,7 +506,7 @@ export function OrderDetailModal({
           )}
         </section>
 
-        <section className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3">
+        {!empty && <section className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3">
           <Line label="Subtotal" value={formatBRL(order.subtotalCents)} />
           {order.deliveryFeeCents > 0 && <Line label="Taxa de entrega" value={formatBRL(order.deliveryFeeCents)} />}
           {order.discountCents > 0 && <Line label={discountLabel(order)} value={`− ${formatBRL(order.discountCents)}`} />}
@@ -511,7 +543,7 @@ export function OrderDetailModal({
               onChanged(o);
             }}
           />
-        </section>
+        </section>}
 
         {order.cancelReason && <Alert>Cancelado: {order.cancelReason}</Alert>}
         {order.cancelRequest && (
@@ -634,38 +666,8 @@ export async function printOrder(o: BoardOrder, storeName: string, { courierQr =
   w.document.close();
 }
 
-// impressões automáticas, uma de cada vez (várias juntas embaralham a fila da impressora)
-let autoQueue: Promise<void> = Promise.resolve();
-
-/**
- * Impressão sem clique (quadro com "Imprimir automaticamente"): monta a comanda num quadro oculto e imprime.
- * Sem pedir confirmação só no Chrome aberto com --kiosk-printing; nos outros, aparece a janela de impressão.
- */
-export function printOrderAuto(o: BoardOrder, storeName: string) {
-  autoQueue = autoQueue.then(async () => {
-    const html = await ticketHtml(o, storeName, true);
-    await new Promise<void>((done) => {
-      const frame = document.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-      frame.onload = () => {
-        try {
-          frame.contentWindow?.focus();
-          frame.contentWindow?.print();
-        } finally {
-          // print() espera a janela fechar; um respiro antes da próxima
-          setTimeout(() => {
-            frame.remove();
-            done();
-          }, 1500);
-        }
-      };
-      frame.srcdoc = html;
-      document.body.appendChild(frame);
-    });
-  });
-  return autoQueue;
-}
+/** Impressão sem clique (quadro com "Imprimir automaticamente"). */
+export const printOrderAuto = (o: BoardOrder, storeName: string) => printHtml(() => ticketHtml(o, storeName, true));
 
 async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) {
   let qr = '';

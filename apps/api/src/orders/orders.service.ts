@@ -11,12 +11,13 @@ import { DatabaseService, Trx } from '../db/database.service';
 import type { DB, OrderStatus, PaymentMethod } from '../db/types';
 import { CartError, priceCart } from '../catalog/pricing';
 import { loadPricingData } from '../catalog/pricing-data';
-import { AddItemsDto, CorrectOrderDto, ManualOrderDto } from './manual-order.dto';
+import { AddItemsDto, CorrectOrderDto, ManualOrderDto, OpenTableDto } from './manual-order.dto';
 import { insertOrderItems } from './order-items';
 import { creditLaunches, launchesBefore } from './item-launches';
 import { kitchenPending } from './kitchen-pending';
 import { preparedBefore, requeueAdded } from './kitchen-added';
 import { assertCounterMove, assertOnlyAdded, counterEdit, counterNewOrder, isCounter, launchedItems } from './counter-role';
+import { assertTableLabel, hasItems, lockTables, NO_ITEMS_REASON, startFirstRound } from './open-table';
 import { routeStarted } from '../deliveries/route-state';
 import { refreshPendingCourierFees, removeFromRoute, syncDeliveryOnStatus } from '../deliveries/delivery-sync';
 
@@ -327,6 +328,9 @@ export class OrdersService {
       if (!order) throw new NotFoundException('Pedido não encontrado');
       if (order.status === status) return;
       if (isCounter(user)) assertCounterMove(order, status);
+      if (status !== 'cancelled' && order.type === 'dine_in' && !(await hasItems(trx, id))) {
+        throw new BadRequestException('Esta mesa ainda não tem itens. Lance os itens ou use Liberar mesa.');
+      }
       // "Entreguei" do entregador: recebeu na entrega (com a forma que ele informou, se faltava)
       let paid: { paymentMethod?: PaymentMethod; isPaid?: boolean } = {};
       if (receive && status === 'completed' && order.paymentMethod !== 'tab' && !order.isPaid) {
@@ -397,13 +401,14 @@ export class OrdersService {
   async changeTable(user: AuthUser, id: string, rawLabel: string) {
     const label = rawLabel.trim().replace(/^0+(?=\d+$)/, ''); // "000012" do código de barras é a comanda 12
     if (!label) throw new BadRequestException('Informe a nova mesa ou comanda');
+    assertTableLabel(label);
     await this.database.withTenant(user, async (trx) => {
       const o = await trx.selectFrom('orders').select(['storeId', 'type', 'status', 'tableLabel', 'customerName']).where('id', '=', id).forUpdate().executeTakeFirst();
       if (!o) throw new NotFoundException('Pedido não encontrado');
       if (o.type !== 'dine_in') throw new BadRequestException('Só pedido consumido no local tem mesa ou comanda');
       if (o.status === 'completed' || o.status === 'cancelled') throw new BadRequestException('Este pedido já foi encerrado');
       // duas trocas para o mesmo número ao mesmo tempo: uma espera a outra
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'mesa:' + o.storeId}, 0))`.execute(trx);
+      await lockTables(trx, o.storeId);
       const busy = await trx
         .selectFrom('orders')
         .select('number')
@@ -559,6 +564,71 @@ export class OrdersService {
 
   // ------------------------------------------------------ pedido pelo painel
 
+  /** O cliente sentou: abre a conta da mesa sem itens, para a comanda sair com o QR antes do primeiro pedido. */
+  async openTable(user: AuthUser, storeId: string, dto: OpenTableDto) {
+    const label = dto.tableLabel.trim().replace(/^0+(?=\d+$)/, '');
+    if (!label) throw new BadRequestException('Informe a mesa ou comanda');
+    assertTableLabel(label);
+    const id = await this.database.withTenant(user, async (trx) => {
+      const store = await trx.selectFrom('stores').select(['id', 'useWaiters']).where('id', '=', storeId).executeTakeFirst();
+      if (!store) throw new NotFoundException('Loja não encontrada');
+      await lockTables(trx, storeId);
+      const busy = await trx
+        .selectFrom('orders')
+        .select('number')
+        .where('storeId', '=', storeId)
+        .where('type', '=', 'dine_in')
+        .where('status', 'in', ['placed', 'preparing', 'dispatch'])
+        // conta já paga ou no fiado não segura a mesa: o próximo cliente pode sentar
+        .where('isPaid', '=', false)
+        .where((eb) => eb.or([eb('paymentMethod', 'is', null), eb('paymentMethod', '<>', 'tab')]))
+        .where(sql<boolean>`lower(regexp_replace(trim(table_label), '^0+(?=[0-9]+$)', '')) = ${label.toLowerCase()}`)
+        .executeTakeFirst();
+      if (busy) throw new ConflictException(`A mesa/comanda ${label} já está aberta no pedido #${busy.number}.`);
+      let waiterId: string | null = null;
+      if (dto.waiterId && store.useWaiters) {
+        const w = await trx.selectFrom('waiters').select('id').where('id', '=', dto.waiterId).where('storeId', '=', storeId).where('isActive', '=', true).executeTakeFirst();
+        waiterId = w?.id ?? null;
+      }
+      const { n: number } = await sql<{ n: number }>`SELECT next_order_number(${storeId}) AS n`.execute(trx).then((r) => r.rows[0]);
+      const order = await trx
+        .insertInto('orders')
+        .values({
+          tenantId: user.tenantId,
+          storeId,
+          number,
+          channel: 'counter',
+          type: 'dine_in',
+          status: 'dispatch',
+          dispatchedAt: new Date(),
+          customerName: `Mesa ${label}`,
+          tableLabel: label,
+          people: dto.people ?? null,
+          waiterId,
+          subtotalCents: 0,
+          totalCents: 0,
+          isPaid: false,
+          createdBy: user.userId,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return order.id;
+    });
+    return this.get(user, id);
+  }
+
+  /** Mesa aberta por engano ou cliente que saiu sem pedir: só vale para conta sem nenhum item. */
+  async freeTable(user: AuthUser, id: string) {
+    await this.database.withTenant(user, async (trx) => {
+      const o = await trx.selectFrom('orders').select(['status', 'type']).where('id', '=', id).forUpdate().executeTakeFirst();
+      if (!o) throw new NotFoundException('Pedido não encontrado');
+      if (o.status === 'completed' || o.status === 'cancelled') return;
+      if (o.type !== 'dine_in' || (await hasItems(trx, id))) throw new BadRequestException('Esta conta já tem itens: feche a conta ou peça ao caixa para cancelar');
+      await trx.updateTable('orders').set({ status: 'cancelled', cancelReason: NO_ITEMS_REASON }).where('id', '=', id).execute();
+    });
+    return this.get(user, id);
+  }
+
   /** Gestor lança um pedido (balcão, mesa, telefone, WhatsApp ou digitado de outra plataforma). */
   async createManual(user: AuthUser, storeId: string, dto: ManualOrderDto) {
     if (isCounter(user)) dto = counterNewOrder(dto);
@@ -610,7 +680,7 @@ export class OrdersService {
       const current = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.type', 'o.isPaid', 'o.paymentParts', 'o.externalId', 'o.externalDisplayId', 'o.extraFeeCents', 'o.serviceFeeCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab'])
+        .select(['o.status', 'o.storeId', 'o.channel', 'o.paymentMethod', 'o.totalCents', 'o.customerId', 'o.customerName', 'o.customerPhone', 'o.tabSettledAt', 'o.pointsUsed', 'o.discountCents', 'o.type', 'o.isPaid', 'o.paymentParts', 'o.externalId', 'o.externalDisplayId', 'o.extraFeeCents', 'o.serviceFeeCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.city', 's.state', 's.useWaiters', 's.serviceFeePercent', 's.acceptsTab', 's.autoPrepareManual', 's.pickupTimeMin', 's.pickupTimeMax'])
         .where('o.id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -619,7 +689,9 @@ export class OrdersService {
         throw new BadRequestException('Pedidos concluídos ou cancelados não podem ser alterados');
       }
       const counter = isCounter(user);
-      if (counter) dto = counterEdit(current, dto);
+      const empty = current.type === 'dine_in' && !(await hasItems(trx, id));
+      // mesa aberta sem itens: a taxa de serviço ainda não foi combinada, vale o padrão da loja
+      if (counter) dto = { ...counterEdit(current, dto), ...(empty ? { serviceFee: undefined } : {}) };
       // mesma pessoa no pedido: a conta continua com o mesmo cadastro
       if (current.customerId && !dto.customer.id && !dto.customer.courierId && dto.customer.name?.trim() === current.customerName && (dto.customer.phone?.replace(/\D/g, '') || null) === current.customerPhone) {
         dto.customer.id = current.customerId;
@@ -658,6 +730,7 @@ export class OrdersService {
       await insertOrderItems(trx, user.tenantId, id, fields.items);
       if (launched) await assertOnlyAdded(trx, id, launched);
       await creditLaunches(trx, id, user, launches);
+      if (empty) await startFirstRound(trx, id, current);
       await requeueAdded(trx, id, { ...current, type: dto.type }, prepared);
     });
     return this.get(user, id);
@@ -672,7 +745,7 @@ export class OrdersService {
       const o = await trx
         .selectFrom('orders as o')
         .innerJoin('stores as s', 's.id', 'o.storeId')
-        .select(['o.status', 'o.type', 'o.storeId', 'o.externalId', 'o.isPaid', 'o.paymentMethod', 'o.waiterId', 'o.subtotalCents', 'o.discountCents', 'o.serviceFeeCents', 'o.totalCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.useWaiters', 's.serviceFeePercent'])
+        .select(['o.status', 'o.type', 'o.storeId', 'o.externalId', 'o.isPaid', 'o.paymentMethod', 'o.waiterId', 'o.subtotalCents', 'o.discountCents', 'o.serviceFeeCents', 'o.totalCents', 'o.kitchenDone', 'o.kitchenReadyAt', 's.useWaiters', 's.serviceFeePercent', 's.autoPrepareManual', 's.pickupTimeMin', 's.pickupTimeMax'])
         .where('o.id', '=', id)
         .forUpdate('o')
         .executeTakeFirst();
@@ -697,7 +770,8 @@ export class OrdersService {
       const subtotalCents = o.subtotalCents + cart.subtotalCents;
       // conta que cobra a taxa continua cobrando, sobre o novo valor; quem não quis pagar continua sem
       const percent = o.serviceFeePercent == null ? 0 : Number(o.serviceFeePercent);
-      const serviceFeeCents = o.serviceFeeCents > 0 && percent > 0 ? Math.round(((subtotalCents - Math.min(o.discountCents, subtotalCents)) * percent) / 100) : o.serviceFeeCents;
+      const empty = !(await hasItems(trx, id)); // primeiros itens da mesa: vale o padrão da loja
+      const serviceFeeCents = (o.serviceFeeCents > 0 || empty) && percent > 0 ? Math.round(((subtotalCents - Math.min(o.discountCents, subtotalCents)) * percent) / 100) : o.serviceFeeCents;
 
       const prepared = await preparedBefore(trx, id, o);
       const launches = await launchesBefore(trx, id);
@@ -709,7 +783,8 @@ export class OrdersService {
         .execute();
       await insertOrderItems(trx, user.tenantId, id, cart.items);
       await creditLaunches(trx, id, user, launches);
-      await requeueAdded(trx, id, o, prepared);
+      if (empty) await startFirstRound(trx, id, o);
+      else await requeueAdded(trx, id, o, prepared);
     });
     return this.get(user, id);
   }
@@ -892,6 +967,7 @@ export class OrdersService {
     const discountCents = reward?.discountCents ?? dto.discountCents ?? 0;
     if (discountCents > cart.subtotalCents + deliveryFeeCents) throw new BadRequestException('O desconto é maior que o valor do pedido');
     const table = dto.type === 'dine_in' ? dto.tableLabel?.trim() || null : null;
+    if (table) assertTableLabel(table);
 
     // taxa de serviço: só em mesa/comanda, na loja que cobra; o atendente tira se o cliente não quiser.
     // Mesa sem número (loja que atende só pelo nome): o painel manda serviceFee: true.

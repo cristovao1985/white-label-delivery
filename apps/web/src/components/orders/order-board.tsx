@@ -22,6 +22,9 @@ import {
   matchesSearch,
   needsPayment,
   openTabs,
+  accountNumber,
+  isEmptyTable,
+  tabName,
   setBoardStore,
   subscribeOrders,
   type BoardOrder,
@@ -36,6 +39,8 @@ import { PauseOrders } from './pause-orders';
 import { KeepScreenOnRow } from './keep-screen-on';
 import { OrderPushRow } from './order-push-row';
 import { OrderDetailModal } from './order-detail';
+import { useReturnFocus } from '@/lib/use-return-focus';
+import { markRead, useScanner } from '@/lib/use-scanner';
 import { autoPrintSince as readAutoPrint, onAutoPrintChange, setAutoPrint } from '@/lib/auto-print';
 
 /** Som ligado é o padrão; só fica desligado se o usuário desligar ("0"). */
@@ -138,6 +143,7 @@ export function OrderBoard({
   const visible = chosen ?? (dineIn || orders?.some((o) => o.type === 'dine_in' && o.tableLabel) ? DINE_IN_COLUMNS : DEFAULT_COLUMNS);
   const mobileColumn = visible.includes(mobilePick) ? mobilePick : visible[0];
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   /** colunas que ficariam recolhidas e a pessoa abriu (salvas no aparelho) */
   const [opened, setOpened] = useState<Stage[]>([]);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -153,11 +159,14 @@ export function OrderBoard({
   const dragging = useRef<BoardOrder | null>(null);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soundOnRef = useRef(true);
+  /** mesas abertas sem itens: o primeiro item avisa como pedido novo */
+  const emptyTables = useRef(new Set<string>());
 
   const load = useCallback(
     () =>
       api<BoardOrder[]>(`/stores/${storeId}/orders/board`)
         .then((list) => {
+          emptyTables.current = new Set(list.filter(isEmptyTable).map((o) => o.id));
           setOrders(list);
           setError('');
         })
@@ -255,7 +264,11 @@ export function OrderBoard({
         if (reloadTimer.current) clearTimeout(reloadTimer.current);
         reloadTimer.current = setTimeout(load, 250);
         // no plugin, o pedido do WhatsApp que já entrou em preparo foi lançado ali mesmo; o que espera aceite (robô) avisa
-        if (e.op === 'INSERT' && !(asList && e.channel === 'whatsapp' && e.status !== 'placed')) {
+        // mesa aberta sem itens não é pedido novo; o primeiro item dela é
+        const opened = e.op === 'INSERT' && e.status === 'dispatch';
+        const first = e.op === 'UPDATE' && (e.status === 'placed' || e.status === 'preparing') && emptyTables.current.delete(e.orderId);
+        if (opened) emptyTables.current.add(e.orderId);
+        if ((first || (e.op === 'INSERT' && !opened)) && !(asList && e.channel === 'whatsapp' && e.status !== 'placed')) {
           if (soundOnRef.current) playStoreSound(storeId);
           setNewIds((s) => new Set(s).add(e.orderId));
           setToast(`Novo pedido #${e.number}`);
@@ -367,34 +380,12 @@ export function OrderBoard({
     return true;
   }
 
-  // leitor de código de barras: digita muito rápido e termina com Enter. Funciona sem clicar na busca.
-  const openTabRef = useRef(openTab);
-  useEffect(() => {
-    openTabRef.current = openTab;
-  });
-  const blocked = !!receiving || !!dispatching;
-  useEffect(() => {
-    if (blocked) return;
-    let code = '';
-    let last = 0;
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (e.ctrlKey || e.altKey || e.metaKey || el.closest?.('input, textarea, select, [contenteditable=true]')) return;
-      const at = e.timeStamp;
-      if (at - last > 100) code = '';
-      last = at;
-      if (/^\d$/.test(e.key)) code += e.key;
-      else if (e.key === 'Enter' && code.length >= 2) {
-        // sem isto, o Enter do leitor apertaria o botão que estiver em foco
-        e.preventDefault();
-        e.stopPropagation();
-        if (!openTabRef.current(code)) notify.warning(`Comanda ${cleanTab(code)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
-        code = '';
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [blocked]);
+  useScanner((code) => {
+    if (!openTab(code)) notify.warning(`${tabName(code)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+  }, !receiving && !dispatching);
+
+  // na janela do WhatsApp não: o cursor é da conversa
+  useReturnFocus(searchRef, !asList);
 
   if (!orders) return error ? <Alert>{error}</Alert> : <p className="text-zinc-500">Carregando pedidos…</p>;
 
@@ -519,14 +510,26 @@ export function OrderBoard({
         <div className="relative min-w-40 max-w-md flex-1">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
+            ref={searchRef}
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const code = e.target.value.trim();
+              if (!accountNumber(code)) return setQuery(e.target.value);
+              // comanda lida com o cursor na busca: abre sem esperar o Enter
+              markRead();
+              setQuery('');
+              if (!openTab(code)) notify.warning(`${tabName(code)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setQuery('');
+              // o cursor vive aqui: com a busca vazia, Esc fecha o pedido aberto ao lado
+              if (e.key === 'Escape') {
+                if (!query && docked) setDetail(null);
+                setQuery('');
+              }
               // número + Enter: comanda digitada ou lida pelo leitor com a busca em foco
               if (e.key === 'Enter' && /^\d+$/.test(query.trim()) && !openTab(query) && !found.length) {
-                notify.warning(`Comanda ${cleanTab(query)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
+                notify.warning(`${tabName(query)} sem conta aberta`, 'Confira o número ou se ela já foi paga.');
                 setQuery('');
               }
             }}

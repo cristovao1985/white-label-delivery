@@ -10,10 +10,11 @@ import { Alert, Button, Field, Input, Modal, PasswordInput } from '@/components/
 import { api, auth, formatBRL, type StoreSummary } from '@/lib/api';
 import { leaveStaffPush } from '@/lib/push';
 import { BrandProvider, useBrand } from '@/lib/brand';
-import { billAsked, cleanTab, minutesSince, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
+import { accountNumber, billAsked, cleanTab, isEmptyTable, minutesSince, openTabs, tabName, receivedCents, subscribeOrders, type BoardOrder } from '@/lib/orders';
 import { can } from '@/lib/permissions';
 import { WAITER_APP_NAME, WAITER_APP_PATH } from '@/lib/waiter-app';
 import type { Waiter } from '@/lib/waiters';
+import { ScanButton, ScanTabModal, useCanScan } from './scan-tab';
 import { WaiterOrder } from './waiter-order';
 
 const LOGIN_KEY = 'dwl.garcom.login';
@@ -148,6 +149,8 @@ function Floor() {
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState(false);
   const [mine, setMine] = useState(false);
+  const canScan = useCanScan();
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     api<StoreSummary[]>('/stores')
@@ -248,6 +251,20 @@ function Floor() {
   const onlyMine = mine && !!waiter;
   const show = (l: string) => !onlyMine || isMine(at.get(l) ?? []);
   const goTable = (label: string) => router.push(`${WAITER_APP_PATH}?mesa=${encodeURIComponent(label)}${at.has(label) ? '&n=1' : '&ver=cardapio&n=1'}`);
+  /** número digitado, código de barras ou QR da comanda: abre a conta; devolve o problema, se não der */
+  const openCode = (text: string): string | null => {
+    const id = /\/pedido\/([0-9a-f-]{36})/i.exec(text)?.[1].toLowerCase();
+    if (id || accountNumber(text)) {
+      const found = id ? open.find((o) => o.id === id) : openTabs(open, text)[0];
+      if (!found) return id ? 'Esta comanda já foi encerrada ou é de outra loja.' : `${tabName(text)}: conta encerrada ou de outra loja.`;
+      router.push(`${WAITER_APP_PATH}?pedido=${found.id}&n=1`);
+      return null;
+    }
+    const label = cleanTab(text);
+    if (!label || label.length > 20) return 'Este código não é de uma comanda.';
+    goTable(label);
+    return null;
+  };
   const myCount = [...at.values()].filter(isMine).length;
 
   return (
@@ -269,7 +286,7 @@ function Floor() {
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4">
         <Alert>{error}</Alert>
-        <OpenByNumber onOpen={goTable} />
+        <OpenByNumber onOpen={openCode} onScan={canScan && orders ? () => setScanning(true) : undefined} />
         {waiter && (
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-200 p-1">
             {[false, true].map((v) => (
@@ -301,6 +318,7 @@ function Floor() {
         {orders && !onlyMine && !numbered.length && !open.length && <p className="py-8 text-center text-zinc-600">Nenhuma mesa aberta. Digite o número acima para começar.</p>}
       </main>
 
+      {scanning && <ScanTabModal onRead={openCode} onClose={() => setScanning(false)} />}
       {menuOpen && (
         <Modal title="Menu" onClose={() => setMenuOpen(false)}>
           <div className="flex flex-col gap-2">
@@ -383,21 +401,26 @@ const ROW = 'flex min-h-12 w-full items-center gap-3 rounded-xl border border-zi
 const GRID = 'grid grid-cols-3 gap-2.5 sm:grid-cols-5';
 
 /** Mesa fora da grade ou comanda: digita (ou lê o código) e abre. */
-function OpenByNumber({ onOpen }: { onOpen: (label: string) => void }) {
+function OpenByNumber({ onOpen, onScan }: { onOpen: (code: string) => string | null; onScan?: () => void }) {
   const [value, setValue] = useState('');
+  const [problem, setProblem] = useState('');
   const label = cleanTab(value);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (label) onOpen(label);
+        if (label) setProblem(onOpen(label) ?? '');
       }}
-      className="flex gap-2"
+      className="flex flex-col gap-2"
     >
+      <div className="flex gap-2">
       <Input aria-label="Número da mesa ou comanda" inputMode="numeric" maxLength={20} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Nº da mesa ou comanda" className="min-h-12 min-w-0 flex-1 text-base" />
       <Button className="min-h-12 px-5" disabled={!label}>
         Abrir
       </Button>
+      {onScan && <ScanButton onClick={onScan} />}
+      </div>
+      <Alert>{problem}</Alert>
     </form>
   );
 }
@@ -433,7 +456,7 @@ function Tile({ title, small, list, now, onClick }: { title: string; small?: boo
         {list.length > 1 && ` · ${list.length} pedidos`}
       </span>
       {asked && <span className="mt-1 w-fit rounded bg-red-700 px-1.5 py-0.5 text-xs font-semibold text-white">Conta pedida</span>}
-      <span className="mt-auto text-sm font-semibold">{paid ? 'Pago' : formatBRL(list.reduce((n, o) => n + owed(o), 0))}</span>
+      <span className="mt-auto text-sm font-semibold">{list.every(isEmptyTable) ? 'Sem itens' : paid ? 'Pago' : formatBRL(list.reduce((n, o) => n + owed(o), 0))}</span>
     </button>
   );
 }

@@ -156,6 +156,13 @@ export interface PublicOrder {
   discountCents: number;
   couponCode?: string | null;
   totalCents: number;
+  serviceFeeCents?: number;
+  extraFeeCents?: number;
+  people?: number | null;
+  /** conta de mesa aberta pela equipe (QR da comanda impressa) */
+  tableBill?: boolean;
+  /** na conta da mesa: quanto já foi pago */
+  receivedCents?: number;
   paymentMethod: StorePayment;
   /** bandeira do vale-refeição */
   paymentBrand?: string | null;

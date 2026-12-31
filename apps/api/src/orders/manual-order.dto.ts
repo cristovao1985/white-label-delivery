@@ -74,6 +74,13 @@ export class AddItemsDto {
   @IsOptional() @IsUUID() waiterId?: string;
 }
 
+/** Abrir a mesa sem itens (a comanda sai com o QR antes do primeiro pedido) */
+export class OpenTableDto {
+  @IsString() @MinLength(1) @MaxLength(20) tableLabel: string;
+  @IsOptional() @IsInt() @Min(1) @Max(99) people?: number;
+  @IsOptional() @IsUUID() waiterId?: string;
+}
+
 export class ManualOrderDto {
   @IsIn(MANUAL_CHANNELS) channel: (typeof MANUAL_CHANNELS)[number];
   /** Código do pedido na outra plataforma (ex.: #4821 do iFood) */

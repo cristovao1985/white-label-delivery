@@ -702,8 +702,14 @@ export class CatalogService {
           'o.subtotalCents',
           'o.deliveryFeeCents',
           'o.discountCents',
+          'o.serviceFeeCents',
+          'o.extraFeeCents',
           'o.couponCode',
           'o.totalCents',
+          'o.isPaid',
+          'o.paymentParts',
+          'o.people',
+          'o.channel',
           'o.paymentMethod',
           'o.paymentBrand',
           'o.changeForCents',
@@ -726,7 +732,8 @@ export class CatalogService {
           's.phone as storePhone',
         ])
         .where('o.id', '=', orderId)
-        .where('o.channel', 'in', ['catalog', 'totem'])
+        // conta de mesa aberta pela equipe: o cliente acompanha pelo QR da comanda impressa
+        .where((eb) => eb.or([eb('o.channel', 'in', ['catalog', 'totem']), eb.and([eb('o.type', '=', 'dine_in'), eb('o.channel', '=', 'counter')])]))
         .executeTakeFirst();
       if (!order) throw new NotFoundException('Pedido não encontrado');
 
@@ -774,15 +781,18 @@ export class CatalogService {
         }
       }
       // avaliação (pedido concluído) e selos do cartão fidelidade deste telefone
-      const { customerPhone, customerId, ...publicOrder } = order;
+      const { customerPhone, customerId, channel, isPaid, paymentParts, ...publicOrder } = order;
+      /** conta da mesa: quem lê o papel pode não ser a pessoa do cadastro, e a observação é da equipe */
+      const tableBill = channel === 'counter';
       const [review, program] = await Promise.all([
         trx.selectFrom('orderReviews').select(['rating', 'comment']).where('orderId', '=', orderId).executeTakeFirst(),
         activeProgram(trx),
       ]);
-      const loyalty = program && customerPhone ? await loyaltyStatus(trx, program, customerPhone) : null;
+      const loyalty = program && customerPhone && !tableBill ? await loyaltyStatus(trx, program, customerPhone) : null;
       return {
         ...publicOrder,
-        points: customerId ? await this.orderPoints(trx, orderId, customerId) : null,
+        ...(tableBill ? { tableBill, notes: null, isPaid, receivedCents: isPaid ? order.totalCents : ((paymentParts ?? []) as { cents: number }[]).reduce((n, p) => n + p.cents, 0) } : {}),
+        points: customerId && !tableBill ? await this.orderPoints(trx, orderId, customerId) : null,
         review: review ?? null,
         canReview: !review && this.canReview(order),
         loyalty,

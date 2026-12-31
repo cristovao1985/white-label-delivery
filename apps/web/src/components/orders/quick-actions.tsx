@@ -3,7 +3,7 @@
 import { Check, CircleCheckBig, CircleDollarSign, UtensilsCrossed } from 'lucide-react';
 import { Helmet } from '@/components/icons';
 import { useCan, useMayMove } from '@/lib/permissions';
-import { ALLOWED, NEXT, mayAddItems, type BoardOrder } from '@/lib/orders';
+import { ALLOWED, NEXT, isEmptyTable, mayAddItems, type BoardOrder } from '@/lib/orders';
 
 /**
  * Atalhos do pedido no quadro e no plugin do WhatsApp, sem abrir o pedido:
@@ -24,7 +24,7 @@ export function QuickActions({
 }) {
   const cashier = useCan()('orders.manage');
   const mayMove = useMayMove();
-  const step = NEXT[order.status];
+  const step = isEmptyTable(order) ? undefined : NEXT[order.status];
   const next = step && mayMove(order, step.to) ? step : undefined;
   const add = mayAddItems(order, cashier);
   // pedido novo ainda precisa ser aceito; na última etapa o botão com nome já finaliza
