@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { formatBRL } from '@/lib/api';
+import { printClick } from '@/lib/print-frame';
 import { paymentName, formatPhone } from '@/lib/orders';
 import { getRouteLink, type PublicStop, type PublicStore } from '@/lib/routes';
 
@@ -18,25 +19,15 @@ interface RouteData {
  * mais o QR da rota no celular (navegação e "Entreguei").
  */
 export async function printRoute(delivery: string | Promise<string>) {
-  // abre já no clique (senão o navegador bloqueia a janela) e preenche depois
-  const w = window.open('', '_blank', 'width=380,height=760');
-  if (!w) return;
-  w.document.write('<p style="font:14px sans-serif;padding:16px">Preparando a rota…</p>');
-  let html: string;
-  try {
+  await printClick('Rota de entrega', async () => {
     const url = await getRouteLink(await delivery);
     const token = new URL(url).searchParams.get('t') ?? '';
     const r = await fetch(`${API_URL}/public/route/${encodeURIComponent(token)}`);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message ?? 'Não foi possível carregar a rota');
     const data = (await r.json()) as RouteData;
     const qr = await QRCode.toDataURL(url, { errorCorrectionLevel: 'L', margin: 1, width: 320 });
-    html = routeHtml(data, qr);
-  } catch (e) {
-    html = `<p style="font:14px sans-serif;padding:16px;color:#b91c1c">${esc((e as Error).message)}</p>`;
-  }
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+    return routeHtml(data, qr);
+  });
 }
 
 function routeHtml({ store, route, stops }: RouteData, qr: string) {
@@ -82,6 +73,5 @@ function routeHtml({ store, route, stops }: RouteData, qr: string) {
   <hr><div class="total">${pending.length} ${pending.length === 1 ? 'entrega' : 'entregas'} · cobrar ${esc(formatBRL(collect))}</div><hr>
   ${rows}
   <div class="qr"><img src="${qr}" alt=""><b>No celular:</b> mapa de cada parada<br>e botão "Entreguei"</div>
-  <script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script>
   </body></html>`;
 }

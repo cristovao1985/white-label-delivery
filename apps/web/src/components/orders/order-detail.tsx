@@ -30,7 +30,10 @@ import {
   type OrderStatus,
 } from '@/lib/orders';
 import { getDeliveryLink } from '@/lib/routes';
-import { printHtml } from '@/lib/print-frame';
+import { notify } from '@/lib/notify';
+import { printAuto, printClick } from '@/lib/print-frame';
+import { hasStations } from '@/lib/printers';
+import { reprintStations } from '@/lib/station-tickets';
 import { printSlip } from '@/lib/table-slip';
 import { useCan, useMayMove } from '@/lib/permissions';
 import { ChannelIcon } from './channel-icon';
@@ -236,6 +239,18 @@ export function OrderDetailModal({
             {!empty && (
               <Button variant={readOnly ? 'primary' : 'ghost'} onClick={() => printOrder(order, storeName, { courierQr: cashier })}>
                 Imprimir
+              </Button>
+            )}
+            {!empty && !readOnly && (order.status === 'preparing' || order.status === 'dispatch') && hasStations() && (
+              <Button
+                variant="ghost"
+                title="Sai de novo na impressora de cada setor"
+                onClick={() => {
+                  reprintStations(order);
+                  notify.success('Segunda via enviada aos setores');
+                }}
+              >
+                2ª via nos setores
               </Button>
             )}
             {empty && canEdit && <Button onClick={() => openEdit(true)}>Lançar itens</Button>}
@@ -656,18 +671,11 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
  * Entrega: QR que abre a página da entrega (dados do cliente, cobrança e rota no Google Maps/Waze).
  */
 export async function printOrder(o: BoardOrder, storeName: string, { courierQr = true }: { courierQr?: boolean } = {}) {
-  // abre já no clique (senão o navegador bloqueia a janela) e preenche depois de gerar o QR
-  const w = window.open('', '_blank', 'width=360,height=720');
-  if (!w) return;
-  w.document.write('<p style="font:14px sans-serif;padding:16px">Preparando a impressão…</p>');
-  const html = await ticketHtml(o, storeName, courierQr);
-  w.document.open();
-  w.document.write(html.replace('</body>', '<script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script></body>'));
-  w.document.close();
+  await printClick(`Pedido #${o.number}`, () => ticketHtml(o, storeName, courierQr), 'width=360,height=720');
 }
 
 /** Impressão sem clique (quadro com "Imprimir automaticamente"). */
-export const printOrderAuto = (o: BoardOrder, storeName: string) => printHtml(() => ticketHtml(o, storeName, true));
+export const printOrderAuto = (o: BoardOrder, storeName: string) => printAuto(() => ticketHtml(o, storeName, true), `Pedido #${o.number}`);
 
 async function ticketHtml(o: BoardOrder, storeName: string, courierQr: boolean) {
   let qr = '';

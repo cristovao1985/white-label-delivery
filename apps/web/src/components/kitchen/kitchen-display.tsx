@@ -214,7 +214,7 @@ export function KitchenDisplay({ device }: { device?: { token: string; onDisconn
   }, [queue, loaded, storeId, info, view]);
 
   const counts = useMemo(() => {
-    const c: Record<View, number> = { all: 0, kitchen: 0, kitchen2: 0, bar: 0 };
+    const c: Record<View, number> = { all: 0, kitchen: 0, kitchen2: 0, grill: 0, bar: 0 };
     for (const o of orders) {
       if (o.status !== 'preparing') continue;
       for (const v of ['all', ...STATIONS] as View[]) if (itemsFor(o, v).length && !doneFor(o, v)) c[v]++;

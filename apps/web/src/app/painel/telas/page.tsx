@@ -17,7 +17,7 @@ import {
 import { notify } from '@/lib/notify';
 import { ROTATION_LABEL } from '@/lib/tv';
 
-const OPTIONS: DeviceStation[] = ['kitchen', 'kitchen2', 'bar', 'all'];
+const OPTIONS: DeviceStation[] = ['kitchen', 'kitchen2', 'grill', 'bar', 'all'];
 
 function seen(d: KitchenDeviceRow): { text: string; on: boolean } {
   if (!d.lastSeenAt) return { text: 'Ainda não abriu', on: false };

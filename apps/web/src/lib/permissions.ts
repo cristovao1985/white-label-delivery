@@ -109,6 +109,7 @@ export const PAGE_PERMISSION: [prefix: string, p: Permission][] = [
   ['/painel/telas', 'menu'],
   ['/painel/tv', 'menu'],
   ['/painel/comanda-papel', 'orders.manage'],
+  ['/painel/impressoras', 'orders.view'],
   ['/painel/cardapio', 'menu'],
   ['/painel/cupons', 'coupons'],
   ['/painel/divulgar', 'marketing'],

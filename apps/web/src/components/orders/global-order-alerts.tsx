@@ -9,7 +9,9 @@ import { notify } from '@/lib/notify';
 import { useScanner } from '@/lib/use-scanner';
 import { CHANNEL, accountNumber, getBoardStore, openTabs, tabName, subscribeOrders, type BoardOrder, type OrderEvent } from '@/lib/orders';
 import { can } from '@/lib/permissions';
+import { PrintFailures } from '@/components/printers/print-failures';
 import { onAutoPrintChange, printDue } from '@/lib/auto-print';
+import { hasStations, recoverJobs } from '@/lib/printers';
 import { printDueSlips } from '@/lib/table-slip';
 import { WHATS_PATH, WHATS_SHOW_STORE, isWhatsEmbed } from '@/lib/whats-embed';
 import { checkWhatsOrders, whatsOrderChanged, whatsReviewSoon } from '@/lib/whats-follow';
@@ -67,6 +69,9 @@ export function GlobalOrderAlerts() {
     return () => window.removeEventListener('dwl:stores-changed', load);
   }, []);
 
+  // papel que ficou no meio do caminho quando o painel fechou
+  useEffect(() => void recoverJobs(), []);
+
   // som: os navegadores só tocam depois de uma interação na página
   useEffect(() => {
     const unlock = () => unlockSound();
@@ -105,7 +110,8 @@ export function GlobalOrderAlerts() {
           // pedido entrou ou saiu de Novos (para o alarme que repete)
           markWaiting(store.id, e.orderId, e.status === 'placed');
           // impressão automática: pedido entrou em preparo
-          if (e.status === 'preparing') printDue(store.id, store.name);
+          // nos setores, também o que mudou depois: item somado, tirado ou pedido cancelado
+          if (e.status === 'preparing' || (e.op === 'UPDATE' && hasStations())) printDue(store.id, store.name);
           // janela do WhatsApp: o cliente recebe a etapa nova na conversa
           if (isWhatsEmbed()) {
             whatsOrderChanged(e.orderId);
@@ -189,6 +195,7 @@ export function GlobalOrderAlerts() {
   const showPermission = permission === 'default' && toasts.length > 0;
   return (
     <div className="pointer-events-none fixed right-3 top-3 z-[60] flex [&>*]:pointer-events-auto w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="assertive">
+      <PrintFailures />
       {toasts.map((t) => (
         <div key={t.key} role="alert" className="flex items-start gap-3 rounded-xl bg-zinc-900 p-3 text-white shadow-2xl ring-1 ring-white/10">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500">

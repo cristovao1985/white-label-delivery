@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DispatchModal, type DispatchMode } from '@/components/deliveries/dispatch-modal';
 import { Bell, BellOff } from '@/components/icons';
@@ -597,6 +598,9 @@ export function OrderBoard({
                   checked={!!autoPrintSince}
                   onChange={toggleAutoPrint}
                 />
+                <Link href="/painel/impressoras" className="block px-3 py-1.5 pl-9 text-sm text-brand underline">
+                  Escolher impressoras
+                </Link>
                 <p className="mt-1 flex items-center gap-2.5 border-t border-zinc-100 px-3 pb-1 pt-3 text-sm">
                   <Columns3 aria-hidden strokeWidth={1.75} className="h-4 w-4 text-zinc-500" /> Colunas do quadro
                 </p>

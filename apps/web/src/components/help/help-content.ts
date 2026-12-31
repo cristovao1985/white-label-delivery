@@ -382,6 +382,29 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        title: 'Uma impressora em cada setor',
+        steps: [
+          'Instale no Windows as impressoras do caixa, da cozinha, do bar e da churrasqueira, todas no computador do caixa (por cabo ou pela rede).',
+          'Nesse computador, abra **Impressoras** e clique em **Baixar o programa**. Se o navegador avisar que o arquivo não é comum, escolha **Manter**.',
+          'Abra o arquivo **Oxe-Impressao**. Se aparecer **O Windows protegeu o computador**, clique em **Mais informações** e em **Executar assim mesmo**. O aviso aparece porque o programa é novo.',
+          'Responda **Sim** para ele abrir junto com o Windows. Ele fica perto do relógio. Não apague o arquivo baixado.',
+          'Volte ao painel e clique em **Conectar**. Se o navegador pedir acesso, clique em **Permitir**.',
+          'Escolha a impressora de cada setor e clique em **Testar**. Papel de 58 ou 80 mm.',
+          'Em **O que sai em cada setor**, diga onde cada categoria é preparada. Exemplo: Carnes na Churrasqueira, Bebidas no Bar.',
+          'Ligue **Imprimir sozinho neste computador** e deixe o painel aberto. Ligue em um computador só, para não sair em dobro.',
+        ],
+        items: [
+          'O pedido que entra em preparo sai dividido: cada setor recebe só os itens dele, com mesa, garçom e observações. Vale também para o que o garçom lança no celular.',
+          'A mesa pediu mais? Sai só o que é novo. Item tirado sai com **NÃO FAZER**, e pedido cancelado sai com **PEDIDO CANCELADO**.',
+          'Entrega e retirada podem sair também inteiras no caixa, com o QR Code do entregador.',
+          'Faltou papel ou a impressora desligou? Um aviso vermelho fica no painel, com **Imprimir de novo**.',
+          'O setor perdeu o papel? Abra o pedido e use **2ª via nos setores**.',
+          'O antivírus bloqueou? Libere o **Oxe-Impressao** nele ou fale com a Oxe. Não desligue o antivírus.',
+          'O programa funciona no Windows 10 e 11. No Mac e no Linux, a impressão continua pela janela do navegador.',
+          'Setor sem impressora escolhida: os itens dele saem na Cozinha.',
+        ],
+      },
+      {
         title: 'Imprimir a comanda',
         items: [
           'No detalhe do pedido, **Imprimir** sai no formato de impressora térmica (80 mm) ou comum.',
@@ -453,7 +476,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Conectar a TV ou o tablet (sem login)',
         steps: [
           'Na TV, TV box ou tablet, abra o navegador e entre no endereço do painel seguido de **/monitor**. O endereço completo aparece na tela **Telas**. A TV mostra um **código de 6 números**.',
-          'No painel, abra **Telas**, digite o código, dê um **nome** (ex.: TV da cozinha), escolha o tipo **Monitor da cozinha** e o **local**: Cozinha, Cozinha 2, Bar ou Tudo.',
+          'No painel, abra **Telas**, digite o código, dê um **nome** (ex.: TV da cozinha), escolha o tipo **Monitor da cozinha** e o **local**: Cozinha, Cozinha 2, Churrasqueira, Bar ou Tudo.',
           'Toque em **Conectar**. Em poucos segundos a TV sai da tela do código e abre os pedidos sozinha.',
           'Na TV, toque uma vez na tela para **ativar o som** (regra do navegador) e use o botão ⛶ para tela cheia.',
         ],
@@ -537,7 +560,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         title: 'Separar cozinha e balcão (ou bar)',
         items: [
-          'Em **Cardápio**, cada categoria tem o seletor **Monitor**: Cozinha, Cozinha 2, **Bar / Balcão** ou **Não vai para a cozinha** (ex.: produtos prontos de geladeira). Exemplo: sanduíche na Cozinha; café com leite e fatia de torta no Bar / Balcão.',
+          'Em **Cardápio**, cada categoria tem o seletor **Preparo**: Cozinha, Cozinha 2, Churrasqueira, **Bar / Balcão** ou **Não vai para a cozinha** (ex.: produtos prontos de geladeira). Exemplo: sanduíche na Cozinha; café com leite e fatia de torta no Bar / Balcão.',
           'Cliente da comanda pediu mais? Só os itens novos voltam para a tela do local certo, com o selo **Itens somados**, e o relógio começa de novo. O que já foi feito não aparece outra vez.',
           'Um pedido com frango e refrigerante aparece na TV da Cozinha só com o frango e na do Bar só com o refrigerante. Cada um marca a sua parte.',
           'O pedido só fica pronto quando todos os locais terminam. Na tela **Tudo** aparece o que falta (ex.: "Cozinha … · Bar ✓").',

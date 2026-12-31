@@ -1182,10 +1182,15 @@ export class OrdersService {
     if (!orders.length) return [];
     const ids = orders.map((o) => o.id);
     const items = await trx
-      .selectFrom('orderItems')
-      .select(['id', 'orderId', 'productId', 'pizza', 'name', 'quantity', 'soldByWeight', 'unitPriceCents', 'totalCents', 'notes', 'launchedBy'])
-      .where('orderId', 'in', ids)
-      .orderBy('id')
+      .selectFrom('orderItems as i')
+      .leftJoin('products as p', 'p.id', 'i.productId')
+      .leftJoin('categories as c', 'c.id', 'p.categoryId')
+      .leftJoin('categories as pc', (j) => j.on(sql<boolean>`pc.id::text = i.pizza->>'categoryId'`))
+      .select(['i.id', 'i.orderId', 'i.productId', 'i.pizza', 'i.name', 'i.quantity', 'i.soldByWeight', 'i.unitPriceCents', 'i.totalCents', 'i.notes', 'i.launchedBy'])
+      // setor de preparo, para a impressora de cada um; sem cadastro (plataformas), a cozinha
+      .select(sql<string>`coalesce(c.kitchen_station, pc.kitchen_station, 'kitchen')`.as('station'))
+      .where('i.orderId', 'in', ids)
+      .orderBy('i.id')
       .execute();
     const options = items.length
       ? await trx

@@ -1,4 +1,5 @@
 import { formatBRL } from '@/lib/api';
+import { printClick } from '@/lib/print-frame';
 import { CATEGORY_LABEL, moneyParts, movementsByCategory, when, type AtClosing, type CashMovement, type CashRegister, type CashSummary } from '@/lib/cash';
 import { TAB_METHOD_LABEL } from '@/lib/customers';
 import { CHANNEL, PAYMENT_LABEL, type OrderChannel } from '@/lib/orders';
@@ -13,8 +14,6 @@ const row = (label: string, cents: number, cls = '', sign = '') => `<div class="
  * sangrias e reforços e espaço para assinatura.
  */
 export function printCash(storeName: string, reg: CashRegister, s: CashSummary, movements: CashMovement[], atClosing?: AtClosing | null) {
-  const w = window.open('', '_blank', 'width=380,height=760');
-  if (!w) return;
   const counted = reg.countedCashCents;
   const diff = counted != null ? counted - s.expectedCashCents : null;
   const cats = movementsByCategory(movements);
@@ -92,9 +91,6 @@ export function printCash(storeName: string, reg: CashRegister, s: CashSummary, 
   }
   ${reg.closingNotes ? `<hr><div class="note">Obs.: ${esc(reg.closingNotes)}</div>` : ''}
   <div class="sign">Assinatura do responsável</div>
-  <script>window.onload = () => { window.print(); setTimeout(() => window.close(), 300) }</script>
   </body></html>`;
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+  void printClick('Caixa', () => html);
 }

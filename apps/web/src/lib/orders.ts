@@ -1,6 +1,7 @@
 'use client';
 
 import { auth, formatBRL } from './api';
+import type { CategoryStation } from './kitchen';
 import { fold } from './text';
 
 export type OrderStatus = 'placed' | 'preparing' | 'dispatch' | 'completed' | 'cancelled';
@@ -103,6 +104,8 @@ export interface BoardOrder {
     unitPriceCents: number;
     totalCents: number;
     notes: string | null;
+    /** setor de preparo (impressora e monitor) */
+    station?: CategoryStation;
     /** quem lançou cada parte do item no painel (vazio: pedido do cliente ou anterior a este registro) */
     launchedBy?: { userId: string | null; name: string; quantity: number; at: string }[];
     options: { optionId: string | null; groupName: string; name: string; quantity: number; unitPriceCents: number }[];

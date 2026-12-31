@@ -298,7 +298,7 @@ export interface Category {
   /** foto da categoria (grade do cardápio); null = usa a do primeiro produto */
   imageUrl?: string | null;
   /** monitor da cozinha: em qual tela os itens aparecem */
-  kitchenStation?: 'kitchen' | 'kitchen2' | 'bar' | 'none';
+  kitchenStation?: 'kitchen' | 'kitchen2' | 'grill' | 'bar' | 'none';
   products: Product[];
   /** só em categoria de pizza */
   sizes?: PizzaSize[];

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ClipboardList } from 'lucide-react';
+import { Armchair, ChevronDown, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -29,11 +29,12 @@ interface NavItem {
 }
 /** fora dos grupos, sempre no topo: a tela mais usada */
 const ORDERS: NavItem = { href: '/painel/pedidos', label: 'Pedidos', perm: 'orders.view' };
+/** no salão, abrir e fechar mesa é tão urgente quanto o pedido */
+const TABLES: NavItem = { href: '/painel/mesas', label: 'Mesas', perm: 'orders.create' };
 const NAV: { title: string; items: NavItem[] }[] = [
   {
     title: 'Atendimento',
     items: [
-      { href: '/painel/mesas', label: 'Mesas', perm: 'orders.create' },
       { href: '/painel/historico', label: 'Histórico de pedidos', perm: 'orders.manage' },
       { href: '/painel/cozinha', label: 'Monitor da cozinha', perm: 'orders.view', modules: ['kds'] },
       { href: '/painel/comanda-papel', label: 'Comandas', perm: 'orders.manage' },
@@ -70,12 +71,13 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: OXE_STORE_PATH, label: OXE_STORE, perm: 'orders.view' },
       { href: '/painel', label: 'Lojas', perm: 'stores' },
       { href: '/painel/marca', label: 'Identidade visual', perm: 'branding' },
+      { href: '/painel/impressoras', label: 'Impressoras', perm: 'orders.view' },
       { href: '/painel/telas', label: 'Telas (TV e totem)', perm: 'menu', modules: ['kds', 'totem', 'tv'] },
     ],
   },
 ];
-/** grupos que a pessoa fechou (lembrado neste aparelho) */
-const CLOSED_KEY = 'dwl.menu-fechado';
+/** grupo do menu que a pessoa deixou aberto (lembrado neste aparelho) */
+const OPEN_KEY = 'dwl.menu-aberto';
 
 function Logo({ size = 'h-10 w-10' }: { size?: string }) {
   const { branding } = useBrand();
@@ -167,38 +169,40 @@ function useStoreFlags() {
 /** Tela aberta no menu: fundo claro e a marca na cor principal da loja. */
 const ACTIVE = "bg-white/15 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand-on-dark before:content-['']";
 
-let closedGroups: ReadonlySet<string> | null = null;
-const NONE_CLOSED: ReadonlySet<string> = new Set();
+/** Um grupo aberto por vez. Guarda em que tela a pessoa escolheu: ao mudar de tela, abre o grupo dela. */
+interface OpenGroup {
+  title: string;
+  path: string;
+}
+let openGroup: OpenGroup | null | undefined;
 const groupListeners = new Set<() => void>();
-function readClosed() {
-  if (!closedGroups) {
+function readOpen() {
+  if (openGroup === undefined) {
     try {
-      closedGroups = new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]') as string[]);
+      openGroup = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null') as OpenGroup | null;
     } catch {
-      closedGroups = NONE_CLOSED;
+      openGroup = null;
     }
   }
-  return closedGroups;
+  return openGroup;
 }
-function toggleGroup(title: string) {
-  const next = new Set(readClosed());
-  if (!next.delete(title)) next.add(title);
-  closedGroups = next;
+function pickGroup(title: string, path: string) {
+  openGroup = { title, path };
   try {
-    localStorage.setItem(CLOSED_KEY, JSON.stringify([...next]));
+    localStorage.setItem(OPEN_KEY, JSON.stringify(openGroup));
   } catch {
     // sem armazenamento: vale só até recarregar
   }
   groupListeners.forEach((l) => l());
 }
-const useClosedGroups = () =>
+const useOpenGroup = () =>
   useSyncExternalStore(
     (cb) => {
       groupListeners.add(cb);
       return () => groupListeners.delete(cb);
     },
-    readClosed,
-    () => NONE_CLOSED,
+    readOpen,
+    () => null,
   );
 
 function Shell({ children }: { children: ReactNode }) {
@@ -212,35 +216,46 @@ function Shell({ children }: { children: ReactNode }) {
   const embedded = useWhatsEmbed();
   const flags = useStoreFlags();
   const usesWaiters = can(role, 'waiters', restricted) && flags.waiters;
-  const closed = useClosedGroups();
+  const picked = useOpenGroup();
   const isActive = (href: string) => (href === '/painel' ? pathname === '/painel' || pathname.startsWith('/painel/lojas') : pathname.startsWith(href));
   const groups = NAV.map((g) => ({
     ...g,
     items: g.items.filter((item) => can(role, item.perm, restricted) && (!item.waitersOnly || usesWaiters) && (!item.modules || item.modules.some((m) => flags[m]))),
   })).filter((g) => g.items.length);
 
-  const navLink = (item: NavItem, main = false) => (
+  const current = groups.find((g) => g.items.some((i) => isActive(i.href)))?.title;
+  // em Pedidos, Mesas e Ajuda, que não são de nenhum grupo, continua aberto o último
+  const openTitle = picked?.path === pathname ? picked.title : (current ?? picked?.title ?? groups[0]?.title);
+
+  const navLink = (item: NavItem, main = false, group?: string) => (
     <Link
       key={item.href}
       href={item.href}
-      onClick={() => setMenuOpen(false)}
+      onClick={() => {
+        setMenuOpen(false);
+        if (group) pickGroup(group, item.href);
+      }}
       aria-current={isActive(item.href) ? 'page' : undefined}
-      className={`relative rounded-lg px-3 text-sm ${main ? 'mb-2 flex items-center gap-2 py-2.5 font-semibold' : 'py-2'} ${
+      className={`relative rounded-lg px-3 text-sm ${main ? 'flex items-center gap-2 py-2.5 font-semibold' : 'py-2'} ${
         isActive(item.href) ? `${ACTIVE} text-white ${main ? '' : 'font-medium'}` : main ? 'bg-white/5 text-white hover:bg-white/10' : 'text-white/80 hover:bg-white/10'
       }`}
     >
-      {main && <ClipboardList aria-hidden className="h-4 w-4" strokeWidth={1.75} />}
+      {main && (item === TABLES ? <Armchair aria-hidden className="h-4 w-4" strokeWidth={1.75} /> : <ClipboardList aria-hidden className="h-4 w-4" strokeWidth={1.75} />)}
       {item.label}
     </Link>
   );
 
   const nav = (
     <>
-      {can(role, ORDERS.perm, restricted) && navLink(ORDERS, true)}
+      {(can(role, ORDERS.perm, restricted) || can(role, TABLES.perm, restricted)) && (
+        <div className="mb-2 flex flex-col gap-1">
+          {can(role, ORDERS.perm, restricted) && navLink(ORDERS, true)}
+          {can(role, TABLES.perm, restricted) && navLink(TABLES, true)}
+        </div>
+      )}
       <nav aria-label="Menu" className="-mx-2 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 [scrollbar-color:rgb(255_255_255/0.3)_transparent] [scrollbar-width:thin]">
         {groups.map((g) => {
-          // a tela aberta fica sempre visível
-          const open = !closed.has(g.title) || g.items.some((i) => isActive(i.href));
+          const open = groups.length === 1 || openTitle === g.title;
           return (
             <div key={g.title} className="flex flex-col gap-0.5">
               {/* perfil com poucas telas: sem títulos */}
@@ -248,15 +263,17 @@ function Shell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   aria-expanded={open}
-                  onClick={() => toggleGroup(g.title)}
-                  className="flex items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white"
+                  onClick={() => pickGroup(open ? '' : g.title, pathname)}
+                  className={`flex items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-semibold hover:bg-white/10 hover:text-white ${!open && g.title === current ? `relative ${ACTIVE} text-white` : 'text-white/60'}`}
                 >
                   {g.title}
                   <ChevronDown aria-hidden className={`h-3.5 w-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
                 </button>
               )}
-              {open &&
-                g.items.map((item) => navLink(item))}
+              {open && (
+                // recuo e linha: fica claro que são telas do grupo
+                <div className={groups.length > 1 ? 'ml-4 flex flex-col gap-0.5 border-l border-white/15 pl-2' : 'flex flex-col gap-0.5'}>{g.items.map((item) => navLink(item, false, g.title))}</div>
+              )}
             </div>
           );
         })}

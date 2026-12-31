@@ -6,7 +6,7 @@ import { DatabaseService, Trx } from '../db/database.service';
 import { OrdersService } from './orders.service';
 
 /** Telas da cozinha. "none" (só na categoria) = o item não passa pela cozinha. */
-export const KITCHEN_STATIONS = ['kitchen', 'kitchen2', 'bar'] as const;
+export const KITCHEN_STATIONS = ['kitchen', 'kitchen2', 'grill', 'bar'] as const;
 export type KitchenStation = (typeof KITCHEN_STATIONS)[number];
 type Done = Partial<Record<KitchenStation, string>>;
 

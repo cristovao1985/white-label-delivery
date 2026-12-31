@@ -6,6 +6,8 @@
 import { printOrderAuto } from '@/components/orders/order-detail';
 import { api } from './api';
 import type { BoardOrder } from './orders';
+import { hasStations } from './printers';
+import { printStations } from './station-tickets';
 
 /** guarda desde quando está ligada (só imprime o que entrar em preparo depois) */
 const autoPrintKey = (storeId: string) => `dwl.quadro.imprimir.${storeId}`;
@@ -45,12 +47,17 @@ function readPrinted(storeId: string): string[] {
 }
 
 const running = new Map<string, Promise<void>>();
+/** já há uma busca esperando a vez: ela pega o que mudou até lá */
+const waiting = new Set<string>();
 
 /** Imprime os pedidos da loja que entraram em preparo desde que a impressão foi ligada e ainda não saíram. */
 export function printDue(storeId: string, storeName: string) {
   // uma busca por vez por loja; eventos em sequência caem na próxima
   const prev = running.get(storeId) ?? Promise.resolve();
+  if (waiting.has(storeId)) return prev;
+  waiting.add(storeId);
   const next = prev.then(async () => {
+    waiting.delete(storeId);
     const on = autoPrintSince(storeId);
     if (!on) return;
     const since = new Date(on).getTime();
@@ -60,6 +67,8 @@ export function printDue(storeId: string, storeName: string) {
     } catch {
       return; // sem conexão: tenta no próximo evento ou na reconexão
     }
+    // há impressora nos setores: cada um recebe a sua parte (e só o que mudou)
+    if (hasStations()) return printStations(storeId, orders, since, (o) => void printOrderAuto(o, storeName));
     const printed = readPrinted(storeId);
     const due = orders.filter(
       (o) => o.status === 'preparing' && new Date(o.preparingAt ?? o.placedAt).getTime() >= since && !printed.includes(o.id),

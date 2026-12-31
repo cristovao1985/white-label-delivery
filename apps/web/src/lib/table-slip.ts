@@ -7,7 +7,7 @@ import { api, type Branding } from './api';
 import { barcodeSvg } from './barcode';
 import { tenantPath } from './catalog-path';
 import { accountCode, cleanTab, type BoardOrder } from './orders';
-import { printHtml } from './print-frame';
+import { printAuto, printHtml } from './print-frame';
 
 export interface SlipData {
   brandName: string;
@@ -61,12 +61,12 @@ const loadBrand = () =>
     throw e;
   }));
 
-export function printSlip(o: Pick<BoardOrder, 'id' | 'number' | 'tableLabel' | 'placedAt' | 'waiterName'>, storeName: string) {
-  return printHtml(async () => {
+export function printSlip(o: Pick<BoardOrder, 'id' | 'number' | 'tableLabel' | 'placedAt' | 'waiterName'>, storeName: string, print: (make: () => Promise<string>, title: string) => Promise<void> = printHtml) {
+  return print(async () => {
     const b = await loadBrand();
     if (!b.slug) throw new Error('Loja sem endereço no site');
     return slipHtml({ brandName: b.displayName, storeName, url: slipUrl(b.slug, o.id), number: o.number, tableLabel: o.tableLabel ?? '', placedAt: o.placedAt, waiterName: o.waiterName });
-  });
+  }, `Comanda da mesa ${o.tableLabel ?? ''}`);
 }
 
 // ------------------------------------------------- impressão automática, neste computador
@@ -118,7 +118,7 @@ export function printDueSlips(storeId: string, storeName: string) {
     if (!due.length) return;
     // marca antes de imprimir: outra aba ou um recarregamento não imprime de novo
     localStorage.setItem(doneKey(storeId), JSON.stringify([...done, ...due.map((o) => o.id)].slice(-300)));
-    due.sort((a, b) => a.number - b.number).forEach((o) => void printSlip(o, storeName));
+    due.sort((a, b) => a.number - b.number).forEach((o) => void printSlip(o, storeName, printAuto).catch(() => undefined));
   });
   running.set(storeId, next);
   return next;

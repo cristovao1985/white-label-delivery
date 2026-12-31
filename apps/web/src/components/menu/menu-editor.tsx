@@ -304,15 +304,15 @@ export function MenuEditor({ storeId }: { storeId: string }) {
                       </Button>
                     )}
                     <select
-                      aria-label={`Tela da cozinha da categoria ${c.name}`}
-                      title="Em qual tela do monitor da cozinha os itens desta categoria aparecem"
+                      aria-label={`Setor de preparo da categoria ${c.name}`}
+                      title="Onde os itens desta categoria são preparados: vale para a impressora e para o monitor da cozinha"
                       value={c.kitchenStation ?? 'kitchen'}
                       onChange={(e) => patchCategory(c, { kitchenStation: e.target.value as CategoryStation })}
                       className="min-w-0 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600"
                     >
                       {(Object.keys(STATION_LABEL) as CategoryStation[]).map((s) => (
                         <option key={s} value={s}>
-                          {s === 'none' ? 'Não vai para a cozinha' : `Monitor: ${STATION_LABEL[s]}`}
+                          {s === 'none' ? 'Não vai para a cozinha' : `Preparo: ${STATION_LABEL[s]}`}
                         </option>
                       ))}
                     </select>

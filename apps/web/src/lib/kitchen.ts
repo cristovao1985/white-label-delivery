@@ -5,16 +5,17 @@ import { api } from './api';
 import type { OrderChannel, OrderStatus } from './orders';
 
 /** Telas da cozinha (monitor de preparo). "none" vale só na categoria: o item não passa pela cozinha. */
-export type KitchenStation = 'kitchen' | 'kitchen2' | 'bar';
+export type KitchenStation = 'kitchen' | 'kitchen2' | 'grill' | 'bar';
 export type CategoryStation = KitchenStation | 'none';
 
 export const STATION_LABEL: Record<CategoryStation, string> = {
   kitchen: 'Cozinha',
   kitchen2: 'Cozinha 2',
+  grill: 'Churrasqueira',
   bar: 'Bar / Balcão',
   none: 'Não passa pela cozinha',
 };
-export const STATIONS: KitchenStation[] = ['kitchen', 'kitchen2', 'bar'];
+export const STATIONS: KitchenStation[] = ['kitchen', 'kitchen2', 'grill', 'bar'];
 
 export interface KitchenItem {
   id: string;
@@ -65,7 +66,7 @@ export const doneFor = (o: KitchenOrder, station: KitchenStation | 'all') => (st
 
 /** O que o aparelho mostra: as telas e "Tudo". */
 export type DeviceStation = KitchenStation | 'all';
-export const DEVICE_STATION_LABEL: Record<DeviceStation, string> = { all: 'Tudo (todas as telas)', kitchen: 'Cozinha', kitchen2: 'Cozinha 2', bar: 'Bar / Balcão' };
+export const DEVICE_STATION_LABEL: Record<DeviceStation, string> = { all: 'Tudo (todas as telas)', kitchen: 'Cozinha', kitchen2: 'Cozinha 2', grill: 'Churrasqueira', bar: 'Bar / Balcão' };
 
 /** acesso do aparelho, guardado só nele */
 export const DEVICE_KEY = 'dwl.kds.device';
