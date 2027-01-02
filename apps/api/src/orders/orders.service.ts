@@ -15,7 +15,7 @@ import { AddItemsDto, CorrectOrderDto, ManualOrderDto, OpenTableDto } from './ma
 import { insertOrderItems } from './order-items';
 import { creditLaunches, launchesBefore } from './item-launches';
 import { kitchenPending } from './kitchen-pending';
-import { preparedBefore, requeueAdded } from './kitchen-added';
+import { needsPreparation, preparedBefore, requeueAdded } from './kitchen-added';
 import { assertCounterMove, assertOnlyAdded, counterEdit, counterNewOrder, isCounter, launchedItems } from './counter-role';
 import { assertTableLabel, hasItems, lockTables, NO_ITEMS_REASON, startFirstRound } from './open-table';
 import { routeStarted } from '../deliveries/route-state';
@@ -668,6 +668,10 @@ export class OrdersService {
         .returning('id')
         .executeTakeFirstOrThrow();
       await insertOrderItems(trx, user.tenantId, order.id, fields.items);
+      // mesa só com itens sem preparo (almoço do self-service, refrigerante): já está servida
+      if (dto.type === 'dine_in' && !(await needsPreparation(trx, order.id))) {
+        await trx.updateTable('orders').set({ status: 'dispatch', preparingAt: null, dispatchedAt: new Date(now) }).where('id', '=', order.id).execute();
+      }
       await creditLaunches(trx, order.id, user);
       return order.id;
     });

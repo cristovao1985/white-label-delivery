@@ -23,6 +23,11 @@ function kitchenRows(trx: Trx, orderId: string): Promise<Row[]> {
     .execute();
 }
 
+/** Algum item precisa de preparo? Almoço do self-service e refrigerante não: categoria "Não passa pela cozinha". */
+export async function needsPreparation(trx: Trx, orderId: string) {
+  return (await kitchenRows(trx, orderId)).some((r) => r.station !== 'none');
+}
+
 /** Antes de trocar os itens: quanto de cada um a cozinha (ou o balcão) já preparou. */
 export async function preparedBefore(trx: Trx, orderId: string, order: { status: string; kitchenDone: unknown }) {
   const done = (order.kitchenDone ?? {}) as Record<string, string>;

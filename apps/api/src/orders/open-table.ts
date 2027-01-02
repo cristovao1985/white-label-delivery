@@ -1,10 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { Trx } from '../db/database.service';
+import { needsPreparation } from './kitchen-added';
 
 /*
  * Mesa aberta sem itens: o cliente sentou, a comanda foi impressa e ainda não pediu nada.
- * Fica em "Consumindo" (nada para a cozinha fazer); no primeiro item entra na fila como um pedido novo.
+ * Fica em "Consumindo" (nada para a cozinha fazer); no primeiro item que precisa de preparo entra na fila como um
+ * pedido novo.
  */
 
 /** código de barras da comanda impressa (990 + número do pedido): identifica a conta, não é número de mesa */
@@ -23,8 +25,9 @@ export const lockTables = (trx: Trx, storeId: string) => sql`SELECT pg_advisory_
 
 type RoundStore = { autoPrepareManual: boolean; pickupTimeMin: number; pickupTimeMax: number };
 
-/** Chegaram os primeiros itens: a conta entra na fila, com o prazo contado a partir de agora. */
+/** Chegaram os primeiros itens: a conta entra na fila, com o prazo contado a partir de agora. Sem preparo, segue em "Consumindo". */
 export async function startFirstRound(trx: Trx, orderId: string, store: RoundStore) {
+  if (!(await needsPreparation(trx, orderId))) return;
   const now = Date.now();
   await trx
     .updateTable('orders')
