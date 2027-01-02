@@ -753,6 +753,21 @@ export const HELP_SECTIONS: HelpSection[] = [
         tip: 'Celular antigo pode não ler QR Code pela câmera: por isso a placa também traz o endereço para digitar. O pedido feito pela placa chega como **Catálogo · Panfleto / QR**: dá para ver em Relatórios quanto ela vende.',
       },
       {
+        title: 'Imprimir etiquetas de mesa com número e QR Code',
+        steps: [
+          'Em **Divulgar → Etiquetas de mesa**, toque em **Criar etiquetas** e escolha o modelo: Clássico, Noite, Editorial ou Cantina.',
+          'Confira o nome e diga de qual a qual mesa. Para repor uma só, repita o número nos dois campos (exemplo: da 7 até a 7).',
+          'Escolha o papel: **Etiqueta 10 × 15 cm** ou **Impressora de cupom (80 mm)**, e toque em **Imprimir**.',
+          'Na janela de impressão, use orientação **Retrato**, escala **100%** e sem margens.',
+          'Imprima uma primeiro e leia o QR Code com o celular. Se deu certo, faça as outras.',
+        ],
+        items: [
+          'Em 80 mm, com a impressora do caixa escolhida em **Impressoras**, as etiquetas saem direto, uma por vez.',
+          'O QR Code abre o cardápio da loja. O número da mesa é para o cliente e o garçom: o pedido feito pelo celular **não** chega com a mesa marcada.',
+          'A etiqueta térmica escurece com calor e risca. Cole em uma plaquinha e evite panela quente e álcool.',
+        ],
+      },
+      {
         title: 'Saber de qual rede vêm os pedidos',
         items: [
           'Em **Divulgar → Links do cardápio por rede**, copie o link de cada lugar: Instagram (bio, posts e Stories), Facebook, WhatsApp, Google, TikTok e panfleto/QR.',
