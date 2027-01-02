@@ -334,6 +334,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Comanda da mesa com QR Code',
         steps: [
           'No computador que tem a impressora, abra **Comandas**, fique em **Comanda da mesa** e ligue **Imprimir ao abrir a mesa**. Faça um teste em **Imprimir um teste**.',
+          'A escolha vale **só para aquele computador e navegador**. Enquanto ninguém decidir, a tela **Mesas** mostra um lembrete: toque em **Ligar** onde fica a impressora, ou em **Não usar aqui** nos outros. Para mudar depois, volte em **Comandas**.',
           'O cliente sentou? Em **Mesas** ou no celular do garçom, toque na mesa livre e em **Abrir mesa sem itens** (no celular, **Só abrir a mesa, sem itens**). A comanda sai na impressora.',
           'Entregue a comanda ao cliente. Pelo **QR Code**, ele vê no celular dele os itens lançados e o total, sempre atualizados.',
           'A cada pedido, o garçom toca na mesa ou em **Ler** e aponta para o QR Code. Os itens vão para a cozinha como sempre.',

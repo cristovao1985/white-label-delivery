@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Receipt, Search, Users, X } from 'lucide-react';
+import { AutoSlipHint } from '@/components/tabs/auto-slip-hint';
 import { WaiterPhoneModal } from '@/components/waiters/waiter-phone';
 import { OrderDetailModal } from '@/components/orders/order-detail';
 import { Alert, Button, Field, Input, Modal, Select } from '@/components/ui';
@@ -31,7 +32,8 @@ function since(iso: string, now: number) {
 
 export function TablesView() {
   const router = useRouter();
-  const canSetUp = useCan()('stores');
+  const can = useCan();
+  const canSetUp = can('stores');
   const [stores, setStores] = useState<StoreSummary[] | null>(null);
   const [storeId, setStoreId] = useState('');
   const [orders, setOrders] = useState<BoardOrder[] | null>(null);
@@ -274,6 +276,8 @@ export function TablesView() {
       )}
 
       {!orders && !error && <p className="text-zinc-500">Carregando…</p>}
+
+      {orders && count > 0 && can('orders.manage') && <AutoSlipHint storeId={storeId} />}
 
       {orders && count === 0 && (
         <div className="flex flex-col items-start gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-200">

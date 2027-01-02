@@ -76,9 +76,34 @@ const doneKey = (storeId: string) => `dwl.comanda.impressas.${storeId}`;
 
 export const autoSlipSince = (storeId: string) => (typeof window === 'undefined' ? null : localStorage.getItem(sinceKey(storeId)));
 
+/** já escolheram não imprimir neste computador: a tela Mesas não lembra mais */
+const refusedKey = (storeId: string) => `dwl.comanda.naoUsar.${storeId}`;
+const CHANGED = 'dwl:comanda';
+
 export function setAutoSlip(storeId: string, on: boolean) {
   if (on) localStorage.setItem(sinceKey(storeId), new Date().toISOString());
-  else localStorage.removeItem(sinceKey(storeId));
+  else {
+    localStorage.removeItem(sinceKey(storeId));
+    localStorage.setItem(refusedKey(storeId), '1'); // desligou porque quis
+  }
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+export function dismissSlipHint(storeId: string) {
+  localStorage.setItem(refusedKey(storeId), '1');
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+/** ninguém ligou nem dispensou a comanda automática neste computador */
+export const slipUndecided = (storeId: string) => !localStorage.getItem(sinceKey(storeId)) && !localStorage.getItem(refusedKey(storeId));
+
+export function onSlipChange(fn: () => void) {
+  window.addEventListener(CHANGED, fn);
+  window.addEventListener('storage', fn); // outra aba
+  return () => {
+    window.removeEventListener(CHANGED, fn);
+    window.removeEventListener('storage', fn);
+  };
 }
 
 function readDone(storeId: string): string[] {
