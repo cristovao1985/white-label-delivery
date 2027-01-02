@@ -1,18 +1,31 @@
 'use client';
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 const FIELD = 'input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]';
 
 /**
- * Depois de cada ação na tela, o cursor volta para a busca: dá para digitar ou ler a próxima comanda sem clicar nela.
+ * Ao entrar na tela e depois de cada ação nela, o cursor vai para a busca: dá para digitar ou ler a próxima comanda sem clicar nela.
  * Não tira o cursor de outro campo, não age com janela aberta nem com texto selecionado (copiar o telefone), e respeita
  * quem anda pelo teclado. Só em aparelho com mouse: no celular abriria o teclado a cada toque.
  */
 export function useReturnFocus(field: RefObject<HTMLInputElement | null>, enabled = true) {
-  // a tela mudou e ninguém ficou com o cursor (janela fechou, botão sumiu)
+  // quem tinha o cursor ao chegar: o link do menu continua com ele depois que a tela troca
+  const arrivedWith = useRef<Element | null | undefined>(undefined);
+  // saiu da tela: ela pode ficar guardada e voltar sem ser montada de novo
+  useEffect(
+    () => () => {
+      arrivedWith.current = undefined;
+    },
+    [],
+  );
+  // acabou de entrar, ou a tela mudou e ninguém ficou com o cursor (janela fechou, botão sumiu)
   useEffect(() => {
-    if (enabled && (!document.activeElement || document.activeElement === document.body)) back(field.current);
+    const active = document.activeElement;
+    if (arrivedWith.current === undefined) arrivedWith.current = active;
+    if (!enabled || (active && active !== document.body && active !== arrivedWith.current)) return;
+    back(field.current);
+    if (field.current && document.activeElement === field.current) arrivedWith.current = null;
   });
   useEffect(() => {
     if (!enabled) return;

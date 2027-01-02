@@ -340,7 +340,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'No caixa, deixe **Pedidos** ou **Mesas** aberta e leia o **código de barras** com o leitor USB. A conta abre sozinha: toque em **Fechar conta**.',
         ],
         items: [
-          'No computador, o cursor volta sozinho para a **busca de Pedidos** (ou de **Mesas**) depois de cada ação: é só ler ou digitar a próxima comanda.',
+          'No computador, o cursor volta sozinho para a **busca de Pedidos** (ou de **Mesas**) ao entrar na tela e depois de cada ação: é só ler ou digitar a próxima comanda.',
           'O código de barras também funciona no **Caixa** e nas outras telas do painel: a conta abre em Mesas. Ele não precisa que o leitor mande Enter no fim.',
           'Não leu? O número da mesa sai bem grande no papel: toque na mesa ou digite o número.',
           'O código é daquela conta, e não da mesa. Uma comanda antiga não abre a conta de quem sentou depois.',
